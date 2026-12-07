@@ -1,0 +1,159 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Obsidian Ring Band (29.5dp outer radius with generous breathing margin inside 72dp launcher container) -->
+    <path
+        android:fillType="evenOdd"
+        android:pathData="M54,24.5 A29.5,29.5 0 1,0 54,83.5 A29.5,29.5 0 1,0 54,24.5 Z M54,38.8 A15.2,15.2 0 1,1 54,69.2 A15.2,15.2 0 1,1 54,38.8 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="82"
+                android:endY="82"
+                android:startX="26"
+                android:startY="26"
+                android:type="linear">
+                <item
+                    android:color="#FF242632"
+                    android:offset="0.0" />
+                <item
+                    android:color="#FF15161E"
+                    android:offset="0.52" />
+                <item
+                    android:color="#FF0B0C10"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Top-Left Soft Silver Specular Arc -->
+    <path
+        android:pathData="M33.00,46.36 A22.35,22.35 0 0,1 45.63,33.28"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.4">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:endX="45.63"
+                android:endY="33.28"
+                android:startX="33.00"
+                android:startY="46.36"
+                android:type="linear">
+                <item
+                    android:color="#00E2E8F0"
+                    android:offset="0.0" />
+                <item
+                    android:color="#55E2E8F0"
+                    android:offset="0.5" />
+                <item
+                    android:color="#00E2E8F0"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <path
+        android:pathData="M33.91,44.20 A22.35,22.35 0 0,1 43.51,34.27"
+        android:strokeLineCap="round"
+        android:strokeWidth="1.2">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:endX="43.51"
+                android:endY="34.27"
+                android:startX="33.91"
+                android:startY="44.20"
+                android:type="linear">
+                <item
+                    android:color="#00FFFFFF"
+                    android:offset="0.0" />
+                <item
+                    android:color="#88FFFFFF"
+                    android:offset="0.5" />
+                <item
+                    android:color="#00FFFFFF"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Bottom-Right Warm Gold Specular Arc -->
+    <path
+        android:pathData="M75.00,61.64 A22.35,22.35 0 0,1 62.37,74.72"
+        android:strokeLineCap="round"
+        android:strokeWidth="1.7">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:endX="62.37"
+                android:endY="74.72"
+                android:startX="75.00"
+                android:startY="61.64"
+                android:type="linear">
+                <item
+                    android:color="#00D4AF37"
+                    android:offset="0.0" />
+                <item
+                    android:color="#4DE3C578"
+                    android:offset="0.5" />
+                <item
+                    android:color="#00D4AF37"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Pure White Inner Core Circle -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54,38.8 A15.2,15.2 0 1,0 54,69.2 A15.2,15.2 0 1,0 54,38.8 Z" />
+
+    <!-- Inner Metallic Gold Rim -->
+    <path
+        android:pathData="M54,38.8 A15.2,15.2 0 1,0 54,69.2 A15.2,15.2 0 1,0 54,38.8 Z"
+        android:strokeWidth="1.5">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:endX="69"
+                android:endY="69"
+                android:startX="39"
+                android:startY="39"
+                android:type="linear">
+                <item
+                    android:color="#FFE6CA7E"
+                    android:offset="0.0" />
+                <item
+                    android:color="#FFC9A54D"
+                    android:offset="0.5" />
+                <item
+                    android:color="#FFA68232"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Outer Metallic Gold Rim -->
+    <path
+        android:pathData="M54,24.5 A29.5,29.5 0 1,0 54,83.5 A29.5,29.5 0 1,0 54,24.5 Z"
+        android:strokeWidth="1.6">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:endX="84"
+                android:endY="84"
+                android:startX="24"
+                android:startY="24"
+                android:type="linear">
+                <item
+                    android:color="#FFE6CA7E"
+                    android:offset="0.0" />
+                <item
+                    android:color="#FFC9A54D"
+                    android:offset="0.5" />
+                <item
+                    android:color="#FFA68232"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>
