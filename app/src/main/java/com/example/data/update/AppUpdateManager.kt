@@ -68,12 +68,12 @@ internal data class FetchResult(
 }
 
 /**
- * In-App Auto-Update & GitHub APK Downloader for https://github.com/charfeddine23/Strike
+ * In-App Auto-Update & GitHub APK Downloader for https://github.com/charfeddine23/Obsidian
  */
 object AppUpdateManager {
 
     const val GITHUB_OWNER = "charfeddine23"
-    const val GITHUB_REPO = "Strike"
+    const val GITHUB_REPO = "Obsidian"
     const val GITHUB_REPO_URL = "https://github.com/$GITHUB_OWNER/$GITHUB_REPO"
     const val GITHUB_RELEASES_URL = "$GITHUB_REPO_URL/releases"
     const val GITHUB_RELEASES_ATOM_URL = "$GITHUB_REPO_URL/releases.atom"

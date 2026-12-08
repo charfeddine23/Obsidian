@@ -1,0 +1,323 @@
+{
+  "entities": {
+    "UserAccount": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "UserAccount",
+      "description": "Authenticated user account and sync preferences",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Firebase Auth UID matching the document path"
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 320
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "selectedLanguage": {
+          "type": "string",
+          "enum": ["ar", "fr", "en"]
+        },
+        "themeMode": {
+          "type": "string",
+          "enum": ["system", "light", "dark"]
+        },
+        "autoCloudSyncEnabled": {
+          "type": "boolean"
+        },
+        "lastSyncAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "displayName", "selectedLanguage", "themeMode", "createdAt", "updatedAt"]
+    },
+    "CloudIndividual": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "CloudIndividual",
+      "description": "Individual profile metrics and first-strike coordinates synchronized to Firestore",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "localId": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "type": {
+          "type": "string",
+          "enum": ["M", "G", "TS", "FG"]
+        },
+        "length": {
+          "type": "number",
+          "minimum": 0
+        },
+        "width": {
+          "type": "number",
+          "minimum": 0
+        },
+        "size": {
+          "type": "number",
+          "minimum": 0
+        },
+        "sScore": {
+          "type": "number",
+          "minimum": 0
+        },
+        "fScore": {
+          "type": "number",
+          "minimum": 0
+        },
+        "cScore": {
+          "type": "number",
+          "minimum": 0
+        },
+        "boost": {
+          "type": "number",
+          "minimum": 0
+        },
+        "strikeCount": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "phoneNumber": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "clientUpdatedAt": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "firstStrikeLat": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "firstStrikeLng": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        },
+        "firstStrikePlaceName": {
+          "type": "string",
+          "maxLength": 250
+        },
+        "sTags": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "cTags": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "fTags": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "localId",
+        "fullName",
+        "type",
+        "length",
+        "width",
+        "size",
+        "sScore",
+        "fScore",
+        "cScore",
+        "boost",
+        "strikeCount",
+        "phoneNumber",
+        "clientUpdatedAt",
+        "firstStrikePlaceName",
+        "sTags",
+        "cTags",
+        "fTags",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudStrikeEvent": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "CloudStrikeEvent",
+      "description": "Individual strike event record synchronized to Firestore",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "localId": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "individualLocalId": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "individualName": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "year": {
+          "type": "integer",
+          "minimum": 1950,
+          "maximum": 2100
+        },
+        "date": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "time": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "strikeType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "performanceValue": {
+          "type": "number",
+          "minimum": 0
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "clientTimestamp": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "lat": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "lng": {
+          "type": "number",
+          "minimum": -180,
+          "maximum": 180
+        },
+        "placeName": {
+          "type": "string",
+          "maxLength": 250
+        },
+        "firstStrike": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "localId",
+        "individualLocalId",
+        "individualName",
+        "year",
+        "date",
+        "time",
+        "count",
+        "strikeType",
+        "performanceValue",
+        "notes",
+        "clientTimestamp",
+        "placeName",
+        "firstStrike",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CloudStateDoc": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "CloudStateDoc",
+      "description": "Native structured snapshot of Flame, Profile, Roadmap, XP Engine, or Preferences state",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "stateType": {
+          "type": "string",
+          "enum": ["flame_state", "profile_state", "roadmap_state", "xp_engine_state", "preferences_state"]
+        },
+        "schemaVersion": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "clientUpdatedAt": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "payload": {
+          "type": "object",
+          "description": "Structured native Firestore map representing subsystem state"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["stateType", "schemaVersion", "clientUpdatedAt", "payload", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Authenticated user account and sync preferences"
+    },
+    "/users/{userId}/individuals/{individualDocId}": {
+      "schema": { "$ref": "#/entities/CloudIndividual" },
+      "description": "Per-user tracked individuals"
+    },
+    "/users/{userId}/strike_events/{eventDocId}": {
+      "schema": { "$ref": "#/entities/CloudStrikeEvent" },
+      "description": "Per-user strike event records"
+    },
+    "/users/{userId}/cloud_states/{stateDocId}": {
+      "schema": { "$ref": "#/entities/CloudStateDoc" },
+      "description": "Per-user structured state documents (flame, profile, roadmap, xp_engine, preferences)"
+    }
+  }
+}

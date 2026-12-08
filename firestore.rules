@@ -1,0 +1,335 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string &&
+        id.size() > 0 &&
+        id.size() <= 128 &&
+        !id.matches('.*[/].*') &&
+        id != '.' &&
+        id != '..';
+    }
+
+    function isValidUserAccount(data, userId) {
+      return data.keys().hasAll([
+          'userId',
+          'displayName',
+          'selectedLanguage',
+          'themeMode',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId',
+          'displayName',
+          'email',
+          'photoUrl',
+          'selectedLanguage',
+          'themeMode',
+          'autoCloudSyncEnabled',
+          'lastSyncAt',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.userId is string &&
+        data.userId == userId &&
+        data.displayName is string &&
+        data.displayName.size() <= 200 &&
+        (!('email' in data) || data.email == null || (data.email is string && data.email.size() <= 320)) &&
+        (!('photoUrl' in data) || data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+        data.selectedLanguage is string &&
+        data.selectedLanguage in ['ar', 'fr', 'en'] &&
+        data.themeMode is string &&
+        data.themeMode in ['system', 'light', 'dark'] &&
+        (!('autoCloudSyncEnabled' in data) || data.autoCloudSyncEnabled == null || data.autoCloudSyncEnabled is bool) &&
+        (!('lastSyncAt' in data) || data.lastSyncAt == null || (data.lastSyncAt is timestamp && data.lastSyncAt <= request.time)) &&
+        data.createdAt is timestamp &&
+        data.createdAt <= request.time &&
+        data.updatedAt is timestamp &&
+        data.updatedAt <= request.time;
+    }
+
+    function isValidCloudIndividual(data) {
+      return data.keys().hasAll([
+          'localId',
+          'fullName',
+          'type',
+          'length',
+          'width',
+          'size',
+          'sScore',
+          'fScore',
+          'cScore',
+          'boost',
+          'strikeCount',
+          'phoneNumber',
+          'clientUpdatedAt',
+          'firstStrikePlaceName',
+          'sTags',
+          'cTags',
+          'fTags',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'localId',
+          'fullName',
+          'type',
+          'length',
+          'width',
+          'size',
+          'sScore',
+          'fScore',
+          'cScore',
+          'boost',
+          'strikeCount',
+          'phoneNumber',
+          'clientUpdatedAt',
+          'firstStrikeLat',
+          'firstStrikeLng',
+          'firstStrikePlaceName',
+          'sTags',
+          'cTags',
+          'fTags',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.localId is int &&
+        data.localId >= 0 &&
+        data.fullName is string &&
+        data.fullName.size() >= 1 &&
+        data.fullName.size() <= 200 &&
+        data.type is string &&
+        data.type in ['M', 'G', 'TS', 'FG'] &&
+        data.length is number && data.length >= 0 &&
+        data.width is number && data.width >= 0 &&
+        data.size is number && data.size >= 0 &&
+        data.sScore is number && data.sScore >= 0 &&
+        data.fScore is number && data.fScore >= 0 &&
+        data.cScore is number && data.cScore >= 0 &&
+        data.boost is number && data.boost >= 0 &&
+        data.strikeCount is int && data.strikeCount >= 0 &&
+        data.phoneNumber is string && data.phoneNumber.size() <= 64 &&
+        data.clientUpdatedAt is int && data.clientUpdatedAt >= 0 &&
+        (!('firstStrikeLat' in data) || data.firstStrikeLat == null || (data.firstStrikeLat is number && data.firstStrikeLat >= -90 && data.firstStrikeLat <= 90)) &&
+        (!('firstStrikeLng' in data) || data.firstStrikeLng == null || (data.firstStrikeLng is number && data.firstStrikeLng >= -180 && data.firstStrikeLng <= 180)) &&
+        data.firstStrikePlaceName is string && data.firstStrikePlaceName.size() <= 250 &&
+        data.sTags is string && data.sTags.size() <= 200 &&
+        data.cTags is string && data.cTags.size() <= 200 &&
+        data.fTags is string && data.fTags.size() <= 200 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCloudStrikeEvent(data) {
+      return data.keys().hasAll([
+          'localId',
+          'individualLocalId',
+          'individualName',
+          'year',
+          'date',
+          'time',
+          'count',
+          'strikeType',
+          'performanceValue',
+          'notes',
+          'clientTimestamp',
+          'placeName',
+          'firstStrike',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'localId',
+          'individualLocalId',
+          'individualName',
+          'year',
+          'date',
+          'time',
+          'count',
+          'strikeType',
+          'performanceValue',
+          'notes',
+          'clientTimestamp',
+          'lat',
+          'lng',
+          'placeName',
+          'firstStrike',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.localId is int && data.localId >= 0 &&
+        data.individualLocalId is int && data.individualLocalId >= 0 &&
+        data.individualName is string && data.individualName.size() <= 200 &&
+        data.year is int && data.year >= 1950 && data.year <= 2100 &&
+        data.date is string && data.date.size() >= 1 && data.date.size() <= 32 &&
+        data.time is string && data.time.size() <= 32 &&
+        data.count is int && data.count >= 1 &&
+        data.strikeType is string && data.strikeType.size() >= 1 && data.strikeType.size() <= 64 &&
+        data.performanceValue is number && data.performanceValue >= 0 &&
+        data.notes is string && data.notes.size() <= 1000 &&
+        data.clientTimestamp is int && data.clientTimestamp >= 0 &&
+        (!('lat' in data) || data.lat == null || (data.lat is number && data.lat >= -90 && data.lat <= 90)) &&
+        (!('lng' in data) || data.lng == null || (data.lng is number && data.lng >= -180 && data.lng <= 180)) &&
+        data.placeName is string && data.placeName.size() <= 250 &&
+        data.firstStrike is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidCloudStateDoc(data, stateDocId) {
+      return data.keys().hasAll([
+          'stateType',
+          'schemaVersion',
+          'clientUpdatedAt',
+          'payload',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'stateType',
+          'schemaVersion',
+          'clientUpdatedAt',
+          'payload',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.stateType is string &&
+        data.stateType in ['flame_state', 'profile_state', 'roadmap_state', 'xp_engine_state', 'preferences_state'] &&
+        data.stateType == stateDocId &&
+        data.schemaVersion is int && data.schemaVersion >= 1 && data.schemaVersion <= 100 &&
+        data.clientUpdatedAt is int && data.clientUpdatedAt >= 0 &&
+        data.payload is map &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserAccount(incoming(), userId);
+      allow update: if isOwner(userId) &&
+        isValidUserAccount(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'displayName',
+          'email',
+          'photoUrl',
+          'selectedLanguage',
+          'themeMode',
+          'autoCloudSyncEnabled',
+          'lastSyncAt',
+          'updatedAt'
+        ]);
+      allow delete: if isOwner(userId);
+
+      match /individuals/{individualDocId} {
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(individualDocId) &&
+          isValidCloudIndividual(incoming());
+        allow update: if isOwner(userId) &&
+          isValidCloudIndividual(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'localId',
+            'fullName',
+            'type',
+            'length',
+            'width',
+            'size',
+            'sScore',
+            'fScore',
+            'cScore',
+            'boost',
+            'strikeCount',
+            'phoneNumber',
+            'clientUpdatedAt',
+            'firstStrikeLat',
+            'firstStrikeLng',
+            'firstStrikePlaceName',
+            'sTags',
+            'cTags',
+            'fTags',
+            'updatedAt'
+          ]);
+        allow delete: if isOwner(userId);
+      }
+
+      match /strike_events/{eventDocId} {
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(eventDocId) &&
+          isValidCloudStrikeEvent(incoming());
+        allow update: if isOwner(userId) &&
+          isValidCloudStrikeEvent(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'localId',
+            'individualLocalId',
+            'individualName',
+            'year',
+            'date',
+            'time',
+            'count',
+            'strikeType',
+            'performanceValue',
+            'notes',
+            'clientTimestamp',
+            'lat',
+            'lng',
+            'placeName',
+            'firstStrike',
+            'updatedAt'
+          ]);
+        allow delete: if isOwner(userId);
+      }
+
+      match /cloud_states/{stateDocId} {
+        allow get: if isOwner(userId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          isValidId(stateDocId) &&
+          isValidCloudStateDoc(incoming(), stateDocId);
+        allow update: if isOwner(userId) &&
+          isValidCloudStateDoc(incoming(), stateDocId) &&
+          incoming().createdAt == existing().createdAt &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'stateType',
+            'schemaVersion',
+            'clientUpdatedAt',
+            'payload',
+            'updatedAt'
+          ]);
+        allow delete: if isOwner(userId);
+      }
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

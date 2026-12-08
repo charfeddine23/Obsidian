@@ -237,4 +237,29 @@
     <string name="optics_refraction_curve">منحنى الانكسار (Refraction Curve)</string>
     <string name="optics_dispersion">التشتت اللوني (Chromatic Dispersion)</string>
     <string name="settings_preferences_section">التفضيلات واللغة</string>
+
+    <!-- Google Sign-In & Firebase Cloud Sync -->
+    <string name="auth_welcome_title">تسجيل الدخول إلى سحابة Obsidian</string>
+    <string name="auth_welcome_subtitle">سجّل الدخول بحساب Google لحفظ سجلاتك وإحصائيات الشعلة والمسار ومزامنتها عبر السحابة بأمان.</string>
+    <string name="auth_cloud_sync_feature">مزامنة سحابية تلقائية عبر Firebase</string>
+    <string name="auth_privacy_feature">بيانات محمية ومخصصة لحسابك فقط</string>
+    <string name="google_sign_in_cta">تسجيل الدخول باستخدام Google</string>
+    <string name="google_signing_in">جاري تسجيل الدخول بـ Google…</string>
+    <string name="auth_footer_note">مساحة تخزين سحابية مشفرة لكل مستخدم</string>
+    <string name="cloud_sync_nav_title">حساب Google والتخزين السحابي</string>
+    <string name="cloud_sync_nav_desc">المزامنة السحابية عبر Firebase وإدارة الجلسة</string>
+    <string name="cloud_sync_section_title">التخزين السحابي (Firebase)</string>
+    <string name="cloud_account_connected">متصل بحساب Google</string>
+    <string name="cloud_account_guest">غير مسجل الدخول</string>
+    <string name="cloud_auto_sync_title">المزامنة السحابية التلقائية</string>
+    <string name="cloud_auto_sync_desc">رفع التعديلات تلقائياً إلى قاعدة بيانات Firebase</string>
+    <string name="cloud_sync_upload_now">مزامنة للسحابة الآن</string>
+    <string name="cloud_sync_restore_now">استعادة من السحابة</string>
+    <string name="cloud_last_sync_label">آخر مزامنة: %1$s</string>
+    <string name="cloud_never_synced">لم تتم المزامنة بعد</string>
+    <string name="cloud_syncing_now">جاري المزامنة مع سحابة Firebase…</string>
+    <string name="sign_out_btn">تسجيل الخروج</string>
+    <string name="sign_out_confirm_title">تسجيل الخروج من حساب Google؟</string>
+    <string name="sign_out_confirm_msg">ستعود إلى شاشة تسجيل الدخول. تبقى جميع بياناتك السحابية محفوظة بأمان على حسابك.</string>
+    <string name="sign_out_confirm_action">تسجيل الخروج</string>
 </resources>

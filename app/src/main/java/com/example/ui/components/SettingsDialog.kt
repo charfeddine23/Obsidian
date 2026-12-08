@@ -68,13 +68,19 @@ import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material.icons.filled.Whatshot
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.CloudDone
 import com.example.BuildConfig
+import com.example.data.remote.CloudSyncStatus
 import com.example.data.update.AppUpdateManager
 import com.example.data.update.AppUpdateState
+import com.example.ui.map.isRobolectricRuntime
 import com.example.util.BiometricAvailability
 import com.example.util.CallNotificationHelper
 import com.example.util.FingerprintAuthHelper
 import com.example.util.rememberFragmentActivity
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -143,6 +149,7 @@ import com.example.ui.viewmodel.IndividualViewModel
 
 private enum class SettingsSubPage {
     MAIN,
+    CLOUD_SYNC,
     CALL_DETECTION,
     SECURITY_PRIVACY,
     PREFERENCES_LANGUAGE,
@@ -174,7 +181,8 @@ fun SettingsSideDrawer(
     onDismiss: () -> Unit,
     onLockAppNow: () -> Unit,
     onOpenHeatmap: (() -> Unit)? = null,
-    onOpenAppearance: () -> Unit = {}
+    onOpenAppearance: () -> Unit = {},
+    onSignOut: () -> Unit = {}
 ) {
     val appLayoutDirection = LocalLayoutDirection.current
     var currentSubPage by remember { mutableStateOf(SettingsSubPage.MAIN) }
@@ -331,6 +339,7 @@ fun SettingsSideDrawer(
                                     onLockAppNow = onLockAppNow,
                                     onOpenHeatmap = onOpenHeatmap,
                                     onOpenAppearance = onOpenAppearance,
+                                    onSignOut = onSignOut,
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .statusBarsPadding()
@@ -355,6 +364,7 @@ private fun SettingsPanelBody(
     onLockAppNow: () -> Unit,
     onOpenHeatmap: (() -> Unit)? = null,
     onOpenAppearance: () -> Unit = {},
+    onSignOut: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -364,10 +374,16 @@ private fun SettingsPanelBody(
     val isScreenshotBlockingEnabled by viewModel.isScreenshotBlockingEnabled
     val isHapticFeedbackEnabled by viewModel.isHapticFeedbackEnabled
     val isAutoUpdateEnabled by viewModel.isAutoUpdateEnabled
+    val isAutoCloudSyncEnabled by viewModel.isAutoCloudSyncEnabled
+    val lastCloudSyncAtMillis by viewModel.lastCloudSyncAtMillis
+    val cloudSyncStatus by viewModel.cloudSyncStatus.collectAsStateWithLifecycle()
     val currentLang by viewModel.currentLanguage.collectAsStateWithLifecycle()
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
     val glassConfig by viewModel.liquidGlassConfig.collectAsStateWithLifecycle()
     val appUpdateState by viewModel.appUpdateState.collectAsStateWithLifecycle()
+    val firebaseUser = remember(currentSubPage) {
+        if (isRobolectricRuntime()) null else runCatching { Firebase.auth.currentUser }.getOrNull()
+    }
     var biometricAvailability by remember(context, hostActivity) {
         mutableStateOf(FingerprintAuthHelper.checkAvailability(hostActivity ?: context))
     }
@@ -387,6 +403,8 @@ private fun SettingsPanelBody(
     val unavailableMsgStr = stringResource(R.string.fingerprint_unavailable)
     var pendingRestoreUri by remember { mutableStateOf<Uri?>(null) }
     var showRestoreConfirmDialog by remember { mutableStateOf(false) }
+    var showCloudRestoreConfirmDialog by remember { mutableStateOf(false) }
+    var showSignOutConfirmDialog by remember { mutableStateOf(false) }
     var showResetAllLevelsConfirmDialog by remember { mutableStateOf(false) }
     val isDarkTheme = LocalAppDarkTheme.current
 
@@ -458,6 +476,7 @@ private fun SettingsPanelBody(
 
     val subPageTitle = when (currentSubPage) {
         SettingsSubPage.MAIN -> stringResource(R.string.settings)
+        SettingsSubPage.CLOUD_SYNC -> stringResource(R.string.cloud_sync_nav_title)
         SettingsSubPage.CALL_DETECTION -> stringResource(R.string.call_detection_title)
         SettingsSubPage.SECURITY_PRIVACY -> when (currentLang) {
             "ar" -> "الأمان والخصوصية"
@@ -716,6 +735,23 @@ private fun SettingsPanelBody(
                             )
                         }
 
+                        // 1b. Google Account & Firebase Cloud Sync Sub-Page Entry
+                        SettingsNavRow(
+                            title = stringResource(R.string.cloud_sync_nav_title),
+                            subtitle = firebaseUser?.email?.takeIf { it.isNotBlank() }
+                                ?: firebaseUser?.displayName?.takeIf { it.isNotBlank() }
+                                ?: stringResource(R.string.cloud_sync_nav_desc),
+                            icon = Icons.Default.CloudDone,
+                            accentColor = activeTurquoise,
+                            isDarkTheme = isDarkTheme,
+                            cardBg = cardBg,
+                            cardBorder = cardBorder,
+                            titleColor = titleColor,
+                            descColor = descColor,
+                            onClick = { onSelectSubPage(SettingsSubPage.CLOUD_SYNC) },
+                            testTag = "settings_nav_cloud_sync"
+                        )
+
                         // 2. First-Strike Heatmap Direct Entry
                         if (onOpenHeatmap != null) {
                             SettingsNavRow(
@@ -869,6 +905,227 @@ private fun SettingsPanelBody(
                                 text = "Obsidian v${BuildConfig.VERSION_NAME} • Developed by Charfeddine Kahlessenane",
                                 fontSize = 10.sp,
                                 color = Color(0x8094A3B8)
+                            )
+                        }
+                    }
+
+                    SettingsSubPage.CLOUD_SYNC -> {
+                        val isSyncingNow = cloudSyncStatus is CloudSyncStatus.Syncing
+                        val formattedLastSync = remember(lastCloudSyncAtMillis) {
+                            if (lastCloudSyncAtMillis > 0L) {
+                                SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
+                                    .format(Date(lastCloudSyncAtMillis))
+                            } else {
+                                ""
+                            }
+                        }
+
+                        // Account Status & Last Sync Card
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .then(glassOrCard(accent = activeTurquoise))
+                                .padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(CircleShape)
+                                        .background(activeTurquoise.copy(alpha = 0.16f))
+                                        .border(1.dp, activeTurquoise.copy(alpha = 0.45f), CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Person,
+                                        contentDescription = stringResource(R.string.cloud_sync_nav_title),
+                                        tint = activeTurquoise,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = firebaseUser?.displayName?.takeIf { it.isNotBlank() }
+                                            ?: stringResource(
+                                                if (firebaseUser != null) R.string.cloud_account_connected
+                                                else R.string.cloud_account_guest
+                                            ),
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp,
+                                        color = titleColor
+                                    )
+                                    Text(
+                                        text = firebaseUser?.email?.takeIf { it.isNotBlank() }
+                                            ?: stringResource(R.string.cloud_sync_section_title),
+                                        fontSize = 11.sp,
+                                        color = descColor
+                                    )
+                                }
+                            }
+
+                            if (isSyncingNow) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(15.dp),
+                                        strokeWidth = 2.dp,
+                                        color = activeCyan
+                                    )
+                                    Text(
+                                        text = (cloudSyncStatus as CloudSyncStatus.Syncing).message
+                                            .ifBlank { stringResource(R.string.cloud_syncing_now) },
+                                        fontSize = 11.sp,
+                                        color = activeCyan,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            } else {
+                                val errorMsg = (cloudSyncStatus as? CloudSyncStatus.Error)?.message
+                                Text(
+                                    text = when {
+                                        !errorMsg.isNullOrBlank() -> errorMsg
+                                        formattedLastSync.isNotBlank() -> stringResource(R.string.cloud_last_sync_label, formattedLastSync)
+                                        else -> stringResource(R.string.cloud_never_synced)
+                                    },
+                                    fontSize = 11.sp,
+                                    color = if (!errorMsg.isNullOrBlank()) sensitiveRed else descColor
+                                )
+                            }
+                        }
+
+                        // Auto Cloud Sync Switch
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .then(glassOrCard(accent = activeCyan))
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.CloudSync,
+                                    contentDescription = null,
+                                    tint = activeCyan,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column {
+                                    Text(
+                                        text = stringResource(R.string.cloud_auto_sync_title),
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 13.sp,
+                                        color = titleColor
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.cloud_auto_sync_desc),
+                                        fontSize = 11.sp,
+                                        color = descColor
+                                    )
+                                }
+                            }
+                            Switch(
+                                checked = isAutoCloudSyncEnabled,
+                                onCheckedChange = { viewModel.setAutoCloudSyncEnabled(it) },
+                                modifier = Modifier.testTag("settings_auto_cloud_sync_switch"),
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color.White,
+                                    checkedTrackColor = activeCyan
+                                )
+                            )
+                        }
+
+                        // Upload & Restore Cloud Actions
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            GlassButton(
+                                onClick = { viewModel.syncAllToCloud(silent = false) },
+                                enabled = !isSyncingNow,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("settings_cloud_upload_btn"),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = primaryActionTeal)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.CloudUpload,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                    tint = Color.White
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = stringResource(R.string.cloud_sync_upload_now),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                            }
+
+                            GlassOutlinedButton(
+                                onClick = { showCloudRestoreConfirmDialog = true },
+                                enabled = !isSyncingNow,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("settings_cloud_restore_btn"),
+                                shape = RoundedCornerShape(12.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, activeCyan)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.CloudDownload,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                    tint = activeCyan
+                                )
+                                Spacer(modifier = Modifier.width(5.dp))
+                                Text(
+                                    text = stringResource(R.string.cloud_sync_restore_now),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = titleColor
+                                )
+                            }
+                        }
+
+                        // Sign Out Button
+                        GlassButton(
+                            onClick = { showSignOutConfirmDialog = true },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .testTag("settings_sign_out_btn"),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = sensitiveRed,
+                                contentColor = Color.White
+                            )
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.Logout,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.sign_out_btn),
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
                             )
                         }
                     }
@@ -1818,9 +2075,9 @@ private fun SettingsPanelBody(
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = when (currentLang) {
-                            "ar" -> "مستودع التحديثات: github.com/charfeddine23/Strike"
-                            "fr" -> "Dépôt des mises à jour : github.com/charfeddine23/Strike"
-                            else -> "Update Repository: github.com/charfeddine23/Strike"
+                            "ar" -> "مستودع التحديثات: github.com/charfeddine23/Obsidian"
+                            "fr" -> "Dépôt des mises à jour : github.com/charfeddine23/Obsidian"
+                            else -> "Update Repository: github.com/charfeddine23/Obsidian"
                         },
                         fontSize = 10.sp,
                         color = descColor
@@ -2109,6 +2366,55 @@ private fun SettingsPanelBody(
                 onDismiss()
             },
             onDismiss = { showResetAllLevelsConfirmDialog = false }
+        )
+    }
+
+    if (showCloudRestoreConfirmDialog) {
+        LuxuryGlassConfirmDialog(
+            title = stringResource(R.string.restore_dialog_title),
+            message = stringResource(R.string.restore_dialog_msg),
+            confirmLabel = stringResource(R.string.restore_merge),
+            cancelLabel = stringResource(R.string.cancel),
+            secondaryActionLabel = stringResource(R.string.restore_replace),
+            icon = Icons.Default.CloudDownload,
+            accentColor = activeCyan,
+            isDarkTheme = isDarkTheme,
+            useDialogWindow = true,
+            dialogTestTag = "cloud_restore_confirm_dialog",
+            confirmTestTag = "cloud_restore_merge_btn",
+            secondaryActionTestTag = "cloud_restore_replace_btn",
+            cancelTestTag = "cloud_restore_cancel_btn",
+            onSecondaryAction = {
+                showCloudRestoreConfirmDialog = false
+                viewModel.restoreFromCloud(replaceExisting = true)
+            },
+            onConfirm = {
+                showCloudRestoreConfirmDialog = false
+                viewModel.restoreFromCloud(replaceExisting = false)
+            },
+            onDismiss = { showCloudRestoreConfirmDialog = false }
+        )
+    }
+
+    if (showSignOutConfirmDialog) {
+        LuxuryGlassConfirmDialog(
+            title = stringResource(R.string.sign_out_confirm_title),
+            message = stringResource(R.string.sign_out_confirm_msg),
+            confirmLabel = stringResource(R.string.sign_out_confirm_action),
+            cancelLabel = stringResource(R.string.cancel),
+            icon = Icons.AutoMirrored.Filled.Logout,
+            isDestructive = true,
+            isDarkTheme = isDarkTheme,
+            useDialogWindow = true,
+            dialogTestTag = "sign_out_confirm_dialog",
+            confirmTestTag = "confirm_sign_out_btn",
+            cancelTestTag = "cancel_sign_out_btn",
+            onConfirm = {
+                showSignOutConfirmDialog = false
+                onDismiss()
+                onSignOut()
+            },
+            onDismiss = { showSignOutConfirmDialog = false }
         )
     }
 }

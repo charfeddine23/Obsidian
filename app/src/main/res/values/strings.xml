@@ -237,4 +237,29 @@
     <string name="optics_refraction_curve">Refraction Curve</string>
     <string name="optics_dispersion">Chromatic Dispersion</string>
     <string name="settings_preferences_section">Preferences &amp; Language</string>
+
+    <!-- Google Sign-In & Firebase Cloud Sync -->
+    <string name="auth_welcome_title">Sign in to Obsidian Cloud</string>
+    <string name="auth_welcome_subtitle">Sign in with Google to secure your records, Flame stats, and roadmap across devices with Firebase Cloud.</string>
+    <string name="auth_cloud_sync_feature">Automatic Firebase Cloud Sync</string>
+    <string name="auth_privacy_feature">Private Owner-Only Access</string>
+    <string name="google_sign_in_cta">Continue with Google</string>
+    <string name="google_signing_in">Signing in with Google…</string>
+    <string name="auth_footer_note">Encrypted per-user cloud workspace</string>
+    <string name="cloud_sync_nav_title">Google Account &amp; Cloud Sync</string>
+    <string name="cloud_sync_nav_desc">Firebase sync, restore &amp; account session</string>
+    <string name="cloud_sync_section_title">Firebase Cloud Storage</string>
+    <string name="cloud_account_connected">Connected to Google</string>
+    <string name="cloud_account_guest">Not signed in</string>
+    <string name="cloud_auto_sync_title">Auto Cloud Sync</string>
+    <string name="cloud_auto_sync_desc">Automatically sync changes to Firebase Firestore</string>
+    <string name="cloud_sync_upload_now">Sync to Cloud</string>
+    <string name="cloud_sync_restore_now">Restore from Cloud</string>
+    <string name="cloud_last_sync_label">Last sync: %1$s</string>
+    <string name="cloud_never_synced">Not synced yet</string>
+    <string name="cloud_syncing_now">Syncing with Firebase Cloud…</string>
+    <string name="sign_out_btn">Sign Out</string>
+    <string name="sign_out_confirm_title">Sign Out of Google?</string>
+    <string name="sign_out_confirm_msg">You will be returned to the sign-in screen. Your cloud data stays safely backed up to your Google account.</string>
+    <string name="sign_out_confirm_action">Sign Out</string>
 </resources>

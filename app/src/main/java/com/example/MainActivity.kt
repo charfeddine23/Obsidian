@@ -7,6 +7,7 @@ import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.view.ContextThemeWrapper
 import android.view.WindowManager
 import androidx.fragment.app.FragmentActivity
@@ -78,6 +79,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -178,7 +180,13 @@ import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonEmerald
 import com.example.ui.theme.StrikePulseTheme
 import com.example.ui.viewmodel.IndividualViewModel
+import com.example.data.remote.GoogleAuthManager
+import com.example.ui.screens.ObsidianAuthScreen
 import com.example.util.CallNotificationHelper
+import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.auth
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import java.util.Locale
@@ -241,7 +249,37 @@ class MainActivity : FragmentActivity() {
             val liquidGlassConfig by viewModel.liquidGlassConfig.collectAsStateWithLifecycle()
             val isAppUnlocked by viewModel.isAppUnlocked.collectAsStateWithLifecycle()
             val isScreenshotBlockingEnabled = viewModel.isScreenshotBlockingEnabled.value
-            val isScreenSecureRequired = isScreenshotBlockingEnabled || !isAppUnlocked
+            val isRobolectric = remember { isRobolectricRuntime() }
+            var currentUser by remember {
+                mutableStateOf<FirebaseUser?>(
+                    if (isRobolectric) null else runCatching { Firebase.auth.currentUser }.getOrNull()
+                )
+            }
+            val authScope = rememberCoroutineScope()
+            if (!isRobolectric) {
+                DisposableEffect(Unit) {
+                    val authInstance = runCatching { Firebase.auth }.getOrNull()
+                    if (authInstance == null) {
+                        onDispose { }
+                    } else {
+                        val listener = FirebaseAuth.AuthStateListener { fa ->
+                            currentUser = fa.currentUser
+                        }
+                        runCatching { authInstance.addAuthStateListener(listener) }
+                            .onFailure { Log.w("MainActivity", "Failed to attach AuthStateListener", it) }
+                        onDispose {
+                            runCatching { authInstance.removeAuthStateListener(listener) }
+                        }
+                    }
+                }
+            }
+            val isAuthSatisfied = currentUser != null || isRobolectric
+            LaunchedEffect(currentUser?.uid) {
+                currentUser?.uid?.let { uid ->
+                    viewModel.onUserAuthenticated(uid)
+                }
+            }
+            val isScreenSecureRequired = isScreenshotBlockingEnabled || (!isAppUnlocked && isAuthSatisfied)
 
             val rootView = LocalView.current
             if (!rootView.isInEditMode) {
@@ -296,7 +334,17 @@ class MainActivity : FragmentActivity() {
                     darkTheme = isDarkTheme,
                     liquidGlassConfig = liquidGlassConfig
                 ) {
-                    if (!isAppUnlocked) {
+                    if (!isAuthSatisfied) {
+                        ObsidianAuthScreen(
+                            currentLang = currentLang,
+                            isDarkTheme = isDarkTheme,
+                            onSelectLanguage = { viewModel.setLanguage(it) },
+                            onAuthenticated = { signedInUser ->
+                                currentUser = signedInUser
+                                viewModel.onUserAuthenticated(signedInUser.uid)
+                            }
+                        )
+                    } else if (!isAppUnlocked) {
                         LiquidGlassBackground(darkTheme = isDarkTheme) {
                             val isHapticEnabled by viewModel.isHapticFeedbackEnabled
                             FullscreenFingerprintUnlockScreen(
@@ -305,25 +353,35 @@ class MainActivity : FragmentActivity() {
                             )
                         }
                     } else {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(
-                                    if (isDarkTheme) com.example.ui.theme.CosmicDarkBg
-                                    else com.example.ui.theme.DayGlassBg
+                        key(currentUser?.uid ?: "local") {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(
+                                        if (isDarkTheme) com.example.ui.theme.CosmicDarkBg
+                                        else com.example.ui.theme.DayGlassBg
+                                    )
+                            ) {
+                                val notifIndividualId by pendingNotificationIndividualId
+                                LiquidGlassApp(
+                                    viewModel = viewModel,
+                                    isDarkTheme = isDarkTheme,
+                                    currentLang = currentLang,
+                                    onSelectLanguage = { viewModel.setLanguage(it) },
+                                    pendingNotificationIndividualId = notifIndividualId,
+                                    onConsumeNotificationIndividualId = {
+                                        pendingNotificationIndividualId.value = null
+                                    },
+                                    onSignOut = {
+                                        authScope.launch {
+                                            GoogleAuthManager.signOut(this@MainActivity) {
+                                                viewModel.prepareForSignOut()
+                                            }
+                                            currentUser = null
+                                        }
+                                    }
                                 )
-                        ) {
-                            val notifIndividualId by pendingNotificationIndividualId
-                            LiquidGlassApp(
-                                viewModel = viewModel,
-                                isDarkTheme = isDarkTheme,
-                                currentLang = currentLang,
-                                onSelectLanguage = { viewModel.setLanguage(it) },
-                                pendingNotificationIndividualId = notifIndividualId,
-                                onConsumeNotificationIndividualId = {
-                                    pendingNotificationIndividualId.value = null
-                                }
-                            )
+                            }
                         }
                     }
                 }
@@ -339,7 +397,8 @@ fun LiquidGlassApp(
     currentLang: String,
     onSelectLanguage: (String) -> Unit,
     pendingNotificationIndividualId: Long? = null,
-    onConsumeNotificationIndividualId: () -> Unit = {}
+    onConsumeNotificationIndividualId: () -> Unit = {},
+    onSignOut: () -> Unit = {}
 ) {
     val appContext = LocalContext.current.applicationContext
     val heatmapMapController = remember {
@@ -829,7 +888,8 @@ fun LiquidGlassApp(
                         viewModel = viewModel,
                         onNavigateBack = { currentScreen = AppScreen.HOME },
                         onOpenInventory = { currentScreen = AppScreen.INVENTORY },
-                        isDarkTheme = isDarkTheme
+                        isDarkTheme = isDarkTheme,
+                        onSignOut = onSignOut
                     )
                 }
             }
@@ -868,7 +928,8 @@ fun LiquidGlassApp(
             onOpenAppearance = {
                 showSettingsDialog = false
                 showAppearanceSheet = true
-            }
+            },
+            onSignOut = onSignOut
         )
 
         if (showAppearanceSheet) {

@@ -32,7 +32,7 @@ class OptionalUpdateDialogTest {
         releaseName = "Strike v2.0.0",
         releaseNotes = "Optional enhancements",
         htmlUrl = AppUpdateManager.GITHUB_RELEASES_URL,
-        apkDownloadUrl = "https://github.com/charfeddine23/Strike/releases/download/v2.0.0/Strike.apk",
+        apkDownloadUrl = "https://github.com/charfeddine23/Obsidian/releases/download/v2.0.0/Strike.apk",
         apkFileName = "Strike-v2.0.0.apk",
         apkSizeBytes = 10L * 1024L * 1024L
     )

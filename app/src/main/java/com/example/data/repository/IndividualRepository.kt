@@ -440,6 +440,12 @@ class IndividualRepository(
 
     suspend fun getAllStrikeEventsList(): List<StrikeEvent> = strikeEventDao.getAllStrikeEventsList()
 
+    suspend fun getEventsForIndividualList(individualId: Long): List<StrikeEvent> =
+        strikeEventDao.getEventsForIndividualList(individualId)
+
+    suspend fun getStrikeEventById(eventId: Long): StrikeEvent? =
+        strikeEventDao.getEventById(eventId)
+
     suspend fun restoreBackup(
         individuals: List<Individual>,
         strikeEvents: List<StrikeEvent>,

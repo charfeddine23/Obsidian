@@ -237,4 +237,29 @@
     <string name="optics_refraction_curve">Courbe de réfraction (Refraction Curve)</string>
     <string name="optics_dispersion">Dispersion chromatique (Chromatic Dispersion)</string>
     <string name="settings_preferences_section">Préférences &amp; Langue</string>
+
+    <!-- Google Sign-In & Firebase Cloud Sync -->
+    <string name="auth_welcome_title">Connexion à Obsidian Cloud</string>
+    <string name="auth_welcome_subtitle">Connectez-vous avec Google pour sauvegarder et synchroniser vos registres, scores Flamme et parcours sur Firebase.</string>
+    <string name="auth_cloud_sync_feature">Synchronisation Cloud Firebase automatique</string>
+    <string name="auth_privacy_feature">Accès privé réservé à votre compte</string>
+    <string name="google_sign_in_cta">Continuer avec Google</string>
+    <string name="google_signing_in">Connexion avec Google…</string>
+    <string name="auth_footer_note">Espace cloud chiffré par utilisateur</string>
+    <string name="cloud_sync_nav_title">Compte Google &amp; Cloud Firebase</string>
+    <string name="cloud_sync_nav_desc">Synchronisation Firebase et gestion du compte</string>
+    <string name="cloud_sync_section_title">Stockage Cloud (Firebase)</string>
+    <string name="cloud_account_connected">Connecté avec Google</string>
+    <string name="cloud_account_guest">Non connecté</string>
+    <string name="cloud_auto_sync_title">Synchronisation auto</string>
+    <string name="cloud_auto_sync_desc">Synchroniser automatiquement avec Firebase Firestore</string>
+    <string name="cloud_sync_upload_now">Synchroniser vers le Cloud</string>
+    <string name="cloud_sync_restore_now">Restaurer depuis le Cloud</string>
+    <string name="cloud_last_sync_label">Dernière synchro : %1$s</string>
+    <string name="cloud_never_synced">Pas encore synchronisé</string>
+    <string name="cloud_syncing_now">Synchronisation avec Firebase Cloud…</string>
+    <string name="sign_out_btn">Se déconnecter</string>
+    <string name="sign_out_confirm_title">Se déconnecter de Google ?</string>
+    <string name="sign_out_confirm_msg">Vous reviendrez à l\'écran de connexion. Vos données cloud restent protégées sur votre compte.</string>
+    <string name="sign_out_confirm_action">Se déconnecter</string>
 </resources>

@@ -316,7 +316,7 @@ class StandaloneCustomGlassThemeComponentsTest {
         releaseName = "Strike v3.1.0",
         releaseNotes = "Liquid Glass Audit",
         htmlUrl = AppUpdateManager.GITHUB_RELEASES_URL,
-        apkDownloadUrl = "https://github.com/charfeddine23/Strike/releases/download/v3.1.0/Strike.apk",
+        apkDownloadUrl = "https://github.com/charfeddine23/Obsidian/releases/download/v3.1.0/Strike.apk",
         apkFileName = "Strike-3.1.0.apk",
         apkSizeBytes = 12L * 1024L * 1024L
     )

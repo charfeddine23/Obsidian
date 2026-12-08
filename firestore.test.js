@@ -1,0 +1,285 @@
+const { test, before, after, beforeEach } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const { createRequire } = require("node:module");
+
+const globalRequire = createRequire("/usr/local/lib/node_modules/package.json");
+const rutEntry = globalRequire.resolve("@firebase/rules-unit-testing");
+const {
+  initializeTestEnvironment,
+  assertSucceeds,
+  assertFails,
+} = globalRequire("@firebase/rules-unit-testing");
+const firestoreRequire = createRequire(rutEntry);
+const {
+  doc,
+  getDoc,
+  getDocs,
+  setDoc,
+  updateDoc,
+  deleteDoc,
+  collection,
+  query,
+  where,
+  serverTimestamp,
+} = firestoreRequire("firebase/firestore");
+
+const PROJECT_ID = "obsidian-184b0";
+const RULES_PATH = "firestore.rules";
+
+let testEnv;
+
+before(async () => {
+  testEnv = await initializeTestEnvironment({
+    projectId: PROJECT_ID,
+    firestore: {
+      rules: fs.readFileSync(RULES_PATH, "utf8"),
+      host: "127.0.0.1",
+      port: 8085,
+    },
+  });
+});
+
+beforeEach(async () => {
+  await testEnv.clearFirestore();
+});
+
+after(async () => {
+  if (testEnv) await testEnv.cleanup();
+});
+
+function ownerDb(uid = "user_alice") {
+  return testEnv.authenticatedContext(uid, { email: `${uid}@example.com` }).firestore();
+}
+
+function unauthDb() {
+  return testEnv.unauthenticatedContext().firestore();
+}
+
+test("unauthenticated access is denied everywhere", async () => {
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, "users", "user_alice"), {
+      userId: "user_alice",
+      displayName: "Alice",
+      selectedLanguage: "ar",
+      themeMode: "dark",
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  });
+
+  await assertFails(getDoc(doc(unauthDb(), "users", "user_alice")));
+  await assertFails(getDocs(collection(unauthDb(), "users", "user_alice", "individuals")));
+  await assertFails(
+    setDoc(doc(unauthDb(), "users", "user_alice"), {
+      userId: "user_alice",
+      displayName: "Anon",
+      selectedLanguage: "en",
+      themeMode: "system",
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    })
+  );
+});
+
+test("owner can create, read, and update UserAccount preserving createdAt", async () => {
+  const db = ownerDb("user_alice");
+  const ref = doc(db, "users", "user_alice");
+  await assertSucceeds(
+    setDoc(ref, {
+      userId: "user_alice",
+      displayName: "Alice",
+      email: "alice@example.com",
+      selectedLanguage: "ar",
+      themeMode: "dark",
+      autoCloudSyncEnabled: true,
+      lastSyncAt: serverTimestamp(),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    })
+  );
+
+  const snap = await assertSucceeds(getDoc(ref));
+  assert.equal(snap.exists(), true);
+  assert.equal(snap.data().userId, "user_alice");
+
+  await assertSucceeds(
+    updateDoc(ref, {
+      displayName: "Alice Updated",
+      selectedLanguage: "en",
+      updatedAt: serverTimestamp(),
+    })
+  );
+
+  await assertFails(
+    updateDoc(ref, {
+      userId: "user_bob",
+      updatedAt: serverTimestamp(),
+    })
+  );
+});
+
+test("owner CRUD, filtered list, and strict field validation on individuals", async () => {
+  const db = ownerDb("user_alice");
+  const indRef = doc(db, "users", "user_alice", "individuals", "ind_1");
+
+  await assertSucceeds(
+    setDoc(indRef, {
+      localId: 1,
+      fullName: "Target Alpha",
+      type: "M",
+      length: 25.0,
+      width: 12.0,
+      size: 300.0,
+      sScore: 3.0,
+      fScore: 4.0,
+      cScore: 2.0,
+      boost: 12.0,
+      strikeCount: 2,
+      phoneNumber: "+123456789",
+      clientUpdatedAt: 1700000000000,
+      firstStrikeLat: 36.75,
+      firstStrikeLng: 3.05,
+      firstStrikePlaceName: "Algiers",
+      sTags: "MTH",
+      cTags: "CINM",
+      fTags: "DGS",
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    })
+  );
+
+  // Filtered query matching Kotlin subcollection queries
+  const q = query(
+    collection(db, "users", "user_alice", "individuals"),
+    where("type", "==", "M")
+  );
+  const res = await assertSucceeds(getDocs(q));
+  assert.equal(res.size, 1);
+
+  await assertSucceeds(
+    updateDoc(indRef, {
+      strikeCount: 3,
+      updatedAt: serverTimestamp(),
+    })
+  );
+
+  // Extra ghost field or stored document "id" fails
+  await assertFails(
+    setDoc(doc(db, "users", "user_alice", "individuals", "ind_2"), {
+      id: "ind_2",
+      localId: 2,
+      fullName: "Bad",
+      type: "M",
+      length: 10,
+      width: 10,
+      size: 100,
+      sScore: 0,
+      fScore: 0,
+      cScore: 0,
+      boost: 1,
+      strikeCount: 0,
+      phoneNumber: "",
+      clientUpdatedAt: 10,
+      firstStrikePlaceName: "",
+      sTags: "",
+      cTags: "",
+      fTags: "",
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    })
+  );
+
+  await assertSucceeds(deleteDoc(indRef));
+});
+
+test("owner CRUD on strike_events and cloud_states with native map payload", async () => {
+  const db = ownerDb("user_alice");
+  const evRef = doc(db, "users", "user_alice", "strike_events", "evt_10");
+
+  await assertSucceeds(
+    setDoc(evRef, {
+      localId: 10,
+      individualLocalId: 1,
+      individualName: "Target Alpha",
+      year: 2026,
+      date: "2026-12-08",
+      time: "14:00:00",
+      count: 1,
+      strikeType: "First Strike",
+      performanceValue: 12.0,
+      notes: "Verified",
+      clientTimestamp: 1700000001000,
+      lat: 36.75,
+      lng: 3.05,
+      placeName: "Algiers",
+      firstStrike: true,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    })
+  );
+
+  const stateRef = doc(db, "users", "user_alice", "cloud_states", "flame_state");
+  await assertSucceeds(
+    setDoc(stateRef, {
+      stateType: "flame_state",
+      schemaVersion: 1,
+      clientUpdatedAt: 1700000002000,
+      payload: {
+        flameScore: 1450.5,
+        isStreakShieldActive: false,
+        logs: [{ type: "STRIKE", delta: -12.0 }],
+      },
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    })
+  );
+
+  // Mismatched stateType must fail
+  await assertFails(
+    setDoc(doc(db, "users", "user_alice", "cloud_states", "profile_state"), {
+      stateType: "flame_state",
+      schemaVersion: 1,
+      clientUpdatedAt: 1700000002000,
+      payload: {},
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    })
+  );
+});
+
+test("cross-user access is strictly denied across all user subcollections", async () => {
+  const aliceDb = ownerDb("user_alice");
+  await assertSucceeds(
+    setDoc(doc(aliceDb, "users", "user_alice", "individuals", "ind_1"), {
+      localId: 1,
+      fullName: "Private Target",
+      type: "M",
+      length: 10,
+      width: 10,
+      size: 100,
+      sScore: 0,
+      fScore: 0,
+      cScore: 0,
+      boost: 1,
+      strikeCount: 0,
+      phoneNumber: "",
+      clientUpdatedAt: 100,
+      firstStrikePlaceName: "",
+      sTags: "",
+      cTags: "",
+      fTags: "",
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    })
+  );
+
+  const bobDb = ownerDb("user_bob");
+  await assertFails(getDoc(doc(bobDb, "users", "user_alice")));
+  await assertFails(getDoc(doc(bobDb, "users", "user_alice", "individuals", "ind_1")));
+  await assertFails(getDocs(collection(bobDb, "users", "user_alice", "individuals")));
+  await assertFails(
+    deleteDoc(doc(bobDb, "users", "user_alice", "individuals", "ind_1"))
+  );
+});

@@ -38,11 +38,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Refresh
@@ -51,6 +54,7 @@ import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -83,6 +87,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -90,6 +95,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.R
 import com.example.data.deviations.DeviationsManager
 import com.example.data.flame.FlameManager
 import com.example.data.profile.AvatarItem
@@ -98,14 +104,17 @@ import com.example.data.profile.ProfileMasterInventory
 import com.example.data.profile.TitleItem
 import com.example.data.profile.TitleRarity
 import com.example.data.profile.TitleRegrindTarget
+import com.example.data.remote.CloudSyncStatus
 import com.example.data.roadmap.RoadmapManager
 import com.example.data.roadmap.TaskPools
 import com.example.ui.components.GlassButton
 import com.example.ui.components.GlassOutlinedButton
 import com.example.ui.components.LiquidGlassCard
+import com.example.ui.components.LuxuryGlassConfirmDialog
 import com.example.ui.components.ProfileAvatarHeaderIcon
 import com.example.ui.components.getAvatarVector
 import com.example.ui.components.liquidGlassSurface
+import com.example.ui.map.isRobolectricRuntime
 import com.example.ui.theme.CaveatHandwriting
 import com.example.ui.theme.DayCyan
 import com.example.ui.theme.DayEmerald
@@ -124,8 +133,12 @@ import com.example.ui.theme.NeonViolet
 import com.example.ui.theme.PlusJakartaSans
 import com.example.ui.viewmodel.IndividualViewModel
 import com.example.util.HapticHelper
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
 import java.util.Locale
 import kotlin.math.ceil
 
@@ -145,12 +158,19 @@ fun ProfileScreen(
     viewModel: IndividualViewModel,
     onNavigateBack: () -> Unit,
     onOpenInventory: () -> Unit = {},
-    isDarkTheme: Boolean = LocalAppDarkTheme.current
+    isDarkTheme: Boolean = LocalAppDarkTheme.current,
+    onSignOut: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val view = LocalView.current
     val isHapticEnabled by viewModel.isHapticFeedbackEnabled
     val currentLang by viewModel.currentLanguage.collectAsStateWithLifecycle()
+    val cloudSyncStatus by viewModel.cloudSyncStatus.collectAsStateWithLifecycle()
+    val lastCloudSyncAtMillis by viewModel.lastCloudSyncAtMillis
+    var showProfileSignOutConfirm by remember { mutableStateOf(false) }
+    val firebaseUser = remember {
+        if (isRobolectricRuntime()) null else runCatching { Firebase.auth.currentUser }.getOrNull()
+    }
     val isAr = currentLang == "ar"
     val accentCyan = if (isDarkTheme) NeonCyan else DayCyan
     val accentAmber = if (isDarkTheme) NeonAmber else DayOrange
@@ -907,7 +927,171 @@ fun ProfileScreen(
                     }
                 }
             }
+
+            // 5. GOOGLE CLOUD ACCOUNT & SYNC CARD
+            item(key = "profile_cloud_sync_section") {
+                val isSyncingNow = cloudSyncStatus is CloudSyncStatus.Syncing
+                val formattedLastSync = remember(lastCloudSyncAtMillis) {
+                    if (lastCloudSyncAtMillis > 0L) {
+                        SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
+                            .format(Date(lastCloudSyncAtMillis))
+                    } else {
+                        ""
+                    }
+                }
+                LiquidGlassCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("profile_cloud_sync_card"),
+                    shape = RoundedCornerShape(18.dp),
+                    darkTheme = isDarkTheme
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(accentEmerald.copy(alpha = 0.16f))
+                                    .border(1.dp, accentEmerald.copy(alpha = 0.45f), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.CloudDone,
+                                    contentDescription = stringResource(R.string.cloud_sync_nav_title),
+                                    tint = accentEmerald,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = firebaseUser?.displayName?.takeIf { it.isNotBlank() }
+                                        ?: stringResource(
+                                            if (firebaseUser != null) R.string.cloud_account_connected
+                                            else R.string.cloud_sync_nav_title
+                                        ),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isDarkTheme) Color(0xFFF8FAFC) else DayTextPrimary
+                                )
+                                Text(
+                                    text = buildString {
+                                        val email = firebaseUser?.email?.takeIf { it.isNotBlank() }
+                                        if (email != null) {
+                                            append(email)
+                                            if (formattedLastSync.isNotBlank()) append(" • ")
+                                        }
+                                        if (isSyncingNow) {
+                                            append(stringResource(R.string.cloud_syncing_now))
+                                        } else if (formattedLastSync.isNotBlank()) {
+                                            append(stringResource(R.string.cloud_last_sync_label, formattedLastSync))
+                                        } else if (email == null) {
+                                            append(stringResource(R.string.cloud_never_synced))
+                                        }
+                                    },
+                                    fontSize = 11.sp,
+                                    color = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
+                                )
+                            }
+                            if (isSyncingNow) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                    color = accentCyan
+                                )
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            GlassOutlinedButton(
+                                onClick = { viewModel.syncAllToCloud(silent = false) },
+                                enabled = !isSyncingNow,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("profile_sync_now_btn"),
+                                shape = RoundedCornerShape(12.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.dp, accentCyan)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.CloudUpload,
+                                    contentDescription = null,
+                                    tint = accentCyan,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(R.string.cloud_sync_upload_now),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = accentCyan
+                                )
+                            }
+
+                            GlassButton(
+                                onClick = { showProfileSignOutConfirm = true },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .testTag("profile_sign_out_btn"),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = NeonRose,
+                                    contentColor = Color.White
+                                )
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.Logout,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(R.string.sign_out_btn),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
+    }
+
+    if (showProfileSignOutConfirm) {
+        LuxuryGlassConfirmDialog(
+            title = stringResource(R.string.sign_out_confirm_title),
+            message = stringResource(R.string.sign_out_confirm_msg),
+            confirmLabel = stringResource(R.string.sign_out_confirm_action),
+            cancelLabel = stringResource(R.string.cancel),
+            icon = Icons.AutoMirrored.Filled.Logout,
+            isDestructive = true,
+            isDarkTheme = isDarkTheme,
+            useDialogWindow = true,
+            dialogTestTag = "profile_sign_out_confirm_dialog",
+            confirmTestTag = "profile_confirm_sign_out_btn",
+            cancelTestTag = "profile_cancel_sign_out_btn",
+            onConfirm = {
+                showProfileSignOutConfirm = false
+                onSignOut()
+            },
+            onDismiss = { showProfileSignOutConfirm = false }
+        )
     }
 
     // Luxurious Cyberpunk Username Customization Dialog

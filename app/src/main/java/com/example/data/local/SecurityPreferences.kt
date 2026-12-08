@@ -31,6 +31,9 @@ class SecurityPreferences(context: Context) {
         private const val KEY_GLASS_LENS_ZOOM = "glass_lens_zoom"
         private const val KEY_GLASS_REFRACTION_CURVE = "glass_refraction_curve"
         private const val KEY_GLASS_DISPERSION = "glass_dispersion"
+        private const val KEY_AUTO_CLOUD_SYNC_ENABLED = "auto_cloud_sync_enabled"
+        private const val KEY_LAST_CLOUD_SYNC_AT = "last_cloud_sync_at"
+        private const val KEY_LAST_CLOUD_UID = "last_cloud_uid"
     }
 
     init {
@@ -41,6 +44,18 @@ class SecurityPreferences(context: Context) {
                 .apply()
         }
     }
+
+    var isAutoCloudSyncEnabled: Boolean
+        get() = prefs.safeGetBoolean(KEY_AUTO_CLOUD_SYNC_ENABLED, true)
+        set(value) = prefs.edit().putBoolean(KEY_AUTO_CLOUD_SYNC_ENABLED, value).apply()
+
+    var lastCloudSyncAtMillis: Long
+        get() = runCatching { prefs.getLong(KEY_LAST_CLOUD_SYNC_AT, 0L) }.getOrDefault(0L)
+        set(value) = prefs.edit().putLong(KEY_LAST_CLOUD_SYNC_AT, value.coerceAtLeast(0L)).apply()
+
+    var lastCloudUid: String
+        get() = prefs.safeGetString(KEY_LAST_CLOUD_UID, "") ?: ""
+        set(value) = prefs.edit().putString(KEY_LAST_CLOUD_UID, value).apply()
 
     var isFingerprintLockEnabled: Boolean
         get() = prefs.safeGetBoolean(KEY_FINGERPRINT_LOCK_ENABLED, false)

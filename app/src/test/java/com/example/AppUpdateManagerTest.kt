@@ -39,16 +39,16 @@ class AppUpdateManagerTest {
               "tag_name": "v1.0.25",
               "name": "StrikePulse v1.0.25",
               "body": "Performance & auto-update release",
-              "html_url": "https://github.com/charfeddine23/Strike/releases/tag/v1.0.25",
+              "html_url": "https://github.com/charfeddine23/Obsidian/releases/tag/v1.0.25",
               "assets": [
                 {
                   "name": "checksums.txt",
-                  "browser_download_url": "https://github.com/charfeddine23/Strike/releases/download/v1.0.25/checksums.txt",
+                  "browser_download_url": "https://github.com/charfeddine23/Obsidian/releases/download/v1.0.25/checksums.txt",
                   "size": 128
                 },
                 {
                   "name": "StrikePulse-v1.0.25.apk",
-                  "browser_download_url": "https://github.com/charfeddine23/Strike/releases/download/v1.0.25/StrikePulse-v1.0.25.apk",
+                  "browser_download_url": "https://github.com/charfeddine23/Obsidian/releases/download/v1.0.25/StrikePulse-v1.0.25.apk",
                   "size": 18432000
                 }
               ]
@@ -62,7 +62,7 @@ class AppUpdateManagerTest {
         assertEquals("StrikePulse v1.0.25", info.releaseName)
         assertEquals("StrikePulse-v1.0.25.apk", info.apkFileName)
         assertEquals(
-            "https://github.com/charfeddine23/Strike/releases/download/v1.0.25/StrikePulse-v1.0.25.apk",
+            "https://github.com/charfeddine23/Obsidian/releases/download/v1.0.25/StrikePulse-v1.0.25.apk",
             info.apkDownloadUrl
         )
         assertEquals(18432000L, info.apkSizeBytes)
@@ -83,7 +83,7 @@ class AppUpdateManagerTest {
                 "draft": false,
                 "name": "Release 1.5.0",
                 "body": "",
-                "html_url": "https://github.com/charfeddine23/Strike/releases/tag/release-1.5.0",
+                "html_url": "https://github.com/charfeddine23/Obsidian/releases/tag/release-1.5.0",
                 "assets": []
               },
               {
@@ -91,7 +91,7 @@ class AppUpdateManagerTest {
                 "draft": false,
                 "name": "",
                 "body": "",
-                "html_url": "https://github.com/charfeddine23/Strike/releases/tag/V2.1.0",
+                "html_url": "https://github.com/charfeddine23/Obsidian/releases/tag/V2.1.0",
                 "assets": []
               }
             ]
@@ -113,7 +113,7 @@ class AppUpdateManagerTest {
         val atom = """
             <feed xmlns="http://www.w3.org/2005/Atom">
               <entry>
-                <link rel="alternate" type="text/html" href="https://github.com/charfeddine23/Strike/releases/tag/Strike-v1.4.2"/>
+                <link rel="alternate" type="text/html" href="https://github.com/charfeddine23/Obsidian/releases/tag/Strike-v1.4.2"/>
                 <title>Strike v1.4.2</title>
               </entry>
             </feed>
@@ -124,14 +124,14 @@ class AppUpdateManagerTest {
         assertEquals("Strike-v1.4.2", parsed[0].tagName)
 
         val expandedHtml = """
-            <a href="/charfeddine23/Strike/releases/download/Strike-v1.4.2/Strike-debug.apk">Strike-debug.apk</a>
-            <a href="/charfeddine23/Strike/releases/download/Strike-v1.4.2/Strike-release-1.4.2.apk">Strike-release-1.4.2.apk</a>
+            <a href="/charfeddine23/Obsidian/releases/download/Strike-v1.4.2/Strike-debug.apk">Strike-debug.apk</a>
+            <a href="/charfeddine23/Obsidian/releases/download/Strike-v1.4.2/Strike-release-1.4.2.apk">Strike-release-1.4.2.apk</a>
         """.trimIndent()
         val apkPair = AppUpdateManager.parseExpandedAssetsForApk(expandedHtml)
         assertNotNull(apkPair)
         assertEquals("Strike-release-1.4.2.apk", apkPair!!.first)
         assertEquals(
-            "https://github.com/charfeddine23/Strike/releases/download/Strike-v1.4.2/Strike-release-1.4.2.apk",
+            "https://github.com/charfeddine23/Obsidian/releases/download/Strike-v1.4.2/Strike-release-1.4.2.apk",
             apkPair.second
         )
     }
@@ -142,12 +142,12 @@ class AppUpdateManagerTest {
         val tagInfo = AppUpdateManager.parseTagsJson(tagsJson)
         assertNotNull(tagInfo)
         assertEquals("1.2.3", tagInfo!!.versionName)
-        assertEquals("https://github.com/charfeddine23/Strike/releases/tag/v1.2.3", tagInfo.htmlUrl)
+        assertEquals("https://github.com/charfeddine23/Obsidian/releases/tag/v1.2.3", tagInfo.htmlUrl)
 
         val contentsJson = """
             [
-              {"type": "file", "name": "README.md", "download_url": "https://raw.githubusercontent.com/charfeddine23/Strike/main/README.md"},
-              {"type": "file", "name": "StrikePulse-v1.3.0.apk", "size": 15000000, "download_url": "https://raw.githubusercontent.com/charfeddine23/Strike/main/StrikePulse-v1.3.0.apk", "html_url": "https://github.com/charfeddine23/Strike/blob/main/StrikePulse-v1.3.0.apk"}
+              {"type": "file", "name": "README.md", "download_url": "https://raw.githubusercontent.com/charfeddine23/Obsidian/main/README.md"},
+              {"type": "file", "name": "StrikePulse-v1.3.0.apk", "size": 15000000, "download_url": "https://raw.githubusercontent.com/charfeddine23/Obsidian/main/StrikePulse-v1.3.0.apk", "html_url": "https://github.com/charfeddine23/Obsidian/blob/main/StrikePulse-v1.3.0.apk"}
             ]
         """.trimIndent()
         val apkContent = AppUpdateManager.parseRepoContentsForApk(contentsJson)
@@ -249,11 +249,11 @@ class AppUpdateManagerTest {
 
     @Test
     fun `security URL allowlist rejects non-HTTPS, userinfo spoofing, and untrusted hosts`() {
-        assertTrue(AppUpdateManager.isTrustedGitHubUrl("https://github.com/charfeddine23/Strike/releases"))
+        assertTrue(AppUpdateManager.isTrustedGitHubUrl("https://github.com/charfeddine23/Obsidian/releases"))
         assertTrue(AppUpdateManager.isTrustedGitHubUrl("https://objects.githubusercontent.com/github-production-release-asset/app.apk"))
-        assertTrue(AppUpdateManager.isTrustedGitHubUrl("https://api.github.com/repos/charfeddine23/Strike/releases/latest"))
+        assertTrue(AppUpdateManager.isTrustedGitHubUrl("https://api.github.com/repos/charfeddine23/Obsidian/releases/latest"))
 
-        assertFalse(AppUpdateManager.isTrustedGitHubUrl("http://github.com/charfeddine23/Strike/releases"))
+        assertFalse(AppUpdateManager.isTrustedGitHubUrl("http://github.com/charfeddine23/Obsidian/releases"))
         assertFalse(AppUpdateManager.isTrustedGitHubUrl("https://github.com@evil.com/malware.apk"))
         assertFalse(AppUpdateManager.isTrustedGitHubUrl("https://evil.com/Strike.apk"))
         assertFalse(AppUpdateManager.isTrustedGitHubUrl("javascript:alert(1)"))
@@ -261,7 +261,7 @@ class AppUpdateManagerTest {
 
         val context = ApplicationProvider.getApplicationContext<Context>()
         assertFalse(AppUpdateManager.openUrlExternally(context, "javascript:alert(1)"))
-        assertFalse(AppUpdateManager.openUrlExternally(context, "http://github.com/charfeddine23/Strike"))
+        assertFalse(AppUpdateManager.openUrlExternally(context, "http://github.com/charfeddine23/Obsidian"))
         assertFalse(AppUpdateManager.openUrlExternally(context, "https://untrusted.example.org/payload"))
 
         val outsideApk = java.io.File(context.cacheDir, "outside_updates.apk").apply { writeText("apk") }

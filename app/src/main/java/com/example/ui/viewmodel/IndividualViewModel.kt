@@ -25,11 +25,19 @@ import com.example.data.roadmap.RewardType
 import com.example.data.roadmap.TaskItem
 import com.example.data.roadmap.XpCalculationEngine
 import com.example.data.roadmap.XpHistoryEntry
+import com.example.data.remote.CloudSyncStatus
+import com.example.data.remote.FirestoreCloudRepository
+import com.example.ui.map.isRobolectricRuntime
 import com.example.util.SmartSearchMatcher
 import com.example.data.update.AppUpdateManager
 import com.example.data.update.AppUpdateState
 import com.example.data.update.GitHubReleaseInfo
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
 import java.io.File
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -47,7 +55,9 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -88,7 +98,8 @@ sealed class UiEvent {
 
 class IndividualViewModel(
     application: Application,
-    private val repository: IndividualRepository
+    private val repository: IndividualRepository,
+    private val cloudRepository: FirestoreCloudRepository? = if (isRobolectricRuntime()) null else FirestoreCloudRepository(application.applicationContext)
 ) : AndroidViewModel(application) {
 
     private val securityPrefs = SecurityPreferences(application)
@@ -99,9 +110,22 @@ class IndividualViewModel(
     val isScreenshotBlockingEnabled = mutableStateOf(securityPrefs.isScreenshotBlockingEnabled)
     val isHapticFeedbackEnabled = mutableStateOf(securityPrefs.isHapticFeedbackEnabled)
     val isAutoUpdateEnabled = mutableStateOf(securityPrefs.isAutoUpdateEnabled)
+    val isAutoCloudSyncEnabled = mutableStateOf(securityPrefs.isAutoCloudSyncEnabled)
+    val lastCloudSyncAtMillis = mutableStateOf(securityPrefs.lastCloudSyncAtMillis)
     val appUpdateState: StateFlow<AppUpdateState> = AppUpdateManager.state
     private val _isAppUnlocked = MutableStateFlow(!securityPrefs.isFingerprintLockEnabled)
     val isAppUnlocked: StateFlow<Boolean> = _isAppUnlocked.asStateFlow()
+
+    private val _cloudSyncStatus = MutableStateFlow<CloudSyncStatus>(
+        securityPrefs.lastCloudSyncAtMillis.takeIf { it > 0L }?.let {
+            CloudSyncStatus.Synced(syncedAtMillis = it)
+        } ?: CloudSyncStatus.Idle
+    )
+    val cloudSyncStatus: StateFlow<CloudSyncStatus> = _cloudSyncStatus.asStateFlow()
+    private var syncedSessionUid: String? = null
+    private var cloudSubsystemsDebounceJob: Job? = null
+    @Volatile
+    private var suppressCloudAutoSyncUntilMillis: Long = 0L
 
     private val _uiEvents = MutableSharedFlow<UiEvent>()
     val uiEvents: SharedFlow<UiEvent> = _uiEvents.asSharedFlow()
@@ -110,6 +134,230 @@ class IndividualViewModel(
 
     private suspend fun emitMessage(msg: String) {
         _uiEvents.emit(UiEvent.ShowMessage(msg))
+    }
+
+    private fun refreshLocalPreferencesIntoState() {
+        _currentLanguage.value = securityPrefs.selectedLanguage
+        _themeMode.value = securityPrefs.themeMode
+        _liquidGlassConfig.value = securityPrefs.liquidGlassConfig
+        isFingerprintLockEnabled.value = securityPrefs.isFingerprintLockEnabled
+        isScreenshotBlockingEnabled.value = securityPrefs.isScreenshotBlockingEnabled
+        isHapticFeedbackEnabled.value = securityPrefs.isHapticFeedbackEnabled
+        isAutoUpdateEnabled.value = securityPrefs.isAutoUpdateEnabled
+        isAutoCloudSyncEnabled.value = securityPrefs.isAutoCloudSyncEnabled
+        lastCloudSyncAtMillis.value = securityPrefs.lastCloudSyncAtMillis
+    }
+
+    fun onUserAuthenticated(uid: String) {
+        val repo = cloudRepository ?: return
+        if (uid.isBlank() || syncedSessionUid == uid) return
+        syncedSessionUid = uid
+        viewModelScope.launch {
+            _cloudSyncStatus.value = CloudSyncStatus.Syncing(
+                when (currentLanguage.value) {
+                    "ar" -> "جاري مزامنة بيانات الحساب…"
+                    "fr" -> "Synchronisation du compte…"
+                    else -> "Syncing account data…"
+                }
+            )
+            try {
+                suppressCloudAutoSyncUntilMillis = System.currentTimeMillis() + 3500L
+                val result = repo.initialSyncOnSignIn(repository, currentLanguage.value)
+                if (result.success) {
+                    if (result.restoredFromCloud) {
+                        suppressCloudAutoSyncUntilMillis = System.currentTimeMillis() + 3500L
+                        refreshLocalPreferencesIntoState()
+                        withContext(Dispatchers.IO) {
+                            syncTelemetryWithEngine(
+                                recalculateExactIfDated = false,
+                                triggerReasonAr = "مزامنة السجلات من سحابة Firebase",
+                                triggerReasonEn = "Sync records from Firebase Cloud"
+                            )
+                        }
+                    }
+                    val ts = securityPrefs.lastCloudSyncAtMillis.takeIf { it > 0L } ?: System.currentTimeMillis()
+                    lastCloudSyncAtMillis.value = ts
+                    _cloudSyncStatus.value = CloudSyncStatus.Synced(
+                        syncedAtMillis = ts,
+                        individualsCount = result.individualsCount,
+                        strikeEventsCount = result.strikeEventsCount,
+                        message = result.message
+                    )
+                    if (result.message.isNotBlank() && (result.restoredFromCloud || result.uploadedToCloud)) {
+                        emitMessage(result.message)
+                    }
+                } else {
+                    _cloudSyncStatus.value = CloudSyncStatus.Error(result.message)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                Log.w("IndividualViewModel", "onUserAuthenticated failed", t)
+                _cloudSyncStatus.value = CloudSyncStatus.Error(t.localizedMessage ?: "Cloud sync error")
+            }
+        }
+    }
+
+    fun prepareForSignOut() {
+        cloudSubsystemsDebounceJob?.cancel()
+        cloudSubsystemsDebounceJob = null
+        syncedSessionUid = null
+        _cloudSyncStatus.value = CloudSyncStatus.Idle
+    }
+
+    fun setAutoCloudSyncEnabled(enabled: Boolean) {
+        securityPrefs.isAutoCloudSyncEnabled = enabled
+        isAutoCloudSyncEnabled.value = enabled
+        viewModelScope.launch {
+            val lang = currentLanguage.value
+            val msg = if (enabled) {
+                when (lang) {
+                    "ar" -> "تم تفعيل المزامنة السحابية التلقائية"
+                    "fr" -> "Synchronisation cloud automatique activée"
+                    else -> "Automatic cloud sync enabled"
+                }
+            } else {
+                when (lang) {
+                    "ar" -> "تم إيقاف المزامنة السحابية التلقائية"
+                    "fr" -> "Synchronisation cloud automatique désactivée"
+                    else -> "Automatic cloud sync disabled"
+                }
+            }
+            emitMessage(msg)
+            if (enabled) {
+                syncAllToCloud(silent = true)
+            }
+        }
+    }
+
+    fun syncAllToCloud(silent: Boolean = false) {
+        val repo = cloudRepository ?: return
+        if (repo.currentUidOrNull() == null) {
+            if (!silent) {
+                viewModelScope.launch {
+                    val msg = when (currentLanguage.value) {
+                        "ar" -> "يرجى تسجيل الدخول بحساب Google أولاً للمزامنة."
+                        "fr" -> "Veuillez d'abord vous connecter avec Google."
+                        else -> "Please sign in with Google first to sync."
+                    }
+                    emitMessage(msg)
+                }
+            }
+            return
+        }
+        viewModelScope.launch {
+            _cloudSyncStatus.value = CloudSyncStatus.Syncing(
+                when (currentLanguage.value) {
+                    "ar" -> "جاري رفع البيانات إلى سحابة Firebase…"
+                    "fr" -> "Envoi vers Firebase Cloud…"
+                    else -> "Uploading to Firebase Cloud…"
+                }
+            )
+            val result = repo.pushFullBackupToCloud(repository, currentLanguage.value)
+            if (result.success) {
+                val ts = securityPrefs.lastCloudSyncAtMillis.takeIf { it > 0L } ?: System.currentTimeMillis()
+                lastCloudSyncAtMillis.value = ts
+                _cloudSyncStatus.value = CloudSyncStatus.Synced(
+                    syncedAtMillis = ts,
+                    individualsCount = result.individualsCount,
+                    strikeEventsCount = result.strikeEventsCount,
+                    message = result.message
+                )
+            } else {
+                _cloudSyncStatus.value = CloudSyncStatus.Error(result.message)
+            }
+            if (!silent && result.message.isNotBlank()) {
+                emitMessage(result.message)
+            }
+        }
+    }
+
+    fun restoreFromCloud(replaceExisting: Boolean = false) {
+        val repo = cloudRepository ?: return
+        if (repo.currentUidOrNull() == null) {
+            viewModelScope.launch {
+                val msg = when (currentLanguage.value) {
+                    "ar" -> "يرجى تسجيل الدخول بحساب Google أولاً للاستعادة."
+                    "fr" -> "Veuillez d'abord vous connecter avec Google."
+                    else -> "Please sign in with Google first to restore."
+                }
+                emitMessage(msg)
+            }
+            return
+        }
+        viewModelScope.launch {
+            _cloudSyncStatus.value = CloudSyncStatus.Syncing(
+                when (currentLanguage.value) {
+                    "ar" -> "جاري الاستعادة من سحابة Firebase…"
+                    "fr" -> "Restauration depuis Firebase Cloud…"
+                    else -> "Restoring from Firebase Cloud…"
+                }
+            )
+            suppressCloudAutoSyncUntilMillis = System.currentTimeMillis() + 3500L
+            val result = repo.pullFullBackupFromCloud(repository, replaceExisting, currentLanguage.value)
+            if (result.success) {
+                if (result.restoredFromCloud) {
+                    suppressCloudAutoSyncUntilMillis = System.currentTimeMillis() + 3500L
+                    refreshLocalPreferencesIntoState()
+                    withContext(Dispatchers.IO) {
+                        syncTelemetryWithEngine(
+                            recalculateExactIfDated = false,
+                            triggerReasonAr = "مزامنة بعد الاستعادة السحابية",
+                            triggerReasonEn = "Sync after cloud restore"
+                        )
+                    }
+                }
+                val ts = securityPrefs.lastCloudSyncAtMillis.takeIf { it > 0L } ?: System.currentTimeMillis()
+                lastCloudSyncAtMillis.value = ts
+                _cloudSyncStatus.value = CloudSyncStatus.Synced(
+                    syncedAtMillis = ts,
+                    individualsCount = result.individualsCount,
+                    strikeEventsCount = result.strikeEventsCount,
+                    message = result.message
+                )
+            } else {
+                _cloudSyncStatus.value = CloudSyncStatus.Error(result.message)
+            }
+            if (result.message.isNotBlank()) {
+                emitMessage(result.message)
+            }
+        }
+    }
+
+    private fun scheduleSubsystemsCloudSync() {
+        val repo = cloudRepository ?: return
+        if (System.currentTimeMillis() < suppressCloudAutoSyncUntilMillis) return
+        if (!isAutoCloudSyncEnabled.value || repo.currentUidOrNull() == null) return
+        cloudSubsystemsDebounceJob?.cancel()
+        cloudSubsystemsDebounceJob = viewModelScope.launch {
+            delay(1500L)
+            repo.pushAllSubsystemsToCloud()
+            securityPrefs.lastCloudSyncAtMillis = System.currentTimeMillis()
+            lastCloudSyncAtMillis.value = securityPrefs.lastCloudSyncAtMillis
+            _cloudSyncStatus.value = CloudSyncStatus.Synced(syncedAtMillis = lastCloudSyncAtMillis.value)
+        }
+    }
+
+    private fun syncIndividualToCloudAsync(individualId: Long) {
+        val repo = cloudRepository ?: return
+        if (!isAutoCloudSyncEnabled.value || repo.currentUidOrNull() == null || individualId <= 0L) return
+        viewModelScope.launch(Dispatchers.IO) {
+            val ind = repository.getIndividualById(individualId) ?: return@launch
+            repo.upsertIndividual(ind)
+        }
+    }
+
+    private fun syncStrikeEventAndPersonAsync(individualId: Long, eventId: Long) {
+        val repo = cloudRepository ?: return
+        if (!isAutoCloudSyncEnabled.value || repo.currentUidOrNull() == null) return
+        viewModelScope.launch(Dispatchers.IO) {
+            repository.getIndividualById(individualId)?.let { repo.upsertIndividual(it) }
+            if (eventId > 0L) {
+                repository.getEventsForIndividualList(individualId)
+                    .filter { it.id == eventId || it.timestamp >= System.currentTimeMillis() - 10_000L }
+                    .forEach { repo.upsertStrikeEvent(it) }
+            }
+        }
     }
 
     // Individuals stream
@@ -499,6 +747,24 @@ class IndividualViewModel(
                 }
             }
         }
+        viewModelScope.launch {
+            merge(
+                ProfileManager.userName.drop(1),
+                ProfileManager.equippedAvatar.drop(1),
+                ProfileManager.equippedTitle.drop(1),
+                ProfileManager.unlockedAvatarIds.drop(1),
+                ProfileManager.unlockedTitleIds.drop(1),
+                ProfileManager.pulseElixirUsesLeft.drop(1),
+                ProfileManager.shadowSerumExpiresAt.drop(1),
+                ProfileManager.gabrielDropletCount.drop(1),
+                ProfileManager.cryoInfusionCount.drop(1),
+                ProfileManager.hasCryoBuffArmed.drop(1),
+                ProfileManager.eternalRebirthCount.drop(1),
+                ProfileManager.hasRebirthImmunity.drop(1)
+            ).collect {
+                scheduleSubsystemsCloudSync()
+            }
+        }
     }
 
     private suspend fun syncTelemetryWithEngine(
@@ -555,6 +821,7 @@ class IndividualViewModel(
         val pulseBonus = if (ProfileManager.pulseElixirUsesLeft.value > 0) 5.0 else 0.0
         val effectivePoints = (points + pulseBonus).coerceAtLeast(0.1)
         val newScore = FlameManager.deflame(getApplication(), points)
+        scheduleSubsystemsCloudSync()
         viewModelScope.launch {
             val formatted = if (effectivePoints % 1.0 == 0.0) {
                 "${effectivePoints.toInt()}"
@@ -575,6 +842,7 @@ class IndividualViewModel(
      */
     fun setGirlDeductionPoints(points: Double) {
         val saved = FlameManager.setGirlDeductionPoints(getApplication(), points)
+        scheduleSubsystemsCloudSync()
         viewModelScope.launch {
             val formatted = if (saved % 1.0 == 0.0) "${saved.toInt()}" else String.format(Locale.US, "%.1f", saved)
             val msg = when (currentLanguage.value) {
@@ -592,6 +860,7 @@ class IndividualViewModel(
     fun girl(points: Double? = null) {
         val resolvedPoints = (points ?: FlameManager.girlDeductionPoints.value).coerceAtLeast(0.1)
         val newScore = FlameManager.girl(getApplication(), resolvedPoints)
+        scheduleSubsystemsCloudSync()
         viewModelScope.launch {
             val formatted = if (resolvedPoints % 1.0 == 0.0) {
                 "${resolvedPoints.toInt()}"
@@ -626,10 +895,12 @@ class IndividualViewModel(
         }
         val label = if (currentLanguage.value == "ar") "محاكي النقاط التفاعلي" else "Interactive Score Simulator"
         FlameManager.setScore(getApplication(), score, "SIMULATION", label)
+        scheduleSubsystemsCloudSync()
     }
 
     fun clearFlameLogs() {
         FlameManager.clearLogs(getApplication())
+        scheduleSubsystemsCloudSync()
     }
 
     fun getStreakStartDate(): String? {
@@ -720,6 +991,7 @@ class IndividualViewModel(
                     triggerReasonEn = "Flame streak dates & rates recalculation"
                 )
             }
+            scheduleSubsystemsCloudSync()
             val formattedScore = if (result.resultingScore % 1.0 == 0.0) "${result.resultingScore.toInt()}" else String.format(Locale.US, "%.1f", result.resultingScore)
             val msg = when (currentLanguage.value) {
                 "ar" -> buildString {
@@ -743,6 +1015,7 @@ class IndividualViewModel(
 
     fun activateManualShield() {
         val success = FlameManager.activateManualShield(getApplication(), days = 3)
+        if (success) scheduleSubsystemsCloudSync()
         viewModelScope.launch {
             if (success) {
                 val msg = when (currentLanguage.value) {
@@ -757,6 +1030,7 @@ class IndividualViewModel(
 
     fun activate1DayShield() {
         val success = FlameManager.activate1DayShield(getApplication())
+        if (success) scheduleSubsystemsCloudSync()
         viewModelScope.launch {
             if (success) {
                 val msg = when (currentLanguage.value) {
@@ -771,6 +1045,7 @@ class IndividualViewModel(
 
     fun activate48hShield() {
         val success = FlameManager.activate48hShield(getApplication())
+        if (success) scheduleSubsystemsCloudSync()
         viewModelScope.launch {
             if (success) {
                 val msg = when (currentLanguage.value) {
@@ -785,6 +1060,7 @@ class IndividualViewModel(
 
     fun hardResetAllTaskCompletionStates() {
         RoadmapManager.hardResetAllTaskCompletionStates(getApplication())
+        scheduleSubsystemsCloudSync()
         viewModelScope.launch {
             val msg = when (currentLanguage.value) {
                 "ar" -> "تم تصفير وإعادة ضبط كافة حالات إنجاز المهام بنجاح! ⚡"
@@ -797,6 +1073,7 @@ class IndividualViewModel(
 
     fun grant1DayShield(count: Int = 1) {
         val newCount = FlameManager.grant1DayShield(getApplication(), count)
+        scheduleSubsystemsCloudSync()
         viewModelScope.launch {
             val msg = when (currentLanguage.value) {
                 "ar" -> "تمت إضافة درع 1 يوم إلى مخزونك (المتوفر: $newCount)"
@@ -809,6 +1086,7 @@ class IndividualViewModel(
 
     fun setStreakShieldActive(active: Boolean) {
         FlameManager.setStreakShieldActive(getApplication(), active)
+        scheduleSubsystemsCloudSync()
         viewModelScope.launch {
             val msg = when (currentLanguage.value) {
                 "ar" -> if (active) "تم تفعيل درع السلسلة (إيقاف الخمول مؤقتاً)" else "تم إلغاء درع السلسلة (استئناف الخمول)"
@@ -827,6 +1105,7 @@ class IndividualViewModel(
     fun claimStation(stationId: Int) {
         val reward = RoadmapManager.claimStationReward(getApplication(), stationId)
         if (reward != null) {
+            scheduleSubsystemsCloudSync()
             val lang = currentLanguage.value
             val localizedTitle = reward.getLocalizedTitle(lang)
             viewModelScope.launch {
@@ -843,6 +1122,7 @@ class IndividualViewModel(
     fun claimTaskReward(taskId: String) {
         val success = RoadmapManager.claimTaskReward(getApplication(), taskId)
         if (success) {
+            scheduleSubsystemsCloudSync()
             viewModelScope.launch {
                 val msg = when (currentLanguage.value) {
                     "ar" -> "تم جمع مكافأة المهمة وإضافة نقاط الـ XP بنجاح! ⚡"
@@ -857,6 +1137,7 @@ class IndividualViewModel(
     fun completeTask(taskId: String) {
         val success = RoadmapManager.completeTask(getApplication(), taskId)
         if (success) {
+            scheduleSubsystemsCloudSync()
             viewModelScope.launch {
                 val msg = when (currentLanguage.value) {
                     "ar" -> "تم إنجاز المهمة وحصد نقاط الـ XP بنجاح! ⚡"
@@ -871,6 +1152,7 @@ class IndividualViewModel(
     fun toggleTaskCompletionLedger(taskId: String) {
         val newCompletedState = RoadmapManager.toggleTaskCompletionPreservingXp(getApplication(), taskId)
         if (newCompletedState != null) {
+            scheduleSubsystemsCloudSync()
             viewModelScope.launch {
                 val msg = when (currentLanguage.value) {
                     "ar" -> if (newCompletedState) {
@@ -921,6 +1203,7 @@ class IndividualViewModel(
         }
 
         val success = RoadmapManager.useSkipKeyForTask(getApplication(), taskId)
+        if (success) scheduleSubsystemsCloudSync()
         viewModelScope.launch {
             if (success) {
                 val msg = when (currentLanguage.value) {
@@ -942,6 +1225,7 @@ class IndividualViewModel(
 
     fun addXp(amount: Int) {
         RoadmapManager.addXp(getApplication(), amount)
+        scheduleSubsystemsCloudSync()
     }
 
     // Security & Fingerprint Authentication Operations
@@ -953,6 +1237,7 @@ class IndividualViewModel(
         securityPrefs.isFingerprintLockEnabled = enabled
         isFingerprintLockEnabled.value = enabled
         _isAppUnlocked.value = true
+        scheduleSubsystemsCloudSync()
         viewModelScope.launch {
             val msg = if (enabled) {
                 when (currentLanguage.value) {
@@ -974,6 +1259,7 @@ class IndividualViewModel(
     fun setScreenshotBlockingEnabled(enabled: Boolean) {
         securityPrefs.isScreenshotBlockingEnabled = enabled
         isScreenshotBlockingEnabled.value = enabled
+        scheduleSubsystemsCloudSync()
         viewModelScope.launch {
             val msg = if (enabled) {
                 when (currentLanguage.value) {
@@ -1001,6 +1287,7 @@ class IndividualViewModel(
     fun setHapticFeedbackEnabled(enabled: Boolean) {
         isHapticFeedbackEnabled.value = enabled
         securityPrefs.isHapticFeedbackEnabled = enabled
+        scheduleSubsystemsCloudSync()
         val msg = if (enabled) {
             when (currentLanguage.value) {
                 "ar" -> "تم تفعيل الاهتزاز اللمسي"
@@ -1019,10 +1306,11 @@ class IndividualViewModel(
         }
     }
 
-    // In-App Auto-Update Operations (GitHub Releases: charfeddine23/Strike)
+    // In-App Auto-Update Operations (GitHub Releases: charfeddine23/Obsidian)
     fun setAutoUpdateEnabled(enabled: Boolean) {
         isAutoUpdateEnabled.value = enabled
         securityPrefs.isAutoUpdateEnabled = enabled
+        scheduleSubsystemsCloudSync()
         viewModelScope.launch {
             val msg = if (enabled) {
                 when (currentLanguage.value) {
@@ -1239,6 +1527,8 @@ class IndividualViewModel(
                     }
                 }
                 emitMessage(msg)
+                syncStrikeEventAndPersonAsync(id, eventId)
+                scheduleSubsystemsCloudSync()
             }
         }
     }
@@ -1347,6 +1637,9 @@ class IndividualViewModel(
                     else -> "Historical strikes by year saved"
                 }
                 emitMessage(msg)
+                if (isAutoCloudSyncEnabled.value && cloudRepository?.currentUidOrNull() != null) {
+                    syncAllToCloud(silent = true)
+                }
                 onSuccess()
             } catch (e: Exception) {
                 val errMsg = when (lang) {
@@ -1664,6 +1957,12 @@ class IndividualViewModel(
                 }
                 emitMessage(savedMsg)
                 _isDataEntryOpen.value = false
+                if (currentEditingId != null && currentEditingId > 0L && !historicalChanged) {
+                    syncIndividualToCloudAsync(currentEditingId)
+                    scheduleSubsystemsCloudSync()
+                } else if (isAutoCloudSyncEnabled.value && cloudRepository?.currentUidOrNull() != null) {
+                    syncAllToCloud(silent = true)
+                }
                 onSuccess()
             } catch (e: Exception) {
                 formError.value = when (lang) {
@@ -1679,7 +1978,16 @@ class IndividualViewModel(
 
     fun deleteIndividual(individual: Individual) {
         viewModelScope.launch {
+            val eventIds = withContext(Dispatchers.IO) {
+                repository.getEventsForIndividualList(individual.id).map { it.id }
+            }
             repository.delete(individual)
+            cloudRepository?.takeIf { isAutoCloudSyncEnabled.value && it.currentUidOrNull() != null }
+                ?.let { repo ->
+                    withContext(Dispatchers.IO) {
+                        repo.deleteIndividualAndEvents(individual.id, eventIds)
+                    }
+                }
             if (_selectedStrikeId.value == individual.id) {
                 _selectedStrikeId.value = null
             }
@@ -1716,6 +2024,7 @@ class IndividualViewModel(
                     placeName = if (validCoords) cleanPlace else ""
                 )
             }
+            syncIndividualToCloudAsync(individualId)
             val msg = if (validCoords) {
                 when (lang) {
                     "ar" -> "تم حفظ موقع الضربة الأولى: ${cleanPlace.ifBlank { "%.4f, %.4f".format(Locale.US, lat, lng) }}"
@@ -1769,6 +2078,7 @@ class IndividualViewModel(
                 }
                 repository.save(updated)
             }
+            syncIndividualToCloudAsync(individualId)
             val msg = when (lang) {
                 "ar" -> "تم تحديث نقاط الفئة $key بنجاح"
                 "fr" -> "Score $key mis à jour"
@@ -1795,6 +2105,7 @@ class IndividualViewModel(
                     )
                 )
             }
+            syncIndividualToCloudAsync(individualId)
             val msg = when (lang) {
                 "ar" -> "تم تحديث الأبعاد وحساب الحجم وBOOST تلقائياً"
                 "fr" -> "Dimensions et BOOST mis à jour"
@@ -1815,6 +2126,7 @@ class IndividualViewModel(
                 val existing = repository.getIndividualById(individualId) ?: return@withContext
                 repository.save(existing.copy(phoneNumber = cleaned))
             }
+            syncIndividualToCloudAsync(individualId)
             val msg = when {
                 cleaned.isBlank() && lang == "ar" -> "تم مسح رقم الهاتف"
                 cleaned.isBlank() && lang == "fr" -> "Numéro supprimé"
@@ -1846,6 +2158,14 @@ class IndividualViewModel(
                     placeName = if (validCoords) cleanPlace else "",
                     isFirstStrike = isFirstStrike
                 )
+                val repo = cloudRepository
+                if (repo != null && isAutoCloudSyncEnabled.value && repo.currentUidOrNull() != null) {
+                    val updatedEvent = repository.getStrikeEventById(eventId)
+                    if (updatedEvent != null) {
+                        repo.upsertStrikeEvent(updatedEvent)
+                        repository.getIndividualById(updatedEvent.individualId)?.let { repo.upsertIndividual(it) }
+                    }
+                }
             }
             val msg = if (validCoords) {
                 when (lang) {
@@ -1882,6 +2202,13 @@ class IndividualViewModel(
 
             // 1. Update database
             repository.deleteStrikeEvent(event)
+            cloudRepository?.takeIf { isAutoCloudSyncEnabled.value && it.currentUidOrNull() != null }
+                ?.let { repo ->
+                    withContext(Dispatchers.IO) {
+                        repo.deleteStrikeEvent(event.id)
+                        repository.getIndividualById(event.individualId)?.let { repo.upsertIndividual(it) }
+                    }
+                }
 
             // 2. Automatically add penalty value back to the Flame Score (Flame Score + penaltyValue) & update UI
             if (penaltyValue > 0.0) {
@@ -1892,6 +2219,7 @@ class IndividualViewModel(
                     strikeDate = event.date
                 )
             }
+            scheduleSubsystemsCloudSync()
 
             val msg = when (currentLanguage.value) {
                 "ar" -> "تم حذف الضربة واستعادة نقاط الشعلة (+${String.format(Locale.US, "%.1f", penaltyValue)})"
@@ -1925,7 +2253,8 @@ class IndividualViewModel(
             }
 
             // 1. Restore to database
-            repository.restoreStrikeEvent(event)
+            val restoredId = repository.restoreStrikeEvent(event)
+            syncStrikeEventAndPersonAsync(event.individualId, restoredId)
 
             // 2. Re-apply penalty deduction to Flame Score
             if (penaltyValue > 0.0) {
@@ -1935,6 +2264,7 @@ class IndividualViewModel(
                     personName = event.individualName
                 )
             }
+            scheduleSubsystemsCloudSync()
 
             val msg = when (currentLanguage.value) {
                 "ar" -> "تمت استعادة الضربة بنجاح (+${event.count} - ${event.individualName})"
@@ -1948,6 +2278,7 @@ class IndividualViewModel(
     fun setLanguage(lang: String) {
         _currentLanguage.value = lang
         securityPrefs.selectedLanguage = lang
+        scheduleSubsystemsCloudSync()
         viewModelScope.launch {
             val msg = when (lang) {
                 "ar" -> "تم تغيير اللغة إلى العربية"
@@ -1962,6 +2293,7 @@ class IndividualViewModel(
         if (_themeMode.value == mode) return
         _themeMode.value = mode
         securityPrefs.themeMode = mode
+        scheduleSubsystemsCloudSync()
         viewModelScope.launch {
             val lang = currentLanguage.value
             val msg = when (mode) {
@@ -1990,6 +2322,7 @@ class IndividualViewModel(
         if (_liquidGlassConfig.value == updated) return
         _liquidGlassConfig.value = updated
         securityPrefs.liquidGlassConfig = updated
+        scheduleSubsystemsCloudSync()
         viewModelScope.launch {
             val lang = currentLanguage.value
             val msg = if (enabled) {
@@ -2014,12 +2347,14 @@ class IndividualViewModel(
         if (updated == _liquidGlassConfig.value) return
         _liquidGlassConfig.value = updated
         securityPrefs.liquidGlassConfig = updated
+        scheduleSubsystemsCloudSync()
     }
 
     fun resetLiquidGlassOptics() {
         val updated = _liquidGlassConfig.value.resetOpticsDefaults()
         _liquidGlassConfig.value = updated
         securityPrefs.liquidGlassConfig = updated
+        scheduleSubsystemsCloudSync()
         viewModelScope.launch {
             val msg = when (currentLanguage.value) {
                 "ar" -> "تمت إعادة ضبط كافة معاملات البصريات والـ AGSL للقيم الافتراضية"
@@ -2040,6 +2375,7 @@ class IndividualViewModel(
             RoadmapManager.resetAllLevelsToZero(app)
             FlameManager.resetAllLevelsToZero(app)
             ProfileManager.resetAllProgressToZero(app)
+            scheduleSubsystemsCloudSync()
             val msg = when (currentLanguage.value) {
                 "ar" -> "تم تصفير كافة المستويات والمخزون وإعادة قفل الألقاب والأفاتارات إلى حالتها الأولية (مع الحفاظ على الأفراد وسجلات السترايك)!"
                 "fr" -> "Tous les niveaux, consommables, titres et avatars ont été réinitialisés à l'état initial (individus et strikes conservés) !"
@@ -2056,6 +2392,7 @@ class IndividualViewModel(
     fun resetTitleForReGrind(titleId: Int) {
         val app = getApplication<Application>()
         val target = ProfileManager.resetTitleForReGrind(app, titleId) ?: return
+        scheduleSubsystemsCloudSync()
         val titleSpec = if (titleId == com.example.data.profile.ProfileMasterInventory.MILESTONE_PEAK_TITLE.id) {
             com.example.data.profile.ProfileMasterInventory.MILESTONE_PEAK_TITLE
         } else {
@@ -2120,6 +2457,9 @@ class IndividualViewModel(
                 }
             }
             emitMessage(result.message)
+            if (result.success && isAutoCloudSyncEnabled.value && cloudRepository?.currentUidOrNull() != null) {
+                syncAllToCloud(silent = true)
+            }
             onResult?.invoke(result)
         }
     }
@@ -2154,7 +2494,8 @@ class IndividualViewModel(
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
                     val db = AppDatabase.getDatabase(application)
                     val repository = IndividualRepository(db.individualDao(), db.strikeEventDao())
-                    return IndividualViewModel(application, repository) as T
+                    val cloudRepository = FirestoreCloudRepository(application.applicationContext)
+                    return IndividualViewModel(application, repository, cloudRepository) as T
                 }
             }
     }
