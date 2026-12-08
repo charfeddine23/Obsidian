@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "215284660389",
+    "project_id": "obsidian-184b0",
+    "storage_bucket": "obsidian-184b0.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:215284660389:android:caf06a4ab91970cb75f54c",
+        "android_client_info": {
+          "package_name": "com.aistudio.strikepulse.nxwz"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "215284660389-d8hc03rlkbos1i2fbdkd4jg9mpo4273i.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aistudio.strikepulse.nxwz",
+            "certificate_hash": "2ff30d91e1ef953840377c343960ab1064e32ccb"
+          }
+        },
+        {
+          "client_id": "215284660389-smnt89sp82lh1j52j0li3tk4lev2urgc.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD46rP00-U6d5nN2oMSHGBEYPzIiBoOC1M"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "215284660389-smnt89sp82lh1j52j0li3tk4lev2urgc.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
