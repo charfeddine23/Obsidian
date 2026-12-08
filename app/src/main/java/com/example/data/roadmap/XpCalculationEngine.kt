@@ -3,6 +3,9 @@ package com.example.data.roadmap
 import android.content.Context
 import android.content.SharedPreferences
 import android.util.Log
+import com.example.data.withStateLock
+import com.example.data.local.safeGetLong
+import com.example.data.local.safeGetString
 import com.example.data.flame.FlameLogEntry
 import com.example.data.model.Individual
 import com.example.data.model.StrikeEvent
@@ -75,26 +78,23 @@ object XpCalculationEngine {
         return context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     }
 
-    @Synchronized
-    fun init(context: Context) {
-        if (isInitialized) return
+    fun init(context: Context) = withStateLock {
+        if (isInitialized) return@withStateLock
         val prefs = getPrefs(context)
-        _creditedTelemetryXp.value = prefs.getLong(KEY_CREDITED_TELEMETRY_XP, 0L).coerceAtLeast(0L)
-        val savedDate = prefs.getString(KEY_LAST_SYNCED_START_DATE, null)
+        _creditedTelemetryXp.value = prefs.safeGetLong(KEY_CREDITED_TELEMETRY_XP, 0L).coerceAtLeast(0L)
+        val savedDate = prefs.safeGetString(KEY_LAST_SYNCED_START_DATE, null)
         if (!savedDate.isNullOrBlank()) {
             _lastBreakdown.value = _lastBreakdown.value.copy(trackingStartDate = savedDate)
         }
         isInitialized = true
     }
 
-    @Synchronized
-    fun resetForTesting(context: Context) {
+    fun resetForTesting(context: Context) = withStateLock {
         isInitialized = false
         init(context)
     }
 
-    @Synchronized
-    fun resetAllToZero(context: Context) {
+    fun resetAllToZero(context: Context) = withStateLock {
         init(context)
         _creditedTelemetryXp.value = 0L
         _lastBreakdown.value = RetroactiveXpBreakdown()
@@ -106,7 +106,7 @@ object XpCalculationEngine {
     }
 
     fun isBaselineResetActive(context: Context): Boolean {
-        return getPrefs(context).getLong(KEY_BASELINE_RESET_AT_MILLIS, 0L) > 0L
+        return getPrefs(context).safeGetLong(KEY_BASELINE_RESET_AT_MILLIS, 0L) > 0L
     }
 
     /**
@@ -129,7 +129,6 @@ object XpCalculationEngine {
         return XP_PER_PERSON_BASE + if (size > PERSON_SIZE_BONUS_THRESHOLD) XP_PER_PERSON_SIZE_BONUS else 0L
     }
 
-    @Synchronized
     private fun recordLiveTelemetryXp(
         context: Context,
         xpAmount: Long,
@@ -138,8 +137,8 @@ object XpCalculationEngine {
         concernedPartyEn: String = "Live Game Telemetry",
         detail: String = "",
         detailEn: String = detail
-    ): Long {
-        if (xpAmount <= 0L) return 0L
+    ): Long = withStateLock {
+        if (xpAmount <= 0L) return@withStateLock 0L
         init(context)
         val updatedCredited = (_creditedTelemetryXp.value + xpAmount).coerceAtLeast(0L)
         _creditedTelemetryXp.value = updatedCredited
@@ -153,17 +152,16 @@ object XpCalculationEngine {
             detail = detail,
             detailEn = detailEn
         )
-        return xpAmount
+        xpAmount
     }
 
     /**
      * Awards +20 XP for a single Deflame button tap.
      */
-    @Synchronized
-    fun onDeflameAction(context: Context, bonusNote: String = ""): Long {
+    fun onDeflameAction(context: Context, bonusNote: String = ""): Long = withStateLock {
         val detailAr = if (bonusNote.isNotBlank()) "ضغطة زر التبريد • $bonusNote" else "ضغطة زر التبريد (Deflame)"
         val detailEn = if (bonusNote.isNotBlank()) "Deflame tap • $bonusNote" else "Deflame button tap"
-        return recordLiveTelemetryXp(
+        recordLiveTelemetryXp(
             context = context,
             xpAmount = XP_PER_DEFLAME,
             category = XpSourceCategory.DEFLAME,
@@ -177,9 +175,8 @@ object XpCalculationEngine {
     /**
      * Awards +50 XP for a single Girl button activation.
      */
-    @Synchronized
-    fun onGirlAction(context: Context): Long {
-        return recordLiveTelemetryXp(
+    fun onGirlAction(context: Context): Long = withStateLock {
+        recordLiveTelemetryXp(
             context = context,
             xpAmount = XP_PER_GIRL,
             category = XpSourceCategory.GIRL,
@@ -193,19 +190,18 @@ object XpCalculationEngine {
     /**
      * Awards +100 XP per recorded Strike (+100 * strikeCount).
      */
-    @Synchronized
     fun onStrikeRecorded(
         context: Context,
         strikeCount: Int = 1,
         personName: String? = null
-    ): Long {
+    ): Long = withStateLock {
         val count = strikeCount.coerceAtLeast(1)
         val cleanName = personName?.trim()?.takeIf { it.isNotEmpty() }
         val partyAr = if (cleanName != null) "سترايك: $cleanName" else "تسجيل سترايك"
         val partyEn = if (cleanName != null) "Strike: $cleanName" else "Strike Recorded"
         val detailAr = if (count > 1) "تسجيل $count سترايك" else "تسجيل سترايك واحد (+100 XP)"
         val detailEn = if (count > 1) "$count strikes recorded" else "Single strike recorded (+100 XP)"
-        return recordLiveTelemetryXp(
+        recordLiveTelemetryXp(
             context = context,
             xpAmount = XP_PER_STRIKE * count,
             category = XpSourceCategory.STRIKE,
@@ -220,12 +216,11 @@ object XpCalculationEngine {
      * Awards +500 XP for adding a new person, plus an additional +1,000 XP
      * if their total Size is strictly greater than 200 (1,500 XP total).
      */
-    @Synchronized
     fun onNewPersonAdded(
         context: Context,
         size: Double,
         personName: String? = null
-    ): Long {
+    ): Long = withStateLock {
         val cleanName = personName?.trim()?.takeIf { it.isNotEmpty() }
         val hasSizeBonus = size > PERSON_SIZE_BONUS_THRESHOLD
         val partyAr = if (cleanName != null) "فرد جديد: $cleanName" else "إضافة فرد جديد"
@@ -240,7 +235,7 @@ object XpCalculationEngine {
         } else {
             "New person added (+500 XP)"
         }
-        return recordLiveTelemetryXp(
+        recordLiveTelemetryXp(
             context = context,
             xpAmount = calculatePersonAdditionXp(size),
             category = XpSourceCategory.PERSON,
@@ -329,7 +324,6 @@ object XpCalculationEngine {
      * Scans all-time user telemetry (when no start-date filter is active) and idempotently
      * credits any uncredited XP up to [maxOf(prevCredited, computed.totalTelemetryXp)].
      */
-    @Synchronized
     fun syncAllTimeTelemetry(
         context: Context,
         flameLogs: List<FlameLogEntry>,
@@ -338,11 +332,11 @@ object XpCalculationEngine {
         triggerPersonName: String? = null,
         triggerReasonAr: String = "",
         triggerReasonEn: String = ""
-    ): RetroactiveXpBreakdown {
+    ): RetroactiveXpBreakdown = withStateLock {
         init(context)
         RoadmapManager.init(context)
 
-        val baselineResetAt = getPrefs(context).getLong(KEY_BASELINE_RESET_AT_MILLIS, 0L)
+        val baselineResetAt = getPrefs(context).safeGetLong(KEY_BASELINE_RESET_AT_MILLIS, 0L)
         val computed = calculateAllTimeTelemetryFromLogs(
             flameLogs = flameLogs,
             strikeEvents = strikeEvents,
@@ -417,7 +411,7 @@ object XpCalculationEngine {
 
         val result = computed.copy(deltaCreditedXp = delta)
         _lastBreakdown.value = result
-        return result
+        result
     }
 
     /**
@@ -519,7 +513,6 @@ object XpCalculationEngine {
      * When [recalculateExact] is true (e.g., user explicitly updates date ranges),
      * reconciles exact telemetry delta (positive or negative) relative to previous credited telemetry XP.
      */
-    @Synchronized
     fun syncRetroactiveTelemetry(
         context: Context,
         trackingStartDate: String?,
@@ -539,12 +532,12 @@ object XpCalculationEngine {
         triggerPersonName: String? = null,
         triggerReasonAr: String = "",
         triggerReasonEn: String = ""
-    ): RetroactiveXpBreakdown {
+    ): RetroactiveXpBreakdown = withStateLock {
         init(context)
         RoadmapManager.init(context)
 
         if (trackingStartDate.isNullOrBlank()) {
-            return RetroactiveXpBreakdown(trackingStartDate = null)
+            return@withStateLock RetroactiveXpBreakdown(trackingStartDate = null)
         }
 
         val computed = calculateTelemetryFromLogs(
@@ -636,7 +629,7 @@ object XpCalculationEngine {
 
         val result = computed.copy(deltaCreditedXp = delta)
         _lastBreakdown.value = result
-        return result
+        result
     }
 
     private fun parseStartOfDayMillis(dateStr: String): Long? {
@@ -675,18 +668,16 @@ object XpCalculationEngine {
         }
     }
 
-    @Synchronized
-    fun exportSnapshot(context: Context): JSONObject {
+    fun exportSnapshot(context: Context): JSONObject = withStateLock {
         init(context)
         val prefs = getPrefs(context)
-        return JSONObject().apply {
+        JSONObject().apply {
             put("creditedTelemetryXp", _creditedTelemetryXp.value)
-            put("lastSyncedStartDate", prefs.getString(KEY_LAST_SYNCED_START_DATE, "") ?: "")
+            put("lastSyncedStartDate", prefs.safeGetString(KEY_LAST_SYNCED_START_DATE, "") ?: "")
         }
     }
 
-    @Synchronized
-    fun restoreSnapshot(context: Context, json: JSONObject, replaceExisting: Boolean) {
+    fun restoreSnapshot(context: Context, json: JSONObject, replaceExisting: Boolean) = withStateLock {
         init(context)
         val importedCredited = json.optLong("creditedTelemetryXp", 0L).coerceAtLeast(0L)
         val finalCredited = if (replaceExisting) {

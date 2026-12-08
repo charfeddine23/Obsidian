@@ -176,10 +176,27 @@ object MapStyleHelper {
     private val LIGHT_LABEL_HALO = AndroidColor.parseColor("#FFFFFF")
 
     private val cachedHeatSprites = arrayOfNulls<Bitmap>(5)
+    private val cachedAtlasHeatSprites = arrayOfNulls<Bitmap>(5)
     private val lastAppliedGeoJsonByStyle = WeakHashMap<Style, MutableMap<String, String>>()
-    private val pendingNudgeRestores = WeakHashMap<MapView, Runnable>()
-    private val baseZoomBeforeNudge = WeakHashMap<MapLibreMap, Double>()
     private val cameraAnimatingMaps = WeakHashMap<MapLibreMap, Boolean>()
+
+    fun buildFallbackMapStyleJson(theme: MapVisualTheme): String {
+        val bgHex = if (theme == MapVisualTheme.OBSIDIAN_DARK) "#0F172A" else "#F8F9FA"
+        return JSONObject().apply {
+            put("version", 8)
+            put("name", "Obsidian Fallback")
+            put("sources", JSONObject())
+            put("layers", JSONArray().apply {
+                put(JSONObject().apply {
+                    put("id", "background")
+                    put("type", "background")
+                    put("paint", JSONObject().apply {
+                        put("background-color", bgHex)
+                    })
+                })
+            })
+        }.toString()
+    }
 
     internal fun shouldUpdateGeoJsonSource(style: Style, sourceId: String, geoJson: String): Boolean {
         synchronized(lastAppliedGeoJsonByStyle) {
@@ -216,87 +233,18 @@ object MapStyleHelper {
         } catch (_: Throwable) {
             // Best-effort guard if native map is mid-lifecycle transition
         }
-        mapView?.invalidate()
         mapView?.postInvalidateOnAnimation()
     }
 
     /**
-     * Executes a genuine cross-frame projection nudge (rendered across separate GL frames via postDelayed)
-     * so MapLibre's Transform, HeatmapLayer FBO, and SymbolLayer placement re-evaluate all loaded
-     * GeoJSON hotspot tiles immediately on entry without waiting for a user pinch-zoom gesture,
-     * while strictly respecting any in-flight programmatic animateCamera flight.
+     * Triggers a calm, zero-motion GL repaint after style/source changes without disturbing
+     * camera position or zoom (eliminating camera jitter and flight cancellations).
      */
     fun refreshCameraProjectionAfterStyleReady(
         mapLibreMap: MapLibreMap?,
         mapView: MapView? = null
     ) {
-        val map = mapLibreMap ?: return
-        forceMapRepaint(map, mapView)
-        if (isProgrammaticCameraAnimating(map)) return
-
-        try {
-            val current = map.cameraPosition
-            val target = current.target ?: DEFAULT_CENTER
-            val currentZoom = current.zoom.takeIf { it.isFinite() && it >= 1.4 } ?: DEFAULT_ZOOM
-            val anchorZoom = synchronized(baseZoomBeforeNudge) {
-                baseZoomBeforeNudge[map] ?: currentZoom.also { baseZoomBeforeNudge[map] = it }
-            }
-            val nudgeZoom = if (anchorZoom + 0.012 <= 21.0) anchorZoom + 0.012 else anchorZoom - 0.012
-
-            map.moveCamera(
-                CameraUpdateFactory.newCameraPosition(
-                    CameraPosition.Builder(current)
-                        .target(target)
-                        .zoom(nudgeZoom)
-                        .build()
-                )
-            )
-            forceMapRepaint(map, mapView)
-
-            if (mapView != null) {
-                val restoreRunnable = Runnable {
-                    val savedZoom = synchronized(baseZoomBeforeNudge) {
-                        baseZoomBeforeNudge.remove(map) ?: anchorZoom
-                    }
-                    if (!isProgrammaticCameraAnimating(map)) {
-                        try {
-                            val latest = map.cameraPosition
-                            val latestZoom = latest.zoom
-                            // Only snap back if user hasn't started panning/zooming far away
-                            if (abs(latestZoom - nudgeZoom) <= 0.05) {
-                                map.moveCamera(
-                                    CameraUpdateFactory.newCameraPosition(
-                                        CameraPosition.Builder(latest)
-                                            .target(latest.target ?: target)
-                                            .zoom(savedZoom)
-                                            .build()
-                                    )
-                                )
-                            }
-                        } catch (_: Throwable) {
-                        }
-                    }
-                    forceMapRepaint(map, mapView)
-                }
-                pendingNudgeRestores[mapView]?.let { mapView.removeCallbacks(it) }
-                pendingNudgeRestores[mapView] = restoreRunnable
-                mapView.postDelayed(restoreRunnable, 55L)
-            } else {
-                synchronized(baseZoomBeforeNudge) { baseZoomBeforeNudge.remove(map) }
-                map.moveCamera(
-                    CameraUpdateFactory.newCameraPosition(
-                        CameraPosition.Builder(current)
-                            .target(target)
-                            .zoom(anchorZoom)
-                            .build()
-                    )
-                )
-                forceMapRepaint(map, null)
-            }
-        } catch (_: Throwable) {
-            synchronized(baseZoomBeforeNudge) { baseZoomBeforeNudge.remove(map) }
-            forceMapRepaint(map, mapView)
-        }
+        forceMapRepaint(mapLibreMap, mapView)
     }
 
     private data class HeatSpriteSpec(
@@ -447,6 +395,24 @@ object MapStyleHelper {
         val created = createHeatBandBitmap(idx, HEAT_SPRITE_SIZE_PX)
         cachedHeatSprites[idx] = created
         return created
+    }
+
+    /**
+     * Compact 192x192 @ DENSITY_MEDIUM (160dpi) GPU-atlas-safe copy preserving the exact 192dp
+     * screen footprint of the 768x768 @ DENSITY_XXXHIGH (640dpi) sprite while fitting 16x smaller
+     * into MapLibre's GL texture atlas on all mobile GPUs.
+     */
+    private fun getOrCreateAtlasHeatBandBitmap(bandIndex: Int): Bitmap {
+        val idx = bandIndex.coerceIn(0, 4)
+        cachedAtlasHeatSprites[idx]?.let { cached ->
+            if (!cached.isRecycled) return cached
+        }
+        val full = getOrCreateHeatBandBitmap(idx)
+        val scaled = Bitmap.createScaledBitmap(full, 192, 192, true).apply {
+            density = DisplayMetrics.DENSITY_MEDIUM
+        }
+        cachedAtlasHeatSprites[idx] = scaled
+        return scaled
     }
 
     fun pointHeatWeight(person: Individual): Double {
@@ -922,7 +888,6 @@ object MapStyleHelper {
     ) {
         if (!lat.isFinite() || !lng.isFinite()) return
         synchronized(cameraAnimatingMaps) { cameraAnimatingMaps[mapLibreMap] = true }
-        synchronized(baseZoomBeforeNudge) { baseZoomBeforeNudge.remove(mapLibreMap) }
         mapLibreMap.animateCamera(
             CameraUpdateFactory.newLatLngZoom(LatLng(lat, lng), zoom),
             durationMs,
@@ -974,7 +939,6 @@ object MapStyleHelper {
             }
         }
         synchronized(cameraAnimatingMaps) { cameraAnimatingMaps[mapLibreMap] = true }
-        synchronized(baseZoomBeforeNudge) { baseZoomBeforeNudge.remove(mapLibreMap) }
 
         val spanLat = maxLat - minLat
         val spanLng = maxLng - minLng
@@ -1213,16 +1177,16 @@ object MapStyleHelper {
                             Expression.interpolate(
                                 Expression.linear(),
                                 Expression.zoom(),
-                                Expression.stop(0, 7.0f),
-                                Expression.stop(6, 10.0f),
-                                Expression.stop(11, 14.0f),
-                                Expression.stop(16, 18.0f),
-                                Expression.stop(22, 22.0f)
+                                Expression.stop(0, 9.5f),
+                                Expression.stop(6, 12.5f),
+                                Expression.stop(11, 16.5f),
+                                Expression.stop(16, 20.5f),
+                                Expression.stop(22, 24.5f)
                             )
                         ),
                         PropertyFactory.circleColor(auraColor),
-                        PropertyFactory.circleBlur(1.0f),
-                        PropertyFactory.circleOpacity(0.26f),
+                        PropertyFactory.circleBlur(0.9f),
+                        PropertyFactory.circleOpacity(0.38f),
                         PropertyFactory.visibility(Property.VISIBLE)
                     )
                 }
@@ -1230,7 +1194,7 @@ object MapStyleHelper {
         } else {
             existingAura.setProperties(
                 PropertyFactory.circleColor(auraColor),
-                PropertyFactory.circleOpacity(0.26f),
+                PropertyFactory.circleOpacity(0.38f),
                 PropertyFactory.visibility(Property.VISIBLE)
             )
         }
@@ -1244,15 +1208,15 @@ object MapStyleHelper {
                             Expression.interpolate(
                                 Expression.linear(),
                                 Expression.zoom(),
-                                Expression.stop(0, 4.2f),
-                                Expression.stop(6, 5.8f),
-                                Expression.stop(11, 8.0f),
-                                Expression.stop(16, 10.6f),
-                                Expression.stop(22, 13.0f)
+                                Expression.stop(0, 5.2f),
+                                Expression.stop(6, 6.8f),
+                                Expression.stop(11, 8.8f),
+                                Expression.stop(16, 11.4f),
+                                Expression.stop(22, 13.8f)
                             )
                         ),
                         PropertyFactory.circleColor(coreFill),
-                        PropertyFactory.circleStrokeWidth(2.5f),
+                        PropertyFactory.circleStrokeWidth(2.6f),
                         PropertyFactory.circleStrokeColor(luxuryGoldRim),
                         PropertyFactory.circleOpacity(0.99f),
                         PropertyFactory.circleStrokeOpacity(0.99f),
@@ -1264,6 +1228,7 @@ object MapStyleHelper {
             existingCircle.setProperties(
                 PropertyFactory.circleColor(coreFill),
                 PropertyFactory.circleStrokeColor(luxuryGoldRim),
+                PropertyFactory.circleStrokeWidth(2.6f),
                 PropertyFactory.circleOpacity(0.99f),
                 PropertyFactory.circleStrokeOpacity(0.99f),
                 PropertyFactory.visibility(Property.VISIBLE)
@@ -1279,11 +1244,11 @@ object MapStyleHelper {
                             Expression.interpolate(
                                 Expression.linear(),
                                 Expression.zoom(),
-                                Expression.stop(0, 1.4f),
-                                Expression.stop(6, 2.0f),
-                                Expression.stop(11, 2.7f),
-                                Expression.stop(16, 3.6f),
-                                Expression.stop(22, 4.4f)
+                                Expression.stop(0, 2.0f),
+                                Expression.stop(6, 2.5f),
+                                Expression.stop(11, 3.2f),
+                                Expression.stop(16, 4.0f),
+                                Expression.stop(22, 4.8f)
                             )
                         ),
                         PropertyFactory.circleColor(coreSparkColor),
@@ -1412,7 +1377,24 @@ object MapStyleHelper {
             Expression.stop(1.00, Expression.rgba(255, 90, 78, 0.94f))
         )
 
-        val firstBaseLabel = style.layers.firstOrNull { it is SymbolLayer && !it.id.startsWith("obsidian-") }
+        // Place thermal layers cleanly ABOVE all base fills/buildings/roads (and below top labels or First Strike aura)
+        val layersSnapshot = style.layers
+        val lastBaseSurfaceIdx = layersSnapshot.indexOfLast { layer ->
+            !layer.id.startsWith("obsidian-") && layer !is SymbolLayer
+        }
+        val topAnchorLayerId = layersSnapshot.drop((lastBaseSurfaceIdx + 1).coerceAtLeast(0))
+            .firstOrNull { !it.id.startsWith("obsidian-") && it is SymbolLayer }
+            ?.id
+            ?: style.getLayer(FIRST_STRIKE_AURA_LAYER_ID)?.id
+
+        val addThermalLayer: (org.maplibre.android.style.layers.Layer) -> Unit = { layer ->
+            if (topAnchorLayerId != null && style.getLayer(topAnchorLayerId) != null) {
+                style.addLayerBelow(layer, topAnchorLayerId)
+            } else {
+                style.addLayer(layer)
+            }
+        }
+
         val existingHeat = style.getLayerAs<HeatmapLayer>(ROUTINE_HEATMAP_LAYER_ID)
         if (existingHeat == null) {
             val routineHeatmapLayer = HeatmapLayer(ROUTINE_HEATMAP_LAYER_ID, ROUTINE_STRIKE_SOURCE_ID).apply {
@@ -1426,11 +1408,7 @@ object MapStyleHelper {
                     PropertyFactory.visibility(heatVisibility)
                 )
             }
-            if (firstBaseLabel != null) {
-                style.addLayerBelow(routineHeatmapLayer, firstBaseLabel.id)
-            } else {
-                style.addLayer(routineHeatmapLayer)
-            }
+            addThermalLayer(routineHeatmapLayer)
         } else {
             if (existingHeat.maxZoom != 12.0f) {
                 existingHeat.maxZoom = 12.0f
@@ -1444,21 +1422,23 @@ object MapStyleHelper {
             )
         }
 
-        // Full-Native-Resolution 768x768 DENSITY_XXXHIGH C2 Gaussian Spectral Sprite Layers (zoom 10.4..22.0)
-        // Ordered bottom-to-top per band cleanly beneath street labels for luminous gradient precision.
+        // Full-zoom 192x192 @ 160dpi Gaussian Spectral Sprite Layers (zoom 0..22.0) backed by 768x768 source palette
+        // Active across ALL zoom levels so thermal hot zones glow even at country/city zoom or when FBO HeatmapLayer is unsupported.
         val hdSpriteOpacityExpr = when (displayMode) {
             HeatmapDisplayMode.HEATMAP_GLOW -> Expression.interpolate(
                 Expression.linear(),
                 Expression.zoom(),
-                Expression.stop(10.5, 0.0f),
-                Expression.stop(11.6, 0.94f),
+                Expression.stop(0.0, 0.58f),
+                Expression.stop(7.5, 0.72f),
+                Expression.stop(11.2, 0.94f),
                 Expression.stop(22.0, 0.94f)
             )
             HeatmapDisplayMode.HYBRID -> Expression.interpolate(
                 Expression.linear(),
                 Expression.zoom(),
-                Expression.stop(10.5, 0.0f),
-                Expression.stop(11.6, 0.90f),
+                Expression.stop(0.0, 0.54f),
+                Expression.stop(7.5, 0.68f),
+                Expression.stop(11.2, 0.90f),
                 Expression.stop(22.0, 0.90f)
             )
             HeatmapDisplayMode.CLUSTER_PINS -> Expression.literal(0.0f)
@@ -1466,7 +1446,7 @@ object MapStyleHelper {
 
         for (spec in HEAT_SPRITE_BANDS) {
             if (style.getImage(spec.imageId) == null) {
-                style.addImage(spec.imageId, getOrCreateHeatBandBitmap(spec.bandIndex))
+                style.addImage(spec.imageId, getOrCreateAtlasHeatBandBitmap(spec.bandIndex))
             }
             val iconSizeExpr = buildHeatSpriteIconSizeExpression(spec.scaleRelativeToBlue)
 
@@ -1477,7 +1457,7 @@ object MapStyleHelper {
             val existingBand = style.getLayerAs<SymbolLayer>(spec.layerId)
             if (existingBand == null) {
                 val bandLayer = SymbolLayer(spec.layerId, ROUTINE_STRIKE_SOURCE_ID).apply {
-                    minZoom = 10.4f
+                    minZoom = 0.0f
                     setProperties(
                         PropertyFactory.iconImage(spec.imageId),
                         PropertyFactory.iconSize(iconSizeExpr),
@@ -1490,14 +1470,10 @@ object MapStyleHelper {
                         PropertyFactory.visibility(heatVisibility)
                     )
                 }
-                if (firstBaseLabel != null) {
-                    style.addLayerBelow(bandLayer, firstBaseLabel.id)
-                } else {
-                    style.addLayer(bandLayer)
-                }
+                addThermalLayer(bandLayer)
             } else {
-                if (existingBand.minZoom != 10.4f) {
-                    existingBand.minZoom = 10.4f
+                if (existingBand.minZoom != 0.0f) {
+                    existingBand.minZoom = 0.0f
                 }
                 existingBand.setProperties(
                     PropertyFactory.iconImage(spec.imageId),
@@ -1513,20 +1489,22 @@ object MapStyleHelper {
             }
         }
 
-        // Infinite-DPI GPU-fragment-shader inner luminous singularity inside hotspot core
+        // Infinite-DPI GPU-fragment-shader luminous singularity inside hotspot core (visible across ALL zooms 0..22)
         val vectorCoreOpacityExpr = when (displayMode) {
             HeatmapDisplayMode.HEATMAP_GLOW -> Expression.interpolate(
                 Expression.linear(),
                 Expression.zoom(),
-                Expression.stop(10.8, 0.0f),
-                Expression.stop(11.8, 0.44f),
+                Expression.stop(0.0, 0.56f),
+                Expression.stop(10.8, 0.50f),
+                Expression.stop(13.0, 0.46f),
                 Expression.stop(22.0, 0.48f)
             )
             HeatmapDisplayMode.HYBRID -> Expression.interpolate(
                 Expression.linear(),
                 Expression.zoom(),
-                Expression.stop(10.8, 0.0f),
-                Expression.stop(11.8, 0.40f),
+                Expression.stop(0.0, 0.52f),
+                Expression.stop(10.8, 0.46f),
+                Expression.stop(13.0, 0.42f),
                 Expression.stop(22.0, 0.44f)
             )
             HeatmapDisplayMode.CLUSTER_PINS -> Expression.literal(0.0f)
@@ -1534,33 +1512,31 @@ object MapStyleHelper {
         val existingVectorCore = style.getLayerAs<CircleLayer>(ROUTINE_HEAT_VECTOR_CORE_LAYER_ID)
         if (existingVectorCore == null) {
             val vectorCoreLayer = CircleLayer(ROUTINE_HEAT_VECTOR_CORE_LAYER_ID, ROUTINE_STRIKE_SOURCE_ID).apply {
-                minZoom = 10.8f
+                minZoom = 0.0f
                 setProperties(
                     PropertyFactory.circleRadius(
                         Expression.interpolate(
                             Expression.linear(),
                             Expression.zoom(),
-                            Expression.stop(11.0, 4.5f),
-                            Expression.stop(14.0, 6.5f),
-                            Expression.stop(18.0, 9.5f),
-                            Expression.stop(22.0, 12.5f)
+                            Expression.stop(0.0, 5.5f),
+                            Expression.stop(6.0, 7.0f),
+                            Expression.stop(11.0, 8.5f),
+                            Expression.stop(14.0, 10.0f),
+                            Expression.stop(18.0, 12.0f),
+                            Expression.stop(22.0, 14.5f)
                         )
                     ),
                     PropertyFactory.circleColor(AndroidColor.parseColor("#FF5E52")),
-                    PropertyFactory.circleBlur(0.75f),
+                    PropertyFactory.circleBlur(0.85f),
                     PropertyFactory.circleOpacity(vectorCoreOpacityExpr),
                     PropertyFactory.circlePitchAlignment(Property.CIRCLE_PITCH_ALIGNMENT_MAP),
                     PropertyFactory.visibility(heatVisibility)
                 )
             }
-            if (firstBaseLabel != null) {
-                style.addLayerBelow(vectorCoreLayer, firstBaseLabel.id)
-            } else {
-                style.addLayer(vectorCoreLayer)
-            }
+            addThermalLayer(vectorCoreLayer)
         } else {
-            if (existingVectorCore.minZoom != 10.8f) {
-                existingVectorCore.minZoom = 10.8f
+            if (existingVectorCore.minZoom != 0.0f) {
+                existingVectorCore.minZoom = 0.0f
             }
             existingVectorCore.setProperties(
                 PropertyFactory.circleOpacity(vectorCoreOpacityExpr),
@@ -1590,11 +1566,7 @@ object MapStyleHelper {
                     PropertyFactory.visibility(Property.NONE)
                 )
             }
-            if (firstBaseLabel != null) {
-                style.addLayerBelow(pulseRingLayer, firstBaseLabel.id)
-            } else {
-                style.addLayer(pulseRingLayer)
-            }
+            addThermalLayer(pulseRingLayer)
         } else {
             existingPulseRing.minZoom = HOTSPOT_ANIMATION_MIN_ZOOM.toFloat()
             existingPulseRing.setProperties(
@@ -2000,6 +1972,8 @@ object MapStyleHelper {
         return Expression.interpolate(
             Expression.linear(),
             Expression.zoom(),
+            Expression.stop(0.0, Expression.product(Expression.literal(0.18f * scaleRelativeToBlue * pulseMultiplier), weightMultiplierExpr)),
+            Expression.stop(6.0, Expression.product(Expression.literal(0.32f * scaleRelativeToBlue * pulseMultiplier), weightMultiplierExpr)),
             Expression.stop(10.5, Expression.product(Expression.literal(0.50f * scaleRelativeToBlue * pulseMultiplier), weightMultiplierExpr)),
             Expression.stop(13.0, Expression.product(Expression.literal(0.68f * scaleRelativeToBlue * pulseMultiplier), weightMultiplierExpr)),
             Expression.stop(16.5, Expression.product(Expression.literal(0.92f * scaleRelativeToBlue * pulseMultiplier), weightMultiplierExpr)),

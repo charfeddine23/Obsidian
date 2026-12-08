@@ -146,6 +146,7 @@ fun AppearanceSettingsSheet(
     ) {
         // Subtle ambient orbs behind appearance sheet
         Canvas(modifier = Modifier.fillMaxSize()) {
+            if (size.minDimension < 4f) return@Canvas
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(

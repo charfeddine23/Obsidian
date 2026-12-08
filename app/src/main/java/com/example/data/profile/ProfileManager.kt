@@ -3,6 +3,12 @@ package com.example.data.profile
 import android.content.Context
 import android.content.SharedPreferences
 import android.util.Log
+import com.example.data.withStateLock
+import com.example.data.local.safeGetBoolean
+import com.example.data.local.safeGetInt
+import com.example.data.local.safeGetLong
+import com.example.data.local.safeGetString
+import com.example.data.local.safeGetStringSet
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -113,93 +119,88 @@ object ProfileManager {
         return context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     }
 
-    @Synchronized
-    fun init(context: Context) {
-        if (isInitialized) return
+    fun init(context: Context) = withStateLock {
+        if (isInitialized) return@withStateLock
         val prefs = getPrefs(context)
 
-        _userName.value = prefs.getString(KEY_USER_NAME, "Cyber Striker") ?: "Cyber Striker"
+        _userName.value = prefs.safeGetString(KEY_USER_NAME, "Cyber Striker") ?: "Cyber Striker"
 
         // Unlocked sets
-        val savedAvatars = prefs.getStringSet(KEY_UNLOCKED_AVATARS, null) ?: setOf("av_core_node")
+        val savedAvatars = prefs.safeGetStringSet(KEY_UNLOCKED_AVATARS, null) ?: setOf("av_core_node")
         _unlockedAvatarIds.value = savedAvatars
 
-        val savedTitles = prefs.getStringSet(KEY_UNLOCKED_TITLES, null) ?: setOf("1")
+        val savedTitles = prefs.safeGetStringSet(KEY_UNLOCKED_TITLES, null) ?: setOf("1")
         _unlockedTitleIds.value = savedTitles.mapNotNull { it.toIntOrNull() }.toSet()
 
-        _titleRegrindTargets.value = parseRegrindTargets(prefs.getString(KEY_TITLE_REGRIND_TARGETS_JSON, null))
+        _titleRegrindTargets.value = parseRegrindTargets(prefs.safeGetString(KEY_TITLE_REGRIND_TARGETS_JSON, null))
 
         // Equipped avatar
-        val eqAvId = prefs.getString(KEY_EQUIPPED_AVATAR_ID, "av_core_node") ?: "av_core_node"
+        val eqAvId = prefs.safeGetString(KEY_EQUIPPED_AVATAR_ID, "av_core_node") ?: "av_core_node"
         _equippedAvatar.value = ProfileMasterInventory.MASTER_AVATARS.find { it.id == eqAvId }
             ?: ProfileMasterInventory.MASTER_AVATARS.first()
 
         // Equipped title (supports NO_TITLE_PLACEHOLDER id = 0 when all titles reset)
-        val eqTitleId = prefs.getInt(KEY_EQUIPPED_TITLE_ID, 1)
+        val eqTitleId = prefs.safeGetInt(KEY_EQUIPPED_TITLE_ID, 1)
         _equippedTitle.value = resolveTitleByIdIfUnlocked(eqTitleId, _unlockedTitleIds.value)
 
         // Potions counts
-        _pulseElixirCount.value = prefs.getInt(KEY_POTION_PULSE_ELIXIR, 0)
-        _shadowSerumCount.value = prefs.getInt(KEY_POTION_SHADOW_SERUM, 0)
-        _gabrielDropletCount.value = prefs.getInt(KEY_POTION_GABRIEL_DROPLET, 0)
-        _cryoInfusionCount.value = prefs.getInt(KEY_POTION_CRYO_INFUSION, 0)
-        _eternalRebirthCount.value = prefs.getInt(KEY_POTION_ETERNAL_REBIRTH, 0)
+        _pulseElixirCount.value = prefs.safeGetInt(KEY_POTION_PULSE_ELIXIR, 0)
+        _shadowSerumCount.value = prefs.safeGetInt(KEY_POTION_SHADOW_SERUM, 0)
+        _gabrielDropletCount.value = prefs.safeGetInt(KEY_POTION_GABRIEL_DROPLET, 0)
+        _cryoInfusionCount.value = prefs.safeGetInt(KEY_POTION_CRYO_INFUSION, 0)
+        _eternalRebirthCount.value = prefs.safeGetInt(KEY_POTION_ETERNAL_REBIRTH, 0)
 
         // Active Potion effects
-        _pulseElixirUsesLeft.value = prefs.getInt(KEY_PULSE_ELIXIR_USES_LEFT, 0)
+        _pulseElixirUsesLeft.value = prefs.safeGetInt(KEY_PULSE_ELIXIR_USES_LEFT, 0)
 
         val now = System.currentTimeMillis()
-        val sExp = prefs.getLong(KEY_SHADOW_SERUM_EXPIRES_AT, 0L)
+        val sExp = prefs.safeGetLong(KEY_SHADOW_SERUM_EXPIRES_AT, 0L)
         _shadowSerumExpiresAt.value = if (sExp > now) sExp else null
 
-        val gExp = prefs.getLong(KEY_GABRIEL_DROPLET_EXPIRES_AT, 0L)
+        val gExp = prefs.safeGetLong(KEY_GABRIEL_DROPLET_EXPIRES_AT, 0L)
         _gabrielDropletExpiresAt.value = if (gExp > now) gExp else null
 
-        _hasCryoBuffArmed.value = prefs.getBoolean(KEY_HAS_CRYO_BUFF_ARMED, false)
-        _hasRebirthImmunity.value = prefs.getBoolean(KEY_HAS_REBIRTH_ACTIVE, false)
+        _hasCryoBuffArmed.value = prefs.safeGetBoolean(KEY_HAS_CRYO_BUFF_ARMED, false)
+        _hasRebirthImmunity.value = prefs.safeGetBoolean(KEY_HAS_REBIRTH_ACTIVE, false)
 
         // Keys counts
-        _woodenKeysCount.value = prefs.getInt(KEY_KEYS_WOODEN, 0)
-        _bronzeKeysCount.value = prefs.getInt(KEY_KEYS_BRONZE, 0)
-        _silverKeysCount.value = prefs.getInt(KEY_KEYS_SILVER, 0)
+        _woodenKeysCount.value = prefs.safeGetInt(KEY_KEYS_WOODEN, 0)
+        _bronzeKeysCount.value = prefs.safeGetInt(KEY_KEYS_BRONZE, 0)
+        _silverKeysCount.value = prefs.safeGetInt(KEY_KEYS_SILVER, 0)
 
         isInitialized = true
     }
 
-    @Synchronized
-    fun setUserName(context: Context, name: String) {
+    fun setUserName(context: Context, name: String) = withStateLock {
         init(context)
         val trimmed = name.trim().ifBlank { "Cyber Striker" }
         _userName.value = trimmed
         getPrefs(context).edit().putString(KEY_USER_NAME, trimmed).apply()
     }
 
-    @Synchronized
-    fun equipAvatar(context: Context, avatarId: String): Boolean {
+    fun equipAvatar(context: Context, avatarId: String): Boolean = withStateLock {
         init(context)
-        if (!_unlockedAvatarIds.value.contains(avatarId)) return false
-        val av = ProfileMasterInventory.MASTER_AVATARS.find { it.id == avatarId } ?: return false
+        if (!_unlockedAvatarIds.value.contains(avatarId)) return@withStateLock false
+        val av = ProfileMasterInventory.MASTER_AVATARS.find { it.id == avatarId } ?: return@withStateLock false
         _equippedAvatar.value = av
         getPrefs(context).edit().putString(KEY_EQUIPPED_AVATAR_ID, avatarId).apply()
-        return true
+        true
     }
 
-    @Synchronized
-    fun equipTitle(context: Context, titleId: Int): Boolean {
+    fun equipTitle(context: Context, titleId: Int): Boolean = withStateLock {
         init(context)
-        if (!_unlockedTitleIds.value.contains(titleId)) return false
+        if (!_unlockedTitleIds.value.contains(titleId)) return@withStateLock false
         val t = if (titleId == ProfileMasterInventory.MILESTONE_PEAK_TITLE.id) {
             ProfileMasterInventory.MILESTONE_PEAK_TITLE
         } else {
-            ProfileMasterInventory.MASTER_TITLES.find { it.id == titleId } ?: return false
+            ProfileMasterInventory.MASTER_TITLES.find { it.id == titleId } ?: return@withStateLock false
         }
         _equippedTitle.value = t
         getPrefs(context).edit().putInt(KEY_EQUIPPED_TITLE_ID, titleId).apply()
-        return true
+        true
     }
 
-    @Synchronized
-    fun unlockAvatar(context: Context, avatarId: String) {
+    fun unlockAvatar(context: Context, avatarId: String) = withStateLock {
         init(context)
         val updated = _unlockedAvatarIds.value.toMutableSet()
         if (updated.add(avatarId)) {
@@ -208,8 +209,7 @@ object ProfileManager {
         }
     }
 
-    @Synchronized
-    fun unlockTitle(context: Context, titleId: Int) {
+    fun unlockTitle(context: Context, titleId: Int) = withStateLock {
         init(context)
         val updated = _unlockedTitleIds.value.toMutableSet()
         if (updated.add(titleId)) {
@@ -231,11 +231,10 @@ object ProfileManager {
      * Resets an unlocked title back to Locked so the user can re-grind for it cleanly.
      * Should ONLY be invoked from the Profile Titles long-press (10s) gesture.
      */
-    @Synchronized
-    fun resetTitleForReGrind(context: Context, titleId: Int): TitleRegrindTarget? {
+    fun resetTitleForReGrind(context: Context, titleId: Int): TitleRegrindTarget? = withStateLock {
         init(context)
-        if (!_unlockedTitleIds.value.contains(titleId)) return null
-        val titleSpec = findTitleSpec(titleId) ?: return null
+        if (!_unlockedTitleIds.value.contains(titleId)) return@withStateLock null
+        val titleSpec = findTitleSpec(titleId) ?: return@withStateLock null
 
         com.example.data.roadmap.RoadmapManager.init(context)
         com.example.data.flame.FlameManager.init(context)
@@ -282,17 +281,16 @@ object ProfileManager {
             .putString(KEY_TITLE_REGRIND_TARGETS_JSON, regrindTargetsToJson(updatedTargets).toString())
             .apply()
 
-        return target
+        target
     }
 
     /**
      * Checks whether any titles reset for re-grind have met their newly earned XP target.
      */
-    @Synchronized
-    fun onTotalXpUpdated(context: Context, currentTotalXp: Long) {
+    fun onTotalXpUpdated(context: Context, currentTotalXp: Long) = withStateLock {
         init(context)
         val targets = _titleRegrindTargets.value
-        if (targets.isEmpty()) return
+        if (targets.isEmpty()) return@withStateLock
 
         var modified = false
         val updatedTargets = targets.toMutableMap()
@@ -326,15 +324,14 @@ object ProfileManager {
      * Called whenever Flame score hits 20,000 points or flame points accrue.
      * Unlocks the exclusive peak milestone title "سيد الجمر التائب", respecting any active re-grind challenge.
      */
-    @Synchronized
     fun checkMilestonePeakUnlock(
         context: Context,
         flameScore: Double,
         totalGainedPoints: Double = 0.0
-    ): Boolean {
+    ): Boolean = withStateLock {
         init(context)
         val peakId = ProfileMasterInventory.MILESTONE_PEAK_TITLE.id
-        if (_unlockedTitleIds.value.contains(peakId)) return false
+        if (_unlockedTitleIds.value.contains(peakId)) return@withStateLock false
 
         val activeTarget = _titleRegrindTargets.value[peakId]
         if (activeTarget != null) {
@@ -347,7 +344,7 @@ object ProfileManager {
                 getPrefs(context).edit()
                     .putString(KEY_TITLE_REGRIND_TARGETS_JSON, regrindTargetsToJson(updated).toString())
                     .apply()
-                return false
+                return@withStateLock false
             }
             val gained = currentTotalGained - activeTarget.baselineProgress
             if (flameScore >= 20000.0 && gained >= activeTarget.requiredGain) {
@@ -357,24 +354,23 @@ object ProfileManager {
                     .putString(KEY_TITLE_REGRIND_TARGETS_JSON, regrindTargetsToJson(updated).toString())
                     .apply()
                 unlockTitle(context, peakId)
-                return true
+                return@withStateLock true
             }
-            return false
+            return@withStateLock false
         }
 
         if (flameScore >= 20000.0) {
             unlockTitle(context, peakId)
-            return true
+            return@withStateLock true
         }
-        return false
+        false
     }
 
     /**
      * Unlocks rewards associated with reaching a roadmap station (Avatars & Titles).
      * Titles currently in an active Re-Grind challenge are skipped until their fresh XP target is met.
      */
-    @Synchronized
-    fun onStationUnlocked(context: Context, stationId: Int) {
+    fun onStationUnlocked(context: Context, stationId: Int) = withStateLock {
         init(context)
         val activeRegrindIds = _titleRegrindTargets.value.keys
         // Unlock matching titles (skipping any title intentionally reset for re-grind)
@@ -393,8 +389,7 @@ object ProfileManager {
 
     // POTIONS INVENTORY & USE
 
-    @Synchronized
-    fun grantPotion(context: Context, type: PotionType, qty: Int = 1, notifyRoadmapTask: Boolean = true) {
+    fun grantPotion(context: Context, type: PotionType, qty: Int = 1, notifyRoadmapTask: Boolean = true) = withStateLock {
         init(context)
         val prefs = getPrefs(context)
         when (type) {
@@ -425,10 +420,9 @@ object ProfileManager {
         }
     }
 
-    @Synchronized
-    fun usePulseElixir(context: Context): Boolean {
+    fun usePulseElixir(context: Context): Boolean = withStateLock {
         init(context)
-        if (_pulseElixirCount.value <= 0) return false
+        if (_pulseElixirCount.value <= 0) return@withStateLock false
         val newCount = _pulseElixirCount.value - 1
         _pulseElixirCount.value = newCount
         _pulseElixirUsesLeft.value = 3
@@ -437,28 +431,26 @@ object ProfileManager {
             .putInt(KEY_PULSE_ELIXIR_USES_LEFT, 3)
             .apply()
         com.example.data.roadmap.RoadmapManager.onActionOccurred(context, "POTION")
-        return true
+        true
     }
 
     /**
      * Checks if Pulse Elixir is active for Deflame. Consumes 1 use and returns +5.0 bonus.
      */
-    @Synchronized
-    fun consumePulseElixirUseIfActive(context: Context): Double {
+    fun consumePulseElixirUseIfActive(context: Context): Double = withStateLock {
         init(context)
         if (_pulseElixirUsesLeft.value > 0) {
             val left = _pulseElixirUsesLeft.value - 1
             _pulseElixirUsesLeft.value = left
             getPrefs(context).edit().putInt(KEY_PULSE_ELIXIR_USES_LEFT, left).apply()
-            return 5.0
+            return@withStateLock 5.0
         }
-        return 0.0
+        0.0
     }
 
-    @Synchronized
-    fun useShadowSerum(context: Context): Boolean {
+    fun useShadowSerum(context: Context): Boolean = withStateLock {
         init(context)
-        if (_shadowSerumCount.value <= 0) return false
+        if (_shadowSerumCount.value <= 0) return@withStateLock false
         val newCount = _shadowSerumCount.value - 1
         val now = System.currentTimeMillis()
         val exp = now + 3 * 24 * 3600 * 1000L
@@ -469,7 +461,7 @@ object ProfileManager {
             .putLong(KEY_SHADOW_SERUM_EXPIRES_AT, exp)
             .apply()
         com.example.data.roadmap.RoadmapManager.onActionOccurred(context, "POTION")
-        return true
+        true
     }
 
     fun isShadowSerumActive(): Boolean {
@@ -477,8 +469,7 @@ object ProfileManager {
         return System.currentTimeMillis() < exp
     }
 
-    @Synchronized
-    fun activateGabrielDroplet(context: Context, notifyRoadmapTask: Boolean = true) {
+    fun activateGabrielDroplet(context: Context, notifyRoadmapTask: Boolean = true) = withStateLock {
         init(context)
         val now = System.currentTimeMillis()
         val exp = now + 7 * 24 * 3600 * 1000L
@@ -496,10 +487,9 @@ object ProfileManager {
         return System.currentTimeMillis() < exp
     }
 
-    @Synchronized
-    fun useCryoInfusion(context: Context): Boolean {
+    fun useCryoInfusion(context: Context): Boolean = withStateLock {
         init(context)
-        if (_cryoInfusionCount.value <= 0) return false
+        if (_cryoInfusionCount.value <= 0) return@withStateLock false
         val newCount = _cryoInfusionCount.value - 1
         _cryoInfusionCount.value = newCount
         _hasCryoBuffArmed.value = true
@@ -508,24 +498,22 @@ object ProfileManager {
             .putBoolean(KEY_HAS_CRYO_BUFF_ARMED, true)
             .apply()
         com.example.data.roadmap.RoadmapManager.onActionOccurred(context, "POTION")
-        return true
+        true
     }
 
-    @Synchronized
-    fun consumeCryoBuffIfArmed(context: Context): Double {
+    fun consumeCryoBuffIfArmed(context: Context): Double = withStateLock {
         init(context)
         if (_hasCryoBuffArmed.value) {
             _hasCryoBuffArmed.value = false
             getPrefs(context).edit().putBoolean(KEY_HAS_CRYO_BUFF_ARMED, false).apply()
-            return 100.0
+            return@withStateLock 100.0
         }
-        return 0.0
+        0.0
     }
 
-    @Synchronized
-    fun useEternalRebirth(context: Context): Boolean {
+    fun useEternalRebirth(context: Context): Boolean = withStateLock {
         init(context)
-        if (_eternalRebirthCount.value <= 0) return false
+        if (_eternalRebirthCount.value <= 0) return@withStateLock false
         val newCount = _eternalRebirthCount.value - 1
         _eternalRebirthCount.value = newCount
         _hasRebirthImmunity.value = true
@@ -540,13 +528,12 @@ object ProfileManager {
         editor.apply()
         unlockTitle(context, 50) // Unlock Gary Master
         com.example.data.roadmap.RoadmapManager.onActionOccurred(context, "POTION")
-        return true
+        true
     }
 
     // SKIP KEYS INVENTORY (Cap: 30 keys per type)
 
-    @Synchronized
-    fun grantSkipKeys(context: Context, type: SkipKeyType, qty: Int = 1) {
+    fun grantSkipKeys(context: Context, type: SkipKeyType, qty: Int = 1) = withStateLock {
         init(context)
         val prefs = getPrefs(context)
         when (type) {
@@ -568,11 +555,10 @@ object ProfileManager {
         }
     }
 
-    @Synchronized
-    fun consumeSkipKey(context: Context, type: SkipKeyType): Boolean {
+    fun consumeSkipKey(context: Context, type: SkipKeyType): Boolean = withStateLock {
         init(context)
         val prefs = getPrefs(context)
-        return when (type) {
+        when (type) {
             SkipKeyType.WOODEN -> {
                 if (_woodenKeysCount.value > 0) {
                     val count = _woodenKeysCount.value - 1
@@ -600,8 +586,7 @@ object ProfileManager {
         }
     }
 
-    @Synchronized
-    fun resetSkipKeysToZero(context: Context) {
+    fun resetSkipKeysToZero(context: Context) = withStateLock {
         init(context)
         _woodenKeysCount.value = 0
         _bronzeKeysCount.value = 0
@@ -617,8 +602,7 @@ object ProfileManager {
      * Resets consumables (potions, active potion effects, and skip-keys) to zero,
      * and clears/locks all unlocked Titles and Avatars back to their initial starter state.
      */
-    @Synchronized
-    fun resetAllProgressToZero(context: Context) {
+    fun resetAllProgressToZero(context: Context) = withStateLock {
         init(context)
 
         val initialAvatar = ProfileMasterInventory.MASTER_AVATARS.first()
@@ -669,11 +653,10 @@ object ProfileManager {
             .apply()
     }
 
-    @Synchronized
-    fun exportSnapshot(context: Context): JSONObject {
+    fun exportSnapshot(context: Context): JSONObject = withStateLock {
         init(context)
         val prefs = getPrefs(context)
-        return JSONObject().apply {
+        JSONObject().apply {
             put("userName", _userName.value)
             put("equippedAvatarId", _equippedAvatar.value.id)
             put("equippedTitleId", _equippedTitle.value.id)
@@ -690,7 +673,7 @@ object ProfileManager {
             put("pulseElixirUsesLeft", _pulseElixirUsesLeft.value)
             put("shadowSerumExpiresAt", _shadowSerumExpiresAt.value ?: 0L)
             put("gabrielDropletExpiresAt", _gabrielDropletExpiresAt.value ?: 0L)
-            put("cryoInfusionAutoExpiresAt", prefs.getLong(KEY_CRYO_INFUSION_AUTO_EXPIRES_AT, 0L))
+            put("cryoInfusionAutoExpiresAt", prefs.safeGetLong(KEY_CRYO_INFUSION_AUTO_EXPIRES_AT, 0L))
             put("hasCryoBuffArmed", _hasCryoBuffArmed.value)
             put("hasRebirthImmunity", _hasRebirthImmunity.value)
 
@@ -700,8 +683,7 @@ object ProfileManager {
         }
     }
 
-    @Synchronized
-    fun restoreSnapshot(context: Context, json: JSONObject, replaceExisting: Boolean) {
+    fun restoreSnapshot(context: Context, json: JSONObject, replaceExisting: Boolean) = withStateLock {
         init(context)
         val prefs = getPrefs(context)
         val now = System.currentTimeMillis()
@@ -878,8 +860,7 @@ object ProfileManager {
         return arr
     }
 
-    @Synchronized
-    fun resetForTesting(context: Context) {
+    fun resetForTesting(context: Context) = withStateLock {
         isInitialized = false
         init(context)
     }

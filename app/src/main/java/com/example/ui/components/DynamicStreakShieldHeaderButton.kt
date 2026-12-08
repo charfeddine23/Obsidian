@@ -124,18 +124,20 @@ fun DynamicStreakShieldHeaderButton(
                     .scale(scaleBreath)
                     .drawBehind {
                         val radius = size.width * (0.65f + sin(pulse) * 0.08f)
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    NeonEmerald.copy(alpha = 0.35f),
-                                    Color(0x15059669),
-                                    Color.Transparent
+                        if (size.minDimension >= 2f && radius >= 1f) {
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(
+                                        NeonEmerald.copy(alpha = 0.35f),
+                                        Color(0x15059669),
+                                        Color.Transparent
+                                    ),
+                                    center = center,
+                                    radius = radius
                                 ),
-                                center = center,
                                 radius = radius
-                            ),
-                            radius = radius
-                        )
+                            )
+                        }
                     }
                     .then(
                         if (glassConfig.customGlassEnabled) {
@@ -194,18 +196,20 @@ fun DynamicStreakShieldHeaderButton(
                     .scale(scaleBreath)
                     .drawBehind {
                         val radius = size.width * (0.68f + warningPulse * 0.12f)
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    NeonAmber.copy(alpha = 0.38f + warningPulse * 0.20f),
-                                    NeonRose.copy(alpha = 0.15f),
-                                    Color.Transparent
+                        if (size.minDimension >= 2f && radius >= 1f) {
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(
+                                        NeonAmber.copy(alpha = 0.38f + warningPulse * 0.20f),
+                                        NeonRose.copy(alpha = 0.15f),
+                                        Color.Transparent
+                                    ),
+                                    center = center,
+                                    radius = radius
                                 ),
-                                center = center,
                                 radius = radius
-                            ),
-                            radius = radius
-                        )
+                            )
+                        }
                     }
                     .then(
                         if (glassConfig.customGlassEnabled) {

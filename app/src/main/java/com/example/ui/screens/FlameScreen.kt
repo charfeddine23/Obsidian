@@ -38,25 +38,21 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.TrendingDown
 import androidx.compose.material.icons.automirrored.filled.TrendingUp
-import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Vibration
-import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -148,25 +144,16 @@ import com.example.ui.viewmodel.IndividualViewModel
 import com.example.util.HapticHelper
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Date
 import java.util.Locale
-
-private enum class FlameLogFilter {
-    ALL,
-    STRIKES,
-    CALLS,
-    INACTIVITY,
-    CONTROLS,
-    SIMULATOR
-}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FlameScreen(
     viewModel: IndividualViewModel,
     modifier: Modifier = Modifier,
-    isDarkTheme: Boolean = LocalAppDarkTheme.current
+    isDarkTheme: Boolean = LocalAppDarkTheme.current,
+    onOpenRules: () -> Unit = {},
+    onOpenActivityLog: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -202,7 +189,6 @@ fun FlameScreen(
     var holdProgress by remember { mutableFloatStateOf(0f) }
     var isHoldingFlame by remember { mutableStateOf(false) }
 
-    var selectedFilter by remember { mutableStateOf(FlameLogFilter.ALL) }
     var showClearConfirmDialog by remember { mutableStateOf(false) }
     var showGirlAdjustmentDialog by remember { mutableStateOf(false) }
     var showDeflameConfirmDialog by remember { mutableStateOf(false) }
@@ -235,28 +221,6 @@ fun FlameScreen(
     val cyanAccent = if (isDarkTheme) NeonCyan else DayCyan
     val amberAccent = if (isDarkTheme) NeonAmber else DayOrange
     val roseAccent = if (isDarkTheme) NeonRose else DayRose
-
-    // Filtered flame logs
-    val filteredLogs = remember(flameLogs, selectedFilter) {
-        when (selectedFilter) {
-            FlameLogFilter.ALL -> flameLogs
-            FlameLogFilter.STRIKES -> flameLogs.filter {
-                it.reason in listOf(
-                    "STRIKE_DEDUCTION",
-                    "RETROACTIVE",
-                    "STRIKE_DELETED_REFUND",
-                    "STRIKE_RESTORED_UNDO",
-                    "DOUBLE_STRIKE",
-                    "MULTI_STRIKE_COMBO",
-                    "EXTREME_OVERLOAD"
-                )
-            }
-            FlameLogFilter.CALLS -> flameLogs.filter { it.reason == "CONTACT_CALL" }
-            FlameLogFilter.INACTIVITY -> flameLogs.filter { it.reason in listOf("INACTIVITY", "STREAK_SHIELD") }
-            FlameLogFilter.CONTROLS -> flameLogs.filter { it.reason in listOf("DEFLAME", "GIRL") }
-            FlameLogFilter.SIMULATOR -> flameLogs.filter { it.reason == "SIMULATION" }
-        }
-    }
 
     // Clear confirmation dialog
     if (showClearConfirmDialog) {
@@ -473,19 +437,21 @@ fun FlameScreen(
                                     .scale(auraScale)
                                     .drawBehind {
                                         val radius = (size.minDimension / 2f) * (0.82f + holdProgress * 0.38f)
-                                        drawCircle(
-                                            brush = Brush.radialGradient(
-                                                colors = listOf(
-                                                    NeonCyan.copy(alpha = 0.50f * holdProgress),
-                                                    Color(0xFF8B5CF6).copy(alpha = 0.40f * holdProgress),
-                                                    Color(0xFF38BDF8).copy(alpha = 0.20f * holdProgress),
-                                                    Color.Transparent
+                                        if (size.minDimension >= 2f && radius >= 1f) {
+                                            drawCircle(
+                                                brush = Brush.radialGradient(
+                                                    colors = listOf(
+                                                        NeonCyan.copy(alpha = 0.50f * holdProgress),
+                                                        Color(0xFF8B5CF6).copy(alpha = 0.40f * holdProgress),
+                                                        Color(0xFF38BDF8).copy(alpha = 0.20f * holdProgress),
+                                                        Color.Transparent
+                                                    ),
+                                                    center = center,
+                                                    radius = radius
                                                 ),
-                                                center = center,
                                                 radius = radius
-                                            ),
-                                            radius = radius
-                                        )
+                                            )
+                                        }
                                     }
                             )
                         }
@@ -1058,312 +1024,46 @@ fun FlameScreen(
             }
         }
 
-        // 5. Calculation & Event Logic Rules Summary
-        item {
-            LiquidGlassCard(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                darkTheme = isDarkTheme
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.Info,
-                            contentDescription = null,
-                            tint = NeonCyan,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.flame_rules_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    val rules = listOf(
-                        Triple(
-                            Icons.Default.Schedule,
-                            stringResource(R.string.rule_inactivity_title),
-                            stringResource(R.string.rule_inactivity_desc)
-                        ),
-                        Triple(
-                            Icons.Default.Call,
-                            stringResource(R.string.rule_call_title),
-                            stringResource(R.string.rule_call_desc)
-                        ),
-                        Triple(
-                            Icons.Default.AutoAwesome,
-                            stringResource(R.string.rule_retroactive_title),
-                            stringResource(R.string.rule_retroactive_desc)
-                        ),
-                        Triple(
-                            Icons.Default.LocalFireDepartment,
-                            stringResource(R.string.rule_strike_title),
-                            stringResource(R.string.rule_strike_desc)
-                        ),
-                        Triple(
-                            Icons.Default.Bolt,
-                            stringResource(R.string.rule_double_strike_title),
-                            stringResource(R.string.rule_double_strike_desc)
-                        ),
-                        Triple(
-                            Icons.Default.LocalFireDepartment,
-                            stringResource(R.string.rule_multi_strike_title),
-                            stringResource(R.string.rule_multi_strike_desc)
-                        ),
-                        Triple(
-                            Icons.Default.Warning,
-                            stringResource(R.string.rule_extreme_overload_title),
-                            stringResource(R.string.rule_extreme_overload_desc)
-                        )
-                    )
-
-                    rules.forEach { (icon, title, desc) ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(0x2038BDF8)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = icon,
-                                    contentDescription = null,
-                                    tint = cyanAccent,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column {
-                                Text(
-                                    text = title,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 12.sp,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = desc,
-                                    fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
+        // 5. Navigation Button for Dedicated Flame Rules Sub-Screen
+        item(key = "flame_rules_nav_item") {
+            FlameSubScreenNavButton(
+                title = stringResource(R.string.flame_rules_title),
+                subtitle = when (currentLang) {
+                    "ar" -> "عرض تفاصيل قواعد الاحتساب والخصم (7 قواعد)"
+                    "fr" -> "Afficher les règles de calcul et déduction (7)"
+                    else -> "View accrual & deduction rules (7 rules)"
+                },
+                icon = Icons.Default.Info,
+                accentColor = cyanAccent,
+                isDarkTheme = isDarkTheme,
+                testTag = "flame_rules_nav_btn",
+                onClick = {
+                    HapticHelper.triggerActionHaptic(context, isHapticEnabled)
+                    view.playSoundEffect(SoundEffectConstants.CLICK)
+                    onOpenRules()
                 }
-            }
+            )
         }
 
-        // 7. Dedicated Flame Activity Log & Audit History Section
-        item {
-            LiquidGlassCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("flame_audit_log_section"),
-                shape = RoundedCornerShape(20.dp),
-                darkTheme = isDarkTheme
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    val logSectionGlass = com.example.ui.theme.LocalLiquidGlassConfig.current.customGlassEnabled
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(CircleShape)
-                                    .background(amberAccent.copy(alpha = 0.2f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.History,
-                                    contentDescription = null,
-                                    tint = amberAccent,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Column {
-                                Text(
-                                    text = stringResource(R.string.flame_activity_log_title),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                Text(
-                                    text = if (isAr) "${filteredLogs.size} من ${flameLogs.size} حدث" else "${filteredLogs.size} of ${flameLogs.size} events",
-                                    fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-
-                        if (flameLogs.isNotEmpty()) {
-                            IconButton(
-                                onClick = {
-                                    HapticHelper.triggerActionHaptic(context, isHapticEnabled)
-                                    view.playSoundEffect(SoundEffectConstants.CLICK)
-                                    showClearConfirmDialog = true
-                                },
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .testTag("flame_clear_logs_btn")
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(34.dp)
-                                        .then(
-                                            if (logSectionGlass) {
-                                                Modifier.liquidGlassSurface(
-                                                    shape = CircleShape,
-                                                    accentColor = roseAccent,
-                                                    isDarkTheme = isDarkTheme,
-                                                    isInnerPanel = true,
-                                                    isButton = true,
-                                                    cornerRadiusOverrideDp = 17.dp
-                                                )
-                                            } else {
-                                                Modifier
-                                                    .clip(CircleShape)
-                                                    .background(if (isDarkTheme) Color(0x15FFFFFF) else roseAccent.copy(alpha = 0.12f))
-                                                    .border(1.dp, if (isDarkTheme) Color(0x33FFFFFF) else roseAccent.copy(alpha = 0.35f), CircleShape)
-                                            }
-                                        ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.DeleteOutline,
-                                        contentDescription = stringResource(R.string.flame_clear_history),
-                                        tint = roseAccent,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    // Filter Chips Bar
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        FlameLogFilter.values().forEach { filter ->
-                            val isSelected = selectedFilter == filter
-                            val label = when (filter) {
-                                FlameLogFilter.ALL -> stringResource(R.string.flame_filter_all)
-                                FlameLogFilter.STRIKES -> stringResource(R.string.flame_filter_strikes)
-                                FlameLogFilter.CALLS -> stringResource(R.string.flame_filter_calls)
-                                FlameLogFilter.INACTIVITY -> stringResource(R.string.flame_filter_inactivity)
-                                FlameLogFilter.CONTROLS -> stringResource(R.string.flame_filter_controls)
-                                FlameLogFilter.SIMULATOR -> stringResource(R.string.flame_filter_simulator)
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .minimumInteractiveComponentSize()
-                                    .then(
-                                        if (logSectionGlass) {
-                                            Modifier.liquidGlassSurface(
-                                                accentColor = cyanAccent,
-                                                isDarkTheme = isDarkTheme,
-                                                selected = isSelected,
-                                                isButton = true,
-                                                isInnerPanel = true,
-                                                cornerRadiusOverrideDp = 10.dp
-                                            )
-                                        } else {
-                                            Modifier
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .background(
-                                                    if (isSelected) cyanAccent.copy(alpha = if (isDarkTheme) 0.25f else 0.16f)
-                                                    else if (isDarkTheme) Color(0x15FFFFFF) else Color(0xFFF1F5F9)
-                                                )
-                                                .border(
-                                                    1.dp,
-                                                    if (isSelected) cyanAccent else if (isDarkTheme) Color(0x25FFFFFF) else Color(0xFFCBD5E1),
-                                                    RoundedCornerShape(8.dp)
-                                                )
-                                        }
-                                    )
-                                    .clickable {
-                                        HapticHelper.triggerActionHaptic(context, isHapticEnabled)
-                                        view.playSoundEffect(SoundEffectConstants.CLICK)
-                                        selectedFilter = filter
-                                    }
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = label,
-                                    fontSize = 11.sp,
-                                    fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium,
-                                    color = if (isSelected) cyanAccent else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    if (filteredLogs.isEmpty()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .then(
-                                    if (logSectionGlass) {
-                                        Modifier.liquidGlassSurface(
-                                            accentColor = cyanAccent,
-                                            isDarkTheme = isDarkTheme,
-                                            isInnerPanel = true,
-                                            cornerRadiusOverrideDp = 12.dp
-                                        )
-                                    } else {
-                                        Modifier
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(if (isDarkTheme) Color(0x10FFFFFF) else Color(0xCCF1F5F9))
-                                    }
-                                )
-                                .padding(vertical = 24.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = stringResource(R.string.flame_activity_empty),
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    } else {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            filteredLogs.forEach { entry ->
-                                FlameAuditLogItemCard(
-                                    entry = entry,
-                                    currentLang = currentLang,
-                                    isDarkTheme = isDarkTheme
-                                )
-                            }
-                        }
-                    }
+        // 6. Navigation Button for Dedicated Flame Activity & Audit Log Sub-Screen
+        item(key = "flame_activity_log_nav_item") {
+            FlameSubScreenNavButton(
+                title = stringResource(R.string.flame_activity_log_title),
+                subtitle = when (currentLang) {
+                    "ar" -> "${flameLogs.size} حدث مسجل • فتح سجل التدقيق والتصفية"
+                    "fr" -> "${flameLogs.size} événements • Ouvrir le journal d'audit"
+                    else -> "${flameLogs.size} recorded events • Open full audit log"
+                },
+                icon = Icons.Default.History,
+                accentColor = amberAccent,
+                isDarkTheme = isDarkTheme,
+                testTag = "flame_activity_log_nav_btn",
+                onClick = {
+                    HapticHelper.triggerActionHaptic(context, isHapticEnabled)
+                    view.playSoundEffect(SoundEffectConstants.CLICK)
+                    onOpenActivityLog()
                 }
-            }
+            )
         }
     }
 }
@@ -2126,19 +1826,22 @@ private fun FlameLevelSeekBar(
                     } else {
                         startX + loopProgress * fillSpan
                     }
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = 0.85f),
-                                stageBadgeColor.copy(alpha = 0.45f),
-                                Color.Transparent
+                    val pulseRadius = trackHeight * 1.4f
+                    if (pulseRadius >= 1f) {
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = 0.85f),
+                                    stageBadgeColor.copy(alpha = 0.45f),
+                                    Color.Transparent
+                                ),
+                                center = Offset(pulseX, centerY),
+                                radius = pulseRadius
                             ),
-                            center = Offset(pulseX, centerY),
-                            radius = trackHeight * 1.4f
-                        ),
-                        radius = trackHeight * 1.4f,
-                        center = Offset(pulseX, centerY)
-                    )
+                            radius = pulseRadius,
+                            center = Offset(pulseX, centerY)
+                        )
+                    }
                 }
             }
 
@@ -2173,20 +1876,23 @@ private fun FlameLevelSeekBar(
             val breath = 1f + sin(loopRad * 2f) * 0.10f
 
             // Outer ambient halo
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        stageBadgeColor.copy(alpha = 0.70f),
-                        if (stage == FlameVisualStage.OBSIDIAN_PLASMA) Color(0xFF22D3EE).copy(alpha = 0.40f)
-                        else Color(0xFF7DD3FC).copy(alpha = 0.25f),
-                        Color.Transparent
+            val haloRadius = thumbRadius * 1.85f * breath
+            if (haloRadius >= 1f) {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            stageBadgeColor.copy(alpha = 0.70f),
+                            if (stage == FlameVisualStage.OBSIDIAN_PLASMA) Color(0xFF22D3EE).copy(alpha = 0.40f)
+                            else Color(0xFF7DD3FC).copy(alpha = 0.25f),
+                            Color.Transparent
+                        ),
+                        center = thumbCenter,
+                        radius = haloRadius
                     ),
-                    center = thumbCenter,
-                    radius = thumbRadius * 1.85f * breath
-                ),
-                radius = thumbRadius * 1.85f * breath,
-                center = thumbCenter
-            )
+                    radius = haloRadius,
+                    center = thumbCenter
+                )
+            }
 
             // Rotating endless dual-orbit corona ring
             val orbitSize = Size(thumbRadius * 2.15f, thumbRadius * 2.15f)
@@ -2213,33 +1919,36 @@ private fun FlameLevelSeekBar(
 
             // Core thumb sphere
             val isObsidianPhase = stage == FlameVisualStage.OBSIDIAN_PLASMA
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = if (isObsidianPhase) {
-                        listOf(
-                            Color(0xFF030208), // Pitch-black obsidian void center
-                            Color(0xFF1A0733),
-                            Color(0xFFE879F9)
-                        )
-                    } else if (stage <= FlameVisualStage.ICE_CRACKING) {
-                        listOf(
-                            Color(0xFFFFFFFF),
-                            Color(0xFF7DD3FC),
-                            Color(0xFF0284C7)
-                        )
-                    } else {
-                        listOf(
-                            Color(0xFFFFFFFF),
-                            stageBadgeColor,
-                            Color(0xFF0F172A)
-                        )
-                    },
-                    center = thumbCenter,
-                    radius = thumbRadius * 0.88f
-                ),
-                radius = thumbRadius * 0.88f,
-                center = thumbCenter
-            )
+            val coreThumbR = thumbRadius * 0.88f
+            if (coreThumbR >= 1f) {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = if (isObsidianPhase) {
+                            listOf(
+                                Color(0xFF030208), // Pitch-black obsidian void center
+                                Color(0xFF1A0733),
+                                Color(0xFFE879F9)
+                            )
+                        } else if (stage <= FlameVisualStage.ICE_CRACKING) {
+                            listOf(
+                                Color(0xFFFFFFFF),
+                                Color(0xFF7DD3FC),
+                                Color(0xFF0284C7)
+                            )
+                        } else {
+                            listOf(
+                                Color(0xFFFFFFFF),
+                                stageBadgeColor,
+                                Color(0xFF0F172A)
+                            )
+                        },
+                        center = thumbCenter,
+                        radius = coreThumbR
+                    ),
+                    radius = coreThumbR,
+                    center = thumbCenter
+                )
+            }
 
             // Crisp rim + 3D specular glint
             drawCircle(
@@ -2332,230 +2041,88 @@ private fun FlameLevelSeekBar(
 }
 
 /**
- * Liquid Glass audit card for each recorded Flame event
+ * Liquid Glass navigation card opening dedicated Flame sub-screens.
  */
 @Composable
-private fun FlameAuditLogItemCard(
-    entry: FlameLogEntry,
-    currentLang: String = "ar",
-    isDarkTheme: Boolean = LocalAppDarkTheme.current
+private fun FlameSubScreenNavButton(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    accentColor: Color,
+    isDarkTheme: Boolean,
+    testTag: String,
+    onClick: () -> Unit
 ) {
-    val isAr = currentLang == "ar"
-    val timeFormat = remember { SimpleDateFormat("yyyy-MM-dd • HH:mm:ss", Locale.getDefault()) }
-    val timeStr = remember(entry.timestamp) { timeFormat.format(Date(entry.timestamp)) }
-
-    val cyanAccent = if (isDarkTheme) NeonCyan else DayCyan
-    val emeraldAccent = if (isDarkTheme) NeonEmerald else DayEmerald
-    val roseAccent = if (isDarkTheme) NeonRose else DayRose
-    val amberAccent = if (isDarkTheme) NeonAmber else DayOrange
-    val purpleAccent = if (isDarkTheme) Color(0xFFA855F7) else DayPurple
-
-    val icon: ImageVector
-    val iconColor: Color
-    val iconBgColor: Color
-
-    when (entry.reason) {
-        "INACTIVITY" -> {
-            icon = Icons.Default.Schedule
-            iconColor = cyanAccent
-            iconBgColor = cyanAccent.copy(alpha = 0.16f)
-        }
-        "STREAK_SHIELD" -> {
-            icon = Icons.Default.Shield
-            iconColor = emeraldAccent
-            iconBgColor = emeraldAccent.copy(alpha = 0.16f)
-        }
-        "CONTACT_CALL" -> {
-            icon = Icons.Default.Call
-            iconColor = emeraldAccent
-            iconBgColor = emeraldAccent.copy(alpha = 0.16f)
-        }
-        "STRIKE_DEDUCTION" -> {
-            icon = Icons.Default.LocalFireDepartment
-            iconColor = roseAccent
-            iconBgColor = roseAccent.copy(alpha = 0.16f)
-        }
-        "RETROACTIVE" -> {
-            icon = Icons.Default.Shield
-            iconColor = purpleAccent
-            iconBgColor = purpleAccent.copy(alpha = 0.16f)
-        }
-        "DEFLAME" -> {
-            icon = Icons.Default.AcUnit
-            iconColor = cyanAccent
-            iconBgColor = cyanAccent.copy(alpha = 0.16f)
-        }
-        "GIRL" -> {
-            icon = Icons.Default.Favorite
-            iconColor = roseAccent
-            iconBgColor = roseAccent.copy(alpha = 0.16f)
-        }
-        "STRIKE_DELETED_REFUND", "STRIKE_RESTORED_UNDO" -> {
-            icon = Icons.AutoMirrored.Filled.Undo
-            iconColor = amberAccent
-            iconBgColor = amberAccent.copy(alpha = 0.16f)
-        }
-        "DOUBLE_STRIKE" -> {
-            icon = Icons.Default.Bolt
-            iconColor = amberAccent
-            iconBgColor = amberAccent.copy(alpha = 0.16f)
-        }
-        "MULTI_STRIKE_COMBO" -> {
-            icon = Icons.Default.LocalFireDepartment
-            iconColor = if (isDarkTheme) Color(0xFFF472B6) else Color(0xFFBE185D)
-            iconBgColor = (if (isDarkTheme) Color(0xFFEC4899) else Color(0xFFBE185D)).copy(alpha = 0.16f)
-        }
-        "EXTREME_OVERLOAD" -> {
-            icon = Icons.Default.Warning
-            iconColor = roseAccent
-            iconBgColor = roseAccent.copy(alpha = 0.16f)
-        }
-        else -> {
-            icon = Icons.Default.Tune
-            iconColor = cyanAccent
-            iconBgColor = cyanAccent.copy(alpha = 0.16f)
-        }
-    }
-
-    val isPositive = entry.change > 0
-    val isZero = entry.change == 0.0
-    val deltaColor = if (isPositive) amberAccent else if (entry.change < 0) cyanAccent else purpleAccent
-    val deltaSign = if (isPositive) "+" else ""
-
-    val itemUseCustomGlass = com.example.ui.theme.LocalLiquidGlassConfig.current.customGlassEnabled
-    Box(
+    LiquidGlassCard(
         modifier = Modifier
             .fillMaxWidth()
-            .then(
-                if (itemUseCustomGlass) {
-                    Modifier.liquidGlassSurface(
-                        accentColor = iconColor,
-                        isDarkTheme = isDarkTheme,
-                        isInnerPanel = true,
-                        cornerRadiusOverrideDp = 14.dp
-                    )
-                } else {
-                    Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(if (isDarkTheme) Color(0x181E293B) else Color(0xF5FFFFFF))
-                        .border(
-                            1.dp,
-                            if (isDarkTheme) Color(0x2238BDF8) else Color(0x380284C7),
-                            RoundedCornerShape(14.dp)
-                        )
-                }
-            )
-            .padding(12.dp)
+            .minimumInteractiveComponentSize()
+            .heightIn(min = 64.dp),
+        shape = RoundedCornerShape(20.dp),
+        darkTheme = isDarkTheme,
+        onClick = onClick,
+        testTag = testTag
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                modifier = Modifier.weight(1f)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(iconBgColor)
-                            .border(1.dp, iconColor.copy(alpha = 0.5f), CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = iconColor,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.width(10.dp))
-
-                    Column {
-                        Text(
-                            text = entry.title,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = PlusJakartaSans,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = timeStr,
-                            fontSize = 10.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-
-                // Variation Badge
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(deltaColor.copy(alpha = 0.16f))
-                        .border(1.dp, deltaColor.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(accentColor.copy(alpha = if (isDarkTheme) 0.18f else 0.14f))
+                        .border(1.dp, accentColor.copy(alpha = 0.45f), CircleShape),
+                    contentAlignment = Alignment.Center
                 ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = accentColor,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(12.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (isZero) {
-                            if (isAr) "0.0 محمي" else "0.0 PROTECTED"
-                        } else {
-                            if (isAr) "$deltaSign${String.format(Locale.US, "%.1f", entry.change)} نقطة"
-                            else "$deltaSign${String.format(Locale.US, "%.1f", entry.change)} PTS"
-                        },
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Black,
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
                         fontFamily = PlusJakartaSans,
-                        color = deltaColor
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = subtitle,
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
 
-            // Secondary Row: Details + Resulting Score Pill
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.width(8.dp))
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(accentColor.copy(alpha = if (isDarkTheme) 0.16f else 0.12f))
+                    .border(1.dp, accentColor.copy(alpha = 0.35f), CircleShape),
+                contentAlignment = Alignment.Center
             ) {
-                if (entry.details.isNotBlank()) {
-                    Text(
-                        text = entry.details,
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                } else {
-                    Spacer(modifier = Modifier.width(1.dp))
-                }
-
-                // Resulting Total Score badge
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(if (isDarkTheme) Color(0x221E293B) else Color(0xFFE2E8F0))
-                        .border(
-                            1.dp,
-                            if (isDarkTheme) Color(0x33FFFFFF) else Color(0xFFCBD5E1),
-                            RoundedCornerShape(6.dp)
-                        )
-                        .padding(horizontal = 7.dp, vertical = 2.dp)
-                ) {
-                    Text(
-                        text = if (isAr) {
-                            "الإجمالي: ${String.format(Locale.US, "%.1f", entry.resultingScore)} نقطة"
-                        } else {
-                            "Total: ${String.format(Locale.US, "%.1f", entry.resultingScore)} pts"
-                        },
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (isDarkTheme) Color(0xFFE2E8F0) else DayTextPrimary
-                    )
-                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = title,
+                    tint = accentColor,
+                    modifier = Modifier.size(20.dp)
+                )
             }
         }
     }

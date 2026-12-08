@@ -272,18 +272,21 @@ fun HomeScreen(
                         .testTag("home_roadmap_level_card")
                 ) {
                     Canvas(modifier = Modifier.matchParentSize()) {
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    biomePrimary.copy(alpha = if (isDarkTheme) 0.22f else 0.14f),
-                                    Color.Transparent
+                        val r = size.width * 0.48f
+                        if (size.minDimension >= 2f && r >= 1f) {
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(
+                                        biomePrimary.copy(alpha = if (isDarkTheme) 0.22f else 0.14f),
+                                        Color.Transparent
+                                    ),
+                                    center = Offset(size.width * 0.88f, size.height * 0.18f),
+                                    radius = r
                                 ),
                                 center = Offset(size.width * 0.88f, size.height * 0.18f),
-                                radius = size.width * 0.48f
-                            ),
-                            center = Offset(size.width * 0.88f, size.height * 0.18f),
-                            radius = size.width * 0.48f
-                        )
+                                radius = r
+                            )
+                        }
                     }
 
                     Column(
@@ -504,18 +507,21 @@ fun HomeScreen(
                         .testTag("home_comparison_btn")
                 ) {
                     Canvas(modifier = Modifier.matchParentSize()) {
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    violetAccent.copy(alpha = if (isDarkTheme) 0.24f else 0.16f),
-                                    Color.Transparent
+                        val r = size.height * 0.95f
+                        if (size.minDimension >= 2f && r >= 1f) {
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(
+                                        violetAccent.copy(alpha = if (isDarkTheme) 0.24f else 0.16f),
+                                        Color.Transparent
+                                    ),
+                                    center = Offset(size.width * 0.16f, size.height * 0.5f),
+                                    radius = r
                                 ),
-                                center = Offset(size.width * 0.16f, size.height * 0.5f),
-                                radius = size.height * 0.95f
-                            ),
-                            radius = size.height * 0.95f,
-                            center = Offset(size.width * 0.16f, size.height * 0.5f)
-                        )
+                                radius = r,
+                                center = Offset(size.width * 0.16f, size.height * 0.5f)
+                            )
+                        }
                     }
 
                     Row(
@@ -642,36 +648,39 @@ fun HomeScreen(
                             .testTag("home_heatmap_card")
                     ) {
                         Canvas(modifier = Modifier.matchParentSize()) {
-                            val radarCenter = Offset(size.width * 0.78f, size.height * 0.24f)
-                            drawCircle(
-                                color = cyanAccent.copy(alpha = if (isDarkTheme) 0.14f else 0.12f),
-                                radius = size.minDimension * 0.34f,
-                                center = radarCenter,
-                                style = Stroke(width = 1.4.dp.toPx())
-                            )
-                            drawCircle(
-                                color = roseAccent.copy(alpha = if (isDarkTheme) 0.18f else 0.14f),
-                                radius = size.minDimension * 0.20f,
-                                center = radarCenter,
-                                style = Stroke(width = 1.2.dp.toPx())
-                            )
-                            drawCircle(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(
-                                        roseAccent.copy(alpha = if (isDarkTheme) 0.34f else 0.22f),
-                                        Color.Transparent
-                                    ),
+                            val glowRadius = size.minDimension * 0.36f
+                            if (size.minDimension >= 4f && glowRadius >= 1f) {
+                                val radarCenter = Offset(size.width * 0.78f, size.height * 0.24f)
+                                drawCircle(
+                                    color = cyanAccent.copy(alpha = if (isDarkTheme) 0.14f else 0.12f),
+                                    radius = size.minDimension * 0.34f,
                                     center = radarCenter,
-                                    radius = size.minDimension * 0.36f
-                                ),
-                                radius = size.minDimension * 0.36f,
-                                center = radarCenter
-                            )
-                            drawCircle(
-                                color = Color(0xFFEF4444),
-                                radius = 4.dp.toPx(),
-                                center = radarCenter
-                            )
+                                    style = Stroke(width = 1.4.dp.toPx())
+                                )
+                                drawCircle(
+                                    color = roseAccent.copy(alpha = if (isDarkTheme) 0.18f else 0.14f),
+                                    radius = size.minDimension * 0.20f,
+                                    center = radarCenter,
+                                    style = Stroke(width = 1.2.dp.toPx())
+                                )
+                                drawCircle(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(
+                                            roseAccent.copy(alpha = if (isDarkTheme) 0.34f else 0.22f),
+                                            Color.Transparent
+                                        ),
+                                        center = radarCenter,
+                                        radius = glowRadius
+                                    ),
+                                    radius = glowRadius,
+                                    center = radarCenter
+                                )
+                                drawCircle(
+                                    color = Color(0xFFEF4444),
+                                    radius = 4.dp.toPx(),
+                                    center = radarCenter
+                                )
+                            }
                         }
 
                         Column(
@@ -969,18 +978,21 @@ fun HomeScreen(
                         .testTag("home_add_strike_btn")
                 ) {
                     Canvas(modifier = Modifier.matchParentSize()) {
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    amberAccent.copy(alpha = if (isDarkTheme) 0.24f else 0.16f),
-                                    Color.Transparent
+                        val r = size.height * 0.95f
+                        if (size.minDimension >= 2f && r >= 1f) {
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(
+                                        amberAccent.copy(alpha = if (isDarkTheme) 0.24f else 0.16f),
+                                        Color.Transparent
+                                    ),
+                                    center = Offset(size.width * 0.14f, size.height * 0.5f),
+                                    radius = r
                                 ),
-                                center = Offset(size.width * 0.14f, size.height * 0.5f),
-                                radius = size.height * 0.95f
-                            ),
-                            radius = size.height * 0.95f,
-                            center = Offset(size.width * 0.14f, size.height * 0.5f)
-                        )
+                                radius = r,
+                                center = Offset(size.width * 0.14f, size.height * 0.5f)
+                            )
+                        }
                     }
 
                     Row(

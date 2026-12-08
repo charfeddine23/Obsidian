@@ -169,6 +169,7 @@ fun GlowingFlameHeaderIcon(
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
+            if (size.minDimension < 12f) return@Canvas
             val w = size.width
             val h = size.height
             val cx = w * 0.5f

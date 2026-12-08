@@ -1,5 +1,6 @@
 package com.example.data.repository
 
+import android.util.Log
 import com.example.data.local.IndividualDao
 import com.example.data.local.IndividualLatestDateTuple
 import com.example.data.local.StrikeEventDao
@@ -357,46 +358,50 @@ class IndividualRepository(
      * up to [MAX_LITERAL_RECENT_STRIKES] (10,000) without ever losing or truncating overflow strikes.
      */
     suspend fun normalizeBatchStrikeEventsToLiteral(maxTotal: Int = MAX_LITERAL_RECENT_STRIKES) {
-        val all = strikeEventDao.getAllStrikeEventsList()
-        val batchRows = all.filter { it.count > 1 }
-        if (batchRows.isEmpty()) return
+        try {
+            val all = strikeEventDao.getAllStrikeEventsList()
+            val batchRows = all.filter { it.count > 1 }
+            if (batchRows.isEmpty()) return
 
-        val singleRowsCount = all.count { it.count <= 1 }
-        var remainingBudget = (maxTotal - singleRowsCount).coerceAtLeast(0)
-        if (remainingBudget <= 0) return
+            val singleRowsCount = all.count { it.count <= 1 }
+            var remainingBudget = (maxTotal - singleRowsCount).coerceAtLeast(0)
+            if (remainingBudget <= 0) return
 
-        val newEvents = mutableListOf<StrikeEvent>()
-        for (ev in batchRows) {
-            if (remainingBudget <= 0) break
-            strikeEventDao.deleteEvent(ev)
-            val expandCount = ev.count.coerceAtLeast(1)
-            val take = minOf(expandCount, remainingBudget)
-            val remainder = expandCount - take
-            for (i in 0 until take) {
-                newEvents.add(
-                    ev.copy(
-                        id = 0L,
-                        count = 1,
-                        strikeType = if (ev.strikeType.startsWith("Historical")) "Historical Entry" else "Strike +1",
-                        timestamp = ev.timestamp + i
+            val newEvents = mutableListOf<StrikeEvent>()
+            for (ev in batchRows) {
+                if (remainingBudget <= 0) break
+                strikeEventDao.deleteEvent(ev)
+                val expandCount = ev.count.coerceAtLeast(1)
+                val take = minOf(expandCount, remainingBudget)
+                val remainder = expandCount - take
+                for (i in 0 until take) {
+                    newEvents.add(
+                        ev.copy(
+                            id = 0L,
+                            count = 1,
+                            strikeType = if (ev.strikeType.startsWith("Historical")) "Historical Entry" else "Strike +1",
+                            timestamp = ev.timestamp + i
+                        )
                     )
-                )
-            }
-            if (remainder > 0) {
-                newEvents.add(
-                    ev.copy(
-                        id = 0L,
-                        count = remainder,
-                        timestamp = ev.timestamp + take
+                }
+                if (remainder > 0) {
+                    newEvents.add(
+                        ev.copy(
+                            id = 0L,
+                            count = remainder,
+                            timestamp = ev.timestamp + take
+                        )
                     )
-                )
+                }
+                remainingBudget -= take
             }
-            remainingBudget -= take
-        }
-        if (newEvents.isNotEmpty()) {
-            newEvents.chunked(DB_INSERT_CHUNK_SIZE).forEach { chunk ->
-                strikeEventDao.insertAll(chunk)
+            if (newEvents.isNotEmpty()) {
+                newEvents.chunked(DB_INSERT_CHUNK_SIZE).forEach { chunk ->
+                    strikeEventDao.insertAll(chunk)
+                }
             }
+        } catch (t: Throwable) {
+            Log.e("IndividualRepository", "Failed normalizing batch strike events", t)
         }
     }
 
@@ -414,7 +419,7 @@ class IndividualRepository(
 
         val now = Calendar.getInstance()
         val year = date.take(4).toIntOrNull() ?: now.get(Calendar.YEAR)
-        val timeStr = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(now.time)
+        val timeStr = SimpleDateFormat("HH:mm:ss", Locale.US).format(now.time)
 
         val event = StrikeEvent(
             individualId = individualId,

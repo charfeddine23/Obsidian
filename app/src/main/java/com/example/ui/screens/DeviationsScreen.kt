@@ -1418,21 +1418,27 @@ fun PulsingCyberWarningBar(
                         .drawWithCache {
                             val glowCenter = Offset(size.width * 0.18f, size.height * 0.35f)
                             val glowRadius = size.width * 0.78f
-                            val ambientGlow = Brush.radialGradient(
-                                colors = listOf(
-                                    primaryAccent.copy(alpha = if (isSanctified) 0.22f else 0.16f),
-                                    secondaryAccent.copy(alpha = 0.08f),
-                                    Color.Transparent
-                                ),
-                                center = glowCenter,
-                                radius = glowRadius
-                            )
+                            val ambientGlow = if (size.minDimension >= 2f && glowRadius >= 1f) {
+                                Brush.radialGradient(
+                                    colors = listOf(
+                                        primaryAccent.copy(alpha = if (isSanctified) 0.22f else 0.16f),
+                                        secondaryAccent.copy(alpha = 0.08f),
+                                        Color.Transparent
+                                    ),
+                                    center = glowCenter,
+                                    radius = glowRadius
+                                )
+                            } else {
+                                null
+                            }
                             val topHighlight = if (isDarkTheme) Color(0x55FFFFFF) else Color(0x99FFFFFF)
                             val inset = 14.dp.toPx()
                             val lineY = 1.dp.toPx()
                             val lineWidth = 1.2.dp.toPx()
                             onDrawBehind {
-                                drawCircle(brush = ambientGlow, radius = glowRadius, center = glowCenter)
+                                if (ambientGlow != null) {
+                                    drawCircle(brush = ambientGlow, radius = glowRadius, center = glowCenter)
+                                }
                                 drawLine(
                                     color = topHighlight,
                                     start = Offset(inset, lineY),
@@ -1554,14 +1560,17 @@ fun DrawScope.drawCyberGrid(width: Float, height: Float, isDarkTrack: Boolean, p
 
     // Dynamic ambient glow sphere
     val glowColor = if (isDarkTrack) Color(0x35EF4444) else Color(0x2838BDF8)
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(glowColor, Color.Transparent),
-            center = Offset(width / 2f, height / 2f),
-            radius = width * 0.55f * pulse
-        ),
-        radius = width * 0.55f * pulse
-    )
+    val glowRadius = width * 0.55f * pulse
+    if (glowRadius >= 1f) {
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(glowColor, Color.Transparent),
+                center = Offset(width / 2f, height / 2f),
+                radius = glowRadius
+            ),
+            radius = glowRadius
+        )
+    }
 }
 
 /**
@@ -1583,18 +1592,21 @@ fun DrawScope.drawCyberShadowClawsAndDemon(
     val entityAlpha = (0.25f + grip * 0.72f).coerceIn(0.15f, 0.98f)
 
     // Dark void background core
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(
-                Color(0x99450A0A).copy(alpha = entityAlpha * 0.65f),
-                Color(0x66180505).copy(alpha = entityAlpha * 0.45f),
-                Color.Transparent
+    val voidRadius = width * (0.60f * scale * pulse)
+    if (voidRadius >= 1f) {
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color(0x99450A0A).copy(alpha = entityAlpha * 0.65f),
+                    Color(0x66180505).copy(alpha = entityAlpha * 0.45f),
+                    Color.Transparent
+                ),
+                center = Offset(centerX, centerY - 20f),
+                radius = voidRadius
             ),
-            center = Offset(centerX, centerY - 20f),
-            radius = width * (0.60f * scale * pulse)
-        ),
-        radius = width * (0.60f * scale * pulse)
-    )
+            radius = voidRadius
+        )
+    }
 
     // Menacing Demonic Wings
     val wingSpan = width * (0.42f + grip * 0.22f)
@@ -1764,18 +1776,21 @@ fun DrawScope.drawCyberAngelEntity(
     val haloColor = if (isPureWhite) Color(0xFFFFFFFF) else Color(0xFFFCD34D) // Gold or Diamond White
 
     // Celestial Starlight Radial Aura
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(
-                primaryAngelColor.copy(alpha = angelAlpha * 0.50f),
-                haloColor.copy(alpha = angelAlpha * 0.25f),
-                Color.Transparent
+    val auraRadius = width * (0.65f * scale * pulse)
+    if (auraRadius >= 1f) {
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    primaryAngelColor.copy(alpha = angelAlpha * 0.50f),
+                    haloColor.copy(alpha = angelAlpha * 0.25f),
+                    Color.Transparent
+                ),
+                center = Offset(centerX, centerY - 50f),
+                radius = auraRadius
             ),
-            center = Offset(centerX, centerY - 50f),
-            radius = width * (0.65f * scale * pulse)
-        ),
-        radius = width * (0.65f * scale * pulse)
-    )
+            radius = auraRadius
+        )
+    }
 
     // Sacred Concentric Geometric Halo Rings
     drawCircle(

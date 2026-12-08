@@ -17,6 +17,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -68,6 +69,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -84,7 +88,6 @@ import com.example.ui.theme.DayEmerald
 import com.example.ui.theme.DayOrange
 import com.example.ui.theme.DayPurple
 import com.example.ui.theme.LocalAppDarkTheme
-import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.LocalScaffoldContentPadding
 import com.example.ui.theme.NeonAmber
 import com.example.ui.theme.NeonCyan
@@ -96,8 +99,8 @@ import com.example.ui.viewmodel.IndividualViewModel
 import com.example.ui.viewmodel.YearlyStrikeStat
 
 /**
- * Downward-expanding Liquid Glass Dashboard panel triggered from the Dashboard button next to Filter/Sort.
- * Expands downward smoothly from the top without popping up from the bottom of the screen.
+ * Downward-expanding Dashboard panel triggered from the Dashboard button next to Filter.
+ * Uses 100% solid opaque surfaces in both Light and Dark modes (zero transparency).
  */
 @Composable
 fun RecordsDashboardExpandablePanel(
@@ -137,14 +140,13 @@ fun RecordsDashboardExpandablePanel(
         }
     }
 
-    val dialogBg = if (isDarkTheme) Color(0xF50B1324) else Color(0xFFF8FAFC)
-    val dialogBorder = if (isDarkTheme) NeonCyan.copy(alpha = 0.45f) else Color(0xFFCBD5E1)
+    val dialogBg = if (isDarkTheme) Color(0xFF0B1324) else Color(0xFFF8FAFC)
+    val cardBg = if (isDarkTheme) Color(0xFF111C33) else Color(0xFFFFFFFF)
     val accentCyan = if (isDarkTheme) NeonCyan else DayCyan
     val accentEmerald = if (isDarkTheme) NeonEmerald else DayEmerald
     val accentAmber = if (isDarkTheme) NeonAmber else DayOrange
     val accentViolet = if (isDarkTheme) NeonViolet else DayPurple
-    val glassConfig = LocalLiquidGlassConfig.current
-    val useCustomGlass = glassConfig.customGlassEnabled
+    val dialogBorder = if (isDarkTheme) lerp(dialogBg, accentCyan, 0.50f) else Color(0xFFCBD5E1)
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val availableHeight = maxHeight
@@ -167,7 +169,7 @@ fun RecordsDashboardExpandablePanel(
             )
         }
 
-        // Panel expanding downwards directly below the transparent TopBar and bounded above BottomBar
+        // Panel expanding downwards directly below the TopBar and bounded above BottomBar (100% opaque)
         val scaffoldPadding = LocalScaffoldContentPadding.current
         val topBarClearance = scaffoldPadding.calculateTopPadding()
         val bottomBarClearance = scaffoldPadding.calculateBottomPadding()
@@ -187,34 +189,22 @@ fun RecordsDashboardExpandablePanel(
                 .padding(top = topBarClearance, bottom = bottomBarClearance + 10.dp),
             label = "dashboard_dropdown_expand"
         ) {
-            val panelCorner = if (useCustomGlass) glassConfig.cornerRadiusDp.dp else 22.dp
+            val panelShape = RoundedCornerShape(22.dp)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 2.dp)
                     .widthIn(max = 560.dp)
                     .heightIn(max = maxPanelHeight)
-                    .then(
-                        if (useCustomGlass) {
-                            Modifier.liquidGlassSurface(
-                                shape = RoundedCornerShape(panelCorner),
-                                accentColor = accentCyan,
-                                secondaryColor = accentViolet,
-                                isDarkTheme = isDarkTheme
-                            )
-                        } else {
-                            Modifier
-                                .shadow(
-                                    elevation = if (isDarkTheme) 18.dp else 12.dp,
-                                    shape = RoundedCornerShape(22.dp),
-                                    ambientColor = accentCyan.copy(alpha = 0.22f),
-                                    spotColor = accentViolet.copy(alpha = 0.2f)
-                                )
-                                .clip(RoundedCornerShape(22.dp))
-                                .background(dialogBg)
-                                .border(1.3.dp, dialogBorder, RoundedCornerShape(22.dp))
-                        }
+                    .shadow(
+                        elevation = if (isDarkTheme) 18.dp else 12.dp,
+                        shape = panelShape,
+                        ambientColor = accentCyan.copy(alpha = 0.22f),
+                        spotColor = accentViolet.copy(alpha = 0.2f)
                     )
+                    .clip(panelShape)
+                    .background(dialogBg)
+                    .border(1.3.dp, dialogBorder, panelShape)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -244,22 +234,9 @@ fun RecordsDashboardExpandablePanel(
                                 Box(
                                     modifier = Modifier
                                         .size(38.dp)
-                                        .then(
-                                            if (useCustomGlass) {
-                                                Modifier.liquidGlassSurface(
-                                                    shape = CircleShape,
-                                                    accentColor = accentEmerald,
-                                                    isDarkTheme = isDarkTheme,
-                                                    isButton = true,
-                                                    isInnerPanel = true
-                                                )
-                                            } else {
-                                                Modifier
-                                                    .clip(CircleShape)
-                                                    .background(accentEmerald.copy(alpha = 0.16f))
-                                                    .border(1.dp, accentEmerald.copy(alpha = 0.55f), CircleShape)
-                                            }
-                                        ),
+                                        .clip(CircleShape)
+                                        .background(lerp(dialogBg, accentEmerald, if (isDarkTheme) 0.20f else 0.14f))
+                                        .border(1.dp, lerp(dialogBg, accentEmerald, 0.65f), CircleShape),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
@@ -275,8 +252,8 @@ fun RecordsDashboardExpandablePanel(
                                 modifier = Modifier
                                     .size(38.dp)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(accentCyan.copy(alpha = 0.16f))
-                                    .border(1.dp, accentCyan.copy(alpha = 0.6f), RoundedCornerShape(12.dp)),
+                                    .background(lerp(dialogBg, accentCyan, if (isDarkTheme) 0.20f else 0.14f))
+                                    .border(1.dp, lerp(dialogBg, accentCyan, 0.65f), RoundedCornerShape(12.dp)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
@@ -325,21 +302,9 @@ fun RecordsDashboardExpandablePanel(
                         Box(
                             modifier = Modifier
                                 .size(36.dp)
-                                .then(
-                                    if (useCustomGlass) {
-                                        Modifier.liquidGlassSurface(
-                                            shape = CircleShape,
-                                            accentColor = accentCyan,
-                                            isDarkTheme = isDarkTheme,
-                                            isButton = true,
-                                            isInnerPanel = true
-                                        )
-                                    } else {
-                                        Modifier
-                                            .clip(CircleShape)
-                                            .background(if (isDarkTheme) Color(0x1E38BDF8) else Color(0x140284C7))
-                                    }
-                                ),
+                                .clip(CircleShape)
+                                .background(if (isDarkTheme) Color(0xFF1A2742) else Color(0xFFE2E8F0))
+                                .border(1.dp, if (isDarkTheme) Color(0xFF2B3E63) else Color(0xFFCBD5E1), CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -374,21 +339,23 @@ fun RecordsDashboardExpandablePanel(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                GlassStatSummaryCard(
+                                DashboardOpaqueStatCard(
                                     title = stringResource(R.string.total_records),
                                     value = "$totalCount",
                                     icon = Icons.Default.People,
                                     accentColor = accentCyan,
                                     modifier = Modifier.weight(1f),
-                                    testTag = "stat_total_records"
+                                    testTag = "stat_total_records",
+                                    darkTheme = isDarkTheme
                                 )
-                                GlassStatSummaryCard(
+                                DashboardOpaqueStatCard(
                                     title = stringResource(R.string.top_striker),
                                     value = topStriker?.let { "${it.strikeCount} (${it.fullName.take(6)})" } ?: "—",
                                     icon = Icons.Default.Bolt,
                                     accentColor = accentAmber,
                                     modifier = Modifier.weight(1f),
-                                    testTag = "stat_top_striker"
+                                    testTag = "stat_top_striker",
+                                    darkTheme = isDarkTheme
                                 )
                             }
 
@@ -397,21 +364,23 @@ fun RecordsDashboardExpandablePanel(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                GlassStatSummaryCard(
+                                DashboardOpaqueStatCard(
                                     title = stringResource(R.string.highest_boost),
                                     value = highestBoost?.let { "${it.boost}" } ?: "—",
                                     icon = Icons.Default.Speed,
                                     accentColor = accentEmerald,
                                     modifier = Modifier.weight(1f),
-                                    testTag = "stat_highest_boost"
+                                    testTag = "stat_highest_boost",
+                                    darkTheme = isDarkTheme
                                 )
-                                GlassStatSummaryCard(
+                                DashboardOpaqueStatCard(
                                     title = stringResource(R.string.avg_size),
                                     value = "$avgSize",
                                     icon = Icons.Default.FitnessCenter,
                                     accentColor = accentViolet,
                                     modifier = Modifier.weight(1f),
-                                    testTag = "stat_avg_size"
+                                    testTag = "stat_avg_size",
+                                    darkTheme = isDarkTheme
                                 )
                             }
 
@@ -440,7 +409,7 @@ fun RecordsDashboardExpandablePanel(
                             }
 
                             // Yearly Strikes Dashboard Card -> opens complete Yearly Analytics inside Dashboard
-                            LiquidGlassCard(
+                            DashboardOpaqueCard(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .minimumInteractiveComponentSize()
@@ -462,7 +431,7 @@ fun RecordsDashboardExpandablePanel(
                                             modifier = Modifier
                                                 .size(40.dp)
                                                 .clip(RoundedCornerShape(10.dp))
-                                                .background(accentEmerald.copy(alpha = 0.2f))
+                                                .background(lerp(cardBg, accentEmerald, if (isDarkTheme) 0.22f else 0.16f))
                                                 .border(1.dp, accentEmerald, RoundedCornerShape(10.dp)),
                                             contentAlignment = Alignment.Center
                                         ) {
@@ -498,7 +467,7 @@ fun RecordsDashboardExpandablePanel(
                                     Box(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(8.dp))
-                                            .background(accentCyan.copy(alpha = 0.2f))
+                                            .background(lerp(cardBg, accentCyan, if (isDarkTheme) 0.22f else 0.14f))
                                             .border(1.dp, accentCyan, RoundedCornerShape(8.dp))
                                             .padding(horizontal = 10.dp, vertical = 5.dp)
                                     ) {
@@ -527,7 +496,7 @@ fun RecordsDashboardExpandablePanel(
                         ) {
                             // Summary Banner Card
                             item {
-                                LiquidGlassCard(
+                                DashboardOpaqueCard(
                                     modifier = Modifier.fillMaxWidth(),
                                     shape = RoundedCornerShape(18.dp),
                                     darkTheme = isDarkTheme
@@ -545,7 +514,7 @@ fun RecordsDashboardExpandablePanel(
                                                 modifier = Modifier
                                                     .size(42.dp)
                                                     .clip(RoundedCornerShape(12.dp))
-                                                    .background(accentEmerald.copy(alpha = 0.2f))
+                                                    .background(lerp(cardBg, accentEmerald, if (isDarkTheme) 0.22f else 0.16f))
                                                     .border(1.dp, accentEmerald, RoundedCornerShape(12.dp)),
                                                 contentAlignment = Alignment.Center
                                             ) {
@@ -596,7 +565,7 @@ fun RecordsDashboardExpandablePanel(
                             // Yearly Breakdown Cards
                             if (yearlyStats.isEmpty()) {
                                 item {
-                                    LiquidGlassCard(
+                                    DashboardOpaqueCard(
                                         modifier = Modifier.fillMaxWidth(),
                                         shape = RoundedCornerShape(16.dp),
                                         darkTheme = isDarkTheme
@@ -660,7 +629,7 @@ fun RecordsDashboardExpandablePanel(
                                     Text(
                                         text = stringResource(R.string.swipe_to_delete_hint),
                                         fontSize = 11.sp,
-                                        color = NeonRose.copy(alpha = 0.85f),
+                                        color = NeonRose,
                                         fontWeight = FontWeight.Medium
                                     )
                                 }
@@ -674,7 +643,8 @@ fun RecordsDashboardExpandablePanel(
                                 SwipeableStrikeLogItem(
                                     event = event,
                                     onRequestDelete = { target -> pendingDeleteEvent = target },
-                                    darkTheme = isDarkTheme
+                                    darkTheme = isDarkTheme,
+                                    forceOpaque = true
                                 )
                             }
                         }
@@ -714,22 +684,23 @@ fun YearlyStatCard(
     darkTheme: Boolean = LocalAppDarkTheme.current,
     isAr: Boolean = true
 ) {
-    val yearBadgeBg = if (darkTheme) Color(0xFF0F2537) else Color(0x2200B4D8)
+    val cardBg = if (darkTheme) Color(0xFF111C33) else Color(0xFFFFFFFF)
+    val yearBadgeBg = if (darkTheme) Color(0xFF0F2537) else lerp(cardBg, DayCyan, 0.14f)
     val yearBadgeBorder = if (darkTheme) NeonCyan else DayCyan
     val yearTextColor = if (darkTheme) NeonCyan else DayCyan
 
-    val topBadgeBg = if (darkTheme) NeonAmber.copy(alpha = 0.2f) else Color(0x24F59E0B)
-    val topBadgeBorder = if (darkTheme) NeonAmber else DayOrange.copy(alpha = 0.5f)
     val topBadgeColor = if (darkTheme) NeonAmber else DayOrange
+    val topBadgeBg = lerp(cardBg, topBadgeColor, if (darkTheme) 0.20f else 0.14f)
+    val topBadgeBorder = if (darkTheme) NeonAmber else lerp(cardBg, DayOrange, 0.60f)
 
-    val trackColor = if (darkTheme) Color(0x331E293B) else Color(0x35CBD5E1)
+    val trackColor = if (darkTheme) Color(0xFF1E293B) else Color(0xFFE2E8F0)
     val progressBrush = if (darkTheme) {
         Brush.horizontalGradient(listOf(NeonCyan, NeonEmerald))
     } else {
         Brush.horizontalGradient(listOf(DayCyan, DayEmerald))
     }
 
-    LiquidGlassCard(
+    DashboardOpaqueCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
         darkTheme = darkTheme
@@ -878,7 +849,7 @@ private fun TypeDistributionStackedBarCard(
         Triple("FG", allList.count { it.type == "FG" }, if (isDarkTheme) NeonAmber else DayOrange)
     )
 
-    LiquidGlassCard(
+    DashboardOpaqueCard(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("dashboard_type_distribution_card"),
@@ -915,7 +886,7 @@ private fun TypeDistributionStackedBarCard(
                     .fillMaxWidth()
                     .height(10.dp)
                     .clip(CircleShape)
-                    .background(if (isDarkTheme) Color(0x331E293B) else Color(0xFFE2E8F0)),
+                    .background(if (isDarkTheme) Color(0xFF1E293B) else Color(0xFFE2E8F0)),
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 segments.filter { it.second > 0 }.forEach { (_, count, color) ->
@@ -971,7 +942,8 @@ private fun TopThreePodiumCard(
         if (isDarkTheme) NeonEmerald else DayEmerald
     )
 
-    LiquidGlassCard(
+    val cardBg = if (isDarkTheme) Color(0xFF111C33) else Color(0xFFFFFFFF)
+    DashboardOpaqueCard(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("dashboard_top3_podium_card"),
@@ -1010,8 +982,8 @@ private fun TopThreePodiumCard(
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(12.dp))
-                            .background(color.copy(alpha = if (isDarkTheme) 0.14f else 0.10f))
-                            .border(1.dp, color.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                            .background(lerp(cardBg, color, if (isDarkTheme) 0.16f else 0.10f))
+                            .border(1.dp, lerp(cardBg, color, 0.55f), RoundedCornerShape(12.dp))
                             .padding(horizontal = 8.dp, vertical = 8.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(3.dp)
@@ -1061,7 +1033,7 @@ private fun YearlyDistributionBarChartCard(
     val cyan = if (isDarkTheme) NeonCyan else DayCyan
     val emerald = if (isDarkTheme) NeonEmerald else DayEmerald
 
-    LiquidGlassCard(
+    DashboardOpaqueCard(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("dashboard_yearly_chart_card"),
@@ -1090,7 +1062,7 @@ private fun YearlyDistributionBarChartCard(
                 val chartH = size.height - 8.dp.toPx()
 
                 drawLine(
-                    color = if (isDarkTheme) Color(0x3094A3B8) else Color(0x4064748B),
+                    color = if (isDarkTheme) Color(0xFF334155) else Color(0xFF94A3B8),
                     start = Offset(0f, chartH),
                     end = Offset(size.width, chartH),
                     strokeWidth = 1.dp.toPx()
@@ -1133,3 +1105,91 @@ private fun YearlyDistributionBarChartCard(
         }
     }
 }
+
+@Composable
+private fun DashboardOpaqueCard(
+    modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(16.dp),
+    darkTheme: Boolean = LocalAppDarkTheme.current,
+    testTag: String? = null,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val cardBg = if (darkTheme) Color(0xFF111C33) else Color(0xFFFFFFFF)
+    val cardBorder = if (darkTheme) Color(0xFF233554) else Color(0xFFCBD5E1)
+    Box(
+        modifier = modifier
+            .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
+            .shadow(
+                elevation = if (darkTheme) 4.dp else 5.dp,
+                shape = shape,
+                clip = false,
+                ambientColor = if (darkTheme) Color.Transparent else Color(0x140284C7),
+                spotColor = if (darkTheme) Color.Transparent else Color(0x180F172A)
+            )
+            .clip(shape)
+            .background(cardBg)
+            .border(1.dp, cardBorder, shape)
+            .padding(16.dp),
+        content = content
+    )
+}
+
+@Composable
+private fun DashboardOpaqueStatCard(
+    title: String,
+    value: String,
+    icon: ImageVector,
+    accentColor: Color,
+    modifier: Modifier = Modifier,
+    testTag: String? = null,
+    darkTheme: Boolean = LocalAppDarkTheme.current
+) {
+    val cardBg = if (darkTheme) Color(0xFF111C33) else Color(0xFFFFFFFF)
+    DashboardOpaqueCard(
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
+        darkTheme = darkTheme,
+        testTag = testTag
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Start
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(CircleShape)
+                    .background(lerp(cardBg, accentColor, if (darkTheme) 0.22f else 0.16f))
+                    .border(1.dp, lerp(cardBg, accentColor, 0.55f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = accentColor,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontFamily = PlusJakartaSans,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontFamily = PlusJakartaSans,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 16.sp
+                )
+            }
+        }
+    }
+}
+

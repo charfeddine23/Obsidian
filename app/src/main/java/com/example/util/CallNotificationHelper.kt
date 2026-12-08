@@ -84,7 +84,7 @@ object CallNotificationHelper {
         )
 
         val publicNotification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_launcher_monochrome)
             .setContentTitle(context.getString(R.string.striker_calling_title))
             .setContentText(context.getString(R.string.app_name))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -100,7 +100,7 @@ object CallNotificationHelper {
         }
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_launcher_monochrome)
             .setContentTitle(title)
             .setContentText(content)
             .setStyle(NotificationCompat.BigTextStyle().bigText(bigText))

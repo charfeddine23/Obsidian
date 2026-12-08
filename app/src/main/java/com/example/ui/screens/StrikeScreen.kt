@@ -72,6 +72,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -1521,30 +1522,37 @@ fun StrikeLogItem(
     onDeleteClick: (() -> Unit)? = null,
     onEditLocation: (() -> Unit)? = null,
     darkTheme: Boolean = LocalAppDarkTheme.current,
-    isAr: Boolean = true
+    isAr: Boolean = true,
+    forceOpaque: Boolean = false
 ) {
-    val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
+    val useCustomGlass = !forceOpaque && LocalLiquidGlassConfig.current.customGlassEnabled
     val firstAmber = if (darkTheme) NeonAmber else DayOrange
     val cardBg = if (darkTheme) Color(0xFF0D1527) else Color(0xFFFFFFFF)
     val cardBorder = if (event.isFirstStrike) {
-        firstAmber.copy(alpha = 0.42f)
+        if (forceOpaque) lerp(cardBg, firstAmber, 0.55f) else firstAmber.copy(alpha = 0.42f)
     } else if (darkTheme) {
-        Color(0x3538BDF8)
+        if (forceOpaque) Color(0xFF1F3656) else Color(0x3538BDF8)
     } else {
-        Color(0x5500B4D8)
+        if (forceOpaque) Color(0xFFBAE6FD) else Color(0x5500B4D8)
     }
     val routineMagenta = Color(0xFFD946EF)
     val boltBg = if (event.isFirstStrike) {
-        firstAmber.copy(alpha = 0.2f)
+        if (forceOpaque) lerp(cardBg, firstAmber, 0.22f) else firstAmber.copy(alpha = 0.2f)
     } else if (darkTheme) {
-        routineMagenta.copy(alpha = 0.16f)
+        if (forceOpaque) lerp(cardBg, routineMagenta, 0.18f) else routineMagenta.copy(alpha = 0.16f)
     } else {
-        Color(0x208B5CF6)
+        if (forceOpaque) lerp(cardBg, DayPurple, 0.14f) else Color(0x208B5CF6)
     }
     val boltColor = if (event.isFirstStrike) firstAmber else if (darkTheme) routineMagenta else DayPurple
     val yearColor = if (darkTheme) NeonAmber else DayOrange
     val countColor = if (darkTheme) NeonEmerald else DayEmerald
-    val countBg = if (darkTheme) NeonEmerald.copy(alpha = 0.2f) else Color(0x2010B981)
+    val countBg = if (forceOpaque) {
+        lerp(cardBg, countColor, 0.20f)
+    } else if (darkTheme) {
+        NeonEmerald.copy(alpha = 0.2f)
+    } else {
+        Color(0x2010B981)
+    }
     val locCyan = if (darkTheme) NeonCyan else DayCyan
 
     Box(
@@ -1753,7 +1761,8 @@ fun SwipeableStrikeLogItem(
     onEditLocation: ((StrikeEvent) -> Unit)? = null,
     modifier: Modifier = Modifier,
     darkTheme: Boolean = LocalAppDarkTheme.current,
-    isAr: Boolean = true
+    isAr: Boolean = true,
+    forceOpaque: Boolean = false
 ) {
     val dismissState = rememberSwipeToDismissBoxState(
         confirmValueChange = { dismissValue ->
@@ -1814,7 +1823,8 @@ fun SwipeableStrikeLogItem(
             onDeleteClick = { onRequestDelete(event) },
             onEditLocation = onEditLocation?.let { cb -> { cb(event) } },
             darkTheme = darkTheme,
-            isAr = isAr
+            isAr = isAr,
+            forceOpaque = forceOpaque
         )
     }
 }

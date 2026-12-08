@@ -169,34 +169,36 @@ fun RoadmapAmbientBackground(
             .background(bgBrush)
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            // Subtle atmospheric corner radial glows
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(cornerGlow1, Color.Transparent),
-                    center = Offset(size.width * 0.25f, size.height * 0.12f),
-                    radius = size.width * 0.65f
-                ),
-                radius = size.width * 0.65f,
-                center = Offset(size.width * 0.25f, size.height * 0.12f)
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(cornerGlow2, Color.Transparent),
-                    center = Offset(size.width * 0.80f, size.height * 0.55f),
-                    radius = size.width * 0.55f
-                ),
-                radius = size.width * 0.55f,
-                center = Offset(size.width * 0.80f, size.height * 0.55f)
-            )
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(cornerGlow3, Color.Transparent),
-                    center = Offset(size.width * 0.20f, size.height * 0.82f),
-                    radius = size.width * 0.50f
-                ),
-                radius = size.width * 0.50f,
-                center = Offset(size.width * 0.20f, size.height * 0.82f)
-            )
+            if (size.minDimension >= 4f && size.width >= 4f) {
+                // Subtle atmospheric corner radial glows
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(cornerGlow1, Color.Transparent),
+                        center = Offset(size.width * 0.25f, size.height * 0.12f),
+                        radius = size.width * 0.65f
+                    ),
+                    radius = size.width * 0.65f,
+                    center = Offset(size.width * 0.25f, size.height * 0.12f)
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(cornerGlow2, Color.Transparent),
+                        center = Offset(size.width * 0.80f, size.height * 0.55f),
+                        radius = size.width * 0.55f
+                    ),
+                    radius = size.width * 0.55f,
+                    center = Offset(size.width * 0.80f, size.height * 0.55f)
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(cornerGlow3, Color.Transparent),
+                        center = Offset(size.width * 0.20f, size.height * 0.82f),
+                        radius = size.width * 0.50f
+                    ),
+                    radius = size.width * 0.50f,
+                    center = Offset(size.width * 0.20f, size.height * 0.82f)
+                )
+            }
 
             // Subtle ambient floating bokeh glow dots
             dots.forEach { dot ->
@@ -373,16 +375,19 @@ fun WavySnakeStationRow(
                                 val haloAccent = if (showCyanOnly) NeonAqua else WarmFireOrange
                                 val ringAccent = if (showCyanOnly) NeonAqua else MilestoneGold
 
+                            val haloRadius = size.minDimension * 0.50f
                             // Warm/Cyan ambient breathing radial halo
-                            drawCircle(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(haloAccent.copy(alpha = 0.42f * glowPulse), Color.Transparent),
-                                    center = center,
-                                    radius = size.minDimension * 0.50f
-                                ),
-                                radius = size.minDimension * 0.50f,
-                                center = center
-                            )
+                            if (haloRadius >= 1f) {
+                                drawCircle(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(haloAccent.copy(alpha = 0.42f * glowPulse), Color.Transparent),
+                                        center = center,
+                                        radius = haloRadius
+                                    ),
+                                    radius = haloRadius,
+                                    center = center
+                                )
+                            }
 
                             // Expanding sonar pulse wave ring around current frontier / claimable orb
                             val rippleRadius = size.minDimension * (0.31f + rippleProgress * 0.19f)

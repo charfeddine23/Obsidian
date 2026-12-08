@@ -18,34 +18,58 @@ abstract class AppDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: AppDatabase? = null
 
+        private fun hasColumn(db: SupportSQLiteDatabase, table: String, column: String): Boolean {
+            db.query("PRAGMA table_info(`$table`)").use { cursor ->
+                val nameIndex = cursor.getColumnIndex("name")
+                if (nameIndex == -1) return false
+                while (cursor.moveToNext()) {
+                    if (cursor.getString(nameIndex).equals(column, ignoreCase = true)) {
+                        return true
+                    }
+                }
+            }
+            return false
+        }
+
+        private fun addColumnIfMissing(
+            db: SupportSQLiteDatabase,
+            table: String,
+            column: String,
+            definition: String
+        ) {
+            if (!hasColumn(db, table, column)) {
+                db.execSQL("ALTER TABLE `$table` ADD COLUMN `$column` $definition")
+            }
+        }
+
         val MIGRATION_4_5 = object : Migration(4, 5) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE individuals ADD COLUMN phoneNumber TEXT NOT NULL DEFAULT ''")
+                addColumnIfMissing(db, "individuals", "phoneNumber", "TEXT NOT NULL DEFAULT ''")
             }
         }
 
         val MIGRATION_5_6 = object : Migration(5, 6) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE individuals ADD COLUMN firstStrikeLat REAL")
-                db.execSQL("ALTER TABLE individuals ADD COLUMN firstStrikeLng REAL")
-                db.execSQL("ALTER TABLE individuals ADD COLUMN firstStrikePlaceName TEXT NOT NULL DEFAULT ''")
+                addColumnIfMissing(db, "individuals", "firstStrikeLat", "REAL")
+                addColumnIfMissing(db, "individuals", "firstStrikeLng", "REAL")
+                addColumnIfMissing(db, "individuals", "firstStrikePlaceName", "TEXT NOT NULL DEFAULT ''")
             }
         }
 
         val MIGRATION_6_7 = object : Migration(6, 7) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE strike_events ADD COLUMN lat REAL")
-                db.execSQL("ALTER TABLE strike_events ADD COLUMN lng REAL")
-                db.execSQL("ALTER TABLE strike_events ADD COLUMN placeName TEXT NOT NULL DEFAULT ''")
-                db.execSQL("ALTER TABLE strike_events ADD COLUMN isFirstStrike INTEGER NOT NULL DEFAULT 0")
+                addColumnIfMissing(db, "strike_events", "lat", "REAL")
+                addColumnIfMissing(db, "strike_events", "lng", "REAL")
+                addColumnIfMissing(db, "strike_events", "placeName", "TEXT NOT NULL DEFAULT ''")
+                addColumnIfMissing(db, "strike_events", "isFirstStrike", "INTEGER NOT NULL DEFAULT 0")
             }
         }
 
         val MIGRATION_7_8 = object : Migration(7, 8) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE individuals ADD COLUMN sTags TEXT NOT NULL DEFAULT ''")
-                db.execSQL("ALTER TABLE individuals ADD COLUMN cTags TEXT NOT NULL DEFAULT ''")
-                db.execSQL("ALTER TABLE individuals ADD COLUMN fTags TEXT NOT NULL DEFAULT ''")
+                addColumnIfMissing(db, "individuals", "sTags", "TEXT NOT NULL DEFAULT ''")
+                addColumnIfMissing(db, "individuals", "cTags", "TEXT NOT NULL DEFAULT ''")
+                addColumnIfMissing(db, "individuals", "fTags", "TEXT NOT NULL DEFAULT ''")
             }
         }
 
@@ -58,10 +82,11 @@ abstract class AppDatabase : RoomDatabase() {
                 )
                     .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
                     .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1, 2, 3)
+                    .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
                     .addCallback(object : RoomDatabase.Callback() {
                         override fun onOpen(db: SupportSQLiteDatabase) {
                             super.onOpen(db)
-                            db.execSQL("PRAGMA foreign_keys=ON;")
+                            runCatching { db.execSQL("PRAGMA foreign_keys=ON;") }
                         }
                     })
                     .build()

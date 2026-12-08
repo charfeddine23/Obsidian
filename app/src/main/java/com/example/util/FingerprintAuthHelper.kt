@@ -45,40 +45,44 @@ fun rememberFragmentActivity(): FragmentActivity? {
 object FingerprintAuthHelper {
 
     fun checkAvailability(context: Context): BiometricAvailability {
-        val hostContext = context.findFragmentActivity() ?: context
-        val manager = BiometricManager.from(hostContext)
+        return try {
+            val hostContext = context.findFragmentActivity() ?: context
+            val manager = BiometricManager.from(hostContext)
 
-        val biometricWeakOrStrong = BiometricManager.Authenticators.BIOMETRIC_STRONG or
-            BiometricManager.Authenticators.BIOMETRIC_WEAK
+            val biometricWeakOrStrong = BiometricManager.Authenticators.BIOMETRIC_STRONG or
+                BiometricManager.Authenticators.BIOMETRIC_WEAK
 
-        val primaryStatus = manager.canAuthenticate(biometricWeakOrStrong)
-        if (primaryStatus == BiometricManager.BIOMETRIC_SUCCESS) {
-            return BiometricAvailability.AVAILABLE
-        }
-        if (primaryStatus == BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED) {
-            return BiometricAvailability.NONE_ENROLLED
-        }
-
-        // Fallback for OEMs / API 28-29 builds where BIOMETRIC_WEAK reports BIOMETRIC_ERROR_UNSUPPORTED
-        val strongStatus = manager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG)
-        if (strongStatus == BiometricManager.BIOMETRIC_SUCCESS) {
-            return BiometricAvailability.AVAILABLE
-        }
-        if (strongStatus == BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED) {
-            return BiometricAvailability.NONE_ENROLLED
-        }
-
-        // On Android 11+ (API 30+), if biometric hardware is absent/unsupported, allow device credential
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            val withDeviceCredential = biometricWeakOrStrong or
-                BiometricManager.Authenticators.DEVICE_CREDENTIAL
-            when (manager.canAuthenticate(withDeviceCredential)) {
-                BiometricManager.BIOMETRIC_SUCCESS -> return BiometricAvailability.AVAILABLE
-                BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> return BiometricAvailability.NONE_ENROLLED
+            val primaryStatus = manager.canAuthenticate(biometricWeakOrStrong)
+            if (primaryStatus == BiometricManager.BIOMETRIC_SUCCESS) {
+                return BiometricAvailability.AVAILABLE
             }
-        }
+            if (primaryStatus == BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED) {
+                return BiometricAvailability.NONE_ENROLLED
+            }
 
-        return BiometricAvailability.UNAVAILABLE
+            // Fallback for OEMs / API 28-29 builds where BIOMETRIC_WEAK reports BIOMETRIC_ERROR_UNSUPPORTED
+            val strongStatus = manager.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+            if (strongStatus == BiometricManager.BIOMETRIC_SUCCESS) {
+                return BiometricAvailability.AVAILABLE
+            }
+            if (strongStatus == BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED) {
+                return BiometricAvailability.NONE_ENROLLED
+            }
+
+            // On Android 11+ (API 30+), if biometric hardware is absent/unsupported, allow device credential
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val withDeviceCredential = biometricWeakOrStrong or
+                    BiometricManager.Authenticators.DEVICE_CREDENTIAL
+                when (manager.canAuthenticate(withDeviceCredential)) {
+                    BiometricManager.BIOMETRIC_SUCCESS -> return BiometricAvailability.AVAILABLE
+                    BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> return BiometricAvailability.NONE_ENROLLED
+                }
+            }
+
+            BiometricAvailability.UNAVAILABLE
+        } catch (_: Throwable) {
+            BiometricAvailability.UNAVAILABLE
+        }
     }
 
     fun showFingerprintPrompt(
@@ -90,32 +94,37 @@ object FingerprintAuthHelper {
         onError: (String) -> Unit,
         onCancel: () -> Unit = {}
     ) {
-        val executor = ContextCompat.getMainExecutor(activity)
-        val prompt = BiometricPrompt(
-            activity,
-            executor,
-            object : BiometricPrompt.AuthenticationCallback() {
-                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                    super.onAuthenticationSucceeded(result)
-                    onSuccess()
-                }
+        val prompt = try {
+            val executor = ContextCompat.getMainExecutor(activity)
+            BiometricPrompt(
+                activity,
+                executor,
+                object : BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                        super.onAuthenticationSucceeded(result)
+                        onSuccess()
+                    }
 
-                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                    super.onAuthenticationError(errorCode, errString)
-                    when (errorCode) {
-                        BiometricPrompt.ERROR_USER_CANCELED,
-                        BiometricPrompt.ERROR_NEGATIVE_BUTTON,
-                        BiometricPrompt.ERROR_CANCELED -> onCancel()
-                        else -> onError(errString.toString())
+                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                        super.onAuthenticationError(errorCode, errString)
+                        when (errorCode) {
+                            BiometricPrompt.ERROR_USER_CANCELED,
+                            BiometricPrompt.ERROR_NEGATIVE_BUTTON,
+                            BiometricPrompt.ERROR_CANCELED -> onCancel()
+                            else -> onError(errString.toString())
+                        }
+                    }
+
+                    override fun onAuthenticationFailed() {
+                        super.onAuthenticationFailed()
+                        // System dialog remains open and shows retry feedback automatically
                     }
                 }
-
-                override fun onAuthenticationFailed() {
-                    super.onAuthenticationFailed()
-                    // System dialog remains open and shows retry feedback automatically
-                }
-            }
-        )
+            )
+        } catch (t: Throwable) {
+            onError(t.localizedMessage ?: "")
+            return
+        }
 
         val builder = BiometricPrompt.PromptInfo.Builder()
             .setTitle(title)
@@ -138,7 +147,7 @@ object FingerprintAuthHelper {
 
         try {
             prompt.authenticate(builder.build())
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             // Fallback without DEVICE_CREDENTIAL if OEM ROM rejects the combination
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 try {
@@ -154,7 +163,7 @@ object FingerprintAuthHelper {
                         .build()
                     prompt.authenticate(fallbackInfo)
                     return
-                } catch (_: Exception) {
+                } catch (_: Throwable) {
                     // Fall through to error callback
                 }
             }

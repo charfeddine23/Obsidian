@@ -166,16 +166,21 @@ fun LuxuryGlassConfirmDialog(
                             .clip(RoundedCornerShape(24.dp))
                             .background(panelBg)
                             .drawBehind {
-                                drawCircle(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(
-                                            resolvedAccent.copy(alpha = if (isDarkTheme) 0.16f else 0.09f),
-                                            Color.Transparent
+                                val r = size.width * 0.85f
+                                if (size.minDimension >= 2f && r >= 1f) {
+                                    drawCircle(
+                                        brush = Brush.radialGradient(
+                                            colors = listOf(
+                                                resolvedAccent.copy(alpha = if (isDarkTheme) 0.16f else 0.09f),
+                                                Color.Transparent
+                                            ),
+                                            center = Offset(size.width * 0.2f, 0f),
+                                            radius = r
                                         ),
                                         center = Offset(size.width * 0.2f, 0f),
-                                        radius = size.width * 0.85f
+                                        radius = r
                                     )
-                                )
+                                }
                             }
                             .border(
                                 width = 1.2.dp,

@@ -3132,12 +3132,14 @@ private fun LuxuryLocationFlashBeacon(
     modifier: Modifier = Modifier
 ) {
     Canvas(modifier = modifier) {
+        if (size.minDimension < 2f) return@Canvas
         val center = Offset(size.width / 2f, size.height / 2f)
         val maxR = size.minDimension * 0.48f
 
         // 1. Subtle continuous luxury beacon halo on the currently active pin
         val idleRadius = 9.dp.toPx() + breathingPhase * 5.5.dp.toPx()
         val idleAlpha = (0.38f - breathingPhase * 0.24f).coerceIn(0.10f, 0.40f)
+        val haloRadius = (idleRadius + 5.dp.toPx()).coerceAtLeast(1f)
         drawCircle(
             brush = Brush.radialGradient(
                 colors = listOf(
@@ -3146,9 +3148,9 @@ private fun LuxuryLocationFlashBeacon(
                     Color.Transparent
                 ),
                 center = center,
-                radius = idleRadius + 5.dp.toPx()
+                radius = haloRadius
             ),
-            radius = idleRadius + 5.dp.toPx(),
+            radius = haloRadius,
             center = center
         )
         drawCircle(

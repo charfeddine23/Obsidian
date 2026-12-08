@@ -874,17 +874,22 @@ private fun Luxury7DayAutoShieldCard(
                 .heightIn(min = 186.dp)
                 .clip(effectiveShape)
                 .drawBehind {
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                goldColor.copy(alpha = 0.24f * pulseWave),
-                                magentaGlow.copy(alpha = 0.14f * pulseWave),
-                                Color.Transparent
+                    val r = size.width * 0.72f
+                    if (size.minDimension >= 2f && r >= 1f) {
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    goldColor.copy(alpha = 0.24f * pulseWave),
+                                    magentaGlow.copy(alpha = 0.14f * pulseWave),
+                                    Color.Transparent
+                                ),
+                                center = Offset(size.width * 0.8f, size.height * 0.2f),
+                                radius = r
                             ),
                             center = Offset(size.width * 0.8f, size.height * 0.2f),
-                            radius = size.width * 0.72f
+                            radius = r
                         )
-                    )
+                    }
                 }
                 .background(
                     Brush.linearGradient(
@@ -913,11 +918,20 @@ private fun Luxury7DayAutoShieldCard(
                         modifier = Modifier
                             .size(42.dp)
                             .clip(CircleShape)
-                            .background(
-                                Brush.radialGradient(
-                                    listOf(goldColor.copy(alpha = 0.35f), magentaGlow.copy(alpha = 0.18f))
-                                )
-                            )
+                            .background(magentaGlow.copy(alpha = 0.18f))
+                            .drawBehind {
+                                val r = size.minDimension / 2f
+                                if (r >= 1f) {
+                                    drawCircle(
+                                        brush = Brush.radialGradient(
+                                            colors = listOf(goldColor.copy(alpha = 0.35f), magentaGlow.copy(alpha = 0.18f)),
+                                            center = center,
+                                            radius = r
+                                        ),
+                                        radius = r
+                                    )
+                                }
+                            }
                             .border(1.6.dp, luxuryBorder, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
@@ -1083,13 +1097,18 @@ private fun InventoryShieldCard(
                         Modifier
                             .clip(RoundedCornerShape(20.dp))
                             .drawBehind {
-                                drawCircle(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(accentColor.copy(alpha = 0.16f), Color.Transparent),
+                                val r = size.width * 0.65f
+                                if (size.minDimension >= 2f && r >= 1f) {
+                                    drawCircle(
+                                        brush = Brush.radialGradient(
+                                            colors = listOf(accentColor.copy(alpha = 0.16f), Color.Transparent),
+                                            center = Offset(size.width * 0.85f, size.height * 0.15f),
+                                            radius = r
+                                        ),
                                         center = Offset(size.width * 0.85f, size.height * 0.15f),
-                                        radius = size.width * 0.65f
+                                        radius = r
                                     )
-                                )
+                                }
                             }
                             .background(cardGlassBackground(isDarkTheme))
                             .border(
@@ -1248,13 +1267,18 @@ private fun InventoryKeyCard(
                         Modifier
                             .clip(RoundedCornerShape(20.dp))
                             .drawBehind {
-                                drawCircle(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(accentColor.copy(alpha = 0.16f), Color.Transparent),
+                                val r = size.width * 0.65f
+                                if (size.minDimension >= 2f && r >= 1f) {
+                                    drawCircle(
+                                        brush = Brush.radialGradient(
+                                            colors = listOf(accentColor.copy(alpha = 0.16f), Color.Transparent),
+                                            center = Offset(size.width * 0.85f, size.height * 0.18f),
+                                            radius = r
+                                        ),
                                         center = Offset(size.width * 0.85f, size.height * 0.18f),
-                                        radius = size.width * 0.65f
+                                        radius = r
                                     )
-                                )
+                                }
                             }
                             .background(cardGlassBackground(isDarkTheme))
                             .border(1.3.dp, accentColor.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
@@ -1393,13 +1417,18 @@ private fun InventoryPotionCard(
                         Modifier
                             .clip(RoundedCornerShape(20.dp))
                             .drawBehind {
-                                drawCircle(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(accentColor.copy(alpha = 0.16f), Color.Transparent),
+                                val r = size.width * 0.68f
+                                if (size.minDimension >= 2f && r >= 1f) {
+                                    drawCircle(
+                                        brush = Brush.radialGradient(
+                                            colors = listOf(accentColor.copy(alpha = 0.16f), Color.Transparent),
+                                            center = Offset(size.width * 0.85f, size.height * 0.16f),
+                                            radius = r
+                                        ),
                                         center = Offset(size.width * 0.85f, size.height * 0.16f),
-                                        radius = size.width * 0.68f
+                                        radius = r
                                     )
-                                )
+                                }
                             }
                             .background(cardGlassBackground(isDarkTheme))
                             .border(1.2.dp, accentColor.copy(alpha = 0.55f), RoundedCornerShape(20.dp))
@@ -1603,17 +1632,21 @@ private fun EternalResurgenceLegendaryCard(
                 .heightIn(min = 186.dp)
                 .clip(effectiveShape)
                 .drawBehind {
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                crimsonMagenta.copy(alpha = 0.38f * pulseWave),
-                                gold.copy(alpha = 0.20f * pulseWave),
-                                Color.Transparent
+                    val r = size.width * 0.72f
+                    if (size.minDimension >= 2f && r >= 1f) {
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    crimsonMagenta.copy(alpha = 0.38f * pulseWave),
+                                    gold.copy(alpha = 0.20f * pulseWave),
+                                    Color.Transparent
+                                ),
+                                center = center,
+                                radius = r
                             ),
-                            center = center,
-                            radius = size.width * 0.72f
+                            radius = r
                         )
-                    )
+                    }
                 }
                 .background(
                     Brush.verticalGradient(
@@ -1643,11 +1676,20 @@ private fun EternalResurgenceLegendaryCard(
                             .size(44.dp)
                             .scale(0.96f + pulseWave * 0.05f)
                             .clip(CircleShape)
-                            .background(
-                                Brush.radialGradient(
-                                    listOf(crimsonMagenta.copy(alpha = 0.45f), gold.copy(alpha = 0.25f))
-                                )
-                            )
+                            .background(crimsonMagenta.copy(alpha = 0.25f))
+                            .drawBehind {
+                                val r = size.minDimension / 2f
+                                if (r >= 1f) {
+                                    drawCircle(
+                                        brush = Brush.radialGradient(
+                                            colors = listOf(crimsonMagenta.copy(alpha = 0.45f), gold.copy(alpha = 0.25f)),
+                                            center = center,
+                                            radius = r
+                                        ),
+                                        radius = r
+                                    )
+                                }
+                            }
                             .border(1.8.dp, ultraLuxuryBrush, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {

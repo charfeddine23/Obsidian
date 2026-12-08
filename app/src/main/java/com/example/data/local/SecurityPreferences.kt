@@ -43,42 +43,42 @@ class SecurityPreferences(context: Context) {
     }
 
     var isFingerprintLockEnabled: Boolean
-        get() = prefs.getBoolean(KEY_FINGERPRINT_LOCK_ENABLED, false)
+        get() = prefs.safeGetBoolean(KEY_FINGERPRINT_LOCK_ENABLED, false)
         set(value) = prefs.edit().putBoolean(KEY_FINGERPRINT_LOCK_ENABLED, value).apply()
 
     var selectedLanguage: String
-        get() = prefs.getString(KEY_APP_LANGUAGE, "ar") ?: "ar"
+        get() = prefs.safeGetString(KEY_APP_LANGUAGE, "ar") ?: "ar"
         set(value) = prefs.edit().putString(KEY_APP_LANGUAGE, value).apply()
 
     var isHapticFeedbackEnabled: Boolean
-        get() = prefs.getBoolean(KEY_HAPTIC_ENABLED, true)
+        get() = prefs.safeGetBoolean(KEY_HAPTIC_ENABLED, true)
         set(value) = prefs.edit().putBoolean(KEY_HAPTIC_ENABLED, value).apply()
 
     var isAutoUpdateEnabled: Boolean
-        get() = prefs.getBoolean(KEY_AUTO_UPDATE_ENABLED, true)
+        get() = prefs.safeGetBoolean(KEY_AUTO_UPDATE_ENABLED, true)
         set(value) = prefs.edit().putBoolean(KEY_AUTO_UPDATE_ENABLED, value).apply()
 
     var isScreenshotBlockingEnabled: Boolean
-        get() = prefs.getBoolean(KEY_SCREENSHOT_BLOCKING_ENABLED, true)
+        get() = prefs.safeGetBoolean(KEY_SCREENSHOT_BLOCKING_ENABLED, true)
         set(value) = prefs.edit().putBoolean(KEY_SCREENSHOT_BLOCKING_ENABLED, value).apply()
 
     var themeMode: AppThemeMode
-        get() = AppThemeMode.fromPref(prefs.getString(KEY_THEME_MODE, AppThemeMode.SYSTEM.prefValue))
+        get() = AppThemeMode.fromPref(prefs.safeGetString(KEY_THEME_MODE, AppThemeMode.SYSTEM.prefValue))
         set(value) = prefs.edit().putString(KEY_THEME_MODE, value.prefValue).apply()
 
     var liquidGlassConfig: LiquidGlassConfig
         get() = LiquidGlassConfig(
-            customGlassEnabled = prefs.getBoolean(KEY_CUSTOM_GLASS_ENABLED, false),
-            cornerRadiusDp = prefs.getFloat(KEY_GLASS_CORNER_RADIUS, LiquidGlassConfigDefaults.CORNER_RADIUS_DP),
-            blurIntensityDp = prefs.getFloat(KEY_GLASS_BLUR_INTENSITY, LiquidGlassConfigDefaults.BLUR_INTENSITY_DP),
-            refraction = prefs.getFloat(KEY_GLASS_REFRACTION, LiquidGlassConfigDefaults.REFRACTION),
-            specularRim = prefs.getFloat(KEY_GLASS_SPECULAR_RIM, LiquidGlassConfigDefaults.SPECULAR_RIM),
-            tintScrim = prefs.getFloat(KEY_GLASS_TINT_SCRIM, LiquidGlassConfigDefaults.TINT_SCRIM),
-            accentGlow = prefs.getFloat(KEY_GLASS_ACCENT_GLOW, LiquidGlassConfigDefaults.ACCENT_GLOW),
-            edgeFalloff = prefs.getFloat(KEY_GLASS_EDGE_FALLOFF, LiquidGlassConfigDefaults.EDGE_FALLOFF),
-            lensZoom = prefs.getFloat(KEY_GLASS_LENS_ZOOM, LiquidGlassConfigDefaults.LENS_ZOOM),
-            refractionCurve = prefs.getFloat(KEY_GLASS_REFRACTION_CURVE, LiquidGlassConfigDefaults.REFRACTION_CURVE),
-            dispersion = prefs.getFloat(KEY_GLASS_DISPERSION, LiquidGlassConfigDefaults.DISPERSION)
+            customGlassEnabled = prefs.safeGetBoolean(KEY_CUSTOM_GLASS_ENABLED, false),
+            cornerRadiusDp = prefs.safeGetFloat(KEY_GLASS_CORNER_RADIUS, LiquidGlassConfigDefaults.CORNER_RADIUS_DP),
+            blurIntensityDp = prefs.safeGetFloat(KEY_GLASS_BLUR_INTENSITY, LiquidGlassConfigDefaults.BLUR_INTENSITY_DP),
+            refraction = prefs.safeGetFloat(KEY_GLASS_REFRACTION, LiquidGlassConfigDefaults.REFRACTION),
+            specularRim = prefs.safeGetFloat(KEY_GLASS_SPECULAR_RIM, LiquidGlassConfigDefaults.SPECULAR_RIM),
+            tintScrim = prefs.safeGetFloat(KEY_GLASS_TINT_SCRIM, LiquidGlassConfigDefaults.TINT_SCRIM),
+            accentGlow = prefs.safeGetFloat(KEY_GLASS_ACCENT_GLOW, LiquidGlassConfigDefaults.ACCENT_GLOW),
+            edgeFalloff = prefs.safeGetFloat(KEY_GLASS_EDGE_FALLOFF, LiquidGlassConfigDefaults.EDGE_FALLOFF),
+            lensZoom = prefs.safeGetFloat(KEY_GLASS_LENS_ZOOM, LiquidGlassConfigDefaults.LENS_ZOOM),
+            refractionCurve = prefs.safeGetFloat(KEY_GLASS_REFRACTION_CURVE, LiquidGlassConfigDefaults.REFRACTION_CURVE),
+            dispersion = prefs.safeGetFloat(KEY_GLASS_DISPERSION, LiquidGlassConfigDefaults.DISPERSION)
         ).clamped()
         set(value) {
             val safe = value.clamped()

@@ -138,16 +138,19 @@ fun InAppContactsPickerDialog(
                             .clip(RoundedCornerShape(24.dp))
                             .background(panelBg)
                             .drawBehind {
-                                drawRect(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(
-                                            accentCyan.copy(alpha = if (isDarkTheme) 0.14f else 0.08f),
-                                            Color.Transparent
-                                        ),
-                                        center = Offset(size.width * 0.2f, 0f),
-                                        radius = size.width * 0.8f
+                                val r = size.width * 0.8f
+                                if (size.minDimension >= 2f && r >= 1f) {
+                                    drawRect(
+                                        brush = Brush.radialGradient(
+                                            colors = listOf(
+                                                accentCyan.copy(alpha = if (isDarkTheme) 0.14f else 0.08f),
+                                                Color.Transparent
+                                            ),
+                                            center = Offset(size.width * 0.2f, 0f),
+                                            radius = r
+                                        )
                                     )
-                                )
+                                }
                             }
                             .border(
                                 width = 1.2.dp,

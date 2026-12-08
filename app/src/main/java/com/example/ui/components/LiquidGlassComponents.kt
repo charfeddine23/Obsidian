@@ -139,22 +139,25 @@ fun LiquidGlassBackground(
             .drawWithCache {
                 val canvasW = size.width
                 val canvasH = size.height
-                val c1 = Offset(canvasW * 0.85f, canvasH * 0.15f)
                 val r1 = canvasW * 0.8f
+                val r2 = canvasW * 0.85f
+                val r3 = canvasW * 0.6f
+                if (canvasW < 2f || canvasH < 2f || r1 < 1f || r2 < 1f || r3 < 1f) {
+                    return@drawWithCache onDrawBehind {}
+                }
+                val c1 = Offset(canvasW * 0.85f, canvasH * 0.15f)
                 val b1 = Brush.radialGradient(
                     colors = listOf(cyanColor, Color.Transparent),
                     center = c1,
                     radius = r1
                 )
                 val c2 = Offset(canvasW * 0.15f, canvasH * 0.82f)
-                val r2 = canvasW * 0.85f
                 val b2 = Brush.radialGradient(
                     colors = listOf(violetColor, Color.Transparent),
                     center = c2,
                     radius = r2
                 )
                 val c3 = Offset(canvasW * 0.5f, canvasH * 0.45f)
-                val r3 = canvasW * 0.6f
                 val b3 = Brush.radialGradient(
                     colors = listOf(orangeColor, Color.Transparent),
                     center = c3,
@@ -409,11 +412,18 @@ fun CosmicStrikeButton(
             modifier = Modifier
                 .size(210.dp * ringPulse)
                 .clip(CircleShape)
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(outerHaloColor, Color.Transparent)
-                    )
-                )
+                .drawBehind {
+                    val r = size.minDimension / 2f
+                    if (r >= 1f) {
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(outerHaloColor, Color.Transparent),
+                                radius = r
+                            ),
+                            radius = r
+                        )
+                    }
+                }
         )
 
         // Middle luminous ring
@@ -438,14 +448,21 @@ fun CosmicStrikeButton(
                     shape = CircleShape,
                     spotColor = if (darkTheme) Color.Transparent else Color(0x30007A99)
                 )
-                .background(
-                    Brush.radialGradient(
-                        colors = listOf(
-                            Color(0xFF14243B),
-                            Color(0xFF070E1A)
+                .background(Color(0xFF070E1A))
+                .drawBehind {
+                    val r = size.minDimension / 2f
+                    if (r >= 1f) {
+                        drawRect(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    Color(0xFF14243B),
+                                    Color(0xFF070E1A)
+                                ),
+                                radius = r
+                            )
                         )
-                    )
-                )
+                    }
+                }
                 .border(2.dp, if (darkTheme) NeonCyan.copy(alpha = 0.85f) else Color(0xFF38BDF8), CircleShape)
                 .clickable(
                     interactionSource = interactionSource,
@@ -718,133 +735,10 @@ fun Modifier.edgeFadeInBlur(
     blurRadius: Dp = 18.dp,
     maxEdgeFraction: Float = 0.48f
 ): Modifier = composed {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || isRobolectricRuntime()) {
-        return@composed this
-    }
-
-    val density = LocalDensity.current
-    val radiusPx = with(density) { blurRadius.toPx().coerceAtLeast(1f) }
-    val renderBlur = remember(radiusPx) {
-        AndroidRenderEffect.createBlurEffect(
-            radiusPx,
-            radiusPx,
-            Shader.TileMode.CLAMP
-        ).asComposeRenderEffect()
-    }
-    val contentLayer = rememberGraphicsLayer()
-    val topBlurLayer = rememberGraphicsLayer()
-    val bottomBlurLayer = rememberGraphicsLayer()
-    val offscreenPaint = remember { Paint() }
-    val brushCache = remember {
-        object {
-            var lastTopH = -1f
-            var topMaskBrush: Brush? = null
-            var lastBottomStartY = -1f
-            var lastTotalH = -1f
-            var bottomMaskBrush: Brush? = null
-        }
-    }
-
-    this.drawWithContent {
-        val totalW = size.width
-        val totalH = size.height
-        val safeFraction = maxEdgeFraction.coerceIn(0.15f, 0.65f)
-        val topH = topHeight.toPx().coerceIn(0f, totalH * safeFraction)
-        val bottomH = bottomHeight.toPx().coerceIn(0f, totalH * 0.35f)
-
-        if (totalW < 2f || totalH < 2f || (topH < 2f && bottomH < 2f)) {
-            drawContent()
-            return@drawWithContent
-        }
-
-        // Single-pass capture + crisp base pass
-        contentLayer.record {
-            this@drawWithContent.drawContent()
-        }
-        drawLayer(contentLayer)
-
-        val wInt = totalW.toInt().coerceAtLeast(1)
-
-        if (topH >= 2f) {
-            val topHInt = topH.toInt().coerceAtLeast(1)
-            topBlurLayer.renderEffect = renderBlur
-            topBlurLayer.record(size = IntSize(wInt, topHInt)) {
-                drawLayer(contentLayer)
-            }
-            val topMaskBrush = if (brushCache.lastTopH == topH && brushCache.topMaskBrush != null) {
-                brushCache.topMaskBrush!!
-            } else {
-                Brush.verticalGradient(
-                    0.00f to Color.White,
-                    0.56f to Color.White.copy(alpha = 0.94f),
-                    0.76f to Color.White.copy(alpha = 0.64f),
-                    0.90f to Color.White.copy(alpha = 0.24f),
-                    1.00f to Color.Transparent,
-                    startY = 0f,
-                    endY = topH
-                ).also {
-                    brushCache.lastTopH = topH
-                    brushCache.topMaskBrush = it
-                }
-            }
-            drawIntoCanvas { canvas ->
-                canvas.saveLayer(Rect(0f, 0f, totalW, topH), offscreenPaint)
-                drawLayer(topBlurLayer)
-                drawRect(
-                    brush = topMaskBrush,
-                    topLeft = Offset.Zero,
-                    size = Size(totalW, topH),
-                    blendMode = BlendMode.DstIn
-                )
-                canvas.restore()
-            }
-        }
-
-        if (bottomH >= 2f) {
-            val bottomHInt = bottomH.toInt().coerceAtLeast(1)
-            val bottomStartY = (totalH - bottomH).coerceAtLeast(0f)
-            bottomBlurLayer.renderEffect = renderBlur
-            bottomBlurLayer.record(size = IntSize(wInt, bottomHInt)) {
-                translate(left = 0f, top = -bottomStartY) {
-                    drawLayer(contentLayer)
-                }
-            }
-            val bottomMaskBrush = if (
-                brushCache.lastBottomStartY == bottomStartY &&
-                brushCache.lastTotalH == totalH &&
-                brushCache.bottomMaskBrush != null
-            ) {
-                brushCache.bottomMaskBrush!!
-            } else {
-                Brush.verticalGradient(
-                    0.00f to Color.Transparent,
-                    0.12f to Color.White.copy(alpha = 0.12f),
-                    0.32f to Color.White.copy(alpha = 0.42f),
-                    0.62f to Color.White.copy(alpha = 0.88f),
-                    1.00f to Color.White,
-                    startY = bottomStartY,
-                    endY = totalH
-                ).also {
-                    brushCache.lastBottomStartY = bottomStartY
-                    brushCache.lastTotalH = totalH
-                    brushCache.bottomMaskBrush = it
-                }
-            }
-            drawIntoCanvas { canvas ->
-                canvas.saveLayer(Rect(0f, bottomStartY, totalW, totalH), offscreenPaint)
-                translate(left = 0f, top = bottomStartY) {
-                    drawLayer(bottomBlurLayer)
-                }
-                drawRect(
-                    brush = bottomMaskBrush,
-                    topLeft = Offset(0f, bottomStartY),
-                    size = Size(totalW, bottomH),
-                    blendMode = BlendMode.DstIn
-                )
-                canvas.restore()
-            }
-        }
-    }
+    // Pass-through: TopBottomEdgeFadeBlurOverlay renders the lightweight translucent edge veils
+    // cleanly without nesting full-viewport GraphicsLayer.record + RenderEffect.createBlurEffect,
+    // preventing HWUI RenderThread freezes during AnimatedContent transitions on real devices.
+    this
 }
 
 /**

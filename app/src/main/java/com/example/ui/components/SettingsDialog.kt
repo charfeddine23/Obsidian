@@ -108,6 +108,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -282,6 +283,7 @@ fun SettingsSideDrawer(
                                         Modifier.liquidGlassBackdropRefraction(
                                             backdropLayer = backdropCapture?.layer,
                                             backdropCoordsProvider = backdropCapture?.getRootCoordinates,
+                                            backdropReadyProvider = backdropCapture?.isReady,
                                             cornerRadiusDp = 28.dp,
                                             shape = panelShape,
                                             config = drawerGlassConfig,
@@ -303,18 +305,21 @@ fun SettingsSideDrawer(
                                 .testTag("settings_drawer_panel")
                         ) {
                             Canvas(modifier = Modifier.matchParentSize()) {
-                                drawCircle(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(
-                                            NeonCyan.copy(alpha = if (isDarkTheme) 0.14f else 0.08f),
-                                            Color.Transparent
+                                val r = size.width * 0.85f
+                                if (size.minDimension >= 2f && r >= 1f) {
+                                    drawCircle(
+                                        brush = Brush.radialGradient(
+                                            colors = listOf(
+                                                NeonCyan.copy(alpha = if (isDarkTheme) 0.14f else 0.08f),
+                                                Color.Transparent
+                                            ),
+                                            center = Offset(size.width * 0.2f, 0f),
+                                            radius = r
                                         ),
                                         center = Offset(size.width * 0.2f, 0f),
-                                        radius = size.width * 0.85f
-                                    ),
-                                    center = Offset(size.width * 0.2f, 0f),
-                                    radius = size.width * 0.85f
-                                )
+                                        radius = r
+                                    )
+                                }
                             }
 
                             CompositionLocalProvider(LocalLayoutDirection provides appLayoutDirection) {
@@ -1306,11 +1311,15 @@ private fun SettingsPanelBody(
             }
 
                     SettingsSubPage.UPDATES_VERSION -> {
-                        // Version Information & In-App Auto-Update
+                        // Version Information & In-App Auto-Update (100% opaque, zero transparency)
+                val updateCardBg = if (isDarkTheme) Color(0xFF0C1527) else Color(0xFFFFFFFF)
+                val updatePanelBase = if (isDarkTheme) Color(0xFF13203A) else Color(0xFFF1F5F9)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .then(glassOrCard(accent = activeCyan))
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(updateCardBg)
+                        .border(1.dp, lerp(updateCardBg, activeCyan, 0.42f), RoundedCornerShape(16.dp))
                         .padding(14.dp)
                 ) {
                     Row(
@@ -1450,26 +1459,15 @@ private fun SettingsPanelBody(
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    // Live Update Status Card
+                    // Live Update Status Card (100% opaque)
                     when (val state = appUpdateState) {
                         is AppUpdateState.Checking -> {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .then(
-                                        if (glassConfig.customGlassEnabled) {
-                                            Modifier.liquidGlassSurface(
-                                                accentColor = activeCyan,
-                                                isDarkTheme = isDarkTheme,
-                                                isInnerPanel = true,
-                                                cornerRadiusOverrideDp = 10.dp
-                                            )
-                                        } else {
-                                            Modifier
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .background(activeCyan.copy(alpha = 0.1f))
-                                        }
-                                    )
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(lerp(updatePanelBase, activeCyan, 0.14f))
+                                    .border(1.dp, lerp(updatePanelBase, activeCyan, 0.45f), RoundedCornerShape(10.dp))
                                     .padding(10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -1498,21 +1496,9 @@ private fun SettingsPanelBody(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .then(
-                                        if (glassConfig.customGlassEnabled) {
-                                            Modifier.liquidGlassSurface(
-                                                accentColor = upToDateColor,
-                                                isDarkTheme = isDarkTheme,
-                                                isInnerPanel = true,
-                                                cornerRadiusOverrideDp = 10.dp
-                                            )
-                                        } else {
-                                            Modifier
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .background(upToDateColor.copy(alpha = 0.12f))
-                                                .border(1.dp, upToDateColor.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
-                                        }
-                                    )
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(lerp(updatePanelBase, upToDateColor, 0.14f))
+                                    .border(1.dp, lerp(updatePanelBase, upToDateColor, 0.55f), RoundedCornerShape(10.dp))
                                     .padding(horizontal = 10.dp, vertical = 8.dp)
                             ) {
                                 Text(
@@ -1533,21 +1519,9 @@ private fun SettingsPanelBody(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .then(
-                                        if (glassConfig.customGlassEnabled) {
-                                            Modifier.liquidGlassSurface(
-                                                accentColor = activeCyan,
-                                                isDarkTheme = isDarkTheme,
-                                                isInnerPanel = true,
-                                                cornerRadiusOverrideDp = 12.dp
-                                            )
-                                        } else {
-                                            Modifier
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .background(activeCyan.copy(alpha = 0.12f))
-                                                .border(1.dp, activeCyan.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
-                                        }
-                                    )
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(lerp(updatePanelBase, activeCyan, 0.14f))
+                                    .border(1.dp, lerp(updatePanelBase, activeCyan, 0.55f), RoundedCornerShape(12.dp))
                                     .padding(10.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
@@ -1580,7 +1554,7 @@ private fun SettingsPanelBody(
                                         maxLines = 3
                                     )
                                 }
-                                GlassButton(
+                                Button(
                                     onClick = { viewModel.downloadAppUpdate(state.release) },
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -1616,21 +1590,9 @@ private fun SettingsPanelBody(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .then(
-                                        if (glassConfig.customGlassEnabled) {
-                                            Modifier.liquidGlassSurface(
-                                                accentColor = activeCyan,
-                                                isDarkTheme = isDarkTheme,
-                                                isInnerPanel = true,
-                                                cornerRadiusOverrideDp = 12.dp
-                                            )
-                                        } else {
-                                            Modifier
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .background(activeCyan.copy(alpha = 0.12f))
-                                                .border(1.dp, activeCyan.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
-                                        }
-                                    )
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(lerp(updatePanelBase, activeCyan, 0.14f))
+                                    .border(1.dp, lerp(updatePanelBase, activeCyan, 0.55f), RoundedCornerShape(12.dp))
                                     .padding(10.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
@@ -1664,22 +1626,25 @@ private fun SettingsPanelBody(
                                         progress = { state.progress },
                                         modifier = Modifier.fillMaxWidth(),
                                         color = activeCyan,
-                                        trackColor = activeCyan.copy(alpha = 0.2f)
+                                        trackColor = lerp(updatePanelBase, activeCyan, 0.25f)
                                     )
                                 } else {
                                     LinearProgressIndicator(
                                         modifier = Modifier.fillMaxWidth(),
                                         color = activeCyan,
-                                        trackColor = activeCyan.copy(alpha = 0.2f)
+                                        trackColor = lerp(updatePanelBase, activeCyan, 0.25f)
                                     )
                                 }
-                                GlassOutlinedButton(
+                                OutlinedButton(
                                     onClick = { viewModel.cancelAppUpdateDownload() },
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(48.dp),
                                     shape = RoundedCornerShape(8.dp),
-                                    border = androidx.compose.foundation.BorderStroke(1.dp, sensitiveRed.copy(alpha = 0.6f))
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        containerColor = updateCardBg
+                                    ),
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, lerp(updateCardBg, sensitiveRed, 0.65f))
                                 ) {
                                     Text(
                                         text = when (currentLang) {
@@ -1701,21 +1666,9 @@ private fun SettingsPanelBody(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .then(
-                                        if (glassConfig.customGlassEnabled) {
-                                            Modifier.liquidGlassSurface(
-                                                accentColor = readyColor,
-                                                isDarkTheme = isDarkTheme,
-                                                isInnerPanel = true,
-                                                cornerRadiusOverrideDp = 12.dp
-                                            )
-                                        } else {
-                                            Modifier
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .background(readyColor.copy(alpha = 0.12f))
-                                                .border(1.dp, readyColor.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
-                                        }
-                                    )
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(lerp(updatePanelBase, readyColor, 0.14f))
+                                    .border(1.dp, lerp(updatePanelBase, readyColor, 0.6f), RoundedCornerShape(12.dp))
                                     .padding(10.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
@@ -1729,7 +1682,7 @@ private fun SettingsPanelBody(
                                     fontWeight = FontWeight.Bold,
                                     color = readyColor
                                 )
-                                GlassButton(
+                                Button(
                                     onClick = { viewModel.installAppUpdate(state.apkFile) },
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -1765,21 +1718,9 @@ private fun SettingsPanelBody(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .then(
-                                        if (glassConfig.customGlassEnabled) {
-                                            Modifier.liquidGlassSurface(
-                                                accentColor = sensitiveRed,
-                                                isDarkTheme = isDarkTheme,
-                                                isInnerPanel = true,
-                                                cornerRadiusOverrideDp = 10.dp
-                                            )
-                                        } else {
-                                            Modifier
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .background(sensitiveRed.copy(alpha = 0.1f))
-                                                .border(1.dp, sensitiveRed.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
-                                        }
-                                    )
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(lerp(updatePanelBase, sensitiveRed, 0.14f))
+                                    .border(1.dp, lerp(updatePanelBase, sensitiveRed, 0.5f), RoundedCornerShape(10.dp))
                                     .padding(10.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
@@ -1790,12 +1731,16 @@ private fun SettingsPanelBody(
                                     color = sensitiveRed
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    GlassOutlinedButton(
+                                    OutlinedButton(
                                         onClick = { viewModel.checkForAppUpdate(isAutoCheck = false) },
                                         modifier = Modifier
                                             .weight(1f)
                                             .height(48.dp),
-                                        shape = RoundedCornerShape(8.dp)
+                                        shape = RoundedCornerShape(8.dp),
+                                        colors = ButtonDefaults.outlinedButtonColors(
+                                            containerColor = updateCardBg
+                                        ),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, lerp(updateCardBg, titleColor, 0.35f))
                                     ) {
                                         Text(
                                             text = when (currentLang) {
@@ -1807,12 +1752,16 @@ private fun SettingsPanelBody(
                                             color = titleColor
                                         )
                                     }
-                                    GlassOutlinedButton(
+                                    OutlinedButton(
                                         onClick = { AppUpdateManager.openUrlExternally(context, state.fallbackUrl) },
                                         modifier = Modifier
                                             .weight(1f)
                                             .height(48.dp),
-                                        shape = RoundedCornerShape(8.dp)
+                                        shape = RoundedCornerShape(8.dp),
+                                        colors = ButtonDefaults.outlinedButtonColors(
+                                            containerColor = updateCardBg
+                                        ),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, lerp(updateCardBg, activeCyan, 0.55f))
                                     ) {
                                         Text(
                                             text = when (currentLang) {
@@ -1832,8 +1781,8 @@ private fun SettingsPanelBody(
                         AppUpdateState.Idle -> Unit
                     }
 
-                    // Manual Update Check Button
-                    GlassOutlinedButton(
+                    // Manual Update Check Button (100% opaque)
+                    OutlinedButton(
                         onClick = { viewModel.checkForAppUpdate(isAutoCheck = false) },
                         enabled = appUpdateState !is AppUpdateState.Checking && appUpdateState !is AppUpdateState.Downloading,
                         modifier = Modifier
@@ -1841,7 +1790,11 @@ private fun SettingsPanelBody(
                             .height(48.dp)
                             .testTag("check_update_btn"),
                         shape = RoundedCornerShape(10.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, activeCyan.copy(alpha = 0.65f))
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = updatePanelBase,
+                            disabledContainerColor = updatePanelBase
+                        ),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, lerp(updateCardBg, activeCyan, 0.65f))
                     ) {
                         Icon(
                             imageVector = Icons.Default.Refresh,
@@ -1988,7 +1941,7 @@ private fun SettingsPanelBody(
                     ) {
                         GlassButton(
                             onClick = {
-                                val timestamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.getDefault()).format(Date())
+                                val timestamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
                                 createDocumentLauncher.launch("Obsidian_Backup_$timestamp.json")
                             },
                             modifier = Modifier

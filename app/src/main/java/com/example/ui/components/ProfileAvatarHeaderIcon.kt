@@ -176,13 +176,15 @@ fun ProfileAvatarHeaderIcon(
         ) {
         // Multi-ring fluid halo Canvas
         Canvas(modifier = Modifier.size(size)) {
+            if (this.size.minDimension < 4f) return@Canvas
             val center = this.center
             val radius = size.toPx() / 2f - 2f
+            if (radius < 2f) return@Canvas
 
             // Outer glow ambient circle
             drawCircle(
                 color = glowColor.copy(alpha = if (rarity.borderComplexity >= 3) 0.45f else 0.25f),
-                radius = radius + (pulseScale - 1f) * 12f
+                radius = (radius + (pulseScale - 1f) * 12f).coerceAtLeast(1f)
             )
 
             // Inner complexity rings
@@ -192,7 +194,7 @@ fun ProfileAvatarHeaderIcon(
                         colors = listOf(haloColor1, haloColor2, Color.Transparent, haloColor1),
                         center = center
                     ),
-                    radius = radius - 1.5f,
+                    radius = (radius - 1.5f).coerceAtLeast(1f),
                     style = Stroke(width = if (rarity.borderComplexity >= 3) 2.5f else 1.8f)
                 )
             }

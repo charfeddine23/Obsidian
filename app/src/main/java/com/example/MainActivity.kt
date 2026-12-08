@@ -1,15 +1,13 @@
 package com.example
 
 import android.content.Context
-import android.content.ContextWrapper
 import android.content.Intent
-import android.content.res.AssetManager
 import android.content.res.Configuration
-import android.content.res.Resources
 import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.os.Build
 import android.os.Bundle
+import android.view.ContextThemeWrapper
 import android.view.WindowManager
 import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.BackHandler
@@ -150,6 +148,8 @@ import com.example.ui.screens.ComparisonScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.DeviationsScreen
 import com.example.ui.screens.FirstStrikeHeatmapScreen
+import com.example.ui.screens.FlameActivityLogScreen
+import com.example.ui.screens.FlameRulesScreen
 import com.example.ui.screens.FlameScreen
 import com.example.ui.screens.HeatmapMapController
 import com.example.ui.screens.HomeScreen
@@ -192,6 +192,8 @@ enum class AppScreen {
     STRIKE,
     COMPARISON,
     FLAME,
+    FLAME_RULES,
+    FLAME_ACTIVITY_LOG,
     DEVIATIONS,
     TASKS,
     ROADMAP,
@@ -222,9 +224,9 @@ class MainActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         CallNotificationHelper.createNotificationChannel(this)
         pendingNotificationIndividualId.value = extractNotificationIndividualId(intent)
-        enableEdgeToEdge()
+        runCatching { enableEdgeToEdge() }
         if (viewModel.isScreenshotBlockingEnabled.value || !viewModel.isAppUnlocked.value) {
-            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            runCatching { window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) }
         }
 
         setContent {
@@ -244,20 +246,24 @@ class MainActivity : FragmentActivity() {
             val rootView = LocalView.current
             if (!rootView.isInEditMode) {
                 LaunchedEffect(rootView, isDarkTheme) {
-                    val controller = WindowCompat.getInsetsController(window, rootView)
-                    if (controller.isAppearanceLightStatusBars != !isDarkTheme) {
-                        controller.isAppearanceLightStatusBars = !isDarkTheme
-                    }
-                    if (controller.isAppearanceLightNavigationBars != !isDarkTheme) {
-                        controller.isAppearanceLightNavigationBars = !isDarkTheme
+                    runCatching {
+                        val controller = WindowCompat.getInsetsController(window, rootView)
+                        if (controller.isAppearanceLightStatusBars != !isDarkTheme) {
+                            controller.isAppearanceLightStatusBars = !isDarkTheme
+                        }
+                        if (controller.isAppearanceLightNavigationBars != !isDarkTheme) {
+                            controller.isAppearanceLightNavigationBars = !isDarkTheme
+                        }
                     }
                 }
                 LaunchedEffect(isScreenSecureRequired) {
-                    val hasSecureFlag = (window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE) != 0
-                    if (isScreenSecureRequired && !hasSecureFlag) {
-                        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                    } else if (!isScreenSecureRequired && hasSecureFlag) {
-                        window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    runCatching {
+                        val hasSecureFlag = (window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE) != 0
+                        if (isScreenSecureRequired && !hasSecureFlag) {
+                            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                        } else if (!isScreenSecureRequired && hasSecureFlag) {
+                            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                        }
                     }
                 }
             }
@@ -272,16 +278,12 @@ class MainActivity : FragmentActivity() {
 
             val currentContext = LocalContext.current
             val localizedContext = remember(currentLang, currentContext) {
-                val config = Configuration(currentContext.resources.configuration)
-                config.setLocale(locale)
-                config.setLayoutDirection(locale)
-                val resContext = currentContext.createConfigurationContext(config)
-                object : ContextWrapper(this@MainActivity) {
-                    override fun getResources(): Resources = resContext.resources
-                    override fun getAssets(): AssetManager = resContext.assets
-                    override fun createConfigurationContext(
-                        overrideConfiguration: Configuration
-                    ): Context = resContext.createConfigurationContext(overrideConfiguration)
+                val config = Configuration(currentContext.resources.configuration).apply {
+                    setLocale(locale)
+                    setLayoutDirection(locale)
+                }
+                ContextThemeWrapper(this@MainActivity, R.style.Theme_MyApplication).apply {
+                    applyOverrideConfiguration(config)
                 }
             }
 
@@ -387,10 +389,12 @@ fun LiquidGlassApp(
     val lifecycleOwner = LocalLifecycleOwner.current
     val mainBackdropLayer = rememberGraphicsLayer()
     var mainBackdropCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val backdropReadyHolder = remember { object { @Volatile var isReady: Boolean = false } }
     val backdropCapture = remember(mainBackdropLayer) {
         AppBackdropCapture(
             layer = mainBackdropLayer,
-            getRootCoordinates = { mainBackdropCoords }
+            getRootCoordinates = { mainBackdropCoords },
+            isReady = { backdropReadyHolder.isReady }
         )
     }
 
@@ -509,7 +513,17 @@ fun LiquidGlassApp(
     BackHandler(enabled = !showHeatmapEntry && currentScreen == AppScreen.STRIKER_DETAIL) {
         currentScreen = strikerDetailReturnScreen
     }
-    BackHandler(enabled = !showHeatmapEntry && currentScreen != AppScreen.HOME && currentScreen != AppScreen.STRIKER_DETAIL && currentScreen != AppScreen.STRIKES_LOG) {
+    BackHandler(enabled = !showHeatmapEntry && (currentScreen == AppScreen.FLAME_RULES || currentScreen == AppScreen.FLAME_ACTIVITY_LOG)) {
+        currentScreen = AppScreen.FLAME
+    }
+    BackHandler(
+        enabled = !showHeatmapEntry &&
+            currentScreen != AppScreen.HOME &&
+            currentScreen != AppScreen.STRIKER_DETAIL &&
+            currentScreen != AppScreen.STRIKES_LOG &&
+            currentScreen != AppScreen.FLAME_RULES &&
+            currentScreen != AppScreen.FLAME_ACTIVITY_LOG
+    ) {
         currentScreen = AppScreen.HOME
     }
 
@@ -526,6 +540,21 @@ fun LiquidGlassApp(
         val transitionArc = sin(curtainProgress * PI).toFloat().coerceIn(0f, 1f)
         val canUseRenderBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !isRobolectricRuntime()
         val cachedBlurEffects = remember { mutableMapOf<Int, androidx.compose.ui.graphics.RenderEffect>() }
+        fun safeBlurRenderEffect(quantizedBlur: Int): androidx.compose.ui.graphics.RenderEffect? {
+            if (!canUseRenderBlur || quantizedBlur < 2 || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+                return null
+            }
+            cachedBlurEffects[quantizedBlur]?.let { return it }
+            return runCatching {
+                RenderEffect.createBlurEffect(
+                    quantizedBlur.toFloat(),
+                    quantizedBlur.toFloat(),
+                    Shader.TileMode.CLAMP
+                ).asComposeRenderEffect()
+            }.getOrNull()?.also { effect ->
+                cachedBlurEffects[quantizedBlur] = effect
+            }
+        }
 
         if (showMainPages) {
         CompositionLocalProvider(LocalAppBackdropCapture provides backdropCapture) {
@@ -537,17 +566,7 @@ fun LiquidGlassApp(
                     // Blur In: soft optical bokeh (24dp) sharpens into razor focus (0dp) as pages arrive
                     val blurPx = (1f - curtainProgress) * maxPagesBlurPx
                     val quantizedBlur = ((blurPx / 2f).toInt() * 2).coerceIn(0, 26)
-                    renderEffect = if (canUseRenderBlur && quantizedBlur >= 2) {
-                        cachedBlurEffects.getOrPut(quantizedBlur) {
-                            RenderEffect.createBlurEffect(
-                                quantizedBlur.toFloat(),
-                                quantizedBlur.toFloat(),
-                                Shader.TileMode.CLAMP
-                            ).asComposeRenderEffect()
-                        }
-                    } else {
-                        null
-                    }
+                    renderEffect = safeBlurRenderEffect(quantizedBlur)
                     val scale = 0.92f + (0.08f * curtainProgress)
                     scaleX = scale
                     scaleY = scale
@@ -594,7 +613,11 @@ fun LiquidGlassApp(
                 )
             },
             bottomBar = {
-                if (currentScreen != AppScreen.STRIKER_DETAIL && currentScreen != AppScreen.STRIKES_LOG) {
+                if (currentScreen != AppScreen.STRIKER_DETAIL &&
+                    currentScreen != AppScreen.STRIKES_LOG &&
+                    currentScreen != AppScreen.FLAME_RULES &&
+                    currentScreen != AppScreen.FLAME_ACTIVITY_LOG
+                ) {
                     LiquidGlassBottomBar(
                         currentScreen = currentScreen,
                         isDarkTheme = isDarkTheme,
@@ -625,13 +648,25 @@ fun LiquidGlassApp(
                         .drawWithContent {
                             if (liquidGlassConfig.customGlassEnabled &&
                                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                                !isRobolectricRuntime()
+                                !isRobolectricRuntime() &&
+                                size.width >= 2f &&
+                                size.height >= 2f
                             ) {
-                                mainBackdropLayer.record {
-                                    this@drawWithContent.drawContent()
+                                val recorded = try {
+                                    mainBackdropLayer.record {
+                                        this@drawWithContent.drawContent()
+                                    }
+                                    drawLayer(mainBackdropLayer)
+                                    true
+                                } catch (_: Throwable) {
+                                    false
                                 }
-                                drawLayer(mainBackdropLayer)
+                                backdropReadyHolder.isReady = recorded
+                                if (!recorded) {
+                                    drawContent()
+                                }
                             } else {
+                                backdropReadyHolder.isReady = false
                                 drawContent()
                             }
                         }
@@ -754,6 +789,20 @@ fun LiquidGlassApp(
 
                     AppScreen.FLAME -> FlameScreen(
                         viewModel = viewModel,
+                        isDarkTheme = isDarkTheme,
+                        onOpenRules = { currentScreen = AppScreen.FLAME_RULES },
+                        onOpenActivityLog = { currentScreen = AppScreen.FLAME_ACTIVITY_LOG }
+                    )
+
+                    AppScreen.FLAME_RULES -> FlameRulesScreen(
+                        viewModel = viewModel,
+                        onNavigateBack = { currentScreen = AppScreen.FLAME },
+                        isDarkTheme = isDarkTheme
+                    )
+
+                    AppScreen.FLAME_ACTIVITY_LOG -> FlameActivityLogScreen(
+                        viewModel = viewModel,
+                        onNavigateBack = { currentScreen = AppScreen.FLAME },
                         isDarkTheme = isDarkTheme
                     )
 
@@ -881,17 +930,7 @@ fun LiquidGlassApp(
                         // Blur Out: map recedes softly backward into deep bokeh (0dp -> 26dp)
                         val blurPx = curtainProgress * maxHeatmapBlurPx
                         val quantizedBlur = ((blurPx / 2f).toInt() * 2).coerceIn(0, 26)
-                        renderEffect = if (canUseRenderBlur && quantizedBlur >= 2) {
-                            cachedBlurEffects.getOrPut(quantizedBlur) {
-                                RenderEffect.createBlurEffect(
-                                    quantizedBlur.toFloat(),
-                                    quantizedBlur.toFloat(),
-                                    Shader.TileMode.CLAMP
-                                ).asComposeRenderEffect()
-                            }
-                        } else {
-                            null
-                        }
+                        renderEffect = safeBlurRenderEffect(quantizedBlur)
                         val scale = 1.0f - (0.09f * curtainProgress)
                         scaleX = scale
                         scaleY = scale
@@ -1049,6 +1088,8 @@ fun LiquidGlassTopBar(
         AppScreen.STRIKE -> stringResource(R.string.nav_strike)
         AppScreen.COMPARISON -> stringResource(R.string.nav_compare)
         AppScreen.FLAME -> stringResource(R.string.flame_system_title)
+        AppScreen.FLAME_RULES -> stringResource(R.string.flame_rules_title)
+        AppScreen.FLAME_ACTIVITY_LOG -> stringResource(R.string.flame_activity_log_title)
         AppScreen.DEVIATIONS -> stringResource(R.string.deviations_title)
         AppScreen.TASKS -> stringResource(R.string.nav_tasks)
         AppScreen.ROADMAP -> stringResource(R.string.roadmap_title)
@@ -1122,6 +1163,7 @@ fun LiquidGlassTopBar(
                         Modifier.liquidGlassBackdropRefraction(
                             backdropLayer = backdropCapture?.layer,
                             backdropCoordsProvider = backdropCapture?.getRootCoordinates,
+                            backdropReadyProvider = backdropCapture?.isReady,
                             cornerRadiusDp = glassConfig.cornerRadiusDp.dp,
                             config = glassConfig,
                             accentColor = cyanColor,
@@ -1526,6 +1568,7 @@ fun LiquidGlassBottomBar(
                         Modifier.liquidGlassBackdropRefraction(
                             backdropLayer = backdropCapture?.layer,
                             backdropCoordsProvider = backdropCapture?.getRootCoordinates,
+                            backdropReadyProvider = backdropCapture?.isReady,
                             cornerRadiusDp = glassConfig.cornerRadiusDp.dp,
                             config = glassConfig,
                             accentColor = dashColor,

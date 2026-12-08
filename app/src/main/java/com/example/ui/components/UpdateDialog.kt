@@ -40,6 +40,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -47,6 +49,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -58,13 +61,10 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.data.update.AppUpdateManager
 import com.example.data.update.AppUpdateState
 import com.example.data.update.GitHubReleaseInfo
-import com.example.ui.theme.DayGlassBg
 import com.example.ui.theme.DayRose
 import com.example.ui.theme.DayTextPrimary
 import com.example.ui.theme.DayTextSecondary
 import com.example.ui.theme.LocalAppDarkTheme
-import com.example.ui.theme.LocalLiquidGlassConfig
-import com.example.ui.theme.NeonRose
 import java.io.File
 
 /**
@@ -84,21 +84,18 @@ fun AppUpdateCardDialog(
 ) {
     val context = LocalContext.current
     val isDarkTheme = LocalAppDarkTheme.current
-    val glassConfig = LocalLiquidGlassConfig.current
-    val useCustomGlass = glassConfig.customGlassEnabled
     val isAr = currentLang == "ar"
     val isFr = currentLang == "fr"
     val primaryRed = if (isDarkTheme) Color(0xFFD80D15) else DayRose
     val subtitleRed = if (isDarkTheme) Color(0xFFE11D25) else DayRose
-    val cardBg = if (isDarkTheme) Color(0xFF13131A) else DayGlassBg
-    val cardBorderColor = if (isDarkTheme) Color(0x22FFFFFF) else primaryRed.copy(alpha = 0.28f)
-    val closeBtnBg = if (isDarkTheme) Color(0x18FFFFFF) else Color(0xFFE2E8F0)
+    val cardBg = if (isDarkTheme) Color(0xFF12131C) else Color(0xFFFFFFFF)
+    val cardBorderColor = lerp(cardBg, primaryRed, if (isDarkTheme) 0.45f else 0.35f)
+    val closeBtnBg = if (isDarkTheme) Color(0xFF212433) else Color(0xFFE2E8F0)
+    val closeBtnBorder = if (isDarkTheme) Color(0xFF34384D) else Color(0xFFCBD5E1)
     val titleTextColor = if (isDarkTheme) Color.White else DayTextPrimary
     val mutedText = if (isDarkTheme) Color(0xFF9CA3AF) else DayTextSecondary
-    val outlinedBorderColor = if (isDarkTheme) Color(0x33FFFFFF) else primaryRed.copy(alpha = 0.35f)
-    val glassCorner = RoundedCornerShape(
-        if (useCustomGlass) glassConfig.cornerRadiusDp.dp else 24.dp
-    )
+    val outlinedBorderColor = lerp(cardBg, primaryRed, if (isDarkTheme) 0.42f else 0.38f)
+    val cardCorner = RoundedCornerShape(24.dp)
     val isDownloading = state is AppUpdateState.Downloading
 
     val laterLabel = when {
@@ -126,21 +123,25 @@ fun AppUpdateCardDialog(
             modifier = Modifier
                 .fillMaxWidth(0.90f)
                 .widthIn(max = 380.dp)
-                .then(
-                    if (useCustomGlass) {
-                        Modifier.liquidGlassSurface(
-                            shape = glassCorner,
-                            accentColor = primaryRed,
-                            secondaryColor = if (isDarkTheme) NeonRose else DayRose,
-                            isDarkTheme = isDarkTheme
-                        )
-                    } else {
-                        Modifier
-                            .clip(glassCorner)
-                            .background(cardBg)
-                            .border(1.dp, cardBorderColor, glassCorner)
-                    }
+                .shadow(
+                    elevation = 24.dp,
+                    shape = cardCorner,
+                    ambientColor = primaryRed.copy(alpha = 0.25f),
+                    spotColor = primaryRed.copy(alpha = 0.25f)
                 )
+                .clip(cardCorner)
+                .background(cardBg)
+                .drawBehind {
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                lerp(cardBg, primaryRed, if (isDarkTheme) 0.08f else 0.04f),
+                                cardBg
+                            )
+                        )
+                    )
+                }
+                .border(1.2.dp, cardBorderColor, cardCorner)
                 .padding(horizontal = 24.dp, vertical = 28.dp)
                 .testTag(if (isMandatory) "mandatory_update_dialog" else "optional_update_dialog")
         ) {
@@ -155,21 +156,9 @@ fun AppUpdateCardDialog(
                     Box(
                         modifier = Modifier
                             .size(36.dp)
-                            .then(
-                                if (useCustomGlass) {
-                                    Modifier.liquidGlassSurface(
-                                        shape = CircleShape,
-                                        accentColor = primaryRed,
-                                        isDarkTheme = isDarkTheme,
-                                        isButton = true,
-                                        isInnerPanel = true
-                                    )
-                                } else {
-                                    Modifier
-                                        .clip(CircleShape)
-                                        .background(closeBtnBg)
-                                }
-                            ),
+                            .clip(CircleShape)
+                            .background(closeBtnBg)
+                            .border(1.dp, closeBtnBorder, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -330,7 +319,7 @@ fun AppUpdateCardDialog(
                                         .height(6.dp)
                                         .clip(RoundedCornerShape(3.dp)),
                                     color = primaryRed,
-                                    trackColor = primaryRed.copy(alpha = 0.22f)
+                                    trackColor = lerp(cardBg, primaryRed, 0.24f)
                                 )
                             } else {
                                 LinearProgressIndicator(
@@ -339,7 +328,7 @@ fun AppUpdateCardDialog(
                                         .height(6.dp)
                                         .clip(RoundedCornerShape(3.dp)),
                                     color = primaryRed,
-                                    trackColor = primaryRed.copy(alpha = 0.22f)
+                                    trackColor = lerp(cardBg, primaryRed, 0.24f)
                                 )
                             }
                         }
@@ -372,10 +361,10 @@ fun AppUpdateCardDialog(
 
                 Spacer(modifier = Modifier.height(26.dp))
 
-                // Full-width Vibrant Red Pill CTA Button + Optional Later Button
+                // Full-width Solid Crimson Pill CTA Button + Optional Later Button (100% opaque)
                 when (state) {
                     is AppUpdateState.UpdateAvailable -> {
-                        GlassButton(
+                        Button(
                             onClick = { onUpdateClick(state.release) },
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = primaryRed,
@@ -420,12 +409,12 @@ fun AppUpdateCardDialog(
                     }
 
                     is AppUpdateState.Downloading -> {
-                        GlassButton(
+                        Button(
                             onClick = {},
                             enabled = false,
                             colors = ButtonDefaults.buttonColors(
-                                disabledContainerColor = primaryRed.copy(alpha = 0.45f),
-                                disabledContentColor = Color.White.copy(alpha = 0.85f)
+                                disabledContainerColor = lerp(cardBg, primaryRed, 0.45f),
+                                disabledContentColor = Color.White
                             ),
                             shape = RoundedCornerShape(50),
                             modifier = Modifier
@@ -446,10 +435,13 @@ fun AppUpdateCardDialog(
                         if (!isMandatory) {
                             Spacer(modifier = Modifier.height(8.dp))
 
-                            GlassOutlinedButton(
+                            OutlinedButton(
                                 onClick = onCancelDownload,
                                 shape = RoundedCornerShape(50),
                                 border = BorderStroke(1.dp, outlinedBorderColor),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = if (isDarkTheme) Color(0xFF1A1C29) else Color(0xFFF8FAFC)
+                                ),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(48.dp)
@@ -470,7 +462,7 @@ fun AppUpdateCardDialog(
                     }
 
                     is AppUpdateState.ReadyToInstall -> {
-                        GlassButton(
+                        Button(
                             onClick = { onInstallClick(state.apkFile) },
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = primaryRed,
@@ -514,7 +506,7 @@ fun AppUpdateCardDialog(
                     }
 
                     is AppUpdateState.Error -> {
-                        GlassButton(
+                        Button(
                             onClick = onRetryClick,
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = primaryRed,

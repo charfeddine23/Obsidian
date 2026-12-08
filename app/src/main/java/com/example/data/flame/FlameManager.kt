@@ -3,6 +3,12 @@ package com.example.data.flame
 import android.content.Context
 import android.content.SharedPreferences
 import android.util.Log
+import com.example.data.withStateLock
+import com.example.data.local.safeGetBoolean
+import com.example.data.local.safeGetFloat
+import com.example.data.local.safeGetInt
+import com.example.data.local.safeGetLong
+import com.example.data.local.safeGetString
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -190,10 +196,17 @@ object FlameManager {
         bitsKey: String,
         defaultValue: Double
     ): Double {
-        val raw = if (prefs.contains(bitsKey)) {
-            java.lang.Double.longBitsToDouble(prefs.getLong(bitsKey, java.lang.Double.doubleToRawLongBits(defaultValue)))
+        val rawBitsEntry = prefs.all[bitsKey]
+        val raw = if (rawBitsEntry is Long) {
+            java.lang.Double.longBitsToDouble(rawBitsEntry)
+        } else if (prefs.contains(floatKey)) {
+            prefs.safeGetFloat(floatKey, defaultValue.toFloat()).toDouble()
+        } else if (prefs.contains(bitsKey)) {
+            java.lang.Double.longBitsToDouble(
+                prefs.safeGetLong(bitsKey, java.lang.Double.doubleToRawLongBits(defaultValue))
+            )
         } else {
-            prefs.getFloat(floatKey, defaultValue.toFloat()).toDouble()
+            defaultValue
         }
         return sanitizeScore(raw)
     }
@@ -235,22 +248,21 @@ object FlameManager {
         }
     }
 
-    @Synchronized
-    fun init(context: Context) {
-        if (isInitialized) return
+    fun init(context: Context) = withStateLock {
+        if (isInitialized) return@withStateLock
         val prefs = getPrefs(context)
         val savedScore = loadDouble(prefs, KEY_SCORE, KEY_SCORE_BITS, 45.0)
         _flameScore.value = savedScore
 
         val now = System.currentTimeMillis()
         val expiresAt = if (prefs.contains(KEY_ACTIVE_SHIELD_EXPIRES_AT)) {
-            prefs.getLong(KEY_ACTIVE_SHIELD_EXPIRES_AT, 0L)
+            prefs.safeGetLong(KEY_ACTIVE_SHIELD_EXPIRES_AT, 0L)
         } else null
 
         if (expiresAt != null && expiresAt > now) {
             _activeShieldExpiresAt.value = expiresAt
             _isStreakShieldActive.value = true
-            val savedTypeName = prefs.getString(KEY_ACTIVE_SHIELD_TYPE, ActiveShieldType.SHIELD_72H.name)
+            val savedTypeName = prefs.safeGetString(KEY_ACTIVE_SHIELD_TYPE, ActiveShieldType.SHIELD_72H.name)
             _activeShieldType.value = try {
                 ActiveShieldType.valueOf(savedTypeName ?: ActiveShieldType.SHIELD_72H.name)
             } catch (e: Exception) {
@@ -259,7 +271,7 @@ object FlameManager {
             }
         } else {
             _activeShieldExpiresAt.value = null
-            val wasActive = prefs.getBoolean(KEY_STREAK_SHIELD, false)
+            val wasActive = prefs.safeGetBoolean(KEY_STREAK_SHIELD, false)
             if (expiresAt != null && expiresAt <= now) {
                 _isStreakShieldActive.value = false
                 _activeShieldType.value = ActiveShieldType.NONE
@@ -271,7 +283,7 @@ object FlameManager {
             } else {
                 _isStreakShieldActive.value = wasActive
                 _activeShieldType.value = if (wasActive) {
-                    val savedTypeName = prefs.getString(KEY_ACTIVE_SHIELD_TYPE, ActiveShieldType.SHIELD_72H.name)
+                    val savedTypeName = prefs.safeGetString(KEY_ACTIVE_SHIELD_TYPE, ActiveShieldType.SHIELD_72H.name)
                     try {
                         ActiveShieldType.valueOf(savedTypeName ?: ActiveShieldType.SHIELD_72H.name)
                     } catch (e: Exception) {
@@ -284,7 +296,7 @@ object FlameManager {
             }
         }
 
-        val hasResetShields = prefs.getBoolean("has_reset_shields_to_zero_v2", false)
+        val hasResetShields = prefs.safeGetBoolean("has_reset_shields_to_zero_v2", false)
         if (!hasResetShields) {
             _availableManualShields.value = 0
             _available48hShields.value = 0
@@ -298,10 +310,10 @@ object FlameManager {
                 .putBoolean("has_reset_shields_to_zero_v2", true)
                 .apply()
         } else {
-            _availableManualShields.value = prefs.getInt(KEY_AVAILABLE_MANUAL_SHIELDS, 0)
-            _available48hShields.value = prefs.getInt(KEY_AVAILABLE_48H_SHIELDS, 0)
-            _available1DayShields.value = prefs.getInt(KEY_AVAILABLE_1DAY_SHIELDS, 0)
-            _sevenDayAutoShieldCount.value = prefs.getInt(KEY_SEVEN_DAY_AUTO_TRIGGERS, 0)
+            _availableManualShields.value = prefs.safeGetInt(KEY_AVAILABLE_MANUAL_SHIELDS, 0)
+            _available48hShields.value = prefs.safeGetInt(KEY_AVAILABLE_48H_SHIELDS, 0)
+            _available1DayShields.value = prefs.safeGetInt(KEY_AVAILABLE_1DAY_SHIELDS, 0)
+            _sevenDayAutoShieldCount.value = prefs.safeGetInt(KEY_SEVEN_DAY_AUTO_TRIGGERS, 0)
         }
         val savedPeak = loadDouble(prefs, KEY_PEAK_SCORE, KEY_PEAK_SCORE_BITS, savedScore)
         _peakScore.value = maxOf(savedScore, savedPeak)
@@ -314,7 +326,7 @@ object FlameManager {
             3.0
         ).coerceAtLeast(0.1)
 
-        val logsJson = prefs.getString(KEY_FLAME_LOGS, null)
+        val logsJson = prefs.safeGetString(KEY_FLAME_LOGS, null)
         if (!logsJson.isNullOrBlank()) {
             try {
                 val list = mutableListOf<FlameLogEntry>()
@@ -346,16 +358,14 @@ object FlameManager {
         isInitialized = true
     }
 
-    @Synchronized
-    fun resetForTesting(context: Context) {
+    fun resetForTesting(context: Context) = withStateLock {
         _preSimulationScore.value = null
         _isSimulating.value = false
         isInitialized = false
         init(context)
     }
 
-    @Synchronized
-    fun resetShieldsInventoryToZero(context: Context) {
+    fun resetShieldsInventoryToZero(context: Context) = withStateLock {
         init(context)
         _availableManualShields.value = 0
         _available48hShields.value = 0
@@ -374,8 +384,7 @@ object FlameManager {
     /**
      * Literally resets all Flame scores, shields, stats, dates, and history logs back to 0.
      */
-    @Synchronized
-    fun resetAllLevelsToZero(context: Context) {
+    fun resetAllLevelsToZero(context: Context) = withStateLock {
         init(context)
         val today = todayString()
         _preSimulationScore.value = null
@@ -426,24 +435,22 @@ object FlameManager {
         return _flameScore.value
     }
 
-    @Synchronized
     fun grantManualShield(
         context: Context,
         days: Int = 3,
         count: Int = 1,
         reason: String = "Double Strike Reward"
-    ): Int {
+    ): Int = withStateLock {
         init(context)
         val newCount = (_availableManualShields.value + count.coerceAtLeast(1)).coerceAtLeast(0)
         _availableManualShields.value = newCount
         getPrefs(context).edit().putInt(KEY_AVAILABLE_MANUAL_SHIELDS, newCount).apply()
-        return newCount
+        newCount
     }
 
-    @Synchronized
-    fun activateManualShield(context: Context, days: Int = 3, notifyRoadmapTask: Boolean = true): Boolean {
+    fun activateManualShield(context: Context, days: Int = 3, notifyRoadmapTask: Boolean = true): Boolean = withStateLock {
         init(context)
-        if (_availableManualShields.value <= 0) return false
+        if (_availableManualShields.value <= 0) return@withStateLock false
         val now = System.currentTimeMillis()
         val currentExpires = _activeShieldExpiresAt.value
         val base = if (currentExpires != null && currentExpires > now) currentExpires else now
@@ -475,22 +482,20 @@ object FlameManager {
         if (notifyRoadmapTask) {
             com.example.data.roadmap.RoadmapManager.onActionOccurred(context, "SHIELD")
         }
-        return true
+        true
     }
 
-    @Synchronized
-    fun grant48hShield(context: Context, count: Int = 1): Int {
+    fun grant48hShield(context: Context, count: Int = 1): Int = withStateLock {
         init(context)
         val newCount = (_available48hShields.value + count).coerceAtLeast(0)
         _available48hShields.value = newCount
         getPrefs(context).edit().putInt(KEY_AVAILABLE_48H_SHIELDS, newCount).apply()
-        return newCount
+        newCount
     }
 
-    @Synchronized
-    fun activate48hShield(context: Context, notifyRoadmapTask: Boolean = true): Boolean {
+    fun activate48hShield(context: Context, notifyRoadmapTask: Boolean = true): Boolean = withStateLock {
         init(context)
-        if (_available48hShields.value <= 0) return false
+        if (_available48hShields.value <= 0) return@withStateLock false
         val now = System.currentTimeMillis()
         val currentExpires = _activeShieldExpiresAt.value
         val base = if (currentExpires != null && currentExpires > now) currentExpires else now
@@ -522,22 +527,20 @@ object FlameManager {
         if (notifyRoadmapTask) {
             com.example.data.roadmap.RoadmapManager.onActionOccurred(context, "SHIELD")
         }
-        return true
+        true
     }
 
-    @Synchronized
-    fun grant1DayShield(context: Context, count: Int = 1): Int {
+    fun grant1DayShield(context: Context, count: Int = 1): Int = withStateLock {
         init(context)
         val newCount = (_available1DayShields.value + count).coerceAtLeast(0)
         _available1DayShields.value = newCount
         getPrefs(context).edit().putInt(KEY_AVAILABLE_1DAY_SHIELDS, newCount).apply()
-        return newCount
+        newCount
     }
 
-    @Synchronized
-    fun activate1DayShield(context: Context, notifyRoadmapTask: Boolean = true): Boolean {
+    fun activate1DayShield(context: Context, notifyRoadmapTask: Boolean = true): Boolean = withStateLock {
         init(context)
-        if (_available1DayShields.value <= 0) return false
+        if (_available1DayShields.value <= 0) return@withStateLock false
         val now = System.currentTimeMillis()
         val currentExpires = _activeShieldExpiresAt.value
         val base = if (currentExpires != null && currentExpires > now) currentExpires else now
@@ -569,11 +572,10 @@ object FlameManager {
         if (notifyRoadmapTask) {
             com.example.data.roadmap.RoadmapManager.onActionOccurred(context, "SHIELD")
         }
-        return true
+        true
     }
 
-    @Synchronized
-    fun grantAndActivateAutoShield(context: Context, days: Int = 7, reason: String = "Multi-Strike Combo Reward"): Long {
+    fun grantAndActivateAutoShield(context: Context, days: Int = 7, reason: String = "Multi-Strike Combo Reward"): Long = withStateLock {
         init(context)
         val now = System.currentTimeMillis()
         val currentExpires = _activeShieldExpiresAt.value
@@ -598,11 +600,10 @@ object FlameManager {
         editor.apply()
 
         com.example.data.roadmap.RoadmapManager.onActionOccurred(context, "SHIELD")
-        return newExpires
+        newExpires
     }
 
-    @Synchronized
-    fun setStreakShieldActive(context: Context, active: Boolean) {
+    fun setStreakShieldActive(context: Context, active: Boolean) = withStateLock {
         init(context)
         val now = System.currentTimeMillis()
         if (active) {
@@ -650,32 +651,29 @@ object FlameManager {
 
     const val MAX_SCORE = Double.MAX_VALUE
 
-    @Synchronized
-    fun beginSimulation(context: Context): Double {
+    fun beginSimulation(context: Context): Double = withStateLock {
         init(context)
         val existingBaseline = _preSimulationScore.value
         if (_isSimulating.value && existingBaseline != null) {
-            return existingBaseline
+            return@withStateLock existingBaseline
         }
         val baseline = _flameScore.value
         _preSimulationScore.value = baseline
         _isSimulating.value = true
-        return baseline
+        baseline
     }
 
-    @Synchronized
-    fun previewSimulatedScore(context: Context, simulatedScore: Double): Double {
+    fun previewSimulatedScore(context: Context, simulatedScore: Double): Double = withStateLock {
         init(context)
         if (!_isSimulating.value || _preSimulationScore.value == null) {
             beginSimulation(context)
         }
         val clamped = sanitizeScore(simulatedScore)
         _flameScore.value = clamped
-        return clamped
+        clamped
     }
 
-    @Synchronized
-    fun endSimulation(context: Context): Double {
+    fun endSimulation(context: Context): Double = withStateLock {
         init(context)
         val baseline = _preSimulationScore.value
         if (_isSimulating.value && baseline != null) {
@@ -683,11 +681,10 @@ object FlameManager {
         }
         _preSimulationScore.value = null
         _isSimulating.value = false
-        return _flameScore.value
+        _flameScore.value
     }
 
-    @Synchronized
-    fun setScore(context: Context, newScore: Double, reason: String = "SIMULATION", details: String = ""): Double {
+    fun setScore(context: Context, newScore: Double, reason: String = "SIMULATION", details: String = ""): Double = withStateLock {
         init(context)
         val clamped = sanitizeScore(newScore)
         val diff = clamped - _flameScore.value
@@ -741,11 +738,10 @@ object FlameManager {
                 details = details.ifBlank { "Score manually set to ${String.format(Locale.US, "%.1f", clamped)} pts" }
             )
         }
-        return clamped
+        clamped
     }
 
-    @Synchronized
-    fun addPoints(context: Context, delta: Double, reason: String, details: String, title: String = ""): Double {
+    fun addPoints(context: Context, delta: Double, reason: String, details: String, title: String = ""): Double = withStateLock {
         init(context)
         // If Shadow-Grip Serum is active, flame score growth rate is reduced by 50%
         val shadowFactor = if (com.example.data.profile.ProfileManager.isShadowSerumActive() && reason == "INACTIVITY") 0.5 else 1.0
@@ -789,11 +785,10 @@ object FlameManager {
             }
         }
         logEvent(context, eventTitle, effectiveDelta, updated, reason, details)
-        return updated
+        updated
     }
 
-    @Synchronized
-    fun deductPoints(context: Context, delta: Double, reason: String, details: String, title: String = ""): Double {
+    fun deductPoints(context: Context, delta: Double, reason: String, details: String, title: String = ""): Double = withStateLock {
         init(context)
         val old = _flameScore.value
         val updated = sanitizeScore(old - delta)
@@ -818,11 +813,10 @@ object FlameManager {
             }
         }
         logEvent(context, eventTitle, -actualDeducted, updated, reason, details)
-        return updated
+        updated
     }
 
-    @Synchronized
-    fun setGirlDeductionPoints(context: Context, points: Double): Double {
+    fun setGirlDeductionPoints(context: Context, points: Double): Double = withStateLock {
         init(context)
         val safe = if (!points.isFinite()) 3.0 else points.coerceAtLeast(0.1)
         _girlDeductionPoints.value = safe
@@ -830,14 +824,14 @@ object FlameManager {
             saveDouble(this, KEY_GIRL_DEDUCTION_POINTS, KEY_GIRL_DEDUCTION_POINTS_BITS, safe)
             apply()
         }
-        return safe
+        safe
     }
 
     /**
      * "Deflame" Button: Each tap instantly decreases the total Flame score by 3 points (ensuring score >= 0).
      * If Pulse Elixir is active, grants +5 extra points (consumes 1 of 3 uses). Also awards +20 XP.
      */
-    fun deflame(context: Context, delta: Double = 3.0): Double {
+    fun deflame(context: Context, delta: Double = 3.0): Double = withStateLock {
         init(context)
         com.example.data.roadmap.RoadmapManager.onActionOccurred(context, "DEFLAME")
         val pulseElixirBonus = com.example.data.profile.ProfileManager.consumePulseElixirUseIfActive(context)
@@ -853,14 +847,14 @@ object FlameManager {
         )
         val bonusArg = if (pulseElixirBonus > 0) "Pulse Elixir +5" else ""
         com.example.data.roadmap.XpCalculationEngine.onDeflameAction(context, bonusNote = bonusArg)
-        return updated
+        updated
     }
 
     /**
      * "Girl" Button / Custom Points Adjustment: Each tap decreases the total Flame score by [delta]
      * (defaulting to the persisted [_girlDeductionPoints] setting). Also awards +50 XP.
      */
-    fun girl(context: Context, delta: Double? = null): Double {
+    fun girl(context: Context, delta: Double? = null): Double = withStateLock {
         init(context)
         com.example.data.roadmap.RoadmapManager.onActionOccurred(context, "GIRL")
         val safeDelta = (delta ?: _girlDeductionPoints.value).coerceAtLeast(0.1)
@@ -873,14 +867,14 @@ object FlameManager {
             title = "Girl Button Action"
         )
         com.example.data.roadmap.XpCalculationEngine.onGirlAction(context)
-        return updated
+        updated
     }
 
     /**
      * Handles incoming contact call: Automatically adds 5 points to total Flame score.
      */
-    fun onContactCallDetected(context: Context, contactName: String): Double {
-        return addPoints(
+    fun onContactCallDetected(context: Context, contactName: String): Double = withStateLock {
+        addPoints(
             context = context,
             delta = 5.0,
             reason = "CONTACT_CALL",
@@ -895,13 +889,12 @@ object FlameManager {
      * that passes since the last recorded strike.
      * If Streak Shield is active, accrual is paused and protected.
      */
-    @Synchronized
-    fun evaluateDailyInactivity(context: Context, latestRecordedStrikeDate: String?): Int {
+    fun evaluateDailyInactivity(context: Context, latestRecordedStrikeDate: String?): Int = withStateLock {
         init(context)
         val prefs = getPrefs(context)
         val today = todayString()
 
-        val baseDate = prefs.getString(KEY_LAST_INACTIVITY_DATE, null)
+        val baseDate = prefs.safeGetString(KEY_LAST_INACTIVITY_DATE, null)
             ?: latestRecordedStrikeDate
             ?: today
 
@@ -921,7 +914,7 @@ object FlameManager {
                     details = "Protected against $days day${if (days > 1) "s" else ""} inactivity accrual (Countdown remaining: $remainingStr)"
                 )
             }
-            return 0
+            return@withStateLock 0
         }
 
         if (days > 0) {
@@ -934,12 +927,12 @@ object FlameManager {
                 title = "Daily Inactivity Accrual"
             )
             prefs.edit().putString(KEY_LAST_INACTIVITY_DATE, today).apply()
-            return days
+            days
         } else {
-            if (prefs.getString(KEY_LAST_INACTIVITY_DATE, null) == null) {
+            if (prefs.safeGetString(KEY_LAST_INACTIVITY_DATE, null) == null) {
                 prefs.edit().putString(KEY_LAST_INACTIVITY_DATE, today).apply()
             }
-            return 0
+            0
         }
     }
 
@@ -960,7 +953,6 @@ object FlameManager {
      * 4. Single Strike / Normal Latest Strike:
      *    - Deduct individual's BOOST value.
      */
-    @Synchronized
     fun onStrikeRegistered(
         context: Context,
         strikeDate: String,
@@ -969,7 +961,7 @@ object FlameManager {
         latestDateBeforeInsert: String?,
         strikesToday: List<com.example.data.model.StrikeEvent> = emptyList(),
         strikeCount: Int = 1
-    ): StrikeRegistrationResult {
+    ): StrikeRegistrationResult = withStateLock {
         init(context)
         val prefs = getPrefs(context)
         val liveToday = todayString()
@@ -996,7 +988,7 @@ object FlameManager {
                 reason = "RETROACTIVE",
                 details = detailsMsg
             )
-            return StrikeRegistrationResult(0.0, "RETROACTIVE")
+            return@withStateLock StrikeRegistrationResult(0.0, "RETROACTIVE")
         }
 
         // Only count real-time non-historical strikes matching live today's calendar date
@@ -1130,7 +1122,7 @@ object FlameManager {
             .putString(KEY_LAST_INACTIVITY_DATE, liveToday)
             .apply()
 
-        return result
+        result
     }
 
     /**
@@ -1143,10 +1135,10 @@ object FlameManager {
         penaltyValue: Double,
         strikeDate: String,
         personName: String
-    ): Double {
+    ): Double = withStateLock {
         init(context)
-        if (penaltyValue <= 0.0) return _flameScore.value
-        return addPoints(
+        if (penaltyValue <= 0.0) return@withStateLock _flameScore.value
+        addPoints(
             context = context,
             delta = penaltyValue,
             reason = "STRIKE_DELETED_REFUND",
@@ -1162,10 +1154,10 @@ object FlameManager {
         context: Context,
         penaltyValue: Double,
         personName: String
-    ): Double {
+    ): Double = withStateLock {
         init(context)
-        if (penaltyValue <= 0.0) return _flameScore.value
-        return deductPoints(
+        if (penaltyValue <= 0.0) return@withStateLock _flameScore.value
+        deductPoints(
             context = context,
             delta = penaltyValue,
             reason = "STRIKE_RESTORED_UNDO",
@@ -1174,8 +1166,7 @@ object FlameManager {
         )
     }
 
-    @Synchronized
-    fun clearLogs(context: Context) {
+    fun clearLogs(context: Context) = withStateLock {
         init(context)
         _flameLogs.value = emptyList()
         getPrefs(context).edit().remove(KEY_FLAME_LOGS).apply()
@@ -1183,34 +1174,34 @@ object FlameManager {
 
     fun getStreakStartDate(context: Context): String? {
         init(context)
-        return getPrefs(context).getString(KEY_START_COUNT_DATE, null)
+        return getPrefs(context).safeGetString(KEY_START_COUNT_DATE, null)
     }
 
     fun getStreakEndDate(context: Context): String? {
         init(context)
-        return getPrefs(context).getString(KEY_END_COUNT_DATE, null)
+        return getPrefs(context).safeGetString(KEY_END_COUNT_DATE, null)
     }
 
     fun getSavedGirlPerMonth(context: Context): Int {
         init(context)
-        return getPrefs(context).getInt(KEY_GIRL_PER_MONTH, 0).coerceAtLeast(0)
+        return getPrefs(context).safeGetInt(KEY_GIRL_PER_MONTH, 0).coerceAtLeast(0)
     }
 
     fun getSavedDeflamePerMonth(context: Context): Int {
         init(context)
-        return getPrefs(context).getInt(KEY_DEFLAME_PER_MONTH, 0).coerceAtLeast(0)
+        return getPrefs(context).safeGetInt(KEY_DEFLAME_PER_MONTH, 0).coerceAtLeast(0)
     }
 
     fun getSavedRecalculationConfig(context: Context): StreakRecalculationConfig {
         init(context)
         val prefs = getPrefs(context)
         val today = todayString()
-        val defaultStart = prefs.getString(KEY_START_COUNT_DATE, null)?.takeIf { it.isNotBlank() }
+        val defaultStart = prefs.safeGetString(KEY_START_COUNT_DATE, null)?.takeIf { it.isNotBlank() }
             ?: SimpleDateFormat("yyyy-MM-dd", Locale.US).format(
                 Date(System.currentTimeMillis() - 30L * 24 * 3600 * 1000L)
             )
-        val defaultEnd = prefs.getString(KEY_END_COUNT_DATE, null)?.takeIf { it.isNotBlank() } ?: today
-        val rangesJsonStr = prefs.getString(KEY_PER_ITEM_DATE_RANGES, null)
+        val defaultEnd = prefs.safeGetString(KEY_END_COUNT_DATE, null)?.takeIf { it.isNotBlank() } ?: today
+        val rangesJsonStr = prefs.safeGetString(KEY_PER_ITEM_DATE_RANGES, null)
         val json = if (!rangesJsonStr.isNullOrBlank()) {
             try {
                 JSONObject(rangesJsonStr)
@@ -1421,7 +1412,6 @@ object FlameManager {
      * - Converts [girlPerMonth] & [deflamePerMonth] proportionally across their respective date ranges,
      *   logging them at their range end dates without mutating task step counters.
      */
-    @Synchronized
     fun recalculateFromStartDate(
         context: Context,
         startDateStr: String,
@@ -1434,7 +1424,7 @@ object FlameManager {
         strikesRange: DateRangeConfig? = null,
         girlRange: DateRangeConfig? = null,
         deflameRange: DateRangeConfig? = null
-    ): FlameRecalculationResult {
+    ): FlameRecalculationResult = withStateLock {
         init(context)
         val result = previewRecalculation(
             startDateStr = startDateStr,
@@ -1603,7 +1593,7 @@ object FlameManager {
             details = details
         )
 
-        return result
+        result
     }
 
     private fun dateMiddayMillis(dateStr: String): Long {
@@ -1688,11 +1678,10 @@ object FlameManager {
         return array
     }
 
-    @Synchronized
-    fun exportSnapshot(context: Context): JSONObject {
+    fun exportSnapshot(context: Context): JSONObject = withStateLock {
         init(context)
         val prefs = getPrefs(context)
-        return JSONObject().apply {
+        JSONObject().apply {
             put("score", _preSimulationScore.value ?: _flameScore.value)
             put("peakScore", _peakScore.value)
             put("totalPointsGained", _totalPointsGained.value)
@@ -1704,20 +1693,19 @@ object FlameManager {
             put("available48hShields", _available48hShields.value)
             put("available1DayShields", _available1DayShields.value)
             put("sevenDayAutoShieldCount", _sevenDayAutoShieldCount.value)
-            put("startCountDate", prefs.getString(KEY_START_COUNT_DATE, "") ?: "")
-            put("endCountDate", prefs.getString(KEY_END_COUNT_DATE, "") ?: "")
-            put("perItemDateRanges", prefs.getString(KEY_PER_ITEM_DATE_RANGES, "") ?: "")
-            put("lastInactivityDate", prefs.getString(KEY_LAST_INACTIVITY_DATE, "") ?: "")
-            put("lastStrikeDate", prefs.getString(KEY_LAST_STRIKE_DATE, "") ?: "")
-            put("girlPerMonth", prefs.getInt(KEY_GIRL_PER_MONTH, 0))
-            put("deflamePerMonth", prefs.getInt(KEY_DEFLAME_PER_MONTH, 0))
+            put("startCountDate", prefs.safeGetString(KEY_START_COUNT_DATE, "") ?: "")
+            put("endCountDate", prefs.safeGetString(KEY_END_COUNT_DATE, "") ?: "")
+            put("perItemDateRanges", prefs.safeGetString(KEY_PER_ITEM_DATE_RANGES, "") ?: "")
+            put("lastInactivityDate", prefs.safeGetString(KEY_LAST_INACTIVITY_DATE, "") ?: "")
+            put("lastStrikeDate", prefs.safeGetString(KEY_LAST_STRIKE_DATE, "") ?: "")
+            put("girlPerMonth", prefs.safeGetInt(KEY_GIRL_PER_MONTH, 0))
+            put("deflamePerMonth", prefs.safeGetInt(KEY_DEFLAME_PER_MONTH, 0))
             put("girlDeductionPoints", _girlDeductionPoints.value)
             put("logs", logsToJsonArray(_flameLogs.value))
         }
     }
 
-    @Synchronized
-    fun restoreSnapshot(context: Context, json: JSONObject, replaceExisting: Boolean) {
+    fun restoreSnapshot(context: Context, json: JSONObject, replaceExisting: Boolean) = withStateLock {
         init(context)
         val prefs = getPrefs(context)
         val now = System.currentTimeMillis()

@@ -71,10 +71,11 @@ class NavigationAndRoadmapTabsTest {
         composeRule.onNodeWithTag("home_records_btn").performClick()
         composeRule.waitForIdle()
         assertEquals(0, composeRule.onAllNodesWithTag("records_dashboard_banner").fetchSemanticsNodes().size)
-        composeRule.onNodeWithTag("sort_button").assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithTag("sort_button").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("luxury_sort_dialog").fetchSemanticsNodes().size)
         composeRule.onNodeWithTag("records_dashboard_btn").assertIsDisplayed()
 
-        // Tap the new Dashboard button next to Sort/Filter -> opens Dashboard panel
+        // Tap the Dashboard button -> opens opaque Dashboard panel
         composeRule.onNodeWithTag("records_dashboard_btn").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("records_dashboard_dialog").assertIsDisplayed()

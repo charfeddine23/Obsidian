@@ -27,6 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -139,14 +140,23 @@ fun ElevatedSwipeUpBeaconPill(
                 modifier = Modifier
                     .size(28.dp)
                     .clip(CircleShape)
-                    .background(
-                        Brush.radialGradient(
-                            listOf(
-                                accentCyan.copy(alpha = 0.34f + 0.18f * floatProgress),
-                                accentCyan.copy(alpha = 0.10f)
+                    .background(accentCyan.copy(alpha = 0.12f))
+                    .drawBehind {
+                        val r = size.minDimension / 2f
+                        if (r >= 1f) {
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(
+                                        accentCyan.copy(alpha = 0.34f + 0.18f * floatProgress),
+                                        accentCyan.copy(alpha = 0.10f)
+                                    ),
+                                    center = center,
+                                    radius = r
+                                ),
+                                radius = r
                             )
-                        )
-                    )
+                        }
+                    }
                     .border(1.dp, accentCyan.copy(alpha = 0.72f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {

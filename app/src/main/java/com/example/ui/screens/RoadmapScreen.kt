@@ -23,6 +23,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -170,7 +171,7 @@ fun RoadmapScreen(
 
     var lastAutoScrolledLevel by remember { mutableIntStateOf(0) }
     LaunchedEffect(selectedMainTab, currentStationId) {
-        if (selectedMainTab == 0 && currentStationId > 2 && lastAutoScrolledLevel != currentStationId) {
+        if (selectedMainTab == 0 && currentStationId > 2 && lastAutoScrolledLevel != currentStationId && stations.isNotEmpty()) {
             lastAutoScrolledLevel = currentStationId
             val targetIdx = (currentStationId - 2).coerceIn(0, stations.lastIndex)
             roadmapListState.scrollToItem(targetIdx)
@@ -428,9 +429,11 @@ fun RoadmapScreen(
                         isBiomeMenuExpanded = false
                         selectedMainTab = 0
                         onMainTabChanged(0)
-                        val targetIdx = (targetStationId - 1).coerceIn(0, stations.lastIndex)
-                        coroutineScope.launch {
-                            roadmapListState.animateScrollToItem(targetIdx)
+                        if (stations.isNotEmpty()) {
+                            val targetIdx = (targetStationId - 1).coerceIn(0, stations.lastIndex)
+                            coroutineScope.launch {
+                                roadmapListState.animateScrollToItem(targetIdx)
+                            }
                         }
                     }
                 )
@@ -602,11 +605,19 @@ private fun EliteMissionsSoonPage(
                 modifier = Modifier
                     .size(76.dp)
                     .clip(CircleShape)
-                    .background(
-                        Brush.radialGradient(
-                            listOf(goldAccent.copy(alpha = 0.28f), violetAccent.copy(alpha = 0.14f), Color.Transparent)
-                        )
-                    )
+                    .drawBehind {
+                        val r = size.minDimension / 2f
+                        if (r >= 1f) {
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(goldAccent.copy(alpha = 0.28f), violetAccent.copy(alpha = 0.14f), Color.Transparent),
+                                    center = center,
+                                    radius = r
+                                ),
+                                radius = r
+                            )
+                        }
+                    }
                     .border(
                         width = 1.6.dp,
                         brush = Brush.linearGradient(listOf(goldAccent, violetAccent)),

@@ -216,17 +216,22 @@ fun InventoryCategoryTile(
                     Modifier
                         .clip(RoundedCornerShape(22.dp))
                         .drawBehind {
-                            drawCircle(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(
-                                        accentColor.copy(alpha = 0.22f),
-                                        secondaryColor.copy(alpha = 0.08f),
-                                        Color.Transparent
+                            val r = size.width * 0.72f
+                            if (size.minDimension >= 2f && r >= 1f) {
+                                drawCircle(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(
+                                            accentColor.copy(alpha = 0.22f),
+                                            secondaryColor.copy(alpha = 0.08f),
+                                            Color.Transparent
+                                        ),
+                                        center = Offset(size.width * 0.85f, size.height * 0.18f),
+                                        radius = r
                                     ),
                                     center = Offset(size.width * 0.85f, size.height * 0.18f),
-                                    radius = size.width * 0.72f
+                                    radius = r
                                 )
-                            )
+                            }
                         }
                         .background(cardBg)
                         .border(
@@ -291,11 +296,20 @@ fun InventoryCategoryTile(
                     modifier = Modifier
                         .size(46.dp)
                         .clip(RoundedCornerShape(14.dp))
-                        .background(
-                            Brush.radialGradient(
-                                listOf(displayAccent.copy(alpha = 0.30f), displayAccent.copy(alpha = 0.10f))
-                            )
-                        )
+                        .background(displayAccent.copy(alpha = 0.12f))
+                        .drawBehind {
+                            val r = size.minDimension / 2f
+                            if (r >= 1f) {
+                                drawCircle(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(displayAccent.copy(alpha = 0.30f), displayAccent.copy(alpha = 0.10f)),
+                                        center = center,
+                                        radius = r
+                                    ),
+                                    radius = r
+                                )
+                            }
+                        }
                         .border(1.2.dp, displayAccent.copy(alpha = 0.75f), RoundedCornerShape(14.dp)),
                     contentAlignment = Alignment.Center
                 ) {

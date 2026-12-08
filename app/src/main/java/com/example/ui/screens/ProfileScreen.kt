@@ -9,6 +9,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -958,15 +959,18 @@ fun ProfileScreen(
                 // Ambient radial cyberpunk glow behind header
                 if (!dialogGlass) {
                     Canvas(modifier = Modifier.matchParentSize()) {
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(accentViolet.copy(alpha = if (isDarkTheme) 0.22f else 0.10f), Color.Transparent),
+                        val r = size.width * 0.75f
+                        if (size.minDimension >= 2f && r >= 1f) {
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(accentViolet.copy(alpha = if (isDarkTheme) 0.22f else 0.10f), Color.Transparent),
+                                    center = Offset(size.width * 0.5f, 0f),
+                                    radius = r
+                                ),
                                 center = Offset(size.width * 0.5f, 0f),
-                                radius = size.width * 0.75f
-                            ),
-                            center = Offset(size.width * 0.5f, 0f),
-                            radius = size.width * 0.75f
-                        )
+                                radius = r
+                            )
+                        }
                     }
                 }
 
@@ -999,15 +1003,24 @@ fun ProfileScreen(
                         modifier = Modifier
                             .size(58.dp)
                             .clip(CircleShape)
-                            .background(
-                                Brush.radialGradient(
-                                    colors = if (isDarkTheme) {
-                                        listOf(NeonCyan.copy(alpha = 0.28f), Color(0xFF0B1324))
-                                    } else {
-                                        listOf(DayCyan.copy(alpha = 0.20f), Color(0xFFE0F2FE))
-                                    }
-                                )
-                            )
+                            .background(if (isDarkTheme) Color(0xFF0B1324) else Color(0xFFE0F2FE))
+                            .drawBehind {
+                                val r = size.minDimension / 2f
+                                if (r >= 1f) {
+                                    drawCircle(
+                                        brush = Brush.radialGradient(
+                                            colors = if (isDarkTheme) {
+                                                listOf(NeonCyan.copy(alpha = 0.28f), Color(0xFF0B1324))
+                                            } else {
+                                                listOf(DayCyan.copy(alpha = 0.20f), Color(0xFFE0F2FE))
+                                            },
+                                            center = center,
+                                            radius = r
+                                        ),
+                                        radius = r
+                                    )
+                                }
+                            }
                             .border(
                                 1.5.dp,
                                 Brush.linearGradient(listOf(accentCyan, accentAmber)),

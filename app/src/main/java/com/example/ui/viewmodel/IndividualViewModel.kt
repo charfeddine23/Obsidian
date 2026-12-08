@@ -45,6 +45,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -112,37 +113,60 @@ class IndividualViewModel(
     }
 
     // Individuals stream
-    val allIndividuals: StateFlow<List<Individual>> = repository.allIndividuals.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        initialValue = emptyList()
-    )
+    val allIndividuals: StateFlow<List<Individual>> = repository.allIndividuals
+        .catch { e ->
+            Log.e("IndividualViewModel", "Failed reading individuals stream", e)
+            emit(emptyList())
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
 
     // Strike events stream
-    val allStrikeEvents: StateFlow<List<StrikeEvent>> = repository.allStrikeEvents.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        initialValue = emptyList()
-    )
+    val allStrikeEvents: StateFlow<List<StrikeEvent>> = repository.allStrikeEvents
+        .catch { e ->
+            Log.e("IndividualViewModel", "Failed reading strike events stream", e)
+            emit(emptyList())
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
 
     // Unfiltered SQL-aggregated historical strikes by year per individual (never truncated by LIMIT 10000)
     val historicalStrikesByIndividual: StateFlow<Map<Long, List<Pair<Int, Int>>>> =
-        repository.historicalYearlyByIndividualFlow.stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5000),
-            initialValue = emptyMap()
-        )
+        repository.historicalYearlyByIndividualFlow
+            .catch { e ->
+                Log.e("IndividualViewModel", "Failed reading historical yearly stream", e)
+                emit(emptyMap())
+            }
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5000),
+                initialValue = emptyMap()
+            )
 
     // All-Time Strikes Count directly from unfiltered SQL aggregate query (no limits or date restrictions)
-    val allTimeStrikesCount: StateFlow<Int> = repository.allTimeStrikesCountFlow.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5000),
-        initialValue = 0
-    )
+    val allTimeStrikesCount: StateFlow<Int> = repository.allTimeStrikesCountFlow
+        .catch { e ->
+            Log.e("IndividualViewModel", "Failed reading all-time strikes count", e)
+            emit(0)
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = 0
+        )
 
     // Yearly Strike Dashboard Analytics computed directly from unfiltered SQL aggregation
     val yearlyStrikeStats: StateFlow<List<YearlyStrikeStat>> = combine(
-        repository.yearlyPersonAggregatesFlow,
+        repository.yearlyPersonAggregatesFlow.catch { e ->
+            Log.e("IndividualViewModel", "Failed reading yearly person aggregates", e)
+            emit(emptyList())
+        },
         allTimeStrikesCount
     ) { rows, allTimeRaw ->
         if (rows.isEmpty()) return@combine emptyList()
@@ -163,6 +187,9 @@ class IndividualViewModel(
                 percentageOfAllTime = (yearTotal.toFloat() / allTimeTotal.toFloat()).coerceIn(0f, 1f)
             )
         }.sortedByDescending { it.year }
+    }.catch { e ->
+        Log.e("IndividualViewModel", "Failed computing yearly strike stats", e)
+        emit(emptyList())
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
@@ -184,6 +211,9 @@ class IndividualViewModel(
                 } ?: 0L
                 tuple.individualId to ts
             }
+        }.catch { e ->
+            Log.e("IndividualViewModel", "Failed mapping latest strike dates", e)
+            emit(emptyMap())
         }.stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000),
@@ -253,6 +283,9 @@ class IndividualViewModel(
         } else {
             SmartSearchMatcher.filterAndRank(typeAndStatusFiltered, query).map { it.individual }
         }
+    }.catch { e ->
+        Log.e("IndividualViewModel", "Failed filtering individuals stream", e)
+        emit(emptyList())
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
@@ -272,6 +305,9 @@ class IndividualViewModel(
         } else {
             list.find { it.id == id } ?: list.firstOrNull()
         }
+    }.catch { e ->
+        Log.e("IndividualViewModel", "Failed resolving current strike individual", e)
+        emit(null)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
@@ -439,20 +475,28 @@ class IndividualViewModel(
 
 
     init {
-        FlameManager.init(application)
-        ProfileManager.init(application)
-        RoadmapManager.init(application)
-        XpCalculationEngine.init(application)
+        runCatching { FlameManager.init(application) }
+            .onFailure { Log.e("IndividualViewModel", "FlameManager.init failed", it) }
+        runCatching { ProfileManager.init(application) }
+            .onFailure { Log.e("IndividualViewModel", "ProfileManager.init failed", it) }
+        runCatching { RoadmapManager.init(application) }
+            .onFailure { Log.e("IndividualViewModel", "RoadmapManager.init failed", it) }
+        runCatching { XpCalculationEngine.init(application) }
+            .onFailure { Log.e("IndividualViewModel", "XpCalculationEngine.init failed", it) }
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
-                repository.normalizeBatchStrikeEventsToLiteral()
-                val latestStrikeDate = repository.getLatestStrikeDate()
-                FlameManager.evaluateDailyInactivity(application, latestStrikeDate)
-                syncTelemetryWithEngine(
-                    recalculateExactIfDated = false,
-                    triggerReasonAr = "مزامنة السجلات عند التشغيل",
-                    triggerReasonEn = "Startup telemetry scan"
-                )
+                try {
+                    repository.normalizeBatchStrikeEventsToLiteral()
+                    val latestStrikeDate = repository.getLatestStrikeDate()
+                    FlameManager.evaluateDailyInactivity(application, latestStrikeDate)
+                    syncTelemetryWithEngine(
+                        recalculateExactIfDated = false,
+                        triggerReasonAr = "مزامنة السجلات عند التشغيل",
+                        triggerReasonEn = "Startup telemetry scan"
+                    )
+                } catch (t: Throwable) {
+                    Log.e("IndividualViewModel", "Startup initialization sync failed", t)
+                }
             }
         }
     }

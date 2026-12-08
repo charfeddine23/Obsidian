@@ -11,6 +11,7 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
@@ -304,5 +305,50 @@ class FlameControlsAndHeaderTest {
         composeRule.waitForIdle()
         Shadows.shadowOf(Looper.getMainLooper()).idle()
         composeRule.onNodeWithTag("flame_seekbar_progress_text").assertTextContains("0 / 30,000 (0%)", substring = true)
+    }
+
+    @Test
+    fun flameSubPages_openFromNavigationButtons_andReturnCleanly() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        FlameManager.setScore(ctx, 120.0, reason = "CONTACT_CALL")
+
+        openFlameScreen()
+
+        // Inline Rules list and Audit Log section are no longer expanded inline on FlameScreen
+        assertEquals(0, composeRule.onAllNodesWithTag("flame_audit_log_section").fetchSemanticsNodes().size)
+        val ruleInactivityTitleAr = "الخمول اليومي"
+        assertEquals(0, composeRule.onAllNodesWithText(ruleInactivityTitleAr, substring = true).fetchSemanticsNodes().size)
+
+        // 1. Scroll to Rules nav button and tap -> opens dedicated FlameRulesScreen
+        composeRule.onNodeWithTag("flame_lazy_column").performScrollToNode(hasTestTag("flame_rules_nav_btn"))
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("flame_rules_nav_btn").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("flame_rules_screen").assertIsDisplayed()
+        composeRule.onNodeWithText(ruleInactivityTitleAr, substring = true).assertIsDisplayed()
+
+        // Back button returns cleanly to FlameScreen
+        composeRule.onNodeWithTag("flame_rules_back_btn").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("flame_hero_card").assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithTag("flame_rules_screen").fetchSemanticsNodes().size)
+
+        // 2. Scroll to Activity Log nav button and tap -> opens dedicated FlameActivityLogScreen
+        composeRule.onNodeWithTag("flame_lazy_column").performScrollToNode(hasTestTag("flame_activity_log_nav_btn"))
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("flame_activity_log_nav_btn").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("flame_activity_log_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("flame_audit_log_section").assertIsDisplayed()
+        composeRule.onNodeWithTag("flame_log_filter_all").assertIsDisplayed()
+        composeRule.onNodeWithTag("flame_clear_logs_btn").assertIsDisplayed()
+
+        // Back button returns cleanly to FlameScreen
+        composeRule.onNodeWithTag("flame_activity_log_back_btn").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("flame_hero_card").assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithTag("flame_activity_log_screen").fetchSemanticsNodes().size)
     }
 }

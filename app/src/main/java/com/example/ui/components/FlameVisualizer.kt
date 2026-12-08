@@ -341,6 +341,7 @@ private fun DrawScope.drawAuraGlow(
     val pulseFreq = if (stage >= FlameVisualStage.SUPERNOVA_OVERLOAD) 3 else 2
     val pulse = if (motionFactor > 0f) 1f + sin(time * pulseFreq) * 0.08f * motionFactor.coerceAtMost(1.5f) else 1f
     val auraRadius = (min(w, h) * (if (stage >= FlameVisualStage.SUPERNOVA_OVERLOAD) 0.54f else 0.47f)) * pulse
+    if (auraRadius < 2f) return
 
     val glowAlpha = when (stage) {
         FlameVisualStage.FROZEN_STATIC -> 0.18f
@@ -953,20 +954,23 @@ private fun DrawScope.drawSuperchargedInferno(
     val flameWidth = w * 0.56f
 
     val outerPulse = 1f + sin(time * 3f) * 0.11f
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(
-                Color(0x55F59E0B),
-                Color(0x33F43F5E),
-                Color(0x117F1D1D),
-                Color.Transparent
+    val infernoRadius = min(w, h) * 0.50f * outerPulse
+    if (infernoRadius >= 1f) {
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color(0x55F59E0B),
+                    Color(0x33F43F5E),
+                    Color(0x117F1D1D),
+                    Color.Transparent
+                ),
+                center = Offset(cx, cy),
+                radius = infernoRadius
             ),
-            center = Offset(cx, cy),
-            radius = min(w, h) * 0.50f * outerPulse
-        ),
-        radius = min(w, h) * 0.50f * outerPulse,
-        center = Offset(cx, cy)
-    )
+            radius = infernoRadius,
+            center = Offset(cx, cy)
+        )
+    }
 
     for (i in 0 until 52) {
         val p = particles[i]
@@ -1022,46 +1026,52 @@ private fun DrawScope.drawSupernovaOverload(
 
     val shockwave1 = 1f + sin(time * 4f) * 0.14f
     val shockwave2 = 1f + cos(time * 3f) * 0.18f
+    val shockR1 = min(w, h) * 0.54f * shockwave1
+    val shockR2 = min(w, h) * 0.43f * shockwave2
 
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = if (isObsidian) {
-                listOf(
-                    Color(0x66FFFFFF),
-                    Color(0x55E879F9),
-                    Color(0x4422D3EE),
-                    Color(0x2205050A),
-                    Color.Transparent
-                )
-            } else {
-                listOf(
-                    Color(0x66FFFFFF),
-                    Color(0x55C084FC),
-                    Color(0x33A855F7),
-                    Color(0x153B0764),
-                    Color.Transparent
-                )
-            },
-            center = Offset(cx, cy),
-            radius = min(w, h) * 0.54f * shockwave1
-        ),
-        radius = min(w, h) * 0.54f * shockwave1,
-        center = Offset(cx, cy)
-    )
-
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(
-                Color(0x44E879F9),
-                Color(0x2222D3EE),
-                Color.Transparent
+    if (shockR1 >= 1f) {
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = if (isObsidian) {
+                    listOf(
+                        Color(0x66FFFFFF),
+                        Color(0x55E879F9),
+                        Color(0x4422D3EE),
+                        Color(0x2205050A),
+                        Color.Transparent
+                    )
+                } else {
+                    listOf(
+                        Color(0x66FFFFFF),
+                        Color(0x55C084FC),
+                        Color(0x33A855F7),
+                        Color(0x153B0764),
+                        Color.Transparent
+                    )
+                },
+                center = Offset(cx, cy),
+                radius = shockR1
             ),
-            center = Offset(cx, cy),
-            radius = min(w, h) * 0.43f * shockwave2
-        ),
-        radius = min(w, h) * 0.43f * shockwave2,
-        center = Offset(cx, cy)
-    )
+            radius = shockR1,
+            center = Offset(cx, cy)
+        )
+    }
+
+    if (shockR2 >= 1f) {
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    Color(0x44E879F9),
+                    Color(0x2222D3EE),
+                    Color.Transparent
+                ),
+                center = Offset(cx, cy),
+                radius = shockR2
+            ),
+            radius = shockR2,
+            center = Offset(cx, cy)
+        )
+    }
 
     // Electric plasma discharge arcs crackling seamlessly around perimeter
     val arcCount = if (isObsidian) 8 else 6

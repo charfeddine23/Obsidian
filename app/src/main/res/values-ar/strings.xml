@@ -63,6 +63,7 @@
     <string name="fingerprint_not_enrolled">لا توجد بصمة مسجلة على جهازك؛ أضف بصمة من إعدادات الأمان أولاً.</string>
     <string name="fingerprint_unavailable">المصادقة بالبصمة غير مدعومة أو غير مفعلة على هذا الجهاز.</string>
     <string name="fingerprint_open_settings">فتح إعدادات الأمان</string>
+    <string name="fingerprint_unavailable_continue">المتابعة (البصمة غير متوفرة)</string>
     <string name="lock_now">قفل التطبيق الآن</string>
     <string name="version_information">معلومات الإصدار</string>
     <string name="app_version">إصدار التطبيق</string>

@@ -63,6 +63,7 @@
     <string name="fingerprint_not_enrolled">No fingerprint enrolled on this device; add one in security settings first.</string>
     <string name="fingerprint_unavailable">Fingerprint authentication is not supported or available on this device.</string>
     <string name="fingerprint_open_settings">Open Security Settings</string>
+    <string name="fingerprint_unavailable_continue">Continue (Biometrics Unavailable)</string>
     <string name="lock_now">Lock App Now</string>
     <string name="version_information">Version Information</string>
     <string name="app_version">App Version</string>

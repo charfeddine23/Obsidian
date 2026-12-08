@@ -48,6 +48,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -115,8 +116,14 @@ fun FullscreenFingerprintUnlockScreen(
     val notEnrolledMsg = stringResource(R.string.fingerprint_not_enrolled)
     val unavailableMsg = stringResource(R.string.fingerprint_unavailable)
 
+    var isLifecycleStarted by remember(lifecycleOwner) {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+    }
+    var hasAutoPrompted by remember { mutableStateOf(false) }
+
     DisposableEffect(lifecycleOwner, context, hostActivity) {
         val observer = LifecycleEventObserver { _, event ->
+            isLifecycleStarted = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
             if (event == Lifecycle.Event.ON_RESUME) {
                 availability = FingerprintAuthHelper.checkAvailability(hostActivity ?: context)
             }
@@ -166,12 +173,17 @@ fun FullscreenFingerprintUnlockScreen(
         )
     }
 
-    LaunchedEffect(Unit) {
-        if (availability == BiometricAvailability.AVAILABLE) {
-            launchBiometricPrompt()
+    LaunchedEffect(isLifecycleStarted, availability) {
+        if (!isLifecycleStarted) return@LaunchedEffect
+        if (availability == BiometricAvailability.AVAILABLE && !hasAutoPrompted) {
+            hasAutoPrompted = true
+            delay(120)
+            if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                launchBiometricPrompt()
+            }
         } else if (availability == BiometricAvailability.NONE_ENROLLED) {
             statusMessage = notEnrolledMsg
-        } else {
+        } else if (availability == BiometricAvailability.UNAVAILABLE) {
             statusMessage = unavailableMsg
         }
     }
@@ -284,28 +296,33 @@ fun FullscreenFingerprintUnlockScreen(
                         .scale(ringScale)
                 ) {
                     val outerRadius = size.minDimension / 2f - 4.dp.toPx()
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                activeAccent.copy(alpha = 0.22f),
-                                NeonViolet.copy(alpha = 0.08f),
-                                Color.Transparent
-                            )
-                        ),
-                        radius = outerRadius
-                    )
-                    drawCircle(
-                        color = activeAccent.copy(alpha = 0.35f),
-                        radius = outerRadius - 6.dp.toPx(),
-                        style = Stroke(width = 1.5.dp.toPx())
-                    )
-                    drawCircle(
-                        color = activeAccent.copy(alpha = 0.58f),
-                        radius = outerRadius * 0.78f,
-                        style = Stroke(width = 2.dp.toPx())
-                    )
+                    if (size.minDimension >= 12f && outerRadius > 1f) {
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    activeAccent.copy(alpha = 0.22f),
+                                    NeonViolet.copy(alpha = 0.08f),
+                                    Color.Transparent
+                                ),
+                                radius = outerRadius
+                            ),
+                            radius = outerRadius
+                        )
+                        val midRadius = (outerRadius - 6.dp.toPx()).coerceAtLeast(1f)
+                        drawCircle(
+                            color = activeAccent.copy(alpha = 0.35f),
+                            radius = midRadius,
+                            style = Stroke(width = 1.5.dp.toPx())
+                        )
+                        drawCircle(
+                            color = activeAccent.copy(alpha = 0.58f),
+                            radius = (outerRadius * 0.78f).coerceAtLeast(1f),
+                            style = Stroke(width = 2.dp.toPx())
+                        )
+                    }
                 }
 
+                val orbBaseBg = if (isDarkTheme) Color(0xFF0B1324) else Color(0xFFFFFFFF)
                 Box(
                     modifier = Modifier
                         .size(98.dp)
@@ -320,14 +337,22 @@ fun FullscreenFingerprintUnlockScreen(
                             } else {
                                 Modifier
                                     .clip(CircleShape)
-                                    .background(
-                                        Brush.radialGradient(
-                                            colors = listOf(
-                                                activeAccent.copy(alpha = if (isDarkTheme) 0.25f else 0.16f),
-                                                if (isDarkTheme) Color(0xFF0B1324) else Color(0xFFFFFFFF)
+                                    .background(orbBaseBg)
+                                    .drawBehind {
+                                        val r = size.minDimension / 2f
+                                        if (r >= 1f) {
+                                            drawCircle(
+                                                brush = Brush.radialGradient(
+                                                    colors = listOf(
+                                                        activeAccent.copy(alpha = if (isDarkTheme) 0.25f else 0.16f),
+                                                        orbBaseBg
+                                                    ),
+                                                    radius = r
+                                                ),
+                                                radius = r
                                             )
-                                        )
-                                    )
+                                        }
+                                    }
                                     .border(2.dp, activeAccent, CircleShape)
                             }
                         ),
@@ -389,6 +414,26 @@ fun FullscreenFingerprintUnlockScreen(
                 ) {
                     Text(
                         text = stringResource(R.string.fingerprint_open_settings),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = primaryColor
+                    )
+                }
+            } else if (availability == BiometricAvailability.UNAVAILABLE) {
+                Spacer(modifier = Modifier.height(10.dp))
+                GlassOutlinedButton(
+                    onClick = {
+                        HapticHelper.triggerActionHaptic(context, isHapticEnabled)
+                        onUnlockSuccess()
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("fingerprint_unavailable_bypass_btn")
+                ) {
+                    Text(
+                        text = stringResource(R.string.fingerprint_unavailable_continue),
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold,
                         color = primaryColor

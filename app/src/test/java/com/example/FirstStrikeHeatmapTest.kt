@@ -1945,4 +1945,55 @@ class FirstStrikeHeatmapTest {
             ).fetchSemanticsNodes().isNotEmpty()
         )
     }
+
+    @Test
+    fun mapStyleHelper_fallbackStyleJsonAndFullZoomExpressionsRenderFirstAndRoutineStrikes() {
+        val darkStyle = JSONObject(MapStyleHelper.buildFallbackMapStyleJson(com.example.ui.map.MapVisualTheme.OBSIDIAN_DARK))
+        assertEquals(8, darkStyle.getInt("version"))
+        assertEquals("background", darkStyle.getJSONArray("layers").getJSONObject(0).getString("id"))
+        assertEquals("#0F172A", darkStyle.getJSONArray("layers").getJSONObject(0).getJSONObject("paint").getString("background-color"))
+
+        val lightStyle = JSONObject(MapStyleHelper.buildFallbackMapStyleJson(com.example.ui.map.MapVisualTheme.CLASSIC_LIGHT))
+        assertEquals("#F8F9FA", lightStyle.getJSONArray("layers").getJSONObject(0).getJSONObject("paint").getString("background-color"))
+
+        val iconSizeJson = MapStyleHelper.buildHeatSpriteIconSizeExpression(1.0f, 1.0f).toString()
+        assertTrue("Full-zoom sprite expression must include zoom 0 anchor", iconSizeJson.contains(", 0,") || iconSizeJson.contains(", 0.0,"))
+        assertTrue("Full-zoom sprite expression must include zoom 22 anchor", iconSizeJson.contains("22"))
+
+        val person = Individual(
+            id = 501L,
+            fullName = "أيمن المختلط",
+            type = "TS",
+            length = 22.0,
+            width = 10.0,
+            size = 220.0,
+            sScore = 80.0,
+            fScore = 80.0,
+            cScore = 80.0,
+            boost = 240.0,
+            strikeCount = 3,
+            firstStrikeLat = 36.7538,
+            firstStrikeLng = 3.0588,
+            firstStrikePlaceName = "Algiers"
+        )
+        val routineEvent = StrikeEvent(
+            id = 88L,
+            individualId = 501L,
+            individualName = "أيمن المختلط",
+            year = 2026,
+            date = "2026-12-01",
+            time = "18:00",
+            count = 2,
+            strikeType = "Routine",
+            performanceValue = 240.0,
+            lat = 36.7600,
+            lng = 3.0650,
+            placeName = "Bab Ezzouar",
+            isFirstStrike = false
+        )
+        val firstJson = JSONObject(MapStyleHelper.buildFirstStrikeGeoJson(listOf(person), listOf(routineEvent)))
+        val routineJson = JSONObject(MapStyleHelper.buildRoutineStrikeGeoJson(listOf(person), listOf(routineEvent)))
+        assertEquals(1, firstJson.getJSONArray("features").length())
+        assertEquals(1, routineJson.getJSONArray("features").length())
+    }
 }

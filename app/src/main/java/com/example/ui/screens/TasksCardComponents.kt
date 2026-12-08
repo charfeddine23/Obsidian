@@ -458,16 +458,21 @@ fun TaskItemCard(
                         .background(cardBg)
                         .drawBehind {
                             if (isReady || isDarkTheme) {
-                                drawCircle(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(
-                                            stateAccent.copy(alpha = if (isReady) 0.14f else 0.07f),
-                                            Color.Transparent
+                                val r = size.width * 0.65f
+                                if (size.minDimension >= 2f && r >= 1f) {
+                                    drawCircle(
+                                        brush = Brush.radialGradient(
+                                            colors = listOf(
+                                                stateAccent.copy(alpha = if (isReady) 0.14f else 0.07f),
+                                                Color.Transparent
+                                            ),
+                                            center = Offset(size.width * 0.88f, 0f),
+                                            radius = r
                                         ),
                                         center = Offset(size.width * 0.88f, 0f),
-                                        radius = size.width * 0.65f
+                                        radius = r
                                     )
-                                )
+                                }
                             }
                             drawLine(
                                 color = if (isDarkTheme) Color(0x28FFFFFF) else Color(0xCCFFFFFF),

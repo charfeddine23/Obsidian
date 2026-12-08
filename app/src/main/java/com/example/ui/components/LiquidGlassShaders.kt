@@ -281,7 +281,8 @@ private fun resolveCornerRadiiPx(
  */
 data class AppBackdropCapture(
     val layer: GraphicsLayer,
-    val getRootCoordinates: () -> LayoutCoordinates?
+    val getRootCoordinates: () -> LayoutCoordinates?,
+    val isReady: () -> Boolean = { true }
 )
 
 val LocalAppBackdropCapture = compositionLocalOf<AppBackdropCapture?> { null }
@@ -405,6 +406,7 @@ fun createLiquidGlassBackdropRenderEffect(
 fun Modifier.liquidGlassBackdropRefraction(
     backdropLayer: GraphicsLayer?,
     backdropCoordsProvider: (() -> LayoutCoordinates?)? = null,
+    backdropReadyProvider: (() -> Boolean)? = null,
     explicitOffsetInBackdropPx: Offset? = null,
     cornerRadiusDp: Dp? = null,
     shape: Shape? = null,
@@ -433,7 +435,18 @@ fun Modifier.liquidGlassBackdropRefraction(
     }
 
     val lensLayer = rememberGraphicsLayer()
-    val runtimeShader = remember { RuntimeShader(LIQUID_GLASS_REFRACTION_AGSL) }
+    val runtimeShader = remember {
+        runCatching { RuntimeShader(LIQUID_GLASS_REFRACTION_AGSL) }.getOrNull()
+    }
+    if (runtimeShader == null) {
+        return@composed this.liquidGlassSurface(
+            shape = resolvedShape,
+            accentColor = resolvedAccent,
+            isDarkTheme = dark,
+            configOverride = activeConfig,
+            forceGlass = true
+        )
+    }
     val holder = remember {
         object {
             var selfCoords: LayoutCoordinates? = null
@@ -471,32 +484,55 @@ fun Modifier.liquidGlassBackdropRefraction(
             val effectKey = (((w.toInt() * 31 + h.toInt()) * 31 + activeConfig.hashCode()) * 31 + dark.hashCode()) * 31 +
                 resolvedAccent.hashCode() + radiiKey
             val renderEffect = if (holder.lastKey == effectKey && holder.cachedEffect != null) {
-                holder.cachedEffect!!
+                holder.cachedEffect
             } else {
-                createLiquidGlassBackdropRenderEffect(
-                    shader = runtimeShader,
-                    widthPx = w,
-                    heightPx = h,
-                    cornerRadiiPx = radii,
-                    blurRadiusPx = blurPx,
-                    config = activeConfig,
-                    isDarkTheme = dark,
-                    accentColor = resolvedAccent
-                ).also {
+                runCatching {
+                    createLiquidGlassBackdropRenderEffect(
+                        shader = runtimeShader,
+                        widthPx = w,
+                        heightPx = h,
+                        cornerRadiiPx = radii,
+                        blurRadiusPx = blurPx,
+                        config = activeConfig,
+                        isDarkTheme = dark,
+                        accentColor = resolvedAccent
+                    )
+                }.getOrNull()?.also {
                     holder.lastKey = effectKey
                     holder.cachedEffect = it
                 }
             }
 
-            lensLayer.renderEffect = renderEffect
-            lensLayer.record(size = IntSize(w.toInt().coerceAtLeast(1), h.toInt().coerceAtLeast(1))) {
-                translate(left = -localOrigin.x, top = -localOrigin.y) {
-                    drawLayer(backdropLayer)
-                }
+            val isBackdropReady = (backdropReadyProvider?.invoke() ?: true) &&
+                backdropLayer.size.width >= 2 &&
+                backdropLayer.size.height >= 2
+
+            if (renderEffect != null && isBackdropReady) {
+                val recorded = runCatching {
+                    lensLayer.renderEffect = renderEffect
+                    lensLayer.record(size = IntSize(w.toInt().coerceAtLeast(1), h.toInt().coerceAtLeast(1))) {
+                        translate(left = -localOrigin.x, top = -localOrigin.y) {
+                            drawLayer(backdropLayer)
+                        }
+                    }
+                    clipRect {
+                        drawLayer(lensLayer)
+                    }
+                    true
+                }.getOrDefault(false)
+                if (recorded) return@drawBehind
             }
-            clipRect {
-                drawLayer(lensLayer)
-            }
+
+            // Fallback optical glass tint if AGSL/backdrop recording fails
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        (if (dark) Color(0xFF0B162C) else Color(0xFFF6FAFF)).copy(alpha = 0.78f),
+                        resolvedAccent.copy(alpha = 0.18f),
+                        (if (dark) Color(0xFF0B162C) else Color(0xFFF6FAFF)).copy(alpha = 0.68f)
+                    )
+                )
+            )
         }
 }
 
@@ -565,7 +601,7 @@ fun Modifier.liquidGlassSurface(
 
     val useAgslBrush = isAgslDeviceSupported() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
     val surfaceShader = if (useAgslBrush) {
-        remember { RuntimeShader(LIQUID_GLASS_SURFACE_AGSL) }
+        remember { runCatching { RuntimeShader(LIQUID_GLASS_SURFACE_AGSL) }.getOrNull() }
     } else {
         null
     }
@@ -631,21 +667,23 @@ fun Modifier.liquidGlassSurface(
                 density = density
             )
             val agslBrush = if (surfaceShader != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                surfaceShader.setFloatUniform("uSize", w, h)
-                surfaceShader.setFloatUniform("uCornerRadii", radii[0], radii[1], radii[2], radii[3])
-                surfaceShader.setFloatUniform("uRefraction", activeConfig.refraction)
-                surfaceShader.setFloatUniform("uSpecularRim", effectiveSpecularRim)
-                surfaceShader.setFloatUniform("uTintScrim", effectiveTintScrim)
-                surfaceShader.setFloatUniform("uAccentGlow", effectiveAccentGlow)
-                surfaceShader.setFloatUniform("uEdgeFalloff", activeConfig.edgeFalloff)
-                surfaceShader.setFloatUniform("uLensZoom", activeConfig.lensZoom)
-                surfaceShader.setFloatUniform("uRefractionCurve", activeConfig.refractionCurve)
-                surfaceShader.setFloatUniform("uDispersion", activeConfig.dispersion)
-                surfaceShader.setFloatUniform("uBlurIntensity", effectiveBlurNorm)
-                surfaceShader.setFloatUniform("uTintColor", tintColor.red, tintColor.green, tintColor.blue, 1f)
-                surfaceShader.setFloatUniform("uAccentColor", resolvedAccent.red, resolvedAccent.green, resolvedAccent.blue, 1f)
-                surfaceShader.setFloatUniform("uSecondaryColor", resolvedSecondary.red, resolvedSecondary.green, resolvedSecondary.blue, 1f)
-                ShaderBrush(surfaceShader)
+                runCatching {
+                    surfaceShader.setFloatUniform("uSize", w, h)
+                    surfaceShader.setFloatUniform("uCornerRadii", radii[0], radii[1], radii[2], radii[3])
+                    surfaceShader.setFloatUniform("uRefraction", activeConfig.refraction)
+                    surfaceShader.setFloatUniform("uSpecularRim", effectiveSpecularRim)
+                    surfaceShader.setFloatUniform("uTintScrim", effectiveTintScrim)
+                    surfaceShader.setFloatUniform("uAccentGlow", effectiveAccentGlow)
+                    surfaceShader.setFloatUniform("uEdgeFalloff", activeConfig.edgeFalloff)
+                    surfaceShader.setFloatUniform("uLensZoom", activeConfig.lensZoom)
+                    surfaceShader.setFloatUniform("uRefractionCurve", activeConfig.refractionCurve)
+                    surfaceShader.setFloatUniform("uDispersion", activeConfig.dispersion)
+                    surfaceShader.setFloatUniform("uBlurIntensity", effectiveBlurNorm)
+                    surfaceShader.setFloatUniform("uTintColor", tintColor.red, tintColor.green, tintColor.blue, 1f)
+                    surfaceShader.setFloatUniform("uAccentColor", resolvedAccent.red, resolvedAccent.green, resolvedAccent.blue, 1f)
+                    surfaceShader.setFloatUniform("uSecondaryColor", resolvedSecondary.red, resolvedSecondary.green, resolvedSecondary.blue, 1f)
+                    ShaderBrush(surfaceShader)
+                }.getOrNull()
             } else {
                 null
             }
@@ -675,6 +713,7 @@ fun Modifier.liquidGlassSurface(
                 (radii[0] >= minOf(w, h) * 0.48f && radii[1] >= minOf(w, h) * 0.48f)
 
             onDrawBehind {
+                if (size.width < 2f || size.height < 2f) return@onDrawBehind
                 if (agslBrush != null) {
                     drawRect(brush = agslBrush)
                 } else {

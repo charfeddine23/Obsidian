@@ -135,18 +135,20 @@ fun LuxurySettingsMenuButton(
                 .size(38.dp)
                 .drawBehind {
                     val radius = size.maxDimension * (0.68f + pulseFactor * 0.1f)
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                NeonCyan.copy(alpha = if (isDarkTheme) 0.24f + pulseFactor * 0.12f else 0.16f),
-                                NeonViolet.copy(alpha = if (isDarkTheme) 0.10f else 0.06f),
-                                Color.Transparent
+                    if (size.minDimension >= 2f && radius >= 1f) {
+                        drawCircle(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    NeonCyan.copy(alpha = if (isDarkTheme) 0.24f + pulseFactor * 0.12f else 0.16f),
+                                    NeonViolet.copy(alpha = if (isDarkTheme) 0.10f else 0.06f),
+                                    Color.Transparent
+                                ),
+                                center = center,
+                                radius = radius
                             ),
-                            center = center,
                             radius = radius
-                        ),
-                        radius = radius
-                    )
+                        )
+                    }
                 }
                 .then(
                     if (glassConfig.customGlassEnabled) {

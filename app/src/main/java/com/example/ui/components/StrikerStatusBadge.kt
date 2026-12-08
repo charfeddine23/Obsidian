@@ -290,18 +290,23 @@ fun DynamicAnimatedProfileCard(
                     .clip(resolvedShape)
                     .background(baseBgColor)
                     .drawBehind {
-                        // Dynamic breathing background effect (living radial aura from status badge origin)
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    palette.primary.copy(alpha = bgPulseAlpha),
-                                    palette.secondary.copy(alpha = bgPulseAlpha * 0.5f),
-                                    Color.Transparent
+                        val r = size.width * 0.8f
+                        if (size.minDimension >= 2f && r >= 1f) {
+                            // Dynamic breathing background effect (living radial aura from status badge origin)
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(
+                                        palette.primary.copy(alpha = bgPulseAlpha),
+                                        palette.secondary.copy(alpha = bgPulseAlpha * 0.5f),
+                                        Color.Transparent
+                                    ),
+                                    center = Offset(size.width * 0.25f, size.height * 0.2f),
+                                    radius = r
                                 ),
-                                center = Offset(size.width * 0.25f, size.height * 0.2f),
-                                radius = size.width * 0.8f
+                                radius = r,
+                                center = Offset(size.width * 0.25f, size.height * 0.2f)
                             )
-                        )
+                        }
 
                         // Specular top-light refraction edge
                         drawLine(

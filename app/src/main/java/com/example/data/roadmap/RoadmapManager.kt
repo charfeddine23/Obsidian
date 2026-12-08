@@ -3,6 +3,12 @@ package com.example.data.roadmap
 import android.content.Context
 import android.content.SharedPreferences
 import android.util.Log
+import com.example.data.withStateLock
+import com.example.data.local.safeGetBoolean
+import com.example.data.local.safeGetInt
+import com.example.data.local.safeGetLong
+import com.example.data.local.safeGetString
+import com.example.data.local.safeGetStringSet
 import com.example.data.flame.FlameManager
 import com.example.data.profile.ProfileManager
 import com.example.data.profile.SkipKeyType
@@ -105,24 +111,23 @@ object RoadmapManager {
         return context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     }
 
-    @Synchronized
-    fun init(context: Context) {
-        if (isInitialized) return
+    fun init(context: Context) = withStateLock {
+        if (isInitialized) return@withStateLock
         ProfileManager.init(context)
         XpCalculationEngine.init(context)
         val prefs = getPrefs(context)
 
-        _totalXp.value = prefs.getLong(KEY_TOTAL_XP, 0L)
+        _totalXp.value = prefs.safeGetLong(KEY_TOTAL_XP, 0L)
 
-        val claimedStrSet = prefs.getStringSet(KEY_CLAIMED_STATIONS, emptySet()) ?: emptySet()
+        val claimedStrSet = prefs.safeGetStringSet(KEY_CLAIMED_STATIONS, emptySet()) ?: emptySet()
         _claimedStations.value = claimedStrSet.mapNotNull { it.toIntOrNull() }.toSet()
 
-        val completedStrSet = prefs.getStringSet(KEY_COMPLETED_TASK_IDS, emptySet()) ?: emptySet()
+        val completedStrSet = prefs.safeGetStringSet(KEY_COMPLETED_TASK_IDS, emptySet()) ?: emptySet()
         _completedTaskIds.value = completedStrSet.toSet()
 
-        _completedTaskTimestamps.value = loadTimestampsMap(prefs.getString(KEY_COMPLETED_TASK_TIMESTAMPS, null))
+        _completedTaskTimestamps.value = loadTimestampsMap(prefs.safeGetString(KEY_COMPLETED_TASK_TIMESTAMPS, null))
 
-        val hasResetInventory = prefs.getBoolean("has_reset_inventory_to_zero_v3", false)
+        val hasResetInventory = prefs.safeGetBoolean("has_reset_inventory_to_zero_v3", false)
         if (!hasResetInventory) {
             _shields24h.value = 0
             _shields48h.value = 0
@@ -134,13 +139,13 @@ object RoadmapManager {
                 .putBoolean("has_reset_inventory_to_zero_v3", true)
                 .apply()
         } else {
-            _shields24h.value = prefs.getInt(KEY_SHIELDS_24H, 0)
-            _shields48h.value = prefs.getInt(KEY_SHIELDS_48H, 0)
-            _shields72h.value = prefs.getInt(KEY_SHIELDS_72H, 0)
+            _shields24h.value = prefs.safeGetInt(KEY_SHIELDS_24H, 0)
+            _shields48h.value = prefs.safeGetInt(KEY_SHIELDS_48H, 0)
+            _shields72h.value = prefs.safeGetInt(KEY_SHIELDS_72H, 0)
         }
 
         // Legacy cache purge for old task schema & phantom initial 50 XP fix
-        val tasksCacheVersion = prefs.getInt("key_tasks_matrix_version", 0)
+        val tasksCacheVersion = prefs.safeGetInt("key_tasks_matrix_version", 0)
         if (tasksCacheVersion < 8) {
             val edit = prefs.edit()
                 .remove("key_keys_common")
@@ -183,16 +188,17 @@ object RoadmapManager {
         // 4. Annual / Master Goals Tasks (Full 250 batch from day 1; completed shift to bottom archive)
         val annualTasks = TaskPools.getEverlastingTasks(_completedTaskIds.value, savedYearly.orEmpty())
         _yearlyTasks.value = annualTasks
-        saveTasks(context, KEY_YEARLY_TASKS_JSON, annualTasks)
+        if (savedYearly == null || annualTasks != savedYearly) {
+            saveTasks(context, KEY_YEARLY_TASKS_JSON, annualTasks)
+        }
 
-        _xpHistory.value = loadXpHistory(prefs.getString(KEY_XP_HISTORY_JSON, null))
+        _xpHistory.value = loadXpHistory(prefs.safeGetString(KEY_XP_HISTORY_JSON, null))
 
         isInitialized = true
     }
 
     @JvmOverloads
-    @Synchronized
-    fun refreshCyclesIfNeeded(context: Context, nowMillis: Long = System.currentTimeMillis()) {
+    fun refreshCyclesIfNeeded(context: Context, nowMillis: Long = System.currentTimeMillis()) = withStateLock {
         if (!isInitialized) {
             init(context)
         }
@@ -249,7 +255,7 @@ object RoadmapManager {
 
         // 1. Daily Cycle (Capacity 5, new tasks unlock at 12:00 AM midnight; partial attempts expire after 24h)
         val today = TaskPools.todayDateString(now)
-        val lastDate = prefs.getString(KEY_LAST_DAILY_DATE, null)
+        val lastDate = prefs.safeGetString(KEY_LAST_DAILY_DATE, null)
         if (lastDate != today || currentDaily == null) {
             val daysDelta = TaskPools.daysBetweenDateStrings(lastDate, today)
             val freshDaily = TaskPools.fillActiveBatch(
@@ -274,7 +280,7 @@ object RoadmapManager {
 
         // 2. Weekly Cycle (Capacity 7, Sunday 12:00 AM grant day; partial attempts expire after 7 days)
         val currentWeek = TaskPools.currentWeekString(now)
-        val lastWeek = prefs.getString(KEY_LAST_WEEKLY_CODE, null)
+        val lastWeek = prefs.safeGetString(KEY_LAST_WEEKLY_CODE, null)
         if (lastWeek != currentWeek || currentWeekly == null) {
             val weeksDelta = TaskPools.weeksBetweenWeekStrings(lastWeek, currentWeek)
             val freshWeekly = TaskPools.fillActiveBatch(
@@ -299,7 +305,7 @@ object RoadmapManager {
 
         // 3. Monthly Cycle (Capacity 10, 1st of month 12:00 AM grant day; partial attempts expire after 1 month)
         val currentMonth = TaskPools.currentMonthString(now)
-        val lastMonth = prefs.getString(KEY_LAST_MONTHLY_CODE, null)
+        val lastMonth = prefs.safeGetString(KEY_LAST_MONTHLY_CODE, null)
         if (lastMonth != currentMonth || currentMonthly == null) {
             val monthsDelta = TaskPools.monthsBetweenMonthStrings(lastMonth, currentMonth)
             val freshMonthly = TaskPools.fillActiveBatch(
@@ -323,15 +329,13 @@ object RoadmapManager {
         }
     }
 
-    @Synchronized
-    fun resetForTesting(context: Context) {
+    fun resetForTesting(context: Context) = withStateLock {
         isInitialized = false
         XpCalculationEngine.resetForTesting(context)
         init(context)
     }
 
-    @Synchronized
-    fun resetInventoryToZero(context: Context) {
+    fun resetInventoryToZero(context: Context) = withStateLock {
         init(context)
         ProfileManager.resetSkipKeysToZero(context)
         _shields24h.value = 0
@@ -349,8 +353,7 @@ object RoadmapManager {
      * Triggered by 5-second long-press on the Profile card.
      * Note: Permanent Titles & Avatars in ProfileManager remain untouched.
      */
-    @Synchronized
-    fun hardResetAllTaskCompletionStates(context: Context) {
+    fun hardResetAllTaskCompletionStates(context: Context) = withStateLock {
         init(context)
         _completedTaskIds.value = emptySet()
         _completedTaskTimestamps.value = emptyMap()
@@ -391,8 +394,7 @@ object RoadmapManager {
      * Literally resets all Roadmap levels, XP (back to 0 XP / Station 0), claimed stations,
      * completed tasks, and shield inventory counts back to zero.
      */
-    @Synchronized
-    fun resetAllLevelsToZero(context: Context) {
+    fun resetAllLevelsToZero(context: Context) = withStateLock {
         init(context)
         XpCalculationEngine.resetAllToZero(context)
         _totalXp.value = 0L
@@ -525,14 +527,12 @@ object RoadmapManager {
         return if (_totalXp.value >= cumulativeReq) StationState.UNLOCKED else StationState.LOCKED
     }
 
-    @Synchronized
-    fun addXp(context: Context, amount: Int): Long {
-        return addXp(context, amount.toLong())
+    fun addXp(context: Context, amount: Int): Long = withStateLock {
+        addXp(context, amount.toLong())
     }
 
-    @Synchronized
-    fun addXp(context: Context, amount: Long): Long {
-        return addXp(
+    fun addXp(context: Context, amount: Long): Long = withStateLock {
+        addXp(
             context = context,
             amount = amount,
             category = XpSourceCategory.SYSTEM,
@@ -543,7 +543,6 @@ object RoadmapManager {
         )
     }
 
-    @Synchronized
     fun addXp(
         context: Context,
         amount: Long,
@@ -552,7 +551,7 @@ object RoadmapManager {
         concernedPartyEn: String = concernedParty,
         detail: String = "",
         detailEn: String = detail
-    ): Long {
+    ): Long = withStateLock {
         init(context)
         val newXp = (_totalXp.value + amount).coerceAtLeast(0L)
         _totalXp.value = newXp
@@ -577,20 +576,18 @@ object RoadmapManager {
 
         editor.apply()
         ProfileManager.onTotalXpUpdated(context, newXp)
-        return newXp
+        newXp
     }
 
-    @Synchronized
-    fun addKey(context: Context, keyType: SkipKeyType, qty: Int = 1) {
+    fun addKey(context: Context, keyType: SkipKeyType, qty: Int = 1) = withStateLock {
         init(context)
         ProfileManager.grantSkipKeys(context, keyType, qty)
     }
 
-    @Synchronized
-    fun claimStationReward(context: Context, stationId: Int): StationReward? {
+    fun claimStationReward(context: Context, stationId: Int): StationReward? = withStateLock {
         init(context)
         val state = getStationState(stationId)
-        if (state != StationState.UNLOCKED) return null
+        if (state != StationState.UNLOCKED) return@withStateLock null
 
         val reward = TaskPools.getRewardForStation(stationId)
         val updatedSet = _claimedStations.value.toMutableSet()
@@ -604,7 +601,7 @@ object RoadmapManager {
         ProfileManager.onStationUnlocked(context, stationId)
         // Roadmap stations are strictly one-way unlock thresholds fueled by Tasks XP;
         // claiming a station NEVER awards XP or triggers any tasks.
-        return reward
+        reward
     }
 
     private fun applyReward(context: Context, reward: StationReward) {
@@ -649,17 +646,15 @@ object RoadmapManager {
      *   locked with a countdown until next midnight (Daily), Sunday 12 AM (Weekly), or 1st of month (Monthly).
      * - For Eternal / Annual: transfers directly out of the active Eternal list into the Completed Tasks Ledger.
      */
-    @Synchronized
-    fun claimTaskReward(context: Context, taskId: String): Boolean {
-        return finalizeAndReplaceTask(context, taskId, allowPendingDirect = false)
+    fun claimTaskReward(context: Context, taskId: String): Boolean = withStateLock {
+        finalizeAndReplaceTask(context, taskId, allowPendingDirect = false)
     }
 
     /**
      * Completes/collects a task directly (supports both READY_TO_CLAIM and direct programmatic completion).
      */
-    @Synchronized
-    fun completeTask(context: Context, taskId: String): Boolean {
-        return finalizeAndReplaceTask(context, taskId, allowPendingDirect = true)
+    fun completeTask(context: Context, taskId: String): Boolean = withStateLock {
+        finalizeAndReplaceTask(context, taskId, allowPendingDirect = true)
     }
 
     private fun finalizeAndReplaceTask(
@@ -784,18 +779,17 @@ object RoadmapManager {
      * - Permanently enters completedTaskIds + Tasks Ledger and draws 1 replacement task locked until next cycle.
      * - Eternal / Yearly tasks cannot be skipped.
      */
-    @Synchronized
-    fun useSkipKeyForTask(context: Context, taskId: String): Boolean {
+    fun useSkipKeyForTask(context: Context, taskId: String): Boolean = withStateLock {
         init(context)
         val now = System.currentTimeMillis()
         val allTasks = _dailyTasks.value + _weeklyTasks.value + _monthlyTasks.value + _yearlyTasks.value
-        val task = allTasks.find { it.id == taskId } ?: return false
-        if (task.status != TaskStatus.PENDING) return false
-        if (!task.canBeSkipped) return false
-        if (task.isLocked(now)) return false
+        val task = allTasks.find { it.id == taskId } ?: return@withStateLock false
+        if (task.status != TaskStatus.PENDING) return@withStateLock false
+        if (!task.canBeSkipped) return@withStateLock false
+        if (task.isLocked(now)) return@withStateLock false
 
         val hasKey = ProfileManager.consumeSkipKey(context, task.requiredSkipKey)
-        if (!hasKey) return false
+        if (!hasKey) return@withStateLock false
 
         val prefs = getPrefs(context)
         val awardedXp = task.xpBounty
@@ -854,7 +848,7 @@ object RoadmapManager {
             )
         }
         onActionOccurred(context, "KEY")
-        return true
+        true
     }
 
     /**
@@ -864,8 +858,7 @@ object RoadmapManager {
      * - Locked replacement tasks (unlockAtMillis > now) do not progress until their grant timer expires.
      */
     @JvmOverloads
-    @Synchronized
-    fun onActionOccurred(context: Context, actionType: String, nowMillis: Long = System.currentTimeMillis()) {
+    fun onActionOccurred(context: Context, actionType: String, nowMillis: Long = System.currentTimeMillis()) = withStateLock {
         init(context)
         val now = nowMillis
 
@@ -1019,17 +1012,16 @@ object RoadmapManager {
      *
      * @return `true` if the task is now COMPLETED, `false` if now UNCOMPLETED, or `null` if not found.
      */
-    @Synchronized
-    fun toggleTaskCompletionPreservingXp(context: Context, taskId: String): Boolean? {
+    fun toggleTaskCompletionPreservingXp(context: Context, taskId: String): Boolean? = withStateLock {
         init(context)
-        val catalogTask = TaskPools.findById(taskId) ?: return null
+        val catalogTask = TaskPools.findById(taskId) ?: return@withStateLock null
         val now = System.currentTimeMillis()
         val activeLive = (_dailyTasks.value + _weeklyTasks.value + _monthlyTasks.value + _yearlyTasks.value)
             .find { it.id == taskId }
         val wasCompleted = (taskId in _completedTaskIds.value) || (activeLive?.isCompleted == true)
         val prefs = getPrefs(context)
 
-        return if (wasCompleted) {
+        if (wasCompleted) {
             // Toggle COMPLETED -> UNCOMPLETED (PENDING) without deducting any earned XP
             val updatedCompleted = _completedTaskIds.value.toMutableSet().apply { remove(taskId) }
             val updatedTimestamps = _completedTaskTimestamps.value.toMutableMap().apply { remove(taskId) }
@@ -1271,7 +1263,7 @@ object RoadmapManager {
     }
 
     private fun loadTasks(context: Context, key: String, sortForYearly: Boolean = false): List<TaskItem>? {
-        val str = getPrefs(context).getString(key, null) ?: return null
+        val str = getPrefs(context).safeGetString(key, null) ?: return null
         return try {
             jsonArrayToTasks(JSONArray(str), sortForYearly = sortForYearly)
         } catch (e: Exception) {
@@ -1280,20 +1272,19 @@ object RoadmapManager {
         }
     }
 
-    @Synchronized
-    fun exportSnapshot(context: Context): JSONObject {
+    fun exportSnapshot(context: Context): JSONObject = withStateLock {
         init(context)
         val prefs = getPrefs(context)
-        return JSONObject().apply {
+        JSONObject().apply {
             put("totalXp", _totalXp.value)
             put("claimedStations", JSONArray(_claimedStations.value.sorted()))
             put("completedTaskIds", JSONArray(_completedTaskIds.value.sorted()))
             put("completedTaskTimestamps", JSONObject().apply {
                 _completedTaskTimestamps.value.forEach { (k, v) -> put(k, v) }
             })
-            put("lastDailyDate", prefs.getString(KEY_LAST_DAILY_DATE, TaskPools.todayDateString()))
-            put("lastWeeklyCode", prefs.getString(KEY_LAST_WEEKLY_CODE, TaskPools.currentWeekString()))
-            put("lastMonthlyCode", prefs.getString(KEY_LAST_MONTHLY_CODE, TaskPools.currentMonthString()))
+            put("lastDailyDate", prefs.safeGetString(KEY_LAST_DAILY_DATE, TaskPools.todayDateString()))
+            put("lastWeeklyCode", prefs.safeGetString(KEY_LAST_WEEKLY_CODE, TaskPools.currentWeekString()))
+            put("lastMonthlyCode", prefs.safeGetString(KEY_LAST_MONTHLY_CODE, TaskPools.currentMonthString()))
             put("dailyTasks", tasksToJsonArray(_dailyTasks.value))
             put("weeklyTasks", tasksToJsonArray(_weeklyTasks.value))
             put("monthlyTasks", tasksToJsonArray(_monthlyTasks.value))
@@ -1386,8 +1377,7 @@ object RoadmapManager {
         }
     }
 
-    @Synchronized
-    fun restoreSnapshot(context: Context, json: JSONObject, replaceExisting: Boolean) {
+    fun restoreSnapshot(context: Context, json: JSONObject, replaceExisting: Boolean) = withStateLock {
         init(context)
         val prefs = getPrefs(context)
 

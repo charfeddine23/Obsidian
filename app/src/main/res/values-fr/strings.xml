@@ -63,6 +63,7 @@
     <string name="fingerprint_not_enrolled">Aucune empreinte enregistrée sur cet appareil ; ajoutez-en une dans les paramètres.</string>
     <string name="fingerprint_unavailable">L\'authentification par empreinte n\'est pas disponible sur cet appareil.</string>
     <string name="fingerprint_open_settings">Ouvrir les paramètres de sécurité</string>
+    <string name="fingerprint_unavailable_continue">Continuer (Biométrie indisponible)</string>
     <string name="lock_now">Verrouiller maintenant</string>
     <string name="version_information">Informations sur la Version</string>
     <string name="app_version">Version de l\'application</string>
