@@ -1,5 +1,7 @@
 package com.example
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
@@ -7,6 +9,8 @@ import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.view.ContextThemeWrapper
+import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
 import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.BackHandler
@@ -47,14 +51,17 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Inventory2
@@ -62,6 +69,8 @@ import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -70,6 +79,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -91,13 +101,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -182,6 +190,7 @@ import com.example.ui.theme.StrikePulseTheme
 import com.example.ui.viewmodel.IndividualViewModel
 import com.example.data.remote.GoogleAuthManager
 import com.example.ui.screens.ObsidianAuthScreen
+import com.example.ui.screens.findActivityOrNull
 import com.example.util.CallNotificationHelper
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
@@ -189,6 +198,8 @@ import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import java.io.PrintWriter
+import java.io.StringWriter
 import java.util.Locale
 
 enum class AppScreen {
@@ -213,11 +224,36 @@ class MainActivity : FragmentActivity() {
         IndividualViewModel.provideFactory(application)
     }
     private val pendingNotificationIndividualId = mutableStateOf<Long?>(null)
+    private val lastCrashTraceState = mutableStateOf<String?>(null)
 
     private fun extractNotificationIndividualId(intent: Intent?): Long? {
         if (intent == null || !intent.hasExtra(CallNotificationHelper.EXTRA_NAV_INDIVIDUAL_ID)) return null
         val id = intent.getLongExtra(CallNotificationHelper.EXTRA_NAV_INDIVIDUAL_ID, -1L)
         return id.takeIf { it > 0L }
+    }
+
+    private fun installCrashDiagnosticHandler() {
+        if (isRobolectricRuntime() || isCrashHandlerInstalled) return
+        synchronized(crashHandlerLock) {
+            if (isCrashHandlerInstalled) return
+            val appCtx = applicationContext
+            val previous = Thread.getDefaultUncaughtExceptionHandler()
+            Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+                runCatching {
+                    val sw = StringWriter()
+                    PrintWriter(sw).use { pw ->
+                        pw.println("Thread: ${thread.name}")
+                        throwable.printStackTrace(pw)
+                    }
+                    appCtx.getSharedPreferences(CRASH_DIAG_PREFS, Context.MODE_PRIVATE)
+                        .edit()
+                        .putString(KEY_LAST_CRASH_TRACE, sw.toString().take(8000))
+                        .commit()
+                }
+                previous?.uncaughtException(thread, throwable)
+            }
+            isCrashHandlerInstalled = true
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -230,6 +266,14 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        installCrashDiagnosticHandler()
+        if (!isRobolectricRuntime()) {
+            lastCrashTraceState.value = runCatching {
+                applicationContext.getSharedPreferences(CRASH_DIAG_PREFS, Context.MODE_PRIVATE)
+                    .getString(KEY_LAST_CRASH_TRACE, null)
+                    ?.takeIf { it.isNotBlank() }
+            }.getOrNull()
+        }
         CallNotificationHelper.createNotificationChannel(this)
         pendingNotificationIndividualId.value = extractNotificationIndividualId(intent)
         runCatching { enableEdgeToEdge() }
@@ -402,9 +446,59 @@ class MainActivity : FragmentActivity() {
                             }
                         }
                     }
+
+                    val savedCrashTrace by lastCrashTraceState
+                    if (!savedCrashTrace.isNullOrBlank()) {
+                        val clearCrashLog = {
+                            runCatching {
+                                applicationContext.getSharedPreferences(CRASH_DIAG_PREFS, Context.MODE_PRIVATE)
+                                    .edit()
+                                    .remove(KEY_LAST_CRASH_TRACE)
+                                    .apply()
+                            }
+                            lastCrashTraceState.value = null
+                        }
+                        AlertDialog(
+                            onDismissRequest = clearCrashLog,
+                            title = { Text("Diagnostic Crash Log") },
+                            text = {
+                                Text(
+                                    text = savedCrashTrace.orEmpty(),
+                                    fontSize = 11.sp,
+                                    modifier = Modifier
+                                        .heightIn(max = 260.dp)
+                                        .verticalScroll(rememberScrollState())
+                                )
+                            },
+                            confirmButton = {
+                                Button(onClick = {
+                                    runCatching {
+                                        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                        cm?.setPrimaryClip(ClipData.newPlainText("Obsidian Crash", savedCrashTrace))
+                                    }
+                                    clearCrashLog()
+                                }) {
+                                    Text("Copy & Close")
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(onClick = clearCrashLog) {
+                                    Text("Dismiss")
+                                }
+                            }
+                        )
+                    }
                 }
             }
         }
+    }
+
+    companion object {
+        private const val CRASH_DIAG_PREFS = "obsidian_crash_diag"
+        private const val KEY_LAST_CRASH_TRACE = "last_crash_trace"
+        private val crashHandlerLock = Any()
+        @Volatile
+        private var isCrashHandlerInstalled = false
     }
 }
 
@@ -418,9 +512,12 @@ fun LiquidGlassApp(
     onConsumeNotificationIndividualId: () -> Unit = {},
     onSignOut: () -> Unit = {}
 ) {
-    val appContext = LocalContext.current.applicationContext
+    val composeContext = LocalContext.current
+    val mapHostContext = remember {
+        composeContext.findActivityOrNull() ?: composeContext.applicationContext
+    }
     val heatmapMapController = remember {
-        if (isRobolectricRuntime()) null else HeatmapMapController(appContext)
+        if (isRobolectricRuntime()) null else HeatmapMapController(mapHostContext)
     }
     DisposableEffect(Unit) {
         onDispose {
@@ -446,6 +543,15 @@ fun LiquidGlassApp(
             )
         }
     }
+    fun snapCurtainDelta(deltaRootY: Float, dragSpanPx: Float) {
+        activeCurtainJob?.cancel()
+        activeCurtainJob = null
+        curtainScope.launch {
+            heatmapCurtainProgress.snapTo(
+                (heatmapCurtainProgress.value - (deltaRootY / dragSpanPx)).coerceIn(0f, 1f)
+            )
+        }
+    }
     var currentScreen by remember { mutableStateOf(AppScreen.HOME) }
     var selectedStrikerDetailId by remember { mutableStateOf<Long?>(null) }
     var strikerDetailReturnScreen by remember { mutableStateOf(AppScreen.DASHBOARD) }
@@ -466,16 +572,6 @@ fun LiquidGlassApp(
     val isDataEntryOpen by viewModel.isDataEntryOpen.collectAsStateWithLifecycle()
     val focusedIndividualId by viewModel.focusedIndividualId.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
-    val mainBackdropLayer = rememberGraphicsLayer()
-    var mainBackdropCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    val backdropReadyHolder = remember { object { @Volatile var isReady: Boolean = false } }
-    val backdropCapture = remember(mainBackdropLayer) {
-        AppBackdropCapture(
-            layer = mainBackdropLayer,
-            getRootCoordinates = { mainBackdropCoords },
-            isReady = { backdropReadyHolder.isReady }
-        )
-    }
 
     // Automatically check for updates once on entry (task cycles were just synced in ViewModel.init)
     LaunchedEffect(Unit) {
@@ -620,8 +716,74 @@ fun LiquidGlassApp(
             }
         }
 
+        if (!isRobolectricRuntime() && heatmapMapController != null) {
+            val persistentMapView = remember(heatmapMapController) {
+                heatmapMapController.getOrCreateMapView()
+            }
+            AndroidView(
+                factory = {
+                    (persistentMapView.parent as? ViewGroup)?.removeView(persistentMapView)
+                    persistentMapView.visibility = if (showHeatmapOverlay) View.VISIBLE else View.INVISIBLE
+                    persistentMapView
+                },
+                update = { view ->
+                    val targetVisibility = if (showHeatmapOverlay) View.VISIBLE else View.INVISIBLE
+                    if (view.visibility != targetVisibility) {
+                        view.visibility = targetVisibility
+                    }
+                },
+                onRelease = { view ->
+                    runCatching { (view.parent as? ViewGroup)?.removeView(view) }
+                },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .zIndex(-1f)
+                    .graphicsLayer {
+                        val p = heatmapCurtainProgress.value.coerceIn(0f, 1f)
+                        val scale = 1.0f - (0.06f * p)
+                        scaleX = scale
+                        scaleY = scale
+                        translationY = -p * fullHeightPx * 0.10f
+                        alpha = (1f - ((p - 0.18f).coerceAtLeast(0f) / 0.82f)).coerceIn(0f, 1f)
+                    }
+            )
+            LaunchedEffect(showHeatmapOverlay) {
+                if (showHeatmapOverlay) {
+                    if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                        heatmapMapController.onStart()
+                    }
+                    if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                        heatmapMapController.onResume()
+                    }
+                } else {
+                    heatmapMapController.pauseForHiddenCurtain()
+                }
+            }
+            DisposableEffect(lifecycleOwner, heatmapMapController) {
+                val observer = LifecycleEventObserver { _, event ->
+                    when (event) {
+                        Lifecycle.Event.ON_START -> heatmapMapController.onStart()
+                        Lifecycle.Event.ON_RESUME -> if (showHeatmapOverlay) heatmapMapController.onResume()
+                        Lifecycle.Event.ON_PAUSE -> heatmapMapController.onPause()
+                        Lifecycle.Event.ON_STOP -> heatmapMapController.onStop()
+                        else -> Unit
+                    }
+                }
+                if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                    heatmapMapController.onStart()
+                }
+                if (showHeatmapOverlay && lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                    heatmapMapController.onResume()
+                }
+                lifecycleOwner.lifecycle.addObserver(observer)
+                onDispose {
+                    lifecycleOwner.lifecycle.removeObserver(observer)
+                }
+            }
+        }
+
         if (showMainPages) {
-        CompositionLocalProvider(LocalAppBackdropCapture provides backdropCapture) {
+        CompositionLocalProvider(LocalAppBackdropCapture provides null) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -654,11 +816,7 @@ fun LiquidGlassApp(
                     onOpenSettings = { showSettingsDialog = true },
                     onLongPressProfile5s = { viewModel.hardResetAllTaskCompletionStates() },
                     onPullDownHeatmapDelta = { deltaRootY ->
-                        curtainScope.launch {
-                            heatmapCurtainProgress.snapTo(
-                                (heatmapCurtainProgress.value - (deltaRootY / dragSpanPx)).coerceIn(0f, 1f)
-                            )
-                        }
+                        snapCurtainDelta(deltaRootY, dragSpanPx)
                     },
                     onPullDownHeatmapEnd = { velRootY ->
                         val velProgress = -velRootY / dragSpanPx
@@ -705,34 +863,6 @@ fun LiquidGlassApp(
                     modifier = Modifier
                         .fillMaxSize()
                         .clipToBounds()
-                        .onGloballyPositioned { mainBackdropCoords = it }
-                        .drawWithContent {
-                            if (liquidGlassConfig.customGlassEnabled &&
-                                !isTransitioning &&
-                                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                                !isRobolectricRuntime() &&
-                                size.width >= 2f &&
-                                size.height >= 2f
-                            ) {
-                                val recorded = try {
-                                    mainBackdropLayer.record {
-                                        this@drawWithContent.drawContent()
-                                    }
-                                    drawLayer(mainBackdropLayer)
-                                    true
-                                } catch (t: Throwable) {
-                                    Log.w("MainActivity", "Backdrop GraphicsLayer capture failed, using fallback", t)
-                                    false
-                                }
-                                backdropReadyHolder.isReady = recorded
-                                if (!recorded) {
-                                    drawContent()
-                                }
-                            } else {
-                                backdropReadyHolder.isReady = false
-                                drawContent()
-                            }
-                        }
                 ) {
                     LiquidGlassBackground(darkTheme = isDarkTheme) {
                         Box(
@@ -1007,6 +1137,7 @@ fun LiquidGlassApp(
                     isAppDarkTheme = isDarkTheme,
                     mapController = heatmapMapController,
                     isCurtainFullyOpen = isCurtainFullyOpen,
+                    hostMapViewInternally = false,
                     onEnterApp = { animateCurtainTo(1f) },
                     onNavigateToPersonProfile = { personId ->
                         viewModel.resetFilters()
@@ -1017,11 +1148,7 @@ fun LiquidGlassApp(
                         animateCurtainTo(1f)
                     },
                     onCurtainDragDelta = { deltaRootY ->
-                        curtainScope.launch {
-                            heatmapCurtainProgress.snapTo(
-                                (heatmapCurtainProgress.value - (deltaRootY / dragSpanPx)).coerceIn(0f, 1f)
-                            )
-                        }
+                        snapCurtainDelta(deltaRootY, dragSpanPx)
                     },
                     onCurtainDragEnd = { velRootY ->
                         val velProgress = -velRootY / dragSpanPx

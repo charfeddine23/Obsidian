@@ -107,9 +107,13 @@ half4 main(float2 fragCoord) {
         sdRoundedBox4(p + float2(1.0, 0.0), halfExtents, radii) - sdRoundedBox4(p - float2(1.0, 0.0), halfExtents, radii),
         sdRoundedBox4(p + float2(0.0, 1.0), halfExtents, radii) - sdRoundedBox4(p - float2(0.0, 1.0), halfExtents, radii)
     );
-    float2 edgeNormal = normalize(grad + float2(0.0001));
-    float2 radialDir = normalize(p + float2(0.0001));
-    float2 warpDir = normalize(mix(edgeNormal, radialDir, 0.30));
+    float lenGrad = length(grad);
+    float2 edgeNormal = (lenGrad > 0.0001) ? (grad / lenGrad) : float2(0.0, -1.0);
+    float lenP = length(p);
+    float2 radialDir = (lenP > 0.0001) ? (p / lenP) : float2(0.0, -1.0);
+    float2 mixedDir = mix(edgeNormal, radialDir, 0.30);
+    float lenMix = length(mixedDir);
+    float2 warpDir = (lenMix > 0.0001) ? (mixedDir / lenMix) : edgeNormal;
 
     // 2. Exponential refraction curve & center lens magnification
     float curve = clamp(uRefractionCurve, 1.0, 4.0);
@@ -206,7 +210,8 @@ half4 main(float2 fragCoord) {
         sdRoundedBox4(p + float2(1.0, 0.0), halfExtents, radii) - sdRoundedBox4(p - float2(1.0, 0.0), halfExtents, radii),
         sdRoundedBox4(p + float2(0.0, 1.0), halfExtents, radii) - sdRoundedBox4(p - float2(0.0, 1.0), halfExtents, radii)
     );
-    float2 edgeNormal = normalize(grad + float2(0.0001));
+    float lenGrad = length(grad);
+    float2 edgeNormal = (lenGrad > 0.0001) ? (grad / lenGrad) : float2(0.0, -1.0);
 
     // Optical depth & lens dome shading driven by uLensZoom, uRefraction, and uBlurIntensity
     float blurNorm = clamp(uBlurIntensity, 0.0, 1.0);
@@ -399,9 +404,9 @@ fun createLiquidGlassBackdropRenderEffect(
 }
 
 /**
- * Draws a live refracted + blurred slice of [backdropLayer] (sampled from [backdropCoords] or [offsetInBackdropPx])
- * behind the composable using our AGSL RuntimeShader RenderEffect at 60–90 FPS on API 33+,
- * with a crisp optical fallback on older APIs & Robolectric.
+ * Draws an AGSL optical glass surface for floating chrome (TopBar, BottomBar, SettingsDrawer)
+ * safely via [liquidGlassSurface] without nested cross-node GraphicsLayer recording or
+ * chained RenderEffect passes that can abort HWUI RenderThread on some Android 13–15 GPUs.
  */
 fun Modifier.liquidGlassBackdropRefraction(
     backdropLayer: GraphicsLayer?,
@@ -419,121 +424,14 @@ fun Modifier.liquidGlassBackdropRefraction(
     val resolvedAccent = accentColor ?: if (dark) NeonCyan else DayCyan
     val resolvedCornerDp = cornerRadiusDp ?: activeConfig.cornerRadiusDp.dp
     val resolvedShape = shape ?: RoundedCornerShape(resolvedCornerDp)
-    val density = LocalDensity.current
-    val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
-    val cornerPx = with(density) { resolvedCornerDp.toPx() }
-    val blurPx = with(density) { activeConfig.blurIntensityDp.dp.toPx() }
-
-    if (backdropLayer == null || !isAgslDeviceSupported() || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-        return@composed this.liquidGlassSurface(
-            shape = resolvedShape,
-            accentColor = resolvedAccent,
-            isDarkTheme = dark,
-            configOverride = activeConfig,
-            forceGlass = true
-        )
-    }
-
-    val lensLayer = rememberGraphicsLayer()
-    val runtimeShader = remember {
-        runCatching { RuntimeShader(LIQUID_GLASS_REFRACTION_AGSL) }.getOrNull()
-    }
-    if (runtimeShader == null) {
-        return@composed this.liquidGlassSurface(
-            shape = resolvedShape,
-            accentColor = resolvedAccent,
-            isDarkTheme = dark,
-            configOverride = activeConfig,
-            forceGlass = true
-        )
-    }
-    val holder = remember {
-        object {
-            var selfCoords: LayoutCoordinates? = null
-            var lastKey: Int = 0
-            var cachedEffect: ComposeRenderEffect? = null
-        }
-    }
-
-    this
-        .onGloballyPositioned { holder.selfCoords = it }
-        .clip(resolvedShape)
-        .drawBehind {
-            val w = size.width
-            val h = size.height
-            if (w < 2f || h < 2f) return@drawBehind
-
-            val localOrigin = explicitOffsetInBackdropPx ?: run {
-                val root = backdropCoordsProvider?.invoke()
-                val self = holder.selfCoords
-                if (root != null && self != null && root.isAttached && self.isAttached) {
-                    root.localPositionOf(self, Offset.Zero)
-                } else {
-                    Offset.Zero
-                }
-            }
-
-            val radii = resolveCornerRadiiPx(
-                shape = resolvedShape,
-                fallbackRadiusPx = cornerPx,
-                size = size,
-                layoutDirection = layoutDirection,
-                density = density
-            )
-            val radiiKey = ((radii[0].toInt() * 31 + radii[1].toInt()) * 31 + radii[2].toInt()) * 31 + radii[3].toInt()
-            val effectKey = (((w.toInt() * 31 + h.toInt()) * 31 + activeConfig.hashCode()) * 31 + dark.hashCode()) * 31 +
-                resolvedAccent.hashCode() + radiiKey
-            val renderEffect = if (holder.lastKey == effectKey && holder.cachedEffect != null) {
-                holder.cachedEffect
-            } else {
-                runCatching {
-                    createLiquidGlassBackdropRenderEffect(
-                        shader = runtimeShader,
-                        widthPx = w,
-                        heightPx = h,
-                        cornerRadiiPx = radii,
-                        blurRadiusPx = blurPx,
-                        config = activeConfig,
-                        isDarkTheme = dark,
-                        accentColor = resolvedAccent
-                    )
-                }.getOrNull()?.also {
-                    holder.lastKey = effectKey
-                    holder.cachedEffect = it
-                }
-            }
-
-            val isBackdropReady = (backdropReadyProvider?.invoke() ?: true) &&
-                backdropLayer.size.width >= 2 &&
-                backdropLayer.size.height >= 2
-
-            if (renderEffect != null && isBackdropReady) {
-                val recorded = runCatching {
-                    lensLayer.renderEffect = renderEffect
-                    lensLayer.record(size = IntSize(w.toInt().coerceAtLeast(1), h.toInt().coerceAtLeast(1))) {
-                        translate(left = -localOrigin.x, top = -localOrigin.y) {
-                            drawLayer(backdropLayer)
-                        }
-                    }
-                    clipRect {
-                        drawLayer(lensLayer)
-                    }
-                    true
-                }.getOrDefault(false)
-                if (recorded) return@drawBehind
-            }
-
-            // Fallback optical glass tint if AGSL/backdrop recording fails
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        (if (dark) Color(0xFF0B162C) else Color(0xFFF6FAFF)).copy(alpha = 0.78f),
-                        resolvedAccent.copy(alpha = 0.18f),
-                        (if (dark) Color(0xFF0B162C) else Color(0xFFF6FAFF)).copy(alpha = 0.68f)
-                    )
-                )
-            )
-        }
+    this.liquidGlassSurface(
+        shape = resolvedShape,
+        accentColor = resolvedAccent,
+        isDarkTheme = dark,
+        configOverride = activeConfig,
+        cornerRadiusOverrideDp = resolvedCornerDp,
+        forceGlass = true
+    )
 }
 
 /**

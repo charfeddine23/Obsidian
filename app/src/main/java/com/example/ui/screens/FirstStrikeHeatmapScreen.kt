@@ -167,6 +167,7 @@ private fun normalizeIndividualType(raw: String): String =
 
 @Stable
 class HeatmapMapController(context: Context) {
+    private val hostContext: Context = context
     private val appContext: Context = context.applicationContext
 
     var mapVisualTheme by mutableStateOf(MapVisualTheme.OBSIDIAN_DARK)
@@ -240,7 +241,9 @@ class HeatmapMapController(context: Context) {
                 userLng = userLng,
                 strikeEvents = latestStrikeEvents
             )
-            MapStyleHelper.forceMapRepaint(map, view)
+            if (isResumed) {
+                MapStyleHelper.forceMapRepaint(map, view)
+            }
         }
     }
 
@@ -278,7 +281,6 @@ class HeatmapMapController(context: Context) {
     fun getOrCreateMapView(): MapView {
         isDestroyed = false
         cachedMapView?.let { existing ->
-            runCatching { (existing.parent as? ViewGroup)?.removeView(existing) }
             existing.post {
                 if (isDestroyed || cachedMapView !== existing) return@post
                 existing.getMapAsync { map ->
@@ -306,7 +308,7 @@ class HeatmapMapController(context: Context) {
             return existing
         }
 
-        val created = MapStyleHelper.createHighPrecisionMapView(appContext).apply {
+        val created = MapStyleHelper.createHighPrecisionMapView(hostContext).apply {
             onCreate(null)
             getMapAsync { map ->
                 if (isDestroyed || cachedMapView !== this@apply) return@getMapAsync
@@ -364,7 +366,7 @@ class HeatmapMapController(context: Context) {
                     }
                 }
                 this@apply.addOnSourceChangedListener { sourceId ->
-                    if (isDestroyed) return@addOnSourceChangedListener
+                    if (isDestroyed || !isResumed) return@addOnSourceChangedListener
                     if (
                         sourceId == MapStyleHelper.FIRST_STRIKE_SOURCE_ID ||
                         sourceId == MapStyleHelper.ROUTINE_STRIKE_SOURCE_ID
@@ -525,6 +527,11 @@ class HeatmapMapController(context: Context) {
         }
     }
 
+    fun pauseForHiddenCurtain() {
+        runCatching { mapLibreMap?.cancelTransitions() }
+        onPause()
+    }
+
     fun onStop() {
         val view = cachedMapView ?: return
         onPause()
@@ -582,6 +589,7 @@ fun FirstStrikeHeatmapScreen(
     onCurtainDragEnd: ((Float) -> Unit)? = null,
     mapController: HeatmapMapController? = null,
     isCurtainFullyOpen: Boolean = true,
+    hostMapViewInternally: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -894,60 +902,83 @@ fun FirstStrikeHeatmapScreen(
 
         // 1. Full-Viewport MapLibre Native Canvas (Robolectric-safe fallback on JVM tests)
         if (!isRobolectricRuntime()) {
-            val mapView = remember(activeController) { activeController.getOrCreateMapView() }
+            if (hostMapViewInternally) {
+                val mapView = remember(activeController) { activeController.getOrCreateMapView() }
 
-            AndroidView(
-                factory = {
-                    (mapView.parent as? ViewGroup)?.removeView(mapView)
-                    mapView
-                },
-                update = { },
-                onRelease = { view ->
-                    runCatching { (view.parent as? ViewGroup)?.removeView(view) }
-                },
-                modifier = Modifier.fillMaxSize()
-            )
+                AndroidView(
+                    factory = {
+                        (mapView.parent as? ViewGroup)?.removeView(mapView)
+                        mapView
+                    },
+                    update = { },
+                    onRelease = { view ->
+                        runCatching { (view.parent as? ViewGroup)?.removeView(view) }
+                    },
+                    modifier = Modifier.fillMaxSize()
+                )
 
-            DisposableEffect(lifecycleOwner, activeController, mapView) {
-                activeController.onStrikeTapped = { strikePoint, hotspot, screenPt ->
-                    selectedStrikePoint = strikePoint
-                    selectedHotspot = hotspot ?: hotspots.firstOrNull { hs ->
-                        hs.points.any { it.key == strikePoint.key }
+                DisposableEffect(lifecycleOwner, activeController, mapView) {
+                    activeController.onStrikeTapped = { strikePoint, hotspot, screenPt ->
+                        selectedStrikePoint = strikePoint
+                        selectedHotspot = hotspot ?: hotspots.firstOrNull { hs ->
+                            hs.points.any { it.key == strikePoint.key }
+                        }
+                        selectedAnchorLatLng = strikePoint.lat to strikePoint.lng
+                        selectedAnchorFallbackPx = Offset(screenPt.x, screenPt.y)
                     }
-                    selectedAnchorLatLng = strikePoint.lat to strikePoint.lng
-                    selectedAnchorFallbackPx = Offset(screenPt.x, screenPt.y)
-                }
-                activeController.onHotspotTapped = { hotspot, screenPt ->
-                    selectedStrikePoint = hotspot.points.firstOrNull()
-                    selectedHotspot = hotspot
-                    selectedAnchorLatLng = hotspot.lat to hotspot.lng
-                    selectedAnchorFallbackPx = Offset(screenPt.x, screenPt.y)
-                }
-                val observer = LifecycleEventObserver { _, event ->
-                    when (event) {
-                        Lifecycle.Event.ON_START -> activeController.onStart()
-                        Lifecycle.Event.ON_RESUME -> activeController.onResume()
-                        Lifecycle.Event.ON_PAUSE -> activeController.onPause()
-                        Lifecycle.Event.ON_STOP -> activeController.onStop()
-                        else -> Unit
+                    activeController.onHotspotTapped = { hotspot, screenPt ->
+                        selectedStrikePoint = hotspot.points.firstOrNull()
+                        selectedHotspot = hotspot
+                        selectedAnchorLatLng = hotspot.lat to hotspot.lng
+                        selectedAnchorFallbackPx = Offset(screenPt.x, screenPt.y)
+                    }
+                    val observer = LifecycleEventObserver { _, event ->
+                        when (event) {
+                            Lifecycle.Event.ON_START -> activeController.onStart()
+                            Lifecycle.Event.ON_RESUME -> activeController.onResume()
+                            Lifecycle.Event.ON_PAUSE -> activeController.onPause()
+                            Lifecycle.Event.ON_STOP -> activeController.onStop()
+                            else -> Unit
+                        }
+                    }
+                    if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                        activeController.onStart()
+                    }
+                    if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                        activeController.onResume()
+                    }
+                    lifecycleOwner.lifecycle.addObserver(observer)
+                    onDispose {
+                        lifecycleOwner.lifecycle.removeObserver(observer)
+                        activeController.onStrikeTapped = null
+                        activeController.onHotspotTapped = null
+                        if (ownsController) {
+                            activeController.destroy()
+                        } else {
+                            activeController.pauseForHiddenCurtain()
+                        }
                     }
                 }
-                if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
-                    activeController.onStart()
-                }
-                if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-                    activeController.onResume()
-                }
-                lifecycleOwner.lifecycle.addObserver(observer)
-                onDispose {
-                    lifecycleOwner.lifecycle.removeObserver(observer)
-                    activeController.onStrikeTapped = null
-                    activeController.onHotspotTapped = null
-                    if (ownsController) {
-                        activeController.destroy()
-                    } else {
-                        // Keep GL context, loaded OpenFreeMap style, camera & hotspots intact when entering pages
-                        activeController.onPause()
+            } else {
+                // MapView is hosted persistently by LiquidGlassApp so TextureView is never detached during Map <-> Home transitions.
+                DisposableEffect(activeController) {
+                    activeController.onStrikeTapped = { strikePoint, hotspot, screenPt ->
+                        selectedStrikePoint = strikePoint
+                        selectedHotspot = hotspot ?: hotspots.firstOrNull { hs ->
+                            hs.points.any { it.key == strikePoint.key }
+                        }
+                        selectedAnchorLatLng = strikePoint.lat to strikePoint.lng
+                        selectedAnchorFallbackPx = Offset(screenPt.x, screenPt.y)
+                    }
+                    activeController.onHotspotTapped = { hotspot, screenPt ->
+                        selectedStrikePoint = hotspot.points.firstOrNull()
+                        selectedHotspot = hotspot
+                        selectedAnchorLatLng = hotspot.lat to hotspot.lng
+                        selectedAnchorFallbackPx = Offset(screenPt.x, screenPt.y)
+                    }
+                    onDispose {
+                        activeController.onStrikeTapped = null
+                        activeController.onHotspotTapped = null
                     }
                 }
             }
