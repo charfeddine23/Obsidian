@@ -218,4 +218,24 @@ class GoogleAuthAndCloudSyncTest {
         composeRule.waitForIdle()
         assertEquals(0, composeRule.onAllNodesWithTag("profile_sign_out_confirm_dialog").fetchSemanticsNodes().size)
     }
+
+    @Test
+    fun googleAuthManager_detectsConfigAbortsAndFormatsDiagnosticMessages() {
+        assertTrue(com.example.data.remote.GoogleAuthManager.isConfigurationOrPlayServicesAbort("[28444] Developer console is not set up correctly."))
+        assertTrue(com.example.data.remote.GoogleAuthManager.isConfigurationOrPlayServicesAbort("16: Caller not configured"))
+        assertTrue(com.example.data.remote.GoogleAuthManager.isConfigurationOrPlayServicesAbort("10: Developer error"))
+        assertFalse(com.example.data.remote.GoogleAuthManager.isConfigurationOrPlayServicesAbort("Activity is cancelled by the user."))
+        assertFalse(com.example.data.remote.GoogleAuthManager.isConfigurationOrPlayServicesAbort(null))
+
+        val detail = com.example.data.remote.GoogleAuthManager.extractCredentialErrorDetail(
+            null,
+            "   ",
+            "Activity is cancelled by the user."
+        )
+        assertEquals("Activity is cancelled by the user.", detail)
+
+        val arMsg = com.example.data.remote.GoogleAuthManager.cancelledBannerMessage("ar", detail)
+        assertTrue(arMsg.contains("SHA-1"))
+        assertTrue(arMsg.contains("Activity is cancelled by the user."))
+    }
 }

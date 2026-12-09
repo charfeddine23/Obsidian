@@ -100,6 +100,7 @@ fun ObsidianAuthScreen(
     val coroutineScope = rememberCoroutineScope()
 
     var isSigningIn by remember { mutableStateOf(false) }
+    var hasStartedManualSignIn by remember { mutableStateOf(false) }
     var authError by remember { mutableStateOf<String?>(null) }
 
     val cyanTone = if (isDarkTheme) NeonCyan else DayCyan
@@ -109,11 +110,11 @@ fun ObsidianAuthScreen(
 
     // Attempt silent Credential Manager auto sign-in for returning users
     LaunchedEffect(activity) {
-        if (activity != null && !isRobolectricRuntime()) {
+        if (activity != null && !isRobolectricRuntime() && !hasStartedManualSignIn) {
             when (val outcome = GoogleAuthManager.attemptAutoSignIn(activity, currentLang)) {
                 is GoogleAuthOutcome.Success -> onAuthenticated(outcome.user)
-                is GoogleAuthOutcome.Error -> authError = outcome.message
-                GoogleAuthOutcome.Cancelled, GoogleAuthOutcome.NoSavedCredential -> Unit
+                is GoogleAuthOutcome.Error -> if (!hasStartedManualSignIn) authError = outcome.message
+                is GoogleAuthOutcome.Cancelled, GoogleAuthOutcome.NoSavedCredential -> Unit
             }
         }
     }
@@ -286,24 +287,33 @@ fun ObsidianAuthScreen(
                             authError = "Activity context unavailable."
                             return@GlassButton
                         }
+                        hasStartedManualSignIn = true
                         authError = null
                         isSigningIn = true
                         coroutineScope.launch {
-                            when (val outcome = GoogleAuthManager.signInWithGoogle(activity, currentLang)) {
-                                is GoogleAuthOutcome.Success -> {
-                                    isSigningIn = false
-                                    onAuthenticated(outcome.user)
+                            try {
+                                when (val outcome = GoogleAuthManager.signInWithGoogle(activity, currentLang)) {
+                                    is GoogleAuthOutcome.Success -> {
+                                        onAuthenticated(outcome.user)
+                                    }
+                                    is GoogleAuthOutcome.Cancelled -> {
+                                        authError = GoogleAuthManager.cancelledBannerMessage(
+                                            lang = currentLang,
+                                            detail = outcome.detail
+                                        )
+                                    }
+                                    is GoogleAuthOutcome.NoSavedCredential -> {
+                                        authError = GoogleAuthManager.cancelledBannerMessage(
+                                            lang = currentLang,
+                                            detail = null
+                                        )
+                                    }
+                                    is GoogleAuthOutcome.Error -> {
+                                        authError = outcome.message
+                                    }
                                 }
-                                is GoogleAuthOutcome.Cancelled -> {
-                                    isSigningIn = false
-                                }
-                                is GoogleAuthOutcome.NoSavedCredential -> {
-                                    isSigningIn = false
-                                }
-                                is GoogleAuthOutcome.Error -> {
-                                    isSigningIn = false
-                                    authError = outcome.message
-                                }
+                            } finally {
+                                isSigningIn = false
                             }
                         }
                     },

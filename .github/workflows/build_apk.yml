@@ -35,10 +35,20 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Prepare Keystore & Build Environment
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
-          # 1. Ensure .env exists for Secrets Gradle plugin
+          # 1. Ensure .env exists for Secrets Gradle plugin (never delete existing .env)
           if [ ! -f ".env" ]; then
             cp .env.example .env 2>/dev/null || touch .env
+          fi
+
+          # 1b. Never delete or overwrite app/google-services.json if present; restore from secret only if missing
+          if [ -s "app/google-services.json" ]; then
+            echo "Preserving existing app/google-services.json."
+          elif [ -n "${GOOGLE_SERVICES_JSON:-}" ]; then
+            echo "Restoring app/google-services.json from GOOGLE_SERVICES_JSON secret..."
+            printf '%s\n' "$GOOGLE_SERVICES_JSON" > app/google-services.json
           fi
 
           # 2. Restore permanent release keystore from base64 if needed
