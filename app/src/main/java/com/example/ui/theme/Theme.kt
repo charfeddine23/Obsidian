@@ -26,6 +26,7 @@ enum class AppThemeMode(val prefValue: String) {
 
 val LocalAppDarkTheme = staticCompositionLocalOf { true }
 val LocalScaffoldContentPadding = compositionLocalOf { PaddingValues(0.dp) }
+val LocalAppHapticEnabled = compositionLocalOf { true }
 
 private val DarkColorScheme = darkColorScheme(
     primary = NeonCyan,

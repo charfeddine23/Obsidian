@@ -1,6 +1,9 @@
 package com.example.ui.screens
 
+import android.util.Log
+import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
+import java.util.concurrent.atomic.AtomicBoolean
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -2661,6 +2664,7 @@ private fun ReadOnlyPersonLocationsMap(
                 }
             }
 
+            val isDestroyed = remember(individualId) { AtomicBoolean(false) }
             val mapView = remember(individualId) {
                 MapStyleHelper.createHighPrecisionMapView(context).apply {
                     isClickable = false
@@ -2669,6 +2673,7 @@ private fun ReadOnlyPersonLocationsMap(
                     setOnTouchListener { _, _ -> true }
                     onCreate(null)
                     getMapAsync { map ->
+                        if (isDestroyed.get()) return@getMapAsync
                         mapLibreRef = map
                         onMapReady(map)
                         MapStyleHelper.configureHighPrecisionMap(map, context)
@@ -2689,31 +2694,36 @@ private fun ReadOnlyPersonLocationsMap(
                         }
 
                         val syncStyle: (Style) -> Unit = { style ->
-                            MapStyleHelper.applyGoogleGradeStyling(
-                                style = style,
-                                theme = mapTheme,
-                                show3dBuildings = false,
-                                displayMode = HeatmapDisplayMode.CLUSTER_PINS,
-                                individuals = emptyList()
-                            )
-                            MapStyleHelper.applyPickerPersonLocations(
-                                style = style,
-                                theme = mapTheme,
-                                personLocations = latestPoints
-                            )
-                            projectionTick++
+                            if (!isDestroyed.get()) {
+                                MapStyleHelper.applyGoogleGradeStyling(
+                                    style = style,
+                                    theme = mapTheme,
+                                    show3dBuildings = false,
+                                    displayMode = HeatmapDisplayMode.CLUSTER_PINS,
+                                    individuals = emptyList()
+                                )
+                                MapStyleHelper.applyPickerPersonLocations(
+                                    style = style,
+                                    theme = mapTheme,
+                                    personLocations = latestPoints
+                                )
+                                projectionTick++
+                            }
                         }
 
                         this@apply.addOnDidFinishLoadingStyleListener {
+                            if (isDestroyed.get()) return@addOnDidFinishLoadingStyleListener
                             map.getStyle { style -> syncStyle(style) }
                         }
 
                         map.setStyle(Style.Builder().fromUri(MapStyleHelper.OPEN_FREE_MAP_LIBERTY_STYLE_URI)) { style ->
+                            if (isDestroyed.get()) return@setStyle
                             syncStyle(style)
                             if (!hasInitialCentered && latestPoints.isNotEmpty()) {
                                 val targetAnchor = latestPoints.firstOrNull { it.key == latestFocusedKey }
                                     ?: latestPoints.first()
                                 this@apply.post {
+                                    if (isDestroyed.get()) return@post
                                     hasInitialCentered = true
                                     MapStyleHelper.animateCameraTo(
                                         mapLibreMap = map,
@@ -2726,52 +2736,69 @@ private fun ReadOnlyPersonLocationsMap(
                             }
                         }
 
-                        map.addOnCameraMoveListener { projectionTick++ }
-                        map.addOnCameraIdleListener { projectionTick++ }
+                        map.addOnCameraMoveListener {
+                            if (!isDestroyed.get()) projectionTick++
+                        }
+                        map.addOnCameraIdleListener {
+                            if (!isDestroyed.get()) projectionTick++
+                        }
                     }
                 }
             }
 
             DisposableEffect(lifecycleOwner, mapView) {
                 val observer = LifecycleEventObserver { _, event ->
+                    if (isDestroyed.get()) return@LifecycleEventObserver
                     when (event) {
-                        Lifecycle.Event.ON_START -> mapView.onStart()
-                        Lifecycle.Event.ON_RESUME -> mapView.onResume()
-                        Lifecycle.Event.ON_PAUSE -> mapView.onPause()
-                        Lifecycle.Event.ON_STOP -> mapView.onStop()
+                        Lifecycle.Event.ON_START -> runCatching { mapView.onStart() }
+                            .onFailure { Log.w("StrikerDetailMap", "mapView.onStart failed", it) }
+                        Lifecycle.Event.ON_RESUME -> runCatching { mapView.onResume() }
+                            .onFailure { Log.w("StrikerDetailMap", "mapView.onResume failed", it) }
+                        Lifecycle.Event.ON_PAUSE -> runCatching { mapView.onPause() }
+                            .onFailure { Log.w("StrikerDetailMap", "mapView.onPause failed", it) }
+                        Lifecycle.Event.ON_STOP -> runCatching { mapView.onStop() }
+                            .onFailure { Log.w("StrikerDetailMap", "mapView.onStop failed", it) }
                         else -> Unit
                     }
                 }
-                if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
-                    mapView.onStart()
+                if (!isDestroyed.get() && lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                    runCatching { mapView.onStart() }
                 }
-                if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-                    mapView.onResume()
+                if (!isDestroyed.get() && lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                    runCatching { mapView.onResume() }
                 }
                 lifecycleOwner.lifecycle.addObserver(observer)
                 onDispose {
+                    isDestroyed.set(true)
                     lifecycleOwner.lifecycle.removeObserver(observer)
-                    mapView.onPause()
-                    mapView.onStop()
-                    mapView.onDestroy()
+                    runCatching { mapLibreRef?.cancelTransitions() }
+                    mapLibreRef = null
+                    runCatching { (mapView.parent as? ViewGroup)?.removeView(mapView) }
+                    runCatching { mapView.onPause() }
+                    runCatching { mapView.onStop() }
+                    runCatching { mapView.onDestroy() }
                 }
             }
 
             AndroidView(
                 factory = { mapView },
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
+                onRelease = { view ->
+                    runCatching { (view.parent as? ViewGroup)?.removeView(view) }
+                }
             )
 
             // Read-Only Screen-Projected Pins + Luxury Focus Flash Beacon (non-tappable; controlled solely by Prev/Next buttons below)
             val tick = projectionTick
             val liveMap = mapLibreRef
-            if (liveMap != null && mapSizePx.width > 0 && mapSizePx.height > 0 && tick >= 0) {
+            if (!isDestroyed.get() && liveMap != null && mapSizePx.width > 0 && mapSizePx.height > 0 && tick >= 0) {
                 val density = LocalDensity.current
                 val halfDotPx = with(density) { 24.dp.toPx() }
                 points.forEach { pt ->
                     val screenPt = try {
                         liveMap.projection.toScreenLocation(LatLng(pt.lat, pt.lng))
-                    } catch (_: Throwable) {
+                    } catch (t: Throwable) {
+                        Log.d("StrikerDetailMap", "Projection unavailable", t)
                         null
                     }
                     if (screenPt != null &&

@@ -68,6 +68,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -168,8 +169,26 @@ fun ProfileScreen(
     val cloudSyncStatus by viewModel.cloudSyncStatus.collectAsStateWithLifecycle()
     val lastCloudSyncAtMillis by viewModel.lastCloudSyncAtMillis
     var showProfileSignOutConfirm by remember { mutableStateOf(false) }
-    val firebaseUser = remember {
-        if (isRobolectricRuntime()) null else runCatching { Firebase.auth.currentUser }.getOrNull()
+    var firebaseUser by remember {
+        mutableStateOf(
+            if (isRobolectricRuntime()) null else runCatching { Firebase.auth.currentUser }.getOrNull()
+        )
+    }
+    if (!isRobolectricRuntime()) {
+        DisposableEffect(Unit) {
+            val authInstance = runCatching { Firebase.auth }.getOrNull()
+            if (authInstance == null) {
+                onDispose { }
+            } else {
+                val listener = com.google.firebase.auth.FirebaseAuth.AuthStateListener { fa ->
+                    firebaseUser = fa.currentUser
+                }
+                runCatching { authInstance.addAuthStateListener(listener) }
+                onDispose {
+                    runCatching { authInstance.removeAuthStateListener(listener) }
+                }
+            }
+        }
     }
     val isAr = currentLang == "ar"
     val accentCyan = if (isDarkTheme) NeonCyan else DayCyan

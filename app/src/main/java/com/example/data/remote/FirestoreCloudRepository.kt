@@ -18,12 +18,8 @@ import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.QuerySnapshot
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.awaitClose
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -93,32 +89,6 @@ class FirestoreCloudRepository(private val appContext: Context) {
                 }
             }
         }
-
-    /**
-     * Real-time observer on user's cloud individuals using SnapshotListeners + ESTIMATE timestamps.
-     * Always gated behind authenticated UID; emits emptyList when signed out.
-     */
-    fun observeCloudIndividuals(uid: String): Flow<List<Individual>> = callbackFlow {
-        if (uid.isBlank()) {
-            trySend(emptyList())
-            close()
-            return@callbackFlow
-        }
-        val path = "users/$uid/individuals"
-        val registration = individualsCol(uid).addSnapshotListener { snapshot: QuerySnapshot?, error ->
-            if (error != null) {
-                FirestoreErrorHandler.logFirestoreError(error, OperationType.LIST, path)
-                trySend(emptyList())
-                return@addSnapshotListener
-            }
-            val parsed = snapshot?.documents?.mapNotNull { doc ->
-                val data = doc.getData(DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) ?: return@mapNotNull null
-                CloudModelMapper.mapToIndividual(data)
-            }.orEmpty()
-            trySend(parsed)
-        }
-        awaitClose { registration.remove() }
-    }
 
     suspend fun ensureUserAccountDocument(
         user: FirebaseUser,
@@ -290,10 +260,10 @@ class FirestoreCloudRepository(private val appContext: Context) {
         lang: String = "ar",
         pruneDeleted: Boolean = true
     ): CloudSyncResult = withContext(Dispatchers.IO) {
-        val uid = requireUserId()
-        val user = Firebase.auth.currentUser
         val prefs = SecurityPreferences(appContext)
         try {
+            val uid = requireUserId()
+            val user = Firebase.auth.currentUser
             if (user != null) {
                 ensureUserAccountDocument(
                     user = user,
@@ -409,7 +379,8 @@ class FirestoreCloudRepository(private val appContext: Context) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            FirestoreErrorHandler.logFirestoreError(e, OperationType.WRITE, "users/$uid")
+            val uidForLog = currentUidOrNull() ?: "anonymous"
+            FirestoreErrorHandler.logFirestoreError(e, OperationType.WRITE, "users/$uidForLog")
             val errMsg = when (lang) {
                 "ar" -> "تعذّرت المزامنة مع السحابة: ${e.localizedMessage ?: "خطأ في الاتصال"}"
                 "fr" -> "Échec de synchronisation cloud : ${e.localizedMessage ?: "Erreur réseau"}"
@@ -428,8 +399,8 @@ class FirestoreCloudRepository(private val appContext: Context) {
         replaceExisting: Boolean,
         lang: String = "ar"
     ): CloudSyncResult = withContext(Dispatchers.IO) {
-        val uid = requireUserId()
         try {
+            val uid = requireUserId()
             val indSnap = awaitTask(individualsCol(uid).get())
             val evtSnap = awaitTask(strikeEventsCol(uid).get())
             val stateSnap = awaitTask(cloudStatesCol(uid).get())
@@ -499,7 +470,8 @@ class FirestoreCloudRepository(private val appContext: Context) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            FirestoreErrorHandler.logFirestoreError(e, OperationType.GET, "users/$uid")
+            val uidForLog = currentUidOrNull() ?: "anonymous"
+            FirestoreErrorHandler.logFirestoreError(e, OperationType.GET, "users/$uidForLog")
             val errMsg = when (lang) {
                 "ar" -> "فشل استيراد البيانات من السحابة: ${e.localizedMessage ?: "خطأ في الاتصال"}"
                 "fr" -> "Échec de restauration cloud : ${e.localizedMessage ?: "Erreur réseau"}"
@@ -520,10 +492,10 @@ class FirestoreCloudRepository(private val appContext: Context) {
         localRepo: IndividualRepository,
         lang: String = "ar"
     ): CloudSyncResult = withContext(Dispatchers.IO) {
-        val uid = requireUserId()
-        val user = Firebase.auth.currentUser
         val prefs = SecurityPreferences(appContext)
         try {
+            val uid = requireUserId()
+            val user = Firebase.auth.currentUser
             if (user != null) {
                 ensureUserAccountDocument(
                     user = user,

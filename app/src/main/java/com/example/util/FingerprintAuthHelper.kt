@@ -5,6 +5,7 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
+import android.util.Log
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
@@ -80,7 +81,8 @@ object FingerprintAuthHelper {
             }
 
             BiometricAvailability.UNAVAILABLE
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            Log.w("FingerprintAuthHelper", "Biometric availability check failed", t)
             BiometricAvailability.UNAVAILABLE
         }
     }
@@ -163,8 +165,8 @@ object FingerprintAuthHelper {
                         .build()
                     prompt.authenticate(fallbackInfo)
                     return
-                } catch (_: Throwable) {
-                    // Fall through to error callback
+                } catch (fallbackErr: Throwable) {
+                    Log.w("FingerprintAuthHelper", "Biometric fallback prompt failed", fallbackErr)
                 }
             }
             onError(e.localizedMessage ?: "")
@@ -187,15 +189,16 @@ object FingerprintAuthHelper {
         }
         try {
             context.startActivity(intent)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("FingerprintAuthHelper", "Biometric enroll settings unavailable, trying security settings", e)
             try {
                 context.startActivity(
                     Intent(Settings.ACTION_SECURITY_SETTINGS).apply {
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     }
                 )
-            } catch (_: Exception) {
-                // Ignore if settings activity cannot be resolved
+            } catch (fallbackEx: Exception) {
+                Log.w("FingerprintAuthHelper", "Security settings activity unavailable", fallbackEx)
             }
         }
     }

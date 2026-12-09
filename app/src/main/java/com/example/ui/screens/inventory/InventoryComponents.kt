@@ -54,12 +54,10 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -74,6 +72,7 @@ import com.example.ui.theme.DayPurple
 import com.example.ui.theme.DayTextPrimary
 import com.example.ui.theme.DayTextSecondary
 import com.example.ui.theme.LocalAppDarkTheme
+import com.example.ui.theme.LocalAppHapticEnabled
 import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.NeonAmber
 import com.example.ui.theme.NeonCyan
@@ -115,7 +114,8 @@ fun LongPressTooltipContainer(
     modifier: Modifier = Modifier,
     content: @Composable (isHolding: Boolean, progress: Float) -> Unit
 ) {
-    val haptic = LocalHapticFeedback.current
+    val context = LocalContext.current
+    val isHapticEnabled = LocalAppHapticEnabled.current
     val scope = rememberCoroutineScope()
     var isHolding by remember { mutableStateOf(false) }
 
@@ -138,13 +138,13 @@ fun LongPressTooltipContainer(
     Box(
         modifier = modifier
             .scale(holdScale)
-            .pointerInput(onLongPress1s) {
+            .pointerInput(onLongPress1s, isHapticEnabled) {
                 detectTapGestures(
                     onPress = {
                         isHolding = true
                         val job = scope.launch {
                             delay(INVENTORY_LONG_PRESS_MS)
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                             isHolding = false
                             onLongPress1s()
                         }
@@ -176,7 +176,8 @@ fun InventoryCategoryTile(
     onLongPress1s: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val haptic = LocalHapticFeedback.current
+    val context = LocalContext.current
+    val isHapticEnabled = LocalAppHapticEnabled.current
     val scope = rememberCoroutineScope()
     var isHolding by remember { mutableStateOf(false) }
 
@@ -254,7 +255,7 @@ fun InventoryCategoryTile(
                         delay(INVENTORY_LONG_PRESS_MS)
                         longPressed = true
                         isHolding = false
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                         onLongPress1s()
                     }
                     while (true) {

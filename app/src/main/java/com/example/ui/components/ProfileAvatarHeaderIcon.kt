@@ -46,9 +46,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -58,7 +57,9 @@ import com.example.data.profile.TitleRarity
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.ui.semantics.Role
 import com.example.ui.theme.LocalAppDarkTheme
+import com.example.ui.theme.LocalAppHapticEnabled
 import com.example.ui.theme.LocalLiquidGlassConfig
+import com.example.util.HapticHelper
 import com.example.ui.theme.NeonRose
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -81,7 +82,8 @@ fun ProfileAvatarHeaderIcon(
     onLongClick5s: (() -> Unit)? = null
 ) {
     val rarity = title.rarity
-    val haptic = LocalHapticFeedback.current
+    val context = LocalContext.current
+    val isHapticEnabled = LocalAppHapticEnabled.current
     val coroutineScope = rememberCoroutineScope()
     var isHolding by remember { mutableStateOf(false) }
 
@@ -146,7 +148,7 @@ fun ProfileAvatarHeaderIcon(
                     val job = coroutineScope.launch {
                         delay(5000L)
                         triggered = true
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        HapticHelper.triggerStageTransitionHaptic(context, isHapticEnabled)
                         onLongClick5s.invoke()
                     }
                     val released = tryAwaitRelease()

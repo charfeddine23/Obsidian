@@ -1,6 +1,5 @@
 package com.example.ui.screens
 
-import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -61,7 +60,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -82,9 +80,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
-import androidx.compose.ui.window.DialogWindowProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.model.Individual
@@ -534,67 +529,51 @@ fun StrikeScreen(
 
         // Overlay 1b: Prompt for Strike Location & Category right after picking person, auto-adds to map on confirm
         pendingTargetPersonForLocation?.let { (targetPerson, targetQty) ->
-            Dialog(
-                onDismissRequest = { pendingTargetPersonForLocation = null },
-                properties = DialogProperties(
-                    usePlatformDefaultWidth = false,
-                    decorFitsSystemWindows = true
-                )
-            ) {
-                val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
-                SideEffect {
-                    dialogWindow?.setLayout(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT
-                    )
-                    dialogWindow?.setBackgroundDrawableResource(android.R.color.transparent)
-                }
-                val resolvedTarget = remember(targetPerson.id, allList) {
-                    allList.firstOrNull { it.id == targetPerson.id } ?: targetPerson
-                }
-                val existingForPerson = remember(resolvedTarget, allStrikeEvents) {
-                    MapStyleHelper.collectAllMappedPoints(
-                        listOf(resolvedTarget),
-                        allStrikeEvents.filter { it.individualId == resolvedTarget.id }
-                    )
-                }
-                FirstStrikeLocationPickerDialog(
-                    initialLat = resolvedTarget.firstStrikeLat,
-                    initialLng = resolvedTarget.firstStrikeLng,
-                    initialPlaceName = resolvedTarget.firstStrikePlaceName,
-                    currentLang = currentLang,
-                    isDarkTheme = isDarkTheme,
-                    titleOverride = when {
-                        isAr -> "موقع السترايك (${resolvedTarget.fullName})"
-                        currentLang == "fr" -> "Lieu du strike (${resolvedTarget.fullName})"
-                        else -> "Strike Location (${resolvedTarget.fullName})"
-                    },
-                    confirmLabelOverride = when {
-                        isAr -> "تأكيد وإضافة للخريطة"
-                        currentLang == "fr" -> "Confirmer & Ajouter"
-                        else -> "Confirm & Add to Map"
-                    },
-                    allowCategorySelection = true,
-                    initialIsFirstStrike = !resolvedTarget.hasFirstStrikeLocation && resolvedTarget.strikeCount == 0,
-                    personName = resolvedTarget.fullName,
-                    existingPersonLocations = existingForPerson,
-                    onConfirmWithCategory = { lat, lng, placeName, isFirstStrike ->
-                        HapticHelper.triggerStrikeHaptic(context, isHapticFeedbackEnabled)
-                        viewModel.recordStrikesWithLocation(
-                            id = resolvedTarget.id,
-                            delta = targetQty,
-                            isFirstStrike = isFirstStrike,
-                            lat = lat,
-                            lng = lng,
-                            placeName = placeName
-                        )
-                        pendingTargetPersonForLocation = null
-                    },
-                    onConfirm = { _, _, _ -> Unit },
-                    onClear = { pendingTargetPersonForLocation = null },
-                    onDismiss = { pendingTargetPersonForLocation = null }
+            val resolvedTarget = remember(targetPerson.id, allList) {
+                allList.firstOrNull { it.id == targetPerson.id } ?: targetPerson
+            }
+            val existingForPerson = remember(resolvedTarget, allStrikeEvents) {
+                MapStyleHelper.collectAllMappedPoints(
+                    listOf(resolvedTarget),
+                    allStrikeEvents.filter { it.individualId == resolvedTarget.id }
                 )
             }
+            FirstStrikeLocationPickerDialog(
+                initialLat = resolvedTarget.firstStrikeLat,
+                initialLng = resolvedTarget.firstStrikeLng,
+                initialPlaceName = resolvedTarget.firstStrikePlaceName,
+                currentLang = currentLang,
+                isDarkTheme = isDarkTheme,
+                titleOverride = when {
+                    isAr -> "موقع السترايك (${resolvedTarget.fullName})"
+                    currentLang == "fr" -> "Lieu du strike (${resolvedTarget.fullName})"
+                    else -> "Strike Location (${resolvedTarget.fullName})"
+                },
+                confirmLabelOverride = when {
+                    isAr -> "تأكيد وإضافة للخريطة"
+                    currentLang == "fr" -> "Confirmer & Ajouter"
+                    else -> "Confirm & Add to Map"
+                },
+                allowCategorySelection = true,
+                initialIsFirstStrike = !resolvedTarget.hasFirstStrikeLocation && resolvedTarget.strikeCount == 0,
+                personName = resolvedTarget.fullName,
+                existingPersonLocations = existingForPerson,
+                onConfirmWithCategory = { lat, lng, placeName, isFirstStrike ->
+                    HapticHelper.triggerStrikeHaptic(context, isHapticFeedbackEnabled)
+                    viewModel.recordStrikesWithLocation(
+                        id = resolvedTarget.id,
+                        delta = targetQty,
+                        isFirstStrike = isFirstStrike,
+                        lat = lat,
+                        lng = lng,
+                        placeName = placeName
+                    )
+                    pendingTargetPersonForLocation = null
+                },
+                onConfirm = { _, _, _ -> Unit },
+                onClear = { pendingTargetPersonForLocation = null },
+                onDismiss = { pendingTargetPersonForLocation = null }
+            )
         }
 
         // Overlay 1c: Pick/Edit Location & Category for any existing recent StrikeEvent
@@ -602,66 +581,50 @@ fun StrikeScreen(
             val personFallback = remember(targetEvent.individualId, allList) {
                 allList.firstOrNull { it.id == targetEvent.individualId }
             }
-            Dialog(
-                onDismissRequest = { editingStrikeEventLocation = null },
-                properties = DialogProperties(
-                    usePlatformDefaultWidth = false,
-                    decorFitsSystemWindows = true
-                )
-            ) {
-                val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
-                SideEffect {
-                    dialogWindow?.setLayout(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT
-                    )
-                    dialogWindow?.setBackgroundDrawableResource(android.R.color.transparent)
-                }
-                val existingForEventPerson = remember(targetEvent, personFallback, allStrikeEvents) {
-                    MapStyleHelper.collectAllMappedPoints(
-                        listOfNotNull(personFallback),
-                        allStrikeEvents.filter { it.individualId == targetEvent.individualId }
-                    )
-                }
-                FirstStrikeLocationPickerDialog(
-                    initialLat = targetEvent.lat ?: personFallback?.firstStrikeLat,
-                    initialLng = targetEvent.lng ?: personFallback?.firstStrikeLng,
-                    initialPlaceName = targetEvent.placeName.ifBlank { personFallback?.firstStrikePlaceName.orEmpty() },
-                    currentLang = currentLang,
-                    isDarkTheme = isDarkTheme,
-                    titleOverride = when {
-                        isAr -> "تحديد موقع سترايك ${targetEvent.individualName}"
-                        currentLang == "fr" -> "Lieu du strike (${targetEvent.individualName})"
-                        else -> "Pin Location (${targetEvent.individualName})"
-                    },
-                    allowCategorySelection = true,
-                    initialIsFirstStrike = targetEvent.isFirstStrike,
-                    personName = targetEvent.individualName,
-                    existingPersonLocations = existingForEventPerson,
-                    onConfirmWithCategory = { lat, lng, placeName, isFirstStrike ->
-                        viewModel.updateStrikeEventLocation(
-                            eventId = targetEvent.id,
-                            lat = lat,
-                            lng = lng,
-                            placeName = placeName,
-                            isFirstStrike = isFirstStrike
-                        )
-                        editingStrikeEventLocation = null
-                    },
-                    onConfirm = { _, _, _ -> Unit },
-                    onClear = {
-                        viewModel.updateStrikeEventLocation(
-                            eventId = targetEvent.id,
-                            lat = null,
-                            lng = null,
-                            placeName = "",
-                            isFirstStrike = targetEvent.isFirstStrike
-                        )
-                        editingStrikeEventLocation = null
-                    },
-                    onDismiss = { editingStrikeEventLocation = null }
+            val existingForEventPerson = remember(targetEvent, personFallback, allStrikeEvents) {
+                MapStyleHelper.collectAllMappedPoints(
+                    listOfNotNull(personFallback),
+                    allStrikeEvents.filter { it.individualId == targetEvent.individualId }
                 )
             }
+            FirstStrikeLocationPickerDialog(
+                initialLat = targetEvent.lat ?: personFallback?.firstStrikeLat,
+                initialLng = targetEvent.lng ?: personFallback?.firstStrikeLng,
+                initialPlaceName = targetEvent.placeName.ifBlank { personFallback?.firstStrikePlaceName.orEmpty() },
+                currentLang = currentLang,
+                isDarkTheme = isDarkTheme,
+                titleOverride = when {
+                    isAr -> "تحديد موقع سترايك ${targetEvent.individualName}"
+                    currentLang == "fr" -> "Lieu du strike (${targetEvent.individualName})"
+                    else -> "Pin Location (${targetEvent.individualName})"
+                },
+                allowCategorySelection = true,
+                initialIsFirstStrike = targetEvent.isFirstStrike,
+                personName = targetEvent.individualName,
+                existingPersonLocations = existingForEventPerson,
+                onConfirmWithCategory = { lat, lng, placeName, isFirstStrike ->
+                    viewModel.updateStrikeEventLocation(
+                        eventId = targetEvent.id,
+                        lat = lat,
+                        lng = lng,
+                        placeName = placeName,
+                        isFirstStrike = isFirstStrike
+                    )
+                    editingStrikeEventLocation = null
+                },
+                onConfirm = { _, _, _ -> Unit },
+                onClear = {
+                    viewModel.updateStrikeEventLocation(
+                        eventId = targetEvent.id,
+                        lat = null,
+                        lng = null,
+                        placeName = "",
+                        isFirstStrike = targetEvent.isFirstStrike
+                    )
+                    editingStrikeEventLocation = null
+                },
+                onDismiss = { editingStrikeEventLocation = null }
+            )
         }
 
         // Overlay 2: Biometric (Fingerprint) Confirmation to Delete a Recent Strike

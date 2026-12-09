@@ -992,14 +992,33 @@ fun PersonMultiStrikeDialog(
     val activeAccent = if (isFirstStrike) firstStrikeAccent else routineMagenta
 
     Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+        onDismissRequest = {
+            if (showMapPicker) {
+                showMapPicker = false
+            } else {
+                onDismiss()
+            }
+        },
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = true
+        )
     ) {
+        val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
+        SideEffect {
+            dialogWindow?.setLayout(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            dialogWindow?.setBackgroundDrawableResource(android.R.color.transparent)
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.65f))
-                .clickable(onClick = onDismiss),
+                .clickable(onClick = {
+                    if (!showMapPicker) onDismiss()
+                }),
             contentAlignment = Alignment.Center
         ) {
             GlassSurface(
@@ -1399,57 +1418,41 @@ fun PersonMultiStrikeDialog(
                     }
                 }
             }
-        }
-    }
 
-    if (showMapPicker) {
-        Dialog(
-            onDismissRequest = { showMapPicker = false },
-            properties = DialogProperties(
-                usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = true
-            )
-        ) {
-            val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
-            SideEffect {
-                dialogWindow?.setLayout(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT
+            if (showMapPicker) {
+                val personExistingLocations = remember(individual, personStrikeEvents) {
+                    MapStyleHelper.collectAllMappedPoints(
+                        listOf(individual),
+                        personStrikeEvents
+                    )
+                }
+                FirstStrikeLocationPickerDialog(
+                    initialLat = pickedLat,
+                    initialLng = pickedLng,
+                    initialPlaceName = pickedPlace,
+                    currentLang = currentLang,
+                    isDarkTheme = isDarkTheme,
+                    allowCategorySelection = true,
+                    initialIsFirstStrike = isFirstStrike,
+                    personName = individual.fullName,
+                    existingPersonLocations = personExistingLocations,
+                    onConfirmWithCategory = { lat, lng, place, first ->
+                        pickedLat = lat
+                        pickedLng = lng
+                        pickedPlace = place
+                        isFirstStrike = first
+                        showMapPicker = false
+                    },
+                    onConfirm = { _, _, _ -> Unit },
+                    onClear = {
+                        pickedLat = null
+                        pickedLng = null
+                        pickedPlace = ""
+                        showMapPicker = false
+                    },
+                    onDismiss = { showMapPicker = false }
                 )
-                dialogWindow?.setBackgroundDrawableResource(android.R.color.transparent)
             }
-            val personExistingLocations = remember(individual, personStrikeEvents) {
-                MapStyleHelper.collectAllMappedPoints(
-                    listOf(individual),
-                    personStrikeEvents
-                )
-            }
-            FirstStrikeLocationPickerDialog(
-                initialLat = pickedLat,
-                initialLng = pickedLng,
-                initialPlaceName = pickedPlace,
-                currentLang = currentLang,
-                isDarkTheme = isDarkTheme,
-                allowCategorySelection = true,
-                initialIsFirstStrike = isFirstStrike,
-                personName = individual.fullName,
-                existingPersonLocations = personExistingLocations,
-                onConfirmWithCategory = { lat, lng, place, first ->
-                    pickedLat = lat
-                    pickedLng = lng
-                    pickedPlace = place
-                    isFirstStrike = first
-                    showMapPicker = false
-                },
-                onConfirm = { _, _, _ -> Unit },
-                onClear = {
-                    pickedLat = null
-                    pickedLng = null
-                    pickedPlace = ""
-                    showMapPicker = false
-                },
-                onDismiss = { showMapPicker = false }
-            )
         }
     }
 }

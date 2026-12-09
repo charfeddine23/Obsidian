@@ -828,30 +828,41 @@ object AppUpdateManager {
         if (!resolvedPath.startsWith(updatesRoot + File.separator)) return false
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            if (!context.packageManager.canRequestPackageInstalls()) {
-                val permIntent = Intent(
-                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                    Uri.parse("package:${context.packageName}")
-                ).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val canInstall = runCatching { context.packageManager.canRequestPackageInstalls() }.getOrDefault(false)
+            if (!canInstall) {
+                return try {
+                    val permIntent = Intent(
+                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:${context.packageName}")
+                    ).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    context.startActivity(permIntent)
+                    false
+                } catch (e: Exception) {
+                    Log.w("AppUpdateManager", "Failed to open unknown app sources settings (${e.javaClass.simpleName})")
+                    false
                 }
-                context.startActivity(permIntent)
-                return false
             }
         }
 
-        val apkUri = FileProvider.getUriForFile(
-            context,
-            "${context.packageName}.fileprovider",
-            apkFile
-        )
-        val installIntent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(apkUri, "application/vnd.android.package-archive")
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        return try {
+            val apkUri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                apkFile
+            )
+            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(apkUri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.startActivity(installIntent)
+            true
+        } catch (e: Exception) {
+            Log.w("AppUpdateManager", "Failed to launch APK installer (${e.javaClass.simpleName})")
+            false
         }
-        context.startActivity(installIntent)
-        return true
     }
 
     fun openUrlExternally(context: Context, url: String): Boolean {

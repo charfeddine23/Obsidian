@@ -263,28 +263,39 @@ class IndividualViewModel(
         }
         manualCloudSyncJob?.cancel()
         manualCloudSyncJob = viewModelScope.launch {
-            _cloudSyncStatus.value = CloudSyncStatus.Syncing(
-                when (currentLanguage.value) {
-                    "ar" -> "جاري رفع البيانات إلى سحابة Firebase…"
-                    "fr" -> "Envoi vers Firebase Cloud…"
-                    else -> "Uploading to Firebase Cloud…"
-                }
-            )
-            val result = repo.pushFullBackupToCloud(repository, currentLanguage.value)
-            if (result.success) {
-                val ts = securityPrefs.lastCloudSyncAtMillis.takeIf { it > 0L } ?: System.currentTimeMillis()
-                lastCloudSyncAtMillis.value = ts
-                _cloudSyncStatus.value = CloudSyncStatus.Synced(
-                    syncedAtMillis = ts,
-                    individualsCount = result.individualsCount,
-                    strikeEventsCount = result.strikeEventsCount,
-                    message = result.message
+            try {
+                _cloudSyncStatus.value = CloudSyncStatus.Syncing(
+                    when (currentLanguage.value) {
+                        "ar" -> "جاري رفع البيانات إلى سحابة Firebase…"
+                        "fr" -> "Envoi vers Firebase Cloud…"
+                        else -> "Uploading to Firebase Cloud…"
+                    }
                 )
-            } else {
-                _cloudSyncStatus.value = CloudSyncStatus.Error(result.message)
-            }
-            if (!silent && result.message.isNotBlank()) {
-                emitMessage(result.message)
+                val result = repo.pushFullBackupToCloud(repository, currentLanguage.value)
+                if (result.success) {
+                    val ts = securityPrefs.lastCloudSyncAtMillis.takeIf { it > 0L } ?: System.currentTimeMillis()
+                    lastCloudSyncAtMillis.value = ts
+                    _cloudSyncStatus.value = CloudSyncStatus.Synced(
+                        syncedAtMillis = ts,
+                        individualsCount = result.individualsCount,
+                        strikeEventsCount = result.strikeEventsCount,
+                        message = result.message
+                    )
+                } else {
+                    _cloudSyncStatus.value = CloudSyncStatus.Error(result.message)
+                }
+                if (!silent && result.message.isNotBlank()) {
+                    emitMessage(result.message)
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                Log.w("IndividualViewModel", "syncAllToCloud failed", t)
+                val errMsg = t.localizedMessage ?: "Cloud sync error"
+                _cloudSyncStatus.value = CloudSyncStatus.Error(errMsg)
+                if (!silent) {
+                    emitMessage(errMsg)
+                }
             }
         }
     }
@@ -304,40 +315,49 @@ class IndividualViewModel(
         }
         manualCloudRestoreJob?.cancel()
         manualCloudRestoreJob = viewModelScope.launch {
-            _cloudSyncStatus.value = CloudSyncStatus.Syncing(
-                when (currentLanguage.value) {
-                    "ar" -> "جاري الاستعادة من سحابة Firebase…"
-                    "fr" -> "Restauration depuis Firebase Cloud…"
-                    else -> "Restoring from Firebase Cloud…"
-                }
-            )
-            suppressCloudAutoSyncUntilMillis = System.currentTimeMillis() + 3500L
-            val result = repo.pullFullBackupFromCloud(repository, replaceExisting, currentLanguage.value)
-            if (result.success) {
-                if (result.restoredFromCloud) {
-                    suppressCloudAutoSyncUntilMillis = System.currentTimeMillis() + 3500L
-                    refreshLocalPreferencesIntoState()
-                    withContext(Dispatchers.IO) {
-                        syncTelemetryWithEngine(
-                            recalculateExactIfDated = false,
-                            triggerReasonAr = "مزامنة بعد الاستعادة السحابية",
-                            triggerReasonEn = "Sync after cloud restore"
-                        )
+            try {
+                _cloudSyncStatus.value = CloudSyncStatus.Syncing(
+                    when (currentLanguage.value) {
+                        "ar" -> "جاري الاستعادة من سحابة Firebase…"
+                        "fr" -> "Restauration depuis Firebase Cloud…"
+                        else -> "Restoring from Firebase Cloud…"
                     }
-                }
-                val ts = securityPrefs.lastCloudSyncAtMillis.takeIf { it > 0L } ?: System.currentTimeMillis()
-                lastCloudSyncAtMillis.value = ts
-                _cloudSyncStatus.value = CloudSyncStatus.Synced(
-                    syncedAtMillis = ts,
-                    individualsCount = result.individualsCount,
-                    strikeEventsCount = result.strikeEventsCount,
-                    message = result.message
                 )
-            } else {
-                _cloudSyncStatus.value = CloudSyncStatus.Error(result.message)
-            }
-            if (result.message.isNotBlank()) {
-                emitMessage(result.message)
+                suppressCloudAutoSyncUntilMillis = System.currentTimeMillis() + 3500L
+                val result = repo.pullFullBackupFromCloud(repository, replaceExisting, currentLanguage.value)
+                if (result.success) {
+                    if (result.restoredFromCloud) {
+                        suppressCloudAutoSyncUntilMillis = System.currentTimeMillis() + 3500L
+                        refreshLocalPreferencesIntoState()
+                        withContext(Dispatchers.IO) {
+                            syncTelemetryWithEngine(
+                                recalculateExactIfDated = false,
+                                triggerReasonAr = "مزامنة بعد الاستعادة السحابية",
+                                triggerReasonEn = "Sync after cloud restore"
+                            )
+                        }
+                    }
+                    val ts = securityPrefs.lastCloudSyncAtMillis.takeIf { it > 0L } ?: System.currentTimeMillis()
+                    lastCloudSyncAtMillis.value = ts
+                    _cloudSyncStatus.value = CloudSyncStatus.Synced(
+                        syncedAtMillis = ts,
+                        individualsCount = result.individualsCount,
+                        strikeEventsCount = result.strikeEventsCount,
+                        message = result.message
+                    )
+                } else {
+                    _cloudSyncStatus.value = CloudSyncStatus.Error(result.message)
+                }
+                if (result.message.isNotBlank()) {
+                    emitMessage(result.message)
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                Log.w("IndividualViewModel", "restoreFromCloud failed", t)
+                val errMsg = t.localizedMessage ?: "Cloud restore error"
+                _cloudSyncStatus.value = CloudSyncStatus.Error(errMsg)
+                emitMessage(errMsg)
             }
         }
     }
@@ -349,12 +369,18 @@ class IndividualViewModel(
         if (!isAutoCloudSyncEnabled.value || repo.currentUidOrNull() == null) return
         cloudSubsystemsDebounceJob?.cancel()
         cloudSubsystemsDebounceJob = viewModelScope.launch {
-            delay(1500L)
-            if (isSigningOutSession || repo.currentUidOrNull() == null) return@launch
-            repo.pushAllSubsystemsToCloud()
-            securityPrefs.lastCloudSyncAtMillis = System.currentTimeMillis()
-            lastCloudSyncAtMillis.value = securityPrefs.lastCloudSyncAtMillis
-            _cloudSyncStatus.value = CloudSyncStatus.Synced(syncedAtMillis = lastCloudSyncAtMillis.value)
+            try {
+                delay(1500L)
+                if (isSigningOutSession || repo.currentUidOrNull() == null) return@launch
+                repo.pushAllSubsystemsToCloud()
+                securityPrefs.lastCloudSyncAtMillis = System.currentTimeMillis()
+                lastCloudSyncAtMillis.value = securityPrefs.lastCloudSyncAtMillis
+                _cloudSyncStatus.value = CloudSyncStatus.Synced(syncedAtMillis = lastCloudSyncAtMillis.value)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                Log.w("IndividualViewModel", "scheduleSubsystemsCloudSync failed", t)
+            }
         }
     }
 
@@ -362,9 +388,15 @@ class IndividualViewModel(
         val repo = cloudRepository ?: return
         if (isSigningOutSession || !isAutoCloudSyncEnabled.value || repo.currentUidOrNull() == null || individualId <= 0L) return
         viewModelScope.launch(Dispatchers.IO) {
-            if (isSigningOutSession) return@launch
-            val ind = repository.getIndividualById(individualId) ?: return@launch
-            repo.upsertIndividual(ind)
+            try {
+                if (isSigningOutSession) return@launch
+                val ind = repository.getIndividualById(individualId) ?: return@launch
+                repo.upsertIndividual(ind)
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                Log.w("IndividualViewModel", "syncIndividualToCloudAsync failed", t)
+            }
         }
     }
 
@@ -372,12 +404,18 @@ class IndividualViewModel(
         val repo = cloudRepository ?: return
         if (isSigningOutSession || !isAutoCloudSyncEnabled.value || repo.currentUidOrNull() == null) return
         viewModelScope.launch(Dispatchers.IO) {
-            if (isSigningOutSession) return@launch
-            repository.getIndividualById(individualId)?.let { repo.upsertIndividual(it) }
-            if (eventId > 0L) {
-                repository.getEventsForIndividualList(individualId)
-                    .filter { it.id == eventId || it.timestamp >= System.currentTimeMillis() - 10_000L }
-                    .forEach { repo.upsertStrikeEvent(it) }
+            try {
+                if (isSigningOutSession) return@launch
+                repository.getIndividualById(individualId)?.let { repo.upsertIndividual(it) }
+                if (eventId > 0L) {
+                    repository.getEventsForIndividualList(individualId)
+                        .filter { it.id == eventId || it.timestamp >= System.currentTimeMillis() - 10_000L }
+                        .forEach { repo.upsertStrikeEvent(it) }
+                }
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                Log.w("IndividualViewModel", "syncStrikeEventAndPersonAsync failed", t)
             }
         }
     }

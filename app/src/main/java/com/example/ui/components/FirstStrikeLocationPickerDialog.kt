@@ -5,7 +5,10 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.location.LocationManager
+import android.util.Log
+import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
+import java.util.concurrent.atomic.AtomicBoolean
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -474,10 +477,12 @@ fun FirstStrikeLocationPickerDialog(
                         .testTag("picker_map_frame")
                 ) {
                 if (!isRobolectricRuntime()) {
+                    val isDestroyed = remember { AtomicBoolean(false) }
                     val mapView = remember {
                         MapStyleHelper.createHighPrecisionMapView(context).apply {
                             onCreate(null)
                             getMapAsync { map ->
+                                if (isDestroyed.get()) return@getMapAsync
                                 mapLibreRef = map
                                 MapStyleHelper.configureHighPrecisionMap(map, context)
                                 val hasAnchor = hasExplicitInitialLocation || firstSavedFallback != null
@@ -493,31 +498,34 @@ fun FirstStrikeLocationPickerDialog(
                                     .build()
 
                                 val syncPickerStyle: (Style) -> Unit = { style ->
-                                    MapStyleHelper.applyGoogleGradeStyling(
-                                        style = style,
-                                        theme = mapTheme,
-                                        show3dBuildings = false,
-                                        displayMode = HeatmapDisplayMode.CLUSTER_PINS,
-                                        individuals = emptyList()
-                                    )
-                                    MapStyleHelper.applyPickerPersonLocations(
-                                        style = style,
-                                        theme = mapTheme,
-                                        personLocations = latestPersonLocations
-                                    )
-                                    cameraProjectionTick++
-                                }
-
-                                this@apply.addOnDidFinishLoadingStyleListener {
-                                    map.getStyle { style ->
-                                        syncPickerStyle(style)
+                                    if (!isDestroyed.get()) {
+                                        MapStyleHelper.applyGoogleGradeStyling(
+                                            style = style,
+                                            theme = mapTheme,
+                                            show3dBuildings = false,
+                                            displayMode = HeatmapDisplayMode.CLUSTER_PINS,
+                                            individuals = emptyList()
+                                        )
+                                        MapStyleHelper.applyPickerPersonLocations(
+                                            style = style,
+                                            theme = mapTheme,
+                                            personLocations = latestPersonLocations
+                                        )
+                                        cameraProjectionTick++
                                     }
                                 }
 
+                                this@apply.addOnDidFinishLoadingStyleListener {
+                                    if (isDestroyed.get()) return@addOnDidFinishLoadingStyleListener
+                                    map.getStyle { style -> syncPickerStyle(style) }
+                                }
+
                                 map.setStyle(Style.Builder().fromUri(MapStyleHelper.OPEN_FREE_MAP_LIBERTY_STYLE_URI)) { style ->
+                                    if (isDestroyed.get()) return@setStyle
                                     syncPickerStyle(style)
                                     if (!hasExplicitInitialLocation && !hasAutoFittedBounds && latestPersonLocations.isNotEmpty()) {
                                         this@apply.post {
+                                            if (isDestroyed.get()) return@post
                                             hasAutoFittedBounds = true
                                             MapStyleHelper.fitCameraToPoints(
                                                 mapLibreMap = map,
@@ -530,6 +538,7 @@ fun FirstStrikeLocationPickerDialog(
                                     }
                                 }
                                 map.addOnMapClickListener { tapPoint ->
+                                    if (isDestroyed.get()) return@addOnMapClickListener false
                                     val candidate = MapStyleHelper.findNearestStrikePoint(
                                         tapLat = tapPoint.latitude,
                                         tapLng = tapPoint.longitude,
@@ -550,15 +559,19 @@ fun FirstStrikeLocationPickerDialog(
                                     }
                                 }
                                 map.addOnCameraMoveStartedListener { reason ->
+                                    if (isDestroyed.get()) return@addOnCameraMoveStartedListener
                                     if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) {
                                         isCameraDragging = true
                                         hasUserMovedCamera = true
                                     }
                                 }
                                 map.addOnCameraMoveListener {
-                                    cameraProjectionTick++
+                                    if (!isDestroyed.get()) {
+                                        cameraProjectionTick++
+                                    }
                                 }
                                 map.addOnCameraIdleListener {
+                                    if (isDestroyed.get()) return@addOnCameraIdleListener
                                     isCameraDragging = false
                                     cameraProjectionTick++
                                     if (hasUserMovedCamera) {
@@ -574,45 +587,58 @@ fun FirstStrikeLocationPickerDialog(
 
                     DisposableEffect(lifecycleOwner, mapView) {
                         val observer = LifecycleEventObserver { _, event ->
+                            if (isDestroyed.get()) return@LifecycleEventObserver
                             when (event) {
-                                Lifecycle.Event.ON_START -> mapView.onStart()
-                                Lifecycle.Event.ON_RESUME -> mapView.onResume()
-                                Lifecycle.Event.ON_PAUSE -> mapView.onPause()
-                                Lifecycle.Event.ON_STOP -> mapView.onStop()
+                                Lifecycle.Event.ON_START -> runCatching { mapView.onStart() }
+                                    .onFailure { Log.w("LocationPicker", "mapView.onStart failed", it) }
+                                Lifecycle.Event.ON_RESUME -> runCatching { mapView.onResume() }
+                                    .onFailure { Log.w("LocationPicker", "mapView.onResume failed", it) }
+                                Lifecycle.Event.ON_PAUSE -> runCatching { mapView.onPause() }
+                                    .onFailure { Log.w("LocationPicker", "mapView.onPause failed", it) }
+                                Lifecycle.Event.ON_STOP -> runCatching { mapView.onStop() }
+                                    .onFailure { Log.w("LocationPicker", "mapView.onStop failed", it) }
                                 else -> Unit
                             }
                         }
-                        if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
-                            mapView.onStart()
+                        if (!isDestroyed.get() && lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                            runCatching { mapView.onStart() }
                         }
-                        if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-                            mapView.onResume()
+                        if (!isDestroyed.get() && lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                            runCatching { mapView.onResume() }
                         }
                         lifecycleOwner.lifecycle.addObserver(observer)
                         onDispose {
+                            isDestroyed.set(true)
                             lifecycleOwner.lifecycle.removeObserver(observer)
-                            mapView.onPause()
-                            mapView.onStop()
-                            mapView.onDestroy()
+                            runCatching { mapLibreRef?.cancelTransitions() }
+                            mapLibreRef = null
+                            runCatching { (mapView.parent as? ViewGroup)?.removeView(mapView) }
+                            runCatching { mapView.onPause() }
+                            runCatching { mapView.onStop() }
+                            runCatching { mapView.onDestroy() }
                         }
                     }
 
                     AndroidView(
                         factory = { mapView },
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxSize(),
+                        onRelease = { view ->
+                            runCatching { (view.parent as? ViewGroup)?.removeView(view) }
+                        }
                     )
 
                     // Live 60-90 FPS Screen-Projected Strike Dots Overlay (plain red dot only, no labels or halos)
                     val projTick = cameraProjectionTick
                     val liveMap = mapLibreRef
-                    if (liveMap != null && existingPersonLocations.isNotEmpty() && mapFrameSizePx.width > 0 && mapFrameSizePx.height > 0 && projTick >= 0) {
+                    if (!isDestroyed.get() && liveMap != null && existingPersonLocations.isNotEmpty() && mapFrameSizePx.width > 0 && mapFrameSizePx.height > 0 && projTick >= 0) {
                         val density = LocalDensity.current
                         val halfHitPx = with(density) { 24.dp.toPx() }
                         val pureRedDot = Color(0xFFEF4444)
                         existingPersonLocations.forEach { pt ->
                             val screenPt = try {
                                 liveMap.projection.toScreenLocation(LatLng(pt.lat, pt.lng))
-                            } catch (_: Throwable) {
+                            } catch (t: Throwable) {
+                                Log.d("LocationPicker", "Projection unavailable for picker dot", t)
                                 null
                             }
                             if (screenPt != null &&
@@ -1221,8 +1247,8 @@ internal fun resolveBestLocation(
                     }
                 }
             }
-    } catch (_: Throwable) {
-        // Fallback ignored cleanly
+    } catch (t: Throwable) {
+        Log.w("LocationPicker", "resolveBestLocation failed", t)
     }
 }
 

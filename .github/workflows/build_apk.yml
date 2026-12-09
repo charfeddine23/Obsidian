@@ -56,13 +56,6 @@ jobs:
             echo "Restoring my-upload-key.jks from base64..."
             base64 -d my-upload-key.jks.base64 > my-upload-key.jks 2>/dev/null || true
           fi
-          if [ -f "release.jks.base64" ] && [ ! -s "release.jks" ]; then
-            echo "Restoring release.jks from base64..."
-            base64 -d release.jks.base64 > release.jks 2>/dev/null || true
-          fi
-          if [ -f "my-upload-key.jks" ] && [ ! -f "release.jks" ]; then
-            cp my-upload-key.jks release.jks
-          fi
 
           # 3. Restore debug.keystore from base64 if needed
           if [ -f "debug.keystore.base64" ] && [ ! -s "debug.keystore" ]; then

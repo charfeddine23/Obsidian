@@ -87,6 +87,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -173,6 +174,7 @@ import com.example.ui.theme.DayTextSecondary
 import com.example.ui.theme.LightNavBg
 import com.example.ui.theme.LightNavBorder
 import com.example.ui.theme.LocalAppDarkTheme
+import com.example.ui.theme.LocalAppHapticEnabled
 import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.LocalScaffoldContentPadding
 import com.example.ui.theme.NeonAmber
@@ -327,10 +329,12 @@ class MainActivity : FragmentActivity() {
                 }
             }
 
+            val isHapticEnabledState by viewModel.isHapticFeedbackEnabled
             CompositionLocalProvider(
                 LocalContext provides localizedContext,
                 LocalLayoutDirection provides layoutDirection,
-                LocalActivityResultRegistryOwner provides this@MainActivity
+                LocalActivityResultRegistryOwner provides this@MainActivity,
+                LocalAppHapticEnabled provides isHapticEnabledState
             ) {
                 StrikePulseTheme(
                     darkTheme = isDarkTheme,
@@ -383,8 +387,9 @@ class MainActivity : FragmentActivity() {
                                             viewModel.prepareForSignOut()
                                             authScope.launch {
                                                 try {
-                                                    // Let confirmation dialog & drawer windows detach cleanly before unmounting LiquidGlassApp & MapView
-                                                    delay(100L)
+                                                    // Wait deterministically for drawer/dialog windows to detach across two frames before unmounting
+                                                    kotlinx.coroutines.yield()
+                                                    withFrameNanos { }
                                                     GoogleAuthManager.signOut(applicationContext) {
                                                         viewModel.prepareForSignOut()
                                                     }
@@ -732,7 +737,8 @@ fun LiquidGlassApp(
                                     }
                                     drawLayer(mainBackdropLayer)
                                     true
-                                } catch (_: Throwable) {
+                                } catch (t: Throwable) {
+                                    Log.w("MainActivity", "Backdrop GraphicsLayer capture failed, using fallback", t)
                                     false
                                 }
                                 backdropReadyHolder.isReady = recorded

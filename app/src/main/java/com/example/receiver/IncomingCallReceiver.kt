@@ -16,6 +16,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * BroadcastReceiver monitoring incoming phone calls.
@@ -45,23 +46,29 @@ class IncomingCallReceiver : BroadcastReceiver() {
 
             if (!incomingNumber.isNullOrBlank()) {
                 val pendingResult = goAsync()
+                val appContext = context.applicationContext
                 CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
                     try {
-                        val db = AppDatabase.getDatabase(context)
-                        val individualsWithPhone = db.individualDao().getIndividualsWithPhone()
+                        val completed = withTimeoutOrNull(8_000L) {
+                            val db = AppDatabase.getDatabase(appContext)
+                            val individualsWithPhone = db.individualDao().getIndividualsWithPhone()
 
-                        val matchedStriker = individualsWithPhone.firstOrNull { individual ->
-                            PhoneNumberMatcher.isMatch(individual.phoneNumber, incomingNumber)
+                            val matchedStriker = individualsWithPhone.firstOrNull { individual ->
+                                PhoneNumberMatcher.isMatch(individual.phoneNumber, incomingNumber)
+                            }
+
+                            if (matchedStriker != null) {
+                                com.example.data.flame.FlameManager.onContactCallDetected(appContext, matchedStriker.fullName)
+                                CallNotificationHelper.showStrikerCallNotification(appContext, matchedStriker)
+                            }
                         }
-
-                        if (matchedStriker != null) {
-                            com.example.data.flame.FlameManager.onContactCallDetected(context, matchedStriker.fullName)
-                            CallNotificationHelper.showStrikerCallNotification(context, matchedStriker)
+                        if (completed == null) {
+                            Log.w(TAG, "Incoming call processing timed out safely before ANR limit")
                         }
                     } catch (e: Exception) {
-                        Log.e(TAG, "Error processing incoming call state (${e.javaClass.simpleName})")
+                        Log.e(TAG, "Error processing incoming call state (${e.javaClass.simpleName})", e)
                     } finally {
-                        pendingResult.finish()
+                        runCatching { pendingResult.finish() }
                     }
                 }
             }

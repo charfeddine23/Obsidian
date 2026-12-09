@@ -31,10 +31,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -73,7 +71,6 @@ fun DnaHeaderIcon(
 ) {
     val context = LocalContext.current
     val view = LocalView.current
-    val haptic = LocalHapticFeedback.current
     var isPressed by remember { mutableStateOf(false) }
 
     val pressScaleState = animateFloatAsState(
@@ -136,7 +133,6 @@ fun DnaHeaderIcon(
                         val released = tryAwaitRelease()
                         isPressed = false
                         if (released) {
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                             view.playSoundEffect(SoundEffectConstants.CLICK)
                             onClick()

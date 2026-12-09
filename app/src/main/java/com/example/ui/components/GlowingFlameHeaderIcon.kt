@@ -32,9 +32,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -43,6 +42,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.LocalAppDarkTheme
+import com.example.ui.theme.LocalAppHapticEnabled
+import com.example.util.HapticHelper
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
@@ -92,7 +93,8 @@ fun GlowingFlameHeaderIcon(
         label = "flame_ember_phase"
     )
 
-    val haptic = LocalHapticFeedback.current
+    val context = LocalContext.current
+    val isHapticEnabled = LocalAppHapticEnabled.current
     val coroutineScope = rememberCoroutineScope()
     var isHolding by remember { mutableStateOf(false) }
 
@@ -119,7 +121,7 @@ fun GlowingFlameHeaderIcon(
         }
     }
 
-    val gestureModifier = Modifier.pointerInput(onLongClick2s, onClick) {
+    val gestureModifier = Modifier.pointerInput(onLongClick2s, onClick, isHapticEnabled) {
         detectTapGestures(
             onPress = {
                 isHolding = true
@@ -128,7 +130,7 @@ fun GlowingFlameHeaderIcon(
                     coroutineScope.launch {
                         delay(2000L)
                         triggered = true
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        HapticHelper.triggerStageTransitionHaptic(context, isHapticEnabled)
                         onLongClick2s.invoke()
                     }
                 } else null
@@ -136,7 +138,7 @@ fun GlowingFlameHeaderIcon(
                 isHolding = false
                 job?.cancel()
                 if (released && !triggered) {
-                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                     onClick()
                 }
             }

@@ -3,6 +3,7 @@ package com.example.ui.components
 import android.Manifest
 import android.app.Activity
 import android.net.Uri
+import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -187,7 +188,8 @@ fun DataEntryDialog(
                         withContext(Dispatchers.IO) {
                             ContactsPickerHelper.extractContactFromUri(context, contactUri)
                         }
-                    } catch (_: Throwable) {
+                    } catch (t: Throwable) {
+                        Log.w("DataEntryDialog", "Failed reading picked contact URI", t)
                         null
                     }
                     if (imported != null) {
@@ -219,7 +221,8 @@ fun DataEntryDialog(
                         withContext(Dispatchers.IO) {
                             ContactsPickerHelper.loadDeviceContacts(context)
                         }
-                    } catch (_: Throwable) {
+                    } catch (t: Throwable) {
+                        Log.w("DataEntryDialog", "Failed loading device contacts", t)
                         emptyList()
                     }
                     inAppContactsList = loaded
@@ -240,7 +243,8 @@ fun DataEntryDialog(
     fun onOpenContacts() {
         val hasPerm = try {
             ContactsPickerHelper.hasReadContactsPermission(context)
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            Log.w("DataEntryDialog", "Failed checking READ_CONTACTS permission", t)
             false
         }
         if (hasPerm) {
@@ -248,7 +252,8 @@ fun DataEntryDialog(
         } else {
             try {
                 readContactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
-            } catch (_: Throwable) {
+            } catch (t: Throwable) {
+                Log.w("DataEntryDialog", "Failed launching contacts permission request", t)
                 launchContactsFlow(hasPermission = false)
             }
         }

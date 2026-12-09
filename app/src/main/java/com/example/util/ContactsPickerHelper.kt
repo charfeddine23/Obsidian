@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.ContactsContract
 import android.provider.Settings
+import android.util.Log
 import androidx.activity.result.ActivityResultLauncher
 import androidx.core.content.ContextCompat
 
@@ -88,7 +89,8 @@ object ContactsPickerHelper {
 
         val resolved = try {
             candidates.filter { it.resolveActivity(pm) != null }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("ContactsPickerHelper", "resolveActivity failed (${e.javaClass.simpleName})")
             emptyList()
         }
 
@@ -97,12 +99,12 @@ object ContactsPickerHelper {
             try {
                 launcher.launch(intent)
                 return true
-            } catch (_: ActivityNotFoundException) {
-                // Try next intent
-            } catch (_: SecurityException) {
-                // Try next intent
-            } catch (_: Exception) {
-                // Try next intent
+            } catch (e: ActivityNotFoundException) {
+                Log.d("ContactsPickerHelper", "Picker intent unavailable (${e.javaClass.simpleName})")
+            } catch (e: SecurityException) {
+                Log.w("ContactsPickerHelper", "Picker intent security exception (${e.javaClass.simpleName})")
+            } catch (e: Exception) {
+                Log.w("ContactsPickerHelper", "Picker intent launch failed (${e.javaClass.simpleName})")
             }
         }
         return false
@@ -161,7 +163,8 @@ object ContactsPickerHelper {
                     }
                 }
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("ContactsPickerHelper", "extractContactFromUri primary query failed (${e.javaClass.simpleName})")
             return null
         }
 
@@ -196,10 +199,10 @@ object ContactsPickerHelper {
                             }
                         }
                     }
-                } catch (_: SecurityException) {
-                    // Keep contactName even if Phone.CONTENT_URI requires READ_CONTACTS
-                } catch (_: Exception) {
-                    // Ignore secondary query errors gracefully
+                } catch (e: SecurityException) {
+                    Log.w("ContactsPickerHelper", "Secondary phone query denied (${e.javaClass.simpleName})")
+                } catch (e: Exception) {
+                    Log.w("ContactsPickerHelper", "Secondary phone query failed (${e.javaClass.simpleName})")
                 }
             }
         }
@@ -244,8 +247,8 @@ object ContactsPickerHelper {
                     }
                 }
             }
-        } catch (_: Exception) {
-            // Fall through gracefully
+        } catch (e: Exception) {
+            Log.w("ContactsPickerHelper", "Phone contacts query failed (${e.javaClass.simpleName})")
         }
 
         // Also include contacts without phone numbers if they aren't already listed by name
@@ -266,8 +269,8 @@ object ContactsPickerHelper {
                     }
                 }
             }
-        } catch (_: Exception) {
-            // Ignore gracefully
+        } catch (e: Exception) {
+            Log.w("ContactsPickerHelper", "Display-name contacts query failed (${e.javaClass.simpleName})")
         }
 
         return result.sortedBy { it.name.lowercase() }
@@ -283,7 +286,8 @@ object ContactsPickerHelper {
             }
             context.startActivity(intent)
             true
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("ContactsPickerHelper", "Failed opening app settings (${e.javaClass.simpleName})")
             false
         }
     }
