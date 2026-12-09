@@ -92,6 +92,7 @@ tailrec fun Context.findActivityOrNull(): Activity? = when (this) {
 fun ObsidianAuthScreen(
     currentLang: String,
     isDarkTheme: Boolean = LocalAppDarkTheme.current,
+    allowAutoSignIn: Boolean = true,
     onSelectLanguage: (String) -> Unit,
     onAuthenticated: (FirebaseUser) -> Unit
 ) {
@@ -108,9 +109,9 @@ fun ObsidianAuthScreen(
     val titleColor = if (isDarkTheme) Color(0xFFF8FAFC) else DayTextPrimary
     val descColor = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
 
-    // Attempt silent Credential Manager auto sign-in for returning users
-    LaunchedEffect(activity) {
-        if (activity != null && !isRobolectricRuntime() && !hasStartedManualSignIn) {
+    // Attempt silent Credential Manager auto sign-in for returning users (suppressed right after explicit sign-out)
+    LaunchedEffect(activity, allowAutoSignIn) {
+        if (allowAutoSignIn && activity != null && !isRobolectricRuntime() && !hasStartedManualSignIn) {
             when (val outcome = GoogleAuthManager.attemptAutoSignIn(activity, currentLang)) {
                 is GoogleAuthOutcome.Success -> onAuthenticated(outcome.user)
                 is GoogleAuthOutcome.Error -> if (!hasStartedManualSignIn) authError = outcome.message

@@ -123,7 +123,12 @@ class IndividualViewModel(
     )
     val cloudSyncStatus: StateFlow<CloudSyncStatus> = _cloudSyncStatus.asStateFlow()
     private var syncedSessionUid: String? = null
+    private var authSyncJob: Job? = null
+    private var manualCloudSyncJob: Job? = null
+    private var manualCloudRestoreJob: Job? = null
     private var cloudSubsystemsDebounceJob: Job? = null
+    @Volatile
+    private var isSigningOutSession: Boolean = false
     @Volatile
     private var suppressCloudAutoSyncUntilMillis: Long = 0L
 
@@ -150,9 +155,12 @@ class IndividualViewModel(
 
     fun onUserAuthenticated(uid: String) {
         val repo = cloudRepository ?: return
-        if (uid.isBlank() || syncedSessionUid == uid) return
+        if (uid.isBlank()) return
+        isSigningOutSession = false
+        if (syncedSessionUid == uid) return
         syncedSessionUid = uid
-        viewModelScope.launch {
+        authSyncJob?.cancel()
+        authSyncJob = viewModelScope.launch {
             _cloudSyncStatus.value = CloudSyncStatus.Syncing(
                 when (currentLanguage.value) {
                     "ar" -> "جاري مزامنة بيانات الحساب…"
@@ -163,6 +171,7 @@ class IndividualViewModel(
             try {
                 suppressCloudAutoSyncUntilMillis = System.currentTimeMillis() + 3500L
                 val result = repo.initialSyncOnSignIn(repository, currentLanguage.value)
+                if (isSigningOutSession) return@launch
                 if (result.success) {
                     if (result.restoredFromCloud) {
                         suppressCloudAutoSyncUntilMillis = System.currentTimeMillis() + 3500L
@@ -199,6 +208,13 @@ class IndividualViewModel(
     }
 
     fun prepareForSignOut() {
+        isSigningOutSession = true
+        authSyncJob?.cancel()
+        authSyncJob = null
+        manualCloudSyncJob?.cancel()
+        manualCloudSyncJob = null
+        manualCloudRestoreJob?.cancel()
+        manualCloudRestoreJob = null
         cloudSubsystemsDebounceJob?.cancel()
         cloudSubsystemsDebounceJob = null
         syncedSessionUid = null
@@ -245,7 +261,8 @@ class IndividualViewModel(
             }
             return
         }
-        viewModelScope.launch {
+        manualCloudSyncJob?.cancel()
+        manualCloudSyncJob = viewModelScope.launch {
             _cloudSyncStatus.value = CloudSyncStatus.Syncing(
                 when (currentLanguage.value) {
                     "ar" -> "جاري رفع البيانات إلى سحابة Firebase…"
@@ -285,7 +302,8 @@ class IndividualViewModel(
             }
             return
         }
-        viewModelScope.launch {
+        manualCloudRestoreJob?.cancel()
+        manualCloudRestoreJob = viewModelScope.launch {
             _cloudSyncStatus.value = CloudSyncStatus.Syncing(
                 when (currentLanguage.value) {
                     "ar" -> "جاري الاستعادة من سحابة Firebase…"
@@ -326,11 +344,13 @@ class IndividualViewModel(
 
     private fun scheduleSubsystemsCloudSync() {
         val repo = cloudRepository ?: return
+        if (isSigningOutSession) return
         if (System.currentTimeMillis() < suppressCloudAutoSyncUntilMillis) return
         if (!isAutoCloudSyncEnabled.value || repo.currentUidOrNull() == null) return
         cloudSubsystemsDebounceJob?.cancel()
         cloudSubsystemsDebounceJob = viewModelScope.launch {
             delay(1500L)
+            if (isSigningOutSession || repo.currentUidOrNull() == null) return@launch
             repo.pushAllSubsystemsToCloud()
             securityPrefs.lastCloudSyncAtMillis = System.currentTimeMillis()
             lastCloudSyncAtMillis.value = securityPrefs.lastCloudSyncAtMillis
@@ -340,8 +360,9 @@ class IndividualViewModel(
 
     private fun syncIndividualToCloudAsync(individualId: Long) {
         val repo = cloudRepository ?: return
-        if (!isAutoCloudSyncEnabled.value || repo.currentUidOrNull() == null || individualId <= 0L) return
+        if (isSigningOutSession || !isAutoCloudSyncEnabled.value || repo.currentUidOrNull() == null || individualId <= 0L) return
         viewModelScope.launch(Dispatchers.IO) {
+            if (isSigningOutSession) return@launch
             val ind = repository.getIndividualById(individualId) ?: return@launch
             repo.upsertIndividual(ind)
         }
@@ -349,8 +370,9 @@ class IndividualViewModel(
 
     private fun syncStrikeEventAndPersonAsync(individualId: Long, eventId: Long) {
         val repo = cloudRepository ?: return
-        if (!isAutoCloudSyncEnabled.value || repo.currentUidOrNull() == null) return
+        if (isSigningOutSession || !isAutoCloudSyncEnabled.value || repo.currentUidOrNull() == null) return
         viewModelScope.launch(Dispatchers.IO) {
+            if (isSigningOutSession) return@launch
             repository.getIndividualById(individualId)?.let { repo.upsertIndividual(it) }
             if (eventId > 0L) {
                 repository.getEventsForIndividualList(individualId)

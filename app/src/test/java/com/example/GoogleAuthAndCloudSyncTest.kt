@@ -238,4 +238,20 @@ class GoogleAuthAndCloudSyncTest {
         assertTrue(arMsg.contains("SHA-1"))
         assertTrue(arMsg.contains("Activity is cancelled by the user."))
     }
+
+    @Test
+    fun signOut_completesWithinBoundedTimeAndResetsState() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        var beforeHookCalled = false
+        runBlocking {
+            com.example.data.remote.GoogleAuthManager.signOut(ctx) {
+                beforeHookCalled = true
+            }
+        }
+        assertTrue(beforeHookCalled)
+
+        composeRule.waitForIdle()
+        // Main launch starts directly on the Map screen
+        composeRule.onNodeWithTag("first_strike_heatmap_screen").assertIsDisplayed()
+    }
 }

@@ -255,6 +255,8 @@ class MainActivity : FragmentActivity() {
                     if (isRobolectric) null else runCatching { Firebase.auth.currentUser }.getOrNull()
                 )
             }
+            var suppressAutoSignIn by remember { mutableStateOf(false) }
+            var isSigningOut by remember { mutableStateOf(false) }
             val authScope = rememberCoroutineScope()
             if (!isRobolectric) {
                 DisposableEffect(Unit) {
@@ -338,8 +340,10 @@ class MainActivity : FragmentActivity() {
                         ObsidianAuthScreen(
                             currentLang = currentLang,
                             isDarkTheme = isDarkTheme,
+                            allowAutoSignIn = !suppressAutoSignIn,
                             onSelectLanguage = { viewModel.setLanguage(it) },
                             onAuthenticated = { signedInUser ->
+                                suppressAutoSignIn = false
                                 currentUser = signedInUser
                                 viewModel.onUserAuthenticated(signedInUser.uid)
                             }
@@ -373,11 +377,22 @@ class MainActivity : FragmentActivity() {
                                         pendingNotificationIndividualId.value = null
                                     },
                                     onSignOut = {
-                                        authScope.launch {
-                                            GoogleAuthManager.signOut(this@MainActivity) {
-                                                viewModel.prepareForSignOut()
+                                        if (!isSigningOut) {
+                                            isSigningOut = true
+                                            suppressAutoSignIn = true
+                                            viewModel.prepareForSignOut()
+                                            authScope.launch {
+                                                try {
+                                                    // Let confirmation dialog & drawer windows detach cleanly before unmounting LiquidGlassApp & MapView
+                                                    delay(100L)
+                                                    GoogleAuthManager.signOut(applicationContext) {
+                                                        viewModel.prepareForSignOut()
+                                                    }
+                                                    currentUser = null
+                                                } finally {
+                                                    isSigningOut = false
+                                                }
                                             }
-                                            currentUser = null
                                         }
                                     }
                                 )
@@ -411,8 +426,8 @@ fun LiquidGlassApp(
     }
 
     val curtainScope = rememberCoroutineScope()
-    // 0f = Full-screen First-Strike Heatmap (sharp focus), 1f = Main Application Pages (starts on HOME)
-    val heatmapCurtainProgress = remember { Animatable(1f) }
+    // 0f = Full-screen First-Strike Heatmap (Main/Home screen), 1f = Secondary Application Pages
+    val heatmapCurtainProgress = remember { Animatable(0f) }
     val showHeatmapEntry = heatmapCurtainProgress.value < 0.5f
     fun animateCurtainTo(target: Float, initialVelocityProgress: Float = 0f) {
         curtainScope.launch {
@@ -562,9 +577,9 @@ fun LiquidGlassApp(
         }
     }
 
-    // Hardware/gesture BackHandler: return from Heatmap to HOME, from StrikesLog to StrikerDetail, from StrikerDetail back to origin, or from secondary screens to HOME
-    BackHandler(enabled = showHeatmapEntry) {
-        animateCurtainTo(1f)
+    // Hardware/gesture BackHandler: Map (0f) is the root/main screen; Back from HOME returns to Map, and secondary screens navigate back cleanly
+    BackHandler(enabled = !showHeatmapEntry && currentScreen == AppScreen.HOME) {
+        animateCurtainTo(0f)
     }
     BackHandler(enabled = !showHeatmapEntry && currentScreen == AppScreen.STRIKES_LOG) {
         currentScreen = AppScreen.STRIKER_DETAIL

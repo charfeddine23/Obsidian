@@ -23,6 +23,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -250,10 +251,18 @@ object GoogleAuthManager {
             runCatching { onBeforeFirebaseSignOut() }
                 .onFailure { Log.w(TAG, "Pre-signout cleanup error", it) }
 
-            runCatching {
-                CredentialManager.create(context).clearCredentialState(ClearCredentialStateRequest())
-            }.onFailure {
-                Log.w(TAG, "ClearCredentialState error (${it.javaClass.simpleName})")
+            val appContext = context.applicationContext ?: context
+            val cleared = withTimeoutOrNull(1200L) {
+                runCatching {
+                    CredentialManager.create(appContext)
+                        .clearCredentialState(ClearCredentialStateRequest())
+                }.onFailure {
+                    Log.w(TAG, "ClearCredentialState error (${it.javaClass.simpleName})")
+                }
+                true
+            }
+            if (cleared == null) {
+                Log.w(TAG, "ClearCredentialState timed out after 1200ms; proceeding with Firebase signOut")
             }
 
             runCatching { Firebase.auth.signOut() }

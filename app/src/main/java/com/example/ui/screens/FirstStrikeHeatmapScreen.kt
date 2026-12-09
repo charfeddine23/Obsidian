@@ -198,6 +198,8 @@ class HeatmapMapController(context: Context) {
     private var isStarted = false
     private var isResumed = false
     private var isLoadingStyle = false
+    @Volatile
+    private var isDestroyed = false
     private var lastCameraSyncStyleIdentity: Int = 0
     private val pendingRefreshRunnables = mutableListOf<Runnable>()
 
@@ -224,47 +226,63 @@ class HeatmapMapController(context: Context) {
         view: MapView?,
         style: Style
     ) {
+        if (isDestroyed) return
         loadedStyle = style
         isLoadingStyle = false
-        MapStyleHelper.applyGoogleGradeStyling(
-            style = style,
-            theme = mapVisualTheme,
-            show3dBuildings = show3dBuildings,
-            displayMode = displayMode,
-            individuals = latestIndividuals,
-            userLat = userLat,
-            userLng = userLng,
-            strikeEvents = latestStrikeEvents
-        )
-        MapStyleHelper.forceMapRepaint(map, view)
+        runCatching {
+            MapStyleHelper.applyGoogleGradeStyling(
+                style = style,
+                theme = mapVisualTheme,
+                show3dBuildings = show3dBuildings,
+                displayMode = displayMode,
+                individuals = latestIndividuals,
+                userLat = userLat,
+                userLng = userLng,
+                strikeEvents = latestStrikeEvents
+            )
+            MapStyleHelper.forceMapRepaint(map, view)
+        }
     }
 
     fun applyFallbackOfflineStyleIfNeeded() {
+        if (isDestroyed) return
         val map = mapLibreMap ?: return
         if (loadedStyle != null || fallbackStyleApplied) return
         fallbackStyleApplied = true
         isLoadingStyle = true
         val view = cachedMapView
-        map.setStyle(
-            Style.Builder().fromJson(MapStyleHelper.buildFallbackMapStyleJson(mapVisualTheme))
-        ) { style ->
-            applyLatestStylingToStyle(map, view, style)
+        runCatching {
+            map.setStyle(
+                Style.Builder().fromJson(MapStyleHelper.buildFallbackMapStyleJson(mapVisualTheme))
+            ) { style ->
+                if (!isDestroyed && cachedMapView === view && mapLibreMap === map) {
+                    applyLatestStylingToStyle(map, view, style)
+                }
+            }
         }
     }
 
     fun requestImmediateHotspotSync(forceCameraRefresh: Boolean = true) {
+        if (isDestroyed) return
         val map = mapLibreMap ?: return
-        val view = cachedMapView
-        map.getStyle { style ->
-            applyLatestStylingToStyle(map, view, style)
+        val view = cachedMapView ?: return
+        runCatching {
+            map.getStyle { style ->
+                if (!isDestroyed && cachedMapView === view && mapLibreMap === map) {
+                    applyLatestStylingToStyle(map, view, style)
+                }
+            }
         }
     }
 
     fun getOrCreateMapView(): MapView {
+        isDestroyed = false
         cachedMapView?.let { existing ->
-            (existing.parent as? ViewGroup)?.removeView(existing)
+            runCatching { (existing.parent as? ViewGroup)?.removeView(existing) }
             existing.post {
+                if (isDestroyed || cachedMapView !== existing) return@post
                 existing.getMapAsync { map ->
+                    if (isDestroyed || cachedMapView !== existing) return@getMapAsync
                     mapLibreMap = map
                     currentCameraZoom = map.cameraPosition.zoom
                     val activeStyle = map.style
@@ -278,7 +296,9 @@ class HeatmapMapController(context: Context) {
                             Style.Builder().fromUri(MapStyleHelper.OPEN_FREE_MAP_LIBERTY_STYLE_URI)
                         }
                         map.setStyle(builder) { style ->
-                            applyLatestStylingToStyle(map, existing, style)
+                            if (!isDestroyed && cachedMapView === existing) {
+                                applyLatestStylingToStyle(map, existing, style)
+                            }
                         }
                     }
                 }
@@ -289,6 +309,7 @@ class HeatmapMapController(context: Context) {
         val created = MapStyleHelper.createHighPrecisionMapView(appContext).apply {
             onCreate(null)
             getMapAsync { map ->
+                if (isDestroyed || cachedMapView !== this@apply) return@getMapAsync
                 mapLibreMap = map
                 MapStyleHelper.configureHighPrecisionMap(map, appContext)
                 val initialHot = latestHottestRegion
@@ -323,22 +344,27 @@ class HeatmapMapController(context: Context) {
                 }
 
                 val applyCurrentStyle: (Style) -> Unit = { style ->
-                    val styleIdentity = System.identityHashCode(style)
-                    lastCameraSyncStyleIdentity = styleIdentity
-                    applyLatestStylingToStyle(map, this@apply, style)
+                    if (!isDestroyed && cachedMapView === this@apply) {
+                        val styleIdentity = System.identityHashCode(style)
+                        lastCameraSyncStyleIdentity = styleIdentity
+                        applyLatestStylingToStyle(map, this@apply, style)
+                    }
                 }
 
                 this@apply.addOnDidFinishLoadingStyleListener {
+                    if (isDestroyed || cachedMapView !== this@apply) return@addOnDidFinishLoadingStyleListener
                     map.getStyle { style ->
                         applyCurrentStyle(style)
                     }
                 }
                 this@apply.addOnDidFailLoadingMapListener { _ ->
+                    if (isDestroyed || cachedMapView !== this@apply) return@addOnDidFailLoadingMapListener
                     if (loadedStyle == null && !fallbackStyleApplied) {
                         applyFallbackOfflineStyleIfNeeded()
                     }
                 }
                 this@apply.addOnSourceChangedListener { sourceId ->
+                    if (isDestroyed) return@addOnSourceChangedListener
                     if (
                         sourceId == MapStyleHelper.FIRST_STRIKE_SOURCE_ID ||
                         sourceId == MapStyleHelper.ROUTINE_STRIKE_SOURCE_ID
@@ -463,23 +489,29 @@ class HeatmapMapController(context: Context) {
     }
 
     fun onStart() {
+        if (isDestroyed) return
         val view = cachedMapView ?: return
         if (!isStarted) {
             isStarted = true
-            view.onStart()
+            runCatching { view.onStart() }
         }
     }
 
     fun onResume() {
+        if (isDestroyed) return
         val view = cachedMapView ?: return
         onStart()
         if (!isResumed) {
             isResumed = true
-            view.onResume()
+            runCatching { view.onResume() }
         }
         mapLibreMap?.let { map ->
-            map.getStyle { style ->
-                applyLatestStylingToStyle(map, view, style)
+            runCatching {
+                map.getStyle { style ->
+                    if (!isDestroyed && cachedMapView === view && mapLibreMap === map) {
+                        applyLatestStylingToStyle(map, view, style)
+                    }
+                }
             }
         }
     }
@@ -489,7 +521,7 @@ class HeatmapMapController(context: Context) {
         clearPendingRepaints(view)
         if (isResumed) {
             isResumed = false
-            view.onPause()
+            runCatching { view.onPause() }
         }
     }
 
@@ -498,18 +530,44 @@ class HeatmapMapController(context: Context) {
         onPause()
         if (isStarted) {
             isStarted = false
-            view.onStop()
+            runCatching { view.onStop() }
         }
     }
 
     fun destroy() {
-        val view = cachedMapView ?: return
-        clearPendingRepaints(view)
-        onStop()
-        view.onDestroy()
+        isDestroyed = true
+        onHotspotTapped = null
+        onStrikeTapped = null
+        val view = cachedMapView
         cachedMapView = null
+        val map = mapLibreMap
         mapLibreMap = null
         loadedStyle = null
+        isLoadingStyle = false
+        fallbackStyleApplied = false
+        if (map != null) {
+            runCatching { map.cancelTransitions() }
+        }
+        if (view != null) {
+            clearPendingRepaints(view)
+            runCatching {
+                if (isResumed) {
+                    isResumed = false
+                    view.onPause()
+                }
+            }
+            runCatching {
+                if (isStarted) {
+                    isStarted = false
+                    view.onStop()
+                }
+            }
+            runCatching { (view.parent as? ViewGroup)?.removeView(view) }
+            runCatching { view.onDestroy() }
+        } else {
+            isResumed = false
+            isStarted = false
+        }
     }
 }
 
@@ -844,6 +902,9 @@ fun FirstStrikeHeatmapScreen(
                     mapView
                 },
                 update = { },
+                onRelease = { view ->
+                    runCatching { (view.parent as? ViewGroup)?.removeView(view) }
+                },
                 modifier = Modifier.fillMaxSize()
             )
 

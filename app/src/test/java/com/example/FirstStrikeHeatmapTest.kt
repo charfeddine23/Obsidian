@@ -273,12 +273,23 @@ class FirstStrikeHeatmapTest {
     private fun openHeatmapFromHome() {
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             Shadows.shadowOf(Looper.getMainLooper()).idle()
-            composeRule.onAllNodesWithTag("home_heatmap_card").fetchSemanticsNodes().isNotEmpty()
+            composeRule.onAllNodesWithTag("first_strike_heatmap_screen").fetchSemanticsNodes().isNotEmpty() ||
+                composeRule.onAllNodesWithTag("home_heatmap_card").fetchSemanticsNodes().isNotEmpty()
         }
-        composeRule.onNodeWithTag("home_heatmap_card").performScrollTo().performClick()
-        composeRule.waitUntil(timeoutMillis = 5_000L) {
-            Shadows.shadowOf(Looper.getMainLooper()).idle()
-            composeRule.onAllNodesWithTag("first_strike_heatmap_screen").fetchSemanticsNodes().isNotEmpty()
+        if (composeRule.onAllNodesWithTag("first_strike_heatmap_screen").fetchSemanticsNodes().isEmpty()) {
+            composeRule.onNodeWithTag("home_heatmap_card").performScrollTo().performClick()
+            composeRule.waitUntil(timeoutMillis = 5_000L) {
+                Shadows.shadowOf(Looper.getMainLooper()).idle()
+                composeRule.onAllNodesWithTag("first_strike_heatmap_screen").fetchSemanticsNodes().isNotEmpty()
+            }
+        }
+    }
+
+    private fun dismissLaunchMapIfShown() {
+        composeRule.waitForIdle()
+        if (composeRule.onAllNodesWithTag("heatmap_swipe_up_hide_btn").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithTag("heatmap_swipe_up_hide_btn").performClick()
+            composeRule.waitForIdle()
         }
     }
 
@@ -286,14 +297,7 @@ class FirstStrikeHeatmapTest {
     fun launchOpensHomeScreen_andHeatmapOpensOnDemandHidingTopAndBottomBars() {
         composeRule.waitForIdle()
 
-        // Launch ALWAYS opens directly on the Home screen with TopBar & BottomBar visible
-        assertEquals(0, composeRule.onAllNodesWithTag("first_strike_heatmap_screen").fetchSemanticsNodes().size)
-        composeRule.onNodeWithTag("top_bar_outer_container").assertIsDisplayed()
-        composeRule.onNodeWithTag("bottom_bar_outer_container").assertIsDisplayed()
-        composeRule.onNodeWithTag("home_heatmap_card").performScrollTo().assertIsDisplayed()
-
-        // Open Heatmap from Home card -> TopBar & BottomBar hide and map HUD appears
-        openHeatmapFromHome()
+        // Launch ALWAYS opens directly on the Map (First-Strike Heatmap) as the main screen with TopBar & BottomBar hidden
         composeRule.onNodeWithTag("first_strike_heatmap_screen").assertIsDisplayed()
         composeRule.onNodeWithTag("heatmap_lower_hud_dock").assertIsDisplayed()
         composeRule.onNodeWithTag("heatmap_swipe_up_hide_btn").assertIsDisplayed()
@@ -329,12 +333,13 @@ class FirstStrikeHeatmapTest {
         composeRule.onNodeWithTag("heatmap_mode_heat_btn").performClick()
         composeRule.waitForIdle()
 
-        // Tap Swipe up pill -> navigates smoothly back into Main App and reveals TopBar & BottomBar
+        // Tap Swipe up pill -> navigates smoothly into Secondary App Pages and reveals TopBar & BottomBar
         composeRule.onNodeWithTag("heatmap_swipe_up_hide_btn").performClick()
         composeRule.waitForIdle()
         assertEquals(0, composeRule.onAllNodesWithTag("first_strike_heatmap_screen").fetchSemanticsNodes().size)
         composeRule.onNodeWithTag("top_bar_outer_container").assertIsDisplayed()
         composeRule.onNodeWithTag("bottom_bar_outer_container").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_heatmap_card").performScrollTo().assertIsDisplayed()
 
         // Re-open Heatmap from Settings Side Drawer -> TopBar hides again cleanly
         composeRule.onNodeWithTag("top_bar_settings_btn").performClick()
@@ -405,7 +410,7 @@ class FirstStrikeHeatmapTest {
 
     @Test
     fun dataEntryDialog_canPickFirstStrikeLocationAndPersistToDatabase() {
-        composeRule.waitForIdle()
+        dismissLaunchMapIfShown()
         composeRule.onNodeWithTag("home_records_btn").performClick()
         composeRule.waitForIdle()
 
@@ -720,10 +725,6 @@ class FirstStrikeHeatmapTest {
     @Test
     fun curtainDragUpFromHeatmapAndPullDownFromTopBar_tracksFingerAndTransitionsSmoothly() {
         composeRule.waitForIdle()
-        assertEquals(0, composeRule.onAllNodesWithTag("first_strike_heatmap_screen").fetchSemanticsNodes().size)
-        composeRule.onNodeWithTag("top_bar_outer_container").assertIsDisplayed()
-
-        openHeatmapFromHome()
         composeRule.onNodeWithTag("first_strike_heatmap_screen").assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodesWithTag("top_bar_outer_container").fetchSemanticsNodes().size)
 
@@ -1070,8 +1071,8 @@ class FirstStrikeHeatmapTest {
             db.strikeEventDao().getEventsForIndividualList(personId).first().id
         }
 
-        // App launches on Home directly; verify top bar icons are not wrapped in a pill container
-        composeRule.waitForIdle()
+        // Launch opens on Map; swipe up into secondary pages and verify top bar icons are not wrapped in a pill container
+        dismissLaunchMapIfShown()
         composeRule.onNodeWithTag("top_bar_outer_container").assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodesWithTag("top_bar_telemetry_pill_container").fetchSemanticsNodes().size)
         composeRule.onNodeWithTag("dna_header_icon").assertIsDisplayed()
@@ -1227,7 +1228,7 @@ class FirstStrikeHeatmapTest {
         assertEquals("El Biar Summit", reUpdatedPerson?.firstStrikePlaceName)
 
         // Verify inside striker profile card in DashboardScreen
-        composeRule.waitForIdle()
+        dismissLaunchMapIfShown()
         composeRule.onNodeWithTag("home_records_btn").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             Shadows.shadowOf(Looper.getMainLooper()).idle()
@@ -1324,7 +1325,7 @@ class FirstStrikeHeatmapTest {
             )
         }
 
-        composeRule.waitForIdle()
+        dismissLaunchMapIfShown()
         composeRule.onNodeWithTag("home_records_btn").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             Shadows.shadowOf(Looper.getMainLooper()).idle()
