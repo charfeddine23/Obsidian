@@ -1,12 +1,13 @@
 package com.example.ui.screens
 
+import android.view.SoundEffectConstants
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.automirrored.filled.CompareArrows
 import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.FormatListNumbered
+import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Landscape
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Map
@@ -41,17 +43,27 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -59,12 +71,13 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.roadmap.RoadmapManager
 import com.example.data.roadmap.TaskPools
-import com.example.ui.components.DnaHeaderIcon
-import com.example.ui.components.GlowingFlameHeaderIcon
+import com.example.ui.components.FlameVisualStage
 import com.example.ui.components.RoadmapBiome
 import com.example.ui.components.biomePrimaryAccent
 import com.example.ui.components.biomeSecondaryAccent
 import com.example.ui.components.blendBiomeColor
+import com.example.ui.components.getFlameColors
+import com.example.ui.components.getFlameStage
 import com.example.ui.components.liquidGlassSurface
 import com.example.ui.components.roadmapBiomeStateForStation
 import com.example.ui.map.MapStyleHelper
@@ -86,6 +99,8 @@ import com.example.ui.theme.NeonViolet
 import com.example.ui.theme.PlusJakartaSans
 import com.example.ui.viewmodel.IndividualViewModel
 import com.example.util.HapticHelper
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -130,14 +145,17 @@ fun HomeScreen(
     }
     val animatedProgress by animateFloatAsState(
         targetValue = stageProgress.progressFraction.coerceIn(0f, 1f),
-        animationSpec = tween(durationMillis = 480, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 420, easing = FastOutSlowInEasing),
         label = "home_roadmap_xp_progress"
     )
 
     val nf = remember { NumberFormat.getNumberInstance(Locale.US) }
-    val xpFormatted = remember(totalXp) { nf.format(totalXp.coerceAtLeast(0L)) }
+    val safeXp = totalXp.coerceAtLeast(0L)
+    val xpFormatted = remember(safeXp) { nf.format(safeXp) }
     val stageXpFormatted = remember(stageProgress) { nf.format(stageProgress.currentStageXp) }
     val stageReqFormatted = remember(stageProgress) { nf.format(stageProgress.nextStageRequiredXp) }
+    val safeFlameScore = if (flameScore.isFinite()) flameScore.coerceAtLeast(0.0) else 0.0
+    val flameFormatted = remember(safeFlameScore) { nf.format(safeFlameScore.toLong()) }
 
     val biomePrimary = biomePrimaryAccent(biomeState, isDarkTheme)
     val biomeSecondary = biomeSecondaryAccent(biomeState, isDarkTheme)
@@ -180,8 +198,7 @@ fun HomeScreen(
     }
 
     val scaffoldPadding = LocalScaffoldContentPadding.current
-    val glassConfig = LocalLiquidGlassConfig.current
-    val useCustomGlass = glassConfig.customGlassEnabled
+    val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
 
     Box(
         modifier = modifier
@@ -196,103 +213,101 @@ fun HomeScreen(
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
-                top = scaffoldPadding.calculateTopPadding() + 8.dp,
+                top = scaffoldPadding.calculateTopPadding() + 10.dp,
                 bottom = scaffoldPadding.calculateBottomPadding() + 20.dp
             ),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // 0. FRAMELESS LUXURY FLAME & DNA DUO (Side-by-side above Roadmap Level, zero frame/border)
-            item {
+            // 1. HERO CORE DUO: Flame Streak + DNA Deviations (Fast GPU-friendly Command Cards)
+            item(key = "hero_core_duo") {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 2.dp)
                         .testTag("home_flame_dna_row"),
-                    horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    GlowingFlameHeaderIcon(
-                        flameScore = flameScore,
-                        onClick = onOpenFlame,
-                        onLongClick2s = onLongPressFlame,
+                    FlameHeroTile(
+                        flameScore = safeFlameScore,
+                        flameFormatted = flameFormatted,
+                        isAr = isAr,
+                        isFr = isFr,
                         isDarkTheme = isDarkTheme,
-                        iconSize = 134.dp
+                        useCustomGlass = useCustomGlass,
+                        isHapticEnabled = isHapticEnabled,
+                        titleColor = titleColor,
+                        secondaryColor = secondaryColor,
+                        onOpenFlame = onOpenFlame,
+                        onLongPressFlame = onLongPressFlame,
+                        modifier = Modifier.weight(1f)
                     )
 
-                    DnaHeaderIcon(
-                        onClick = onOpenDeviations,
+                    DnaHeroTile(
+                        cyanAccent = cyanAccent,
+                        violetAccent = violetAccent,
+                        isAr = isAr,
+                        isFr = isFr,
                         isDarkTheme = isDarkTheme,
+                        useCustomGlass = useCustomGlass,
                         isHapticEnabled = isHapticEnabled,
-                        iconSize = 134.dp
+                        titleColor = titleColor,
+                        secondaryColor = secondaryColor,
+                        onOpenDeviations = onOpenDeviations,
+                        modifier = Modifier.weight(1f)
                     )
                 }
             }
 
-            // 1. ROADMAP LEVEL CARD (Directly below Flame & DNA)
-            item {
-                val roadmapBg = if (isDarkTheme) {
-                    val top = blendBiomeColor(Color(0xE80A2239), Color(0xE821191D), Color(0xE809251A), Color(0xE82D0B07), biomeState)
-                    val bot = blendBiomeColor(Color(0xDC051424), Color(0xDC141015), Color(0xDC051610), Color(0xDC1A0604), biomeState)
-                    Brush.verticalGradient(listOf(top, bot))
-                } else {
-                    val bot = blendBiomeColor(Color(0xF5D9F0FE), Color(0xF5F1E5D5), Color(0xF5DCFCE7), Color(0xF5FFE2D6), biomeState)
-                    Brush.verticalGradient(listOf(Color(0xFCFFFFFF), bot))
+            // 2. ROADMAP PROGRESSION DECK
+            item(key = "roadmap_deck") {
+                val roadmapBg = remember(isDarkTheme, biomeState) {
+                    if (isDarkTheme) {
+                        val top = blendBiomeColor(
+                            Color(0xEA0B1F35),
+                            Color(0xEA22181F),
+                            Color(0xEA092218),
+                            Color(0xEA2B0D09),
+                            biomeState
+                        )
+                        val bot = blendBiomeColor(
+                            Color(0xE0061221),
+                            Color(0xE0130E14),
+                            Color(0xE005140E),
+                            Color(0xE0170705),
+                            biomeState
+                        )
+                        Brush.verticalGradient(listOf(top, bot))
+                    } else {
+                        val bot = blendBiomeColor(
+                            Color(0xF5DBEAFE),
+                            Color(0xF5F3E8D8),
+                            Color(0xF5DCFCE7),
+                            Color(0xF5FFE4D6),
+                            biomeState
+                        )
+                        Brush.verticalGradient(listOf(Color(0xFCFFFFFF), bot))
+                    }
                 }
-                val roadmapBorder = Brush.linearGradient(
-                    listOf(
-                        biomePrimary.copy(alpha = if (isDarkTheme) 0.72f else 0.80f),
-                        biomeSecondary.copy(alpha = if (isDarkTheme) 0.45f else 0.55f),
-                        amberAccent.copy(alpha = 0.38f)
-                    )
-                )
 
-                Box(
+                HomeCommandSurface(
+                    accentPrimary = biomePrimary,
+                    accentSecondary = biomeSecondary,
+                    standardBackground = roadmapBg,
+                    isDarkTheme = isDarkTheme,
+                    useCustomGlass = useCustomGlass,
+                    glowCenterFraction = Offset(0.88f, 0.22f),
+                    onClick = {
+                        HapticHelper.triggerActionHaptic(context, isHapticEnabled)
+                        onOpenRoadmap()
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .minimumInteractiveComponentSize()
-                        .then(
-                            if (useCustomGlass) {
-                                Modifier.liquidGlassSurface(
-                                    accentColor = biomePrimary,
-                                    secondaryColor = biomeSecondary,
-                                    isDarkTheme = isDarkTheme,
-                                    isButton = false
-                                )
-                            } else {
-                                Modifier
-                                    .clip(RoundedCornerShape(24.dp))
-                                    .background(roadmapBg)
-                                    .border(1.3.dp, roadmapBorder, RoundedCornerShape(24.dp))
-                            }
-                        )
-                        .clickable {
-                            HapticHelper.triggerActionHaptic(context, isHapticEnabled)
-                            onOpenRoadmap()
-                        }
                         .testTag("home_roadmap_level_card")
                 ) {
-                    Canvas(modifier = Modifier.matchParentSize()) {
-                        val r = size.width * 0.48f
-                        if (size.minDimension >= 2f && r >= 1f) {
-                            drawCircle(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(
-                                        biomePrimary.copy(alpha = if (isDarkTheme) 0.22f else 0.14f),
-                                        Color.Transparent
-                                    ),
-                                    center = Offset(size.width * 0.88f, size.height * 0.18f),
-                                    radius = r
-                                ),
-                                center = Offset(size.width * 0.88f, size.height * 0.18f),
-                                radius = r
-                            )
-                        }
-                    }
-
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 15.dp),
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Row(
@@ -304,23 +319,15 @@ fun HomeScreen(
                                 modifier = Modifier.weight(1f),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(46.dp)
-                                        .clip(CircleShape)
-                                        .background(biomePrimary.copy(alpha = if (isDarkTheme) 0.20f else 0.14f))
-                                        .border(1.4.dp, biomePrimary.copy(alpha = 0.85f), CircleShape),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = biomeIcon,
-                                        contentDescription = null,
-                                        tint = biomePrimary,
-                                        modifier = Modifier.size(23.dp)
-                                    )
-                                }
+                                HomeIconBadge(
+                                    icon = biomeIcon,
+                                    accent = biomePrimary,
+                                    isDarkTheme = isDarkTheme,
+                                    size = 44.dp,
+                                    isCircular = true
+                                )
                                 Spacer(modifier = Modifier.width(12.dp))
-                                Column {
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(
                                         text = when {
                                             isAr -> "مستوى الـ Roadmap"
@@ -335,7 +342,7 @@ fun HomeScreen(
                                     )
                                     Text(
                                         text = "LVL $safeStation / $totalStations",
-                                        fontSize = 22.sp,
+                                        fontSize = 21.sp,
                                         fontWeight = FontWeight.Black,
                                         fontFamily = PlusJakartaSans,
                                         color = titleColor,
@@ -346,25 +353,13 @@ fun HomeScreen(
                                 }
                             }
 
-                            val biomePillCorner = if (useCustomGlass) (glassConfig.cornerRadiusDp * 0.55f).coerceIn(8f, 18f).dp else 14.dp
+                            Spacer(modifier = Modifier.width(8.dp))
+
                             Row(
                                 modifier = Modifier
-                                    .then(
-                                        if (useCustomGlass) {
-                                            Modifier.liquidGlassSurface(
-                                                shape = RoundedCornerShape(biomePillCorner),
-                                                accentColor = biomePrimary,
-                                                isDarkTheme = isDarkTheme,
-                                                isInnerPanel = true,
-                                                cornerRadiusOverrideDp = biomePillCorner
-                                            )
-                                        } else {
-                                            Modifier
-                                                .clip(RoundedCornerShape(14.dp))
-                                                .background(biomePrimary.copy(alpha = if (isDarkTheme) 0.18f else 0.13f))
-                                                .border(1.dp, biomePrimary.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
-                                        }
-                                    )
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(biomePrimary.copy(alpha = if (isDarkTheme) 0.18f else 0.13f))
+                                    .border(1.dp, biomePrimary.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
                                     .padding(horizontal = 10.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -385,7 +380,6 @@ fun HomeScreen(
                             }
                         }
 
-                        // Glowing XP Progress Bar
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Box(
                                 modifier = Modifier
@@ -398,7 +392,7 @@ fun HomeScreen(
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .fillMaxWidth(animatedProgress.coerceAtLeast(0.03f))
+                                        .fillMaxWidth(animatedProgress.coerceIn(0.03f, 1f))
                                         .height(10.dp)
                                         .clip(RoundedCornerShape(50))
                                         .background(
@@ -432,14 +426,17 @@ fun HomeScreen(
                                     fontWeight = FontWeight.SemiBold,
                                     color = secondaryColor,
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
                                 )
+                                Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = "$xpFormatted XP",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     fontFamily = PlusJakartaSans,
-                                    color = biomePrimary
+                                    color = biomePrimary,
+                                    maxLines = 1
                                 )
                             }
                         }
@@ -447,31 +444,19 @@ fun HomeScreen(
                 }
             }
 
-            // 2. COMPARISON CARD (Directly below Roadmap Level -> opens ComparisonScreen)
-            item {
-                val compareBg = if (isDarkTheme) {
-                    Brush.horizontalGradient(
-                        listOf(
-                            Color(0xEC16112B),
-                            Color(0xEC10182E),
-                            Color(0xEC0A1E2F)
+            // 3. HEAD-TO-HEAD COMPARISON BANNER
+            item(key = "comparison_banner") {
+                val compareBg = remember(isDarkTheme) {
+                    if (isDarkTheme) {
+                        Brush.horizontalGradient(
+                            listOf(Color(0xEC16112B), Color(0xEC10182E), Color(0xEC0A1E2F))
                         )
-                    )
-                } else {
-                    Brush.horizontalGradient(
-                        listOf(
-                            Color(0xFCFFFFFF),
-                            Color(0xF5F3E8FF),
-                            Color(0xF5E0F2FE)
+                    } else {
+                        Brush.horizontalGradient(
+                            listOf(Color(0xFCFFFFFF), Color(0xF5F3E8FF), Color(0xF5E0F2FE))
                         )
-                    )
+                    }
                 }
-                val compareBorder = Brush.linearGradient(
-                    listOf(
-                        violetAccent.copy(alpha = if (isDarkTheme) 0.84f else 0.78f),
-                        cyanAccent.copy(alpha = if (isDarkTheme) 0.74f else 0.68f)
-                    )
-                )
                 val currentA = personA
                 val currentB = personB
                 val matchupSummary = when {
@@ -481,605 +466,788 @@ fun HomeScreen(
                     else -> "Head-to-Head Metrics • ${allIndividuals.size} profiles"
                 }
 
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .minimumInteractiveComponentSize()
-                        .then(
-                            if (useCustomGlass) {
-                                Modifier.liquidGlassSurface(
-                                    accentColor = violetAccent,
-                                    secondaryColor = cyanAccent,
-                                    isDarkTheme = isDarkTheme,
-                                    isButton = false
-                                )
-                            } else {
-                                Modifier
-                                    .clip(RoundedCornerShape(24.dp))
-                                    .background(compareBg)
-                                    .border(1.4.dp, compareBorder, RoundedCornerShape(24.dp))
-                            }
-                        )
-                        .clickable {
-                            HapticHelper.triggerActionHaptic(context, isHapticEnabled)
-                            onOpenComparison()
-                        }
-                        .testTag("home_comparison_btn")
-                ) {
-                    Canvas(modifier = Modifier.matchParentSize()) {
-                        val r = size.height * 0.95f
-                        if (size.minDimension >= 2f && r >= 1f) {
-                            drawCircle(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(
-                                        violetAccent.copy(alpha = if (isDarkTheme) 0.24f else 0.16f),
-                                        Color.Transparent
-                                    ),
-                                    center = Offset(size.width * 0.16f, size.height * 0.5f),
-                                    radius = r
-                                ),
-                                radius = r,
-                                center = Offset(size.width * 0.16f, size.height * 0.5f)
-                            )
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 18.dp, vertical = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        Brush.linearGradient(
-                                            listOf(
-                                                violetAccent.copy(alpha = if (isDarkTheme) 0.26f else 0.18f),
-                                                cyanAccent.copy(alpha = if (isDarkTheme) 0.22f else 0.16f)
-                                            )
-                                        )
-                                    )
-                                    .border(1.5.dp, violetAccent.copy(alpha = 0.88f), CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.CompareArrows,
-                                    contentDescription = "Comparison",
-                                    tint = violetAccent,
-                                    modifier = Modifier.size(25.dp)
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.width(14.dp))
-
-                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(
-                                    text = "Comparison",
-                                    fontSize = 19.sp,
-                                    fontWeight = FontWeight.Black,
-                                    fontFamily = PlusJakartaSans,
-                                    color = titleColor,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = matchupSummary,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = secondaryColor,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.width(10.dp))
-
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(violetAccent.copy(alpha = if (isDarkTheme) 0.20f else 0.14f))
-                                .border(1.dp, violetAccent.copy(alpha = 0.65f), CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                contentDescription = null,
-                                tint = violetAccent,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-                }
+                HomeWideActionCard(
+                    title = "Comparison",
+                    subtitle = matchupSummary,
+                    leadingIcon = Icons.AutoMirrored.Filled.CompareArrows,
+                    leadingDescription = "Comparison",
+                    accentPrimary = violetAccent,
+                    accentSecondary = cyanAccent,
+                    standardBackground = compareBg,
+                    isDarkTheme = isDarkTheme,
+                    useCustomGlass = useCustomGlass,
+                    titleColor = titleColor,
+                    secondaryColor = secondaryColor,
+                    onClick = {
+                        HapticHelper.triggerActionHaptic(context, isHapticEnabled)
+                        onOpenComparison()
+                    },
+                    modifier = Modifier.testTag("home_comparison_btn")
+                )
             }
 
-            // 3. HEATMAP CARD + RECORDS BUTTON SIDE BY SIDE
-            item {
+            // 4. HEATMAP & RECORDS SPLIT GRID
+            item(key = "heatmap_records_split") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // HEATMAP TILE -> opens the Heatmap map directly
-                    val heatmapBg = if (isDarkTheme) {
-                        Brush.verticalGradient(listOf(Color(0xE80A192F), Color(0xE0060D1D)))
-                    } else {
-                        Brush.verticalGradient(listOf(Color(0xFCFFFFFF), Color(0xF5E0F2FE)))
+                    val heatmapBg = remember(isDarkTheme) {
+                        if (isDarkTheme) {
+                            Brush.verticalGradient(listOf(Color(0xE80A192F), Color(0xE0060D1D)))
+                        } else {
+                            Brush.verticalGradient(listOf(Color(0xFCFFFFFF), Color(0xF5E0F2FE)))
+                        }
                     }
-                    val heatmapBorder = Brush.linearGradient(
-                        listOf(
-                            cyanAccent.copy(alpha = 0.80f),
-                            roseAccent.copy(alpha = 0.50f)
-                        )
-                    )
-                    Box(
+                    HomeCompactTile(
+                        title = "Heatmap",
+                        subtitle = when {
+                            isAr -> "الخريطة الحرارية"
+                            isFr -> "Carte thermique"
+                            else -> "Thermal Strike Map"
+                        },
+                        metricLabel = when {
+                            isAr -> "$mappedPointsCount موقع"
+                            isFr -> "$mappedPointsCount points"
+                            else -> "$mappedPointsCount mapped"
+                        },
+                        icon = Icons.Default.Map,
+                        iconDescription = "Heatmap",
+                        metricIcon = Icons.Default.Whatshot,
+                        metricIconTint = roseAccent,
+                        accentPrimary = cyanAccent,
+                        accentSecondary = roseAccent,
+                        standardBackground = heatmapBg,
+                        isDarkTheme = isDarkTheme,
+                        useCustomGlass = useCustomGlass,
+                        titleColor = titleColor,
+                        secondaryColor = secondaryColor,
+                        onClick = {
+                            HapticHelper.triggerActionHaptic(context, isHapticEnabled)
+                            onOpenHeatmap()
+                        },
                         modifier = Modifier
                             .weight(1f)
-                            .height(178.dp)
-                            .minimumInteractiveComponentSize()
-                            .then(
-                                if (useCustomGlass) {
-                                    Modifier.liquidGlassSurface(
-                                        accentColor = cyanAccent,
-                                        secondaryColor = roseAccent,
-                                        isDarkTheme = isDarkTheme,
-                                        isButton = false
-                                    )
-                                } else {
-                                    Modifier
-                                        .clip(RoundedCornerShape(24.dp))
-                                        .background(heatmapBg)
-                                        .border(1.3.dp, heatmapBorder, RoundedCornerShape(24.dp))
-                                }
-                            )
-                            .clickable {
-                                HapticHelper.triggerActionHaptic(context, isHapticEnabled)
-                                onOpenHeatmap()
-                            }
                             .testTag("home_heatmap_card")
-                    ) {
-                        Canvas(modifier = Modifier.matchParentSize()) {
-                            val glowRadius = size.minDimension * 0.36f
-                            if (size.minDimension >= 4f && glowRadius >= 1f) {
-                                val radarCenter = Offset(size.width * 0.78f, size.height * 0.24f)
-                                drawCircle(
-                                    color = cyanAccent.copy(alpha = if (isDarkTheme) 0.14f else 0.12f),
-                                    radius = size.minDimension * 0.34f,
-                                    center = radarCenter,
-                                    style = Stroke(width = 1.4.dp.toPx())
-                                )
-                                drawCircle(
-                                    color = roseAccent.copy(alpha = if (isDarkTheme) 0.18f else 0.14f),
-                                    radius = size.minDimension * 0.20f,
-                                    center = radarCenter,
-                                    style = Stroke(width = 1.2.dp.toPx())
-                                )
-                                drawCircle(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(
-                                            roseAccent.copy(alpha = if (isDarkTheme) 0.34f else 0.22f),
-                                            Color.Transparent
-                                        ),
-                                        center = radarCenter,
-                                        radius = glowRadius
-                                    ),
-                                    radius = glowRadius,
-                                    center = radarCenter
-                                )
-                                drawCircle(
-                                    color = Color(0xFFEF4444),
-                                    radius = 4.dp.toPx(),
-                                    center = radarCenter
-                                )
-                            }
-                        }
-
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(15.dp),
-                            verticalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(cyanAccent.copy(alpha = if (isDarkTheme) 0.18f else 0.13f))
-                                    .border(1.dp, cyanAccent.copy(alpha = 0.65f), RoundedCornerShape(14.dp)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Map,
-                                    contentDescription = "Heatmap",
-                                    tint = cyanAccent,
-                                    modifier = Modifier.size(23.dp)
-                                )
-                            }
-
-                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(
-                                    text = "Heatmap",
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.Black,
-                                    fontFamily = PlusJakartaSans,
-                                    color = titleColor,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = when {
-                                        isAr -> "الخريطة الحرارية"
-                                        isFr -> "Carte thermique"
-                                        else -> "Thermal Strike Map"
-                                    },
-                                    fontSize = 11.5.sp,
-                                    color = secondaryColor,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-
-                            val stripCorner = if (useCustomGlass) (glassConfig.cornerRadiusDp * 0.50f).coerceIn(8f, 16f).dp else 12.dp
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .then(
-                                        if (useCustomGlass) {
-                                            Modifier.liquidGlassSurface(
-                                                shape = RoundedCornerShape(stripCorner),
-                                                accentColor = cyanAccent,
-                                                isDarkTheme = isDarkTheme,
-                                                isInnerPanel = true,
-                                                cornerRadiusOverrideDp = stripCorner
-                                            )
-                                        } else {
-                                            Modifier
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .background(cyanAccent.copy(alpha = if (isDarkTheme) 0.14f else 0.11f))
-                                        }
-                                    )
-                                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Whatshot,
-                                        contentDescription = null,
-                                        tint = roseAccent,
-                                        modifier = Modifier.size(13.dp)
-                                    )
-                                    Text(
-                                        text = when {
-                                            isAr -> "$mappedPointsCount موقع"
-                                            isFr -> "$mappedPointsCount points"
-                                            else -> "$mappedPointsCount mapped"
-                                        },
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = cyanAccent,
-                                        maxLines = 1
-                                    )
-                                }
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                    contentDescription = null,
-                                    tint = cyanAccent,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    // RECORDS BUTTON -> opens moved old Records (DashboardScreen) page
-                    val recordsBg = if (isDarkTheme) {
-                        Brush.verticalGradient(listOf(Color(0xE80A1F24), Color(0xE0061018)))
-                    } else {
-                        Brush.verticalGradient(listOf(Color(0xFCFFFFFF), Color(0xF5DCFCE7)))
-                    }
-                    val recordsBorder = Brush.linearGradient(
-                        listOf(
-                            emeraldAccent.copy(alpha = 0.80f),
-                            cyanAccent.copy(alpha = 0.50f)
-                        )
                     )
-                    Box(
+
+                    val recordsBg = remember(isDarkTheme) {
+                        if (isDarkTheme) {
+                            Brush.verticalGradient(listOf(Color(0xE80A1F24), Color(0xE0061018)))
+                        } else {
+                            Brush.verticalGradient(listOf(Color(0xFCFFFFFF), Color(0xF5DCFCE7)))
+                        }
+                    }
+                    HomeCompactTile(
+                        title = "Records",
+                        subtitle = when {
+                            isAr -> "سجلات الأفراد"
+                            isFr -> "Registres complets"
+                            else -> "Individuals & Logs"
+                        },
+                        metricLabel = when {
+                            isAr -> "${allIndividuals.size} سجل"
+                            isFr -> "${allIndividuals.size} fiches"
+                            else -> "${allIndividuals.size} records"
+                        },
+                        icon = Icons.Default.FormatListNumbered,
+                        iconDescription = "Records",
+                        metricIcon = null,
+                        metricIconTint = emeraldAccent,
+                        accentPrimary = emeraldAccent,
+                        accentSecondary = cyanAccent,
+                        standardBackground = recordsBg,
+                        isDarkTheme = isDarkTheme,
+                        useCustomGlass = useCustomGlass,
+                        titleColor = titleColor,
+                        secondaryColor = secondaryColor,
+                        onClick = {
+                            HapticHelper.triggerActionHaptic(context, isHapticEnabled)
+                            onOpenRecords()
+                        },
                         modifier = Modifier
                             .weight(1f)
-                            .height(178.dp)
-                            .minimumInteractiveComponentSize()
-                            .then(
-                                if (useCustomGlass) {
-                                    Modifier.liquidGlassSurface(
-                                        accentColor = emeraldAccent,
-                                        secondaryColor = cyanAccent,
-                                        isDarkTheme = isDarkTheme,
-                                        isButton = false
-                                    )
-                                } else {
-                                    Modifier
-                                        .clip(RoundedCornerShape(24.dp))
-                                        .background(recordsBg)
-                                        .border(1.3.dp, recordsBorder, RoundedCornerShape(24.dp))
-                                }
-                            )
-                            .clickable {
-                                HapticHelper.triggerActionHaptic(context, isHapticEnabled)
-                                onOpenRecords()
-                            }
                             .testTag("home_records_btn")
-                    ) {
-                        Canvas(modifier = Modifier.matchParentSize()) {
-                            val startX = size.width * 0.64f
-                            val baseY = size.height * 0.34f
-                            listOf(12f, 22f, 17f).forEachIndexed { idx, h ->
-                                drawLine(
-                                    color = emeraldAccent.copy(alpha = if (isDarkTheme) 0.24f else 0.18f),
-                                    start = Offset(startX + (idx * 11.dp.toPx()), baseY),
-                                    end = Offset(startX + (idx * 11.dp.toPx()), baseY - h.dp.toPx()),
-                                    strokeWidth = 4.dp.toPx(),
-                                    cap = StrokeCap.Round
-                                )
-                            }
-                        }
-
-                        Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(15.dp),
-                            verticalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(emeraldAccent.copy(alpha = if (isDarkTheme) 0.18f else 0.13f))
-                                    .border(1.dp, emeraldAccent.copy(alpha = 0.65f), RoundedCornerShape(14.dp)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.FormatListNumbered,
-                                    contentDescription = "Records",
-                                    tint = emeraldAccent,
-                                    modifier = Modifier.size(23.dp)
-                                )
-                            }
-
-                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(
-                                    text = "Records",
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.Black,
-                                    fontFamily = PlusJakartaSans,
-                                    color = titleColor,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = when {
-                                        isAr -> "سجلات الأفراد"
-                                        isFr -> "Registres complets"
-                                        else -> "Individuals & Logs"
-                                    },
-                                    fontSize = 11.5.sp,
-                                    color = secondaryColor,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-
-                            val recordsStripCorner = if (useCustomGlass) (glassConfig.cornerRadiusDp * 0.50f).coerceIn(8f, 16f).dp else 12.dp
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .then(
-                                        if (useCustomGlass) {
-                                            Modifier.liquidGlassSurface(
-                                                shape = RoundedCornerShape(recordsStripCorner),
-                                                accentColor = emeraldAccent,
-                                                isDarkTheme = isDarkTheme,
-                                                isInnerPanel = true,
-                                                cornerRadiusOverrideDp = recordsStripCorner
-                                            )
-                                        } else {
-                                            Modifier
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .background(emeraldAccent.copy(alpha = if (isDarkTheme) 0.14f else 0.11f))
-                                        }
-                                    )
-                                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = when {
-                                        isAr -> "${allIndividuals.size} سجل"
-                                        isFr -> "${allIndividuals.size} fiches"
-                                        else -> "${allIndividuals.size} records"
-                                    },
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = emeraldAccent,
-                                    maxLines = 1
-                                )
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                    contentDescription = null,
-                                    tint = emeraldAccent,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                            }
-                        }
-                    }
+                    )
                 }
             }
 
-            // 3. ADD STRIKE BUTTON (Directly below Heatmap + Records -> opens moved StrikeScreen)
-            item {
-                val strikeBg = if (isDarkTheme) {
-                    Brush.horizontalGradient(
-                        listOf(
-                            Color(0xEC2B0E17),
-                            Color(0xEC1B1020),
-                            Color(0xEC24120B)
+            // 5. PRIMARY ADD STRIKE CONSOLE CTA
+            item(key = "add_strike_console") {
+                val strikeBg = remember(isDarkTheme) {
+                    if (isDarkTheme) {
+                        Brush.horizontalGradient(
+                            listOf(Color(0xEC2B0E17), Color(0xEC1B1020), Color(0xEC24120B))
                         )
-                    )
-                } else {
-                    Brush.horizontalGradient(
-                        listOf(
-                            Color(0xFCFFFFFF),
-                            Color(0xF5FFE4E6),
-                            Color(0xF5FFEDD5)
+                    } else {
+                        Brush.horizontalGradient(
+                            listOf(Color(0xFCFFFFFF), Color(0xF5FFE4E6), Color(0xF5FFEDD5))
                         )
-                    )
+                    }
                 }
-                val strikeBorder = Brush.linearGradient(
-                    listOf(
-                        roseAccent.copy(alpha = if (isDarkTheme) 0.85f else 0.78f),
-                        amberAccent.copy(alpha = if (isDarkTheme) 0.80f else 0.72f)
-                    )
+
+                HomeWideActionCard(
+                    title = "Add Strike",
+                    subtitle = when {
+                        isAr -> "تسجيل وإدارة الضربات • ${nf.format(totalAllTimeStrikes)} إجمالي الضربات"
+                        isFr -> "Console Strike • ${nf.format(totalAllTimeStrikes)} strikes"
+                        else -> "Open Strike Console • ${nf.format(totalAllTimeStrikes)} total strikes"
+                    },
+                    leadingIcon = Icons.Default.Bolt,
+                    leadingDescription = "Add Strike",
+                    accentPrimary = amberAccent,
+                    accentSecondary = roseAccent,
+                    standardBackground = strikeBg,
+                    isDarkTheme = isDarkTheme,
+                    useCustomGlass = useCustomGlass,
+                    titleColor = titleColor,
+                    secondaryColor = secondaryColor,
+                    onClick = {
+                        HapticHelper.triggerActionHaptic(context, isHapticEnabled)
+                        onOpenAddStrike()
+                    },
+                    modifier = Modifier.testTag("home_add_strike_btn")
                 )
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .minimumInteractiveComponentSize()
-                        .then(
-                            if (useCustomGlass) {
-                                Modifier.liquidGlassSurface(
-                                    accentColor = roseAccent,
-                                    secondaryColor = amberAccent,
-                                    isDarkTheme = isDarkTheme,
-                                    isButton = false
-                                )
-                            } else {
-                                Modifier
-                                    .clip(RoundedCornerShape(24.dp))
-                                    .background(strikeBg)
-                                    .border(1.4.dp, strikeBorder, RoundedCornerShape(24.dp))
-                            }
-                        )
-                        .clickable {
-                            HapticHelper.triggerActionHaptic(context, isHapticEnabled)
-                            onOpenAddStrike()
-                        }
-                        .testTag("home_add_strike_btn")
-                ) {
-                    Canvas(modifier = Modifier.matchParentSize()) {
-                        val r = size.height * 0.95f
-                        if (size.minDimension >= 2f && r >= 1f) {
-                            drawCircle(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(
-                                        amberAccent.copy(alpha = if (isDarkTheme) 0.24f else 0.16f),
-                                        Color.Transparent
-                                    ),
-                                    center = Offset(size.width * 0.14f, size.height * 0.5f),
-                                    radius = r
-                                ),
-                                radius = r,
-                                center = Offset(size.width * 0.14f, size.height * 0.5f)
-                            )
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 18.dp, vertical = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        Brush.linearGradient(
-                                            listOf(
-                                                amberAccent.copy(alpha = if (isDarkTheme) 0.26f else 0.18f),
-                                                roseAccent.copy(alpha = if (isDarkTheme) 0.24f else 0.16f)
-                                            )
-                                        )
-                                    )
-                                    .border(1.5.dp, amberAccent.copy(alpha = 0.9f), CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Bolt,
-                                    contentDescription = "Add Strike",
-                                    tint = amberAccent,
-                                    modifier = Modifier.size(25.dp)
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.width(14.dp))
-
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(3.dp)
-                            ) {
-                                Text(
-                                    text = "Add Strike",
-                                    fontSize = 19.sp,
-                                    fontWeight = FontWeight.Black,
-                                    fontFamily = PlusJakartaSans,
-                                    color = titleColor,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = when {
-                                        isAr -> "تسجيل وإدارة الضربات • ${nf.format(totalAllTimeStrikes)} إجمالي الضربات"
-                                        isFr -> "Console Strike • ${nf.format(totalAllTimeStrikes)} strikes"
-                                        else -> "Open Strike Console • ${nf.format(totalAllTimeStrikes)} total strikes"
-                                    },
-                                    fontSize = 12.sp,
-                                    lineHeight = 16.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = secondaryColor,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.width(10.dp))
-
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(amberAccent.copy(alpha = if (isDarkTheme) 0.20f else 0.14f))
-                                .border(1.dp, amberAccent.copy(alpha = 0.65f), CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                contentDescription = null,
-                                tint = amberAccent,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
-                }
             }
         }
+    }
+}
+
+@Composable
+private fun FlameHeroTile(
+    flameScore: Double,
+    flameFormatted: String,
+    isAr: Boolean,
+    isFr: Boolean,
+    isDarkTheme: Boolean,
+    useCustomGlass: Boolean,
+    isHapticEnabled: Boolean,
+    titleColor: Color,
+    secondaryColor: Color,
+    onOpenFlame: () -> Unit,
+    onLongPressFlame: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var isHolding by remember { mutableStateOf(false) }
+    val pressScale by animateFloatAsState(
+        targetValue = if (isHolding) 0.96f else 1f,
+        animationSpec = tween(durationMillis = 120),
+        label = "flame_tile_scale"
+    )
+
+    val stage = remember(flameScore) { getFlameStage(flameScore) }
+    val colors = remember(flameScore) { getFlameColors(flameScore) }
+    val accentPrimary = if (stage == FlameVisualStage.FROZEN_STATIC) Color(0xFF38BDF8) else colors.first
+    val accentSecondary = colors.second
+
+    val bgBrush = remember(isDarkTheme, accentPrimary, accentSecondary) {
+        if (isDarkTheme) {
+            Brush.verticalGradient(
+                listOf(
+                    accentSecondary.copy(alpha = 0.24f),
+                    Color(0xE80A1221)
+                )
+            )
+        } else {
+            Brush.verticalGradient(
+                listOf(Color(0xFCFFFFFF), accentPrimary.copy(alpha = 0.14f))
+            )
+        }
+    }
+
+    val shape = RoundedCornerShape(24.dp)
+    Box(
+        modifier = modifier
+            .height(142.dp)
+            .minimumInteractiveComponentSize()
+            .graphicsLayer {
+                scaleX = pressScale
+                scaleY = pressScale
+            }
+            .then(
+                if (useCustomGlass) {
+                    Modifier.liquidGlassSurface(
+                        shape = shape,
+                        accentColor = accentPrimary,
+                        secondaryColor = accentSecondary,
+                        isDarkTheme = isDarkTheme,
+                        isButton = false
+                    )
+                } else {
+                    Modifier
+                        .clip(shape)
+                        .background(bgBrush)
+                        .border(
+                            width = 1.3.dp,
+                            brush = Brush.linearGradient(
+                                listOf(
+                                    accentPrimary.copy(alpha = 0.85f),
+                                    accentSecondary.copy(alpha = 0.55f)
+                                )
+                            ),
+                            shape = shape
+                        )
+                }
+            )
+            .drawBehind {
+                val r = size.minDimension * 0.62f
+                if (size.minDimension >= 4f && r >= 2f) {
+                    val c = Offset(size.width * 0.78f, size.height * 0.24f)
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                accentPrimary.copy(alpha = if (isDarkTheme) 0.24f else 0.16f),
+                                Color.Transparent
+                            ),
+                            center = c,
+                            radius = r
+                        ),
+                        radius = r,
+                        center = c
+                    )
+                }
+            }
+            .semantics {
+                role = Role.Button
+                contentDescription = "Flame System"
+            }
+            .pointerInput(onLongPressFlame, onOpenFlame, isHapticEnabled) {
+                detectTapGestures(
+                    onPress = {
+                        isHolding = true
+                        var triggered = false
+                        val job = scope.launch {
+                            delay(2000L)
+                            triggered = true
+                            HapticHelper.triggerStageTransitionHaptic(context, isHapticEnabled)
+                            onLongPressFlame()
+                        }
+                        val released = tryAwaitRelease()
+                        isHolding = false
+                        job.cancel()
+                        if (released && !triggered) {
+                            HapticHelper.triggerActionHaptic(context, isHapticEnabled)
+                            onOpenFlame()
+                        }
+                    }
+                )
+            }
+            .testTag("header_flame_btn")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                HomeIconBadge(
+                    icon = if (stage == FlameVisualStage.FROZEN_STATIC) {
+                        Icons.Default.AcUnit
+                    } else {
+                        Icons.Default.LocalFireDepartment
+                    },
+                    accent = accentPrimary,
+                    isDarkTheme = isDarkTheme,
+                    size = 44.dp,
+                    isCircular = true
+                )
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(accentPrimary.copy(alpha = if (isDarkTheme) 0.18f else 0.12f))
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = flameFormatted,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Black,
+                        fontFamily = PlusJakartaSans,
+                        color = accentPrimary,
+                        maxLines = 1
+                    )
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = when {
+                        isAr -> "شعلة الالتزام"
+                        isFr -> "Flamme"
+                        else -> "Flame Core"
+                    },
+                    fontSize = 16.5.sp,
+                    fontWeight = FontWeight.Black,
+                    fontFamily = PlusJakartaSans,
+                    color = titleColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = when {
+                        isAr -> "اضغط مطولاً ٢ث للتعديل"
+                        isFr -> "Maintenir 2s pour dater"
+                        else -> "Hold 2s for start date"
+                    },
+                    fontSize = 11.sp,
+                    color = secondaryColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DnaHeroTile(
+    cyanAccent: Color,
+    violetAccent: Color,
+    isAr: Boolean,
+    isFr: Boolean,
+    isDarkTheme: Boolean,
+    useCustomGlass: Boolean,
+    isHapticEnabled: Boolean,
+    titleColor: Color,
+    secondaryColor: Color,
+    onOpenDeviations: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val view = LocalView.current
+
+    val bgBrush = remember(isDarkTheme) {
+        if (isDarkTheme) {
+            Brush.verticalGradient(listOf(Color(0xE80D1B30), Color(0xE8081020)))
+        } else {
+            Brush.verticalGradient(listOf(Color(0xFCFFFFFF), Color(0xF5EDE9FE)))
+        }
+    }
+
+    val shape = RoundedCornerShape(24.dp)
+    Box(
+        modifier = modifier
+            .height(142.dp)
+            .minimumInteractiveComponentSize()
+            .then(
+                if (useCustomGlass) {
+                    Modifier.liquidGlassSurface(
+                        shape = shape,
+                        accentColor = cyanAccent,
+                        secondaryColor = violetAccent,
+                        isDarkTheme = isDarkTheme,
+                        isButton = false
+                    )
+                } else {
+                    Modifier
+                        .clip(shape)
+                        .background(bgBrush)
+                        .border(
+                            width = 1.3.dp,
+                            brush = Brush.linearGradient(
+                                listOf(
+                                    cyanAccent.copy(alpha = 0.84f),
+                                    violetAccent.copy(alpha = 0.62f)
+                                )
+                            ),
+                            shape = shape
+                        )
+                }
+            )
+            .drawBehind {
+                val r = size.minDimension * 0.60f
+                if (size.minDimension >= 4f && r >= 2f) {
+                    val c = Offset(size.width * 0.80f, size.height * 0.24f)
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                cyanAccent.copy(alpha = if (isDarkTheme) 0.22f else 0.14f),
+                                Color.Transparent
+                            ),
+                            center = c,
+                            radius = r
+                        ),
+                        radius = r,
+                        center = c
+                    )
+                }
+            }
+            .semantics {
+                role = Role.Button
+                contentDescription = "DNA Track & Deviations"
+            }
+            .clickable {
+                HapticHelper.triggerActionHaptic(context, isHapticEnabled)
+                view.playSoundEffect(SoundEffectConstants.CLICK)
+                onOpenDeviations()
+            }
+            .testTag("dna_header_icon")
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                HomeIconBadge(
+                    icon = Icons.Default.Hub,
+                    accent = cyanAccent,
+                    isDarkTheme = isDarkTheme,
+                    size = 44.dp,
+                    isCircular = true
+                )
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = null,
+                    tint = cyanAccent,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = when {
+                        isAr -> "سجل الانحرافات"
+                        isFr -> "Piste ADN"
+                        else -> "DNA & Track"
+                    },
+                    fontSize = 16.5.sp,
+                    fontWeight = FontWeight.Black,
+                    fontFamily = PlusJakartaSans,
+                    color = titleColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = when {
+                        isAr -> "التحليل والسلوكيات"
+                        isFr -> "Analyse & Écarts"
+                        else -> "Behavioral Telemetry"
+                    },
+                    fontSize = 11.sp,
+                    color = secondaryColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeCommandSurface(
+    accentPrimary: Color,
+    accentSecondary: Color,
+    standardBackground: Brush,
+    isDarkTheme: Boolean,
+    useCustomGlass: Boolean,
+    glowCenterFraction: Offset,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    val shape = RoundedCornerShape(24.dp)
+    val borderBrush = Brush.linearGradient(
+        listOf(
+            accentPrimary.copy(alpha = if (isDarkTheme) 0.78f else 0.74f),
+            accentSecondary.copy(alpha = if (isDarkTheme) 0.56f else 0.52f)
+        )
+    )
+
+    Box(
+        modifier = modifier
+            .minimumInteractiveComponentSize()
+            .then(
+                if (useCustomGlass) {
+                    Modifier.liquidGlassSurface(
+                        shape = shape,
+                        accentColor = accentPrimary,
+                        secondaryColor = accentSecondary,
+                        isDarkTheme = isDarkTheme,
+                        isButton = false
+                    )
+                } else {
+                    Modifier
+                        .clip(shape)
+                        .background(standardBackground)
+                        .border(1.3.dp, borderBrush, shape)
+                }
+            )
+            .drawBehind {
+                val r = size.minDimension * 0.70f
+                if (size.minDimension >= 4f && r >= 2f) {
+                    val c = Offset(
+                        size.width * glowCenterFraction.x,
+                        size.height * glowCenterFraction.y
+                    )
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                accentPrimary.copy(alpha = if (isDarkTheme) 0.20f else 0.12f),
+                                Color.Transparent
+                            ),
+                            center = c,
+                            radius = r
+                        ),
+                        radius = r,
+                        center = c
+                    )
+                }
+            }
+            .clickable(onClick = onClick)
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun HomeWideActionCard(
+    title: String,
+    subtitle: String,
+    leadingIcon: ImageVector,
+    leadingDescription: String,
+    accentPrimary: Color,
+    accentSecondary: Color,
+    standardBackground: Brush,
+    isDarkTheme: Boolean,
+    useCustomGlass: Boolean,
+    titleColor: Color,
+    secondaryColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    HomeCommandSurface(
+        accentPrimary = accentPrimary,
+        accentSecondary = accentSecondary,
+        standardBackground = standardBackground,
+        isDarkTheme = isDarkTheme,
+        useCustomGlass = useCustomGlass,
+        glowCenterFraction = Offset(0.15f, 0.5f),
+        onClick = onClick,
+        modifier = modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 15.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(46.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.linearGradient(
+                                listOf(
+                                    accentPrimary.copy(alpha = if (isDarkTheme) 0.24f else 0.16f),
+                                    accentSecondary.copy(alpha = if (isDarkTheme) 0.20f else 0.14f)
+                                )
+                            )
+                        )
+                        .border(1.4.dp, accentPrimary.copy(alpha = 0.85f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = leadingIcon,
+                        contentDescription = leadingDescription,
+                        tint = accentPrimary,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(14.dp))
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        text = title,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Black,
+                        fontFamily = PlusJakartaSans,
+                        color = titleColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = subtitle,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = secondaryColor,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(10.dp))
+
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(accentPrimary.copy(alpha = if (isDarkTheme) 0.18f else 0.13f))
+                    .border(1.dp, accentPrimary.copy(alpha = 0.62f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = null,
+                    tint = accentPrimary,
+                    modifier = Modifier.size(17.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeCompactTile(
+    title: String,
+    subtitle: String,
+    metricLabel: String,
+    icon: ImageVector,
+    iconDescription: String,
+    metricIcon: ImageVector?,
+    metricIconTint: Color,
+    accentPrimary: Color,
+    accentSecondary: Color,
+    standardBackground: Brush,
+    isDarkTheme: Boolean,
+    useCustomGlass: Boolean,
+    titleColor: Color,
+    secondaryColor: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    HomeCommandSurface(
+        accentPrimary = accentPrimary,
+        accentSecondary = accentSecondary,
+        standardBackground = standardBackground,
+        isDarkTheme = isDarkTheme,
+        useCustomGlass = useCustomGlass,
+        glowCenterFraction = Offset(0.80f, 0.22f),
+        onClick = onClick,
+        modifier = modifier.height(172.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            HomeIconBadge(
+                icon = icon,
+                accent = accentPrimary,
+                isDarkTheme = isDarkTheme,
+                size = 44.dp,
+                isCircular = false,
+                contentDescription = iconDescription
+            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = title,
+                    fontSize = 17.5.sp,
+                    fontWeight = FontWeight.Black,
+                    fontFamily = PlusJakartaSans,
+                    color = titleColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = subtitle,
+                    fontSize = 11.5.sp,
+                    color = secondaryColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(accentPrimary.copy(alpha = if (isDarkTheme) 0.14f else 0.10f))
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    if (metricIcon != null) {
+                        Icon(
+                            imageVector = metricIcon,
+                            contentDescription = null,
+                            tint = metricIconTint,
+                            modifier = Modifier.size(13.dp)
+                        )
+                    }
+                    Text(
+                        text = metricLabel,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = accentPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = null,
+                    tint = accentPrimary,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeIconBadge(
+    icon: ImageVector,
+    accent: Color,
+    isDarkTheme: Boolean,
+    size: androidx.compose.ui.unit.Dp,
+    isCircular: Boolean,
+    contentDescription: String? = null
+) {
+    val badgeShape = if (isCircular) CircleShape else RoundedCornerShape(14.dp)
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(badgeShape)
+            .background(accent.copy(alpha = if (isDarkTheme) 0.18f else 0.12f))
+            .border(1.2.dp, accent.copy(alpha = 0.72f), badgeShape),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = contentDescription,
+            tint = accent,
+            modifier = Modifier.size(size * 0.52f)
+        )
     }
 }

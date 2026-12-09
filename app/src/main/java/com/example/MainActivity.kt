@@ -3,8 +3,6 @@ package com.example
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
-import android.graphics.RenderEffect
-import android.graphics.Shader
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
@@ -78,6 +76,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -95,7 +94,6 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
@@ -433,9 +431,11 @@ fun LiquidGlassApp(
     val curtainScope = rememberCoroutineScope()
     // 0f = Full-screen First-Strike Heatmap (Main/Home screen), 1f = Secondary Application Pages
     val heatmapCurtainProgress = remember { Animatable(0f) }
-    val showHeatmapEntry = heatmapCurtainProgress.value < 0.5f
+    val showHeatmapEntry by remember { derivedStateOf { heatmapCurtainProgress.value < 0.5f } }
+    var activeCurtainJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     fun animateCurtainTo(target: Float, initialVelocityProgress: Float = 0f) {
-        curtainScope.launch {
+        activeCurtainJob?.cancel()
+        activeCurtainJob = curtainScope.launch {
             heatmapCurtainProgress.animateTo(
                 targetValue = target.coerceIn(0f, 1f),
                 initialVelocity = initialVelocityProgress,
@@ -610,28 +610,13 @@ fun LiquidGlassApp(
         val density = LocalDensity.current
         val fullHeightPx = with(density) { maxHeight.toPx().coerceAtLeast(1f) }
         val dragSpanPx = (fullHeightPx * 0.62f).coerceAtLeast(1f)
-        val maxHeatmapBlurPx = with(density) { 26.dp.toPx() }
-        val maxPagesBlurPx = with(density) { 24.dp.toPx() }
-        val curtainProgress = heatmapCurtainProgress.value.coerceIn(0f, 1f)
-        val showMainPages = curtainProgress > 0.001f
-        val showHeatmapOverlay = curtainProgress < 0.999f
-        val isTransitioning = curtainProgress in 0.001f..0.999f
-        val transitionArc = sin(curtainProgress * PI).toFloat().coerceIn(0f, 1f)
-        val canUseRenderBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !isRobolectricRuntime()
-        val cachedBlurEffects = remember { mutableMapOf<Int, androidx.compose.ui.graphics.RenderEffect>() }
-        fun safeBlurRenderEffect(quantizedBlur: Int): androidx.compose.ui.graphics.RenderEffect? {
-            if (!canUseRenderBlur || quantizedBlur < 2 || Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-                return null
-            }
-            cachedBlurEffects[quantizedBlur]?.let { return it }
-            return runCatching {
-                RenderEffect.createBlurEffect(
-                    quantizedBlur.toFloat(),
-                    quantizedBlur.toFloat(),
-                    Shader.TileMode.CLAMP
-                ).asComposeRenderEffect()
-            }.getOrNull()?.also { effect ->
-                cachedBlurEffects[quantizedBlur] = effect
+        val showMainPages by remember { derivedStateOf { heatmapCurtainProgress.value > 0.001f } }
+        val showHeatmapOverlay by remember { derivedStateOf { heatmapCurtainProgress.value < 0.999f } }
+        val isCurtainFullyOpen by remember { derivedStateOf { heatmapCurtainProgress.value <= 0.01f } }
+        val isTransitioning by remember {
+            derivedStateOf {
+                val p = heatmapCurtainProgress.value
+                p > 0.001f && p < 0.999f
             }
         }
 
@@ -642,15 +627,12 @@ fun LiquidGlassApp(
                 .fillMaxSize()
                 .zIndex(1f)
                 .graphicsLayer {
-                    // Blur In: soft optical bokeh (24dp) sharpens into razor focus (0dp) as pages arrive
-                    val blurPx = (1f - curtainProgress) * maxPagesBlurPx
-                    val quantizedBlur = ((blurPx / 2f).toInt() * 2).coerceIn(0, 26)
-                    renderEffect = safeBlurRenderEffect(quantizedBlur)
-                    val scale = 0.92f + (0.08f * curtainProgress)
+                    val p = heatmapCurtainProgress.value.coerceIn(0f, 1f)
+                    val scale = 0.94f + (0.06f * p)
                     scaleX = scale
                     scaleY = scale
-                    translationY = (1f - curtainProgress) * fullHeightPx * 0.08f
-                    alpha = (curtainProgress / 0.72f).coerceIn(0f, 1f)
+                    translationY = (1f - p) * fullHeightPx * 0.06f
+                    alpha = (p / 0.78f).coerceIn(0f, 1f)
                 }
         ) {
         Scaffold(
@@ -726,6 +708,7 @@ fun LiquidGlassApp(
                         .onGloballyPositioned { mainBackdropCoords = it }
                         .drawWithContent {
                             if (liquidGlassConfig.customGlassEnabled &&
+                                !isTransitioning &&
                                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                                 !isRobolectricRuntime() &&
                                 size.width >= 2f &&
@@ -983,20 +966,21 @@ fun LiquidGlassApp(
         }
 
         if (isTransitioning) {
-            // Atmospheric spatial mist veil between blurred-out map and blurred-in pages
+            // Lightweight atmospheric spatial mist veil between receding map and incoming pages
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .zIndex(0.5f)
+                    .graphicsLayer {
+                        val p = heatmapCurtainProgress.value.coerceIn(0f, 1f)
+                        alpha = sin(p * PI).toFloat().coerceIn(0f, 1f)
+                    }
                     .background(
                         Brush.verticalGradient(
                             colors = listOf(
-                                (if (isDarkTheme) Color(0xFF040914) else Color(0xFFEFF6FF))
-                                    .copy(alpha = 0.42f * transitionArc),
-                                (if (isDarkTheme) NeonCyan else DayCyan)
-                                    .copy(alpha = 0.14f * transitionArc),
-                                (if (isDarkTheme) Color(0xFF020611) else Color(0xFFF8FAFC))
-                                    .copy(alpha = 0.48f * transitionArc)
+                                (if (isDarkTheme) Color(0xFF040914) else Color(0xFFEFF6FF)).copy(alpha = 0.42f),
+                                (if (isDarkTheme) NeonCyan else DayCyan).copy(alpha = 0.14f),
+                                (if (isDarkTheme) Color(0xFF020611) else Color(0xFFF8FAFC)).copy(alpha = 0.48f)
                             )
                         )
                     )
@@ -1009,15 +993,12 @@ fun LiquidGlassApp(
                     .fillMaxSize()
                     .zIndex(0f)
                     .graphicsLayer {
-                        // Blur Out: map recedes softly backward into deep bokeh (0dp -> 26dp)
-                        val blurPx = curtainProgress * maxHeatmapBlurPx
-                        val quantizedBlur = ((blurPx / 2f).toInt() * 2).coerceIn(0, 26)
-                        renderEffect = safeBlurRenderEffect(quantizedBlur)
-                        val scale = 1.0f - (0.09f * curtainProgress)
+                        val p = heatmapCurtainProgress.value.coerceIn(0f, 1f)
+                        val scale = 1.0f - (0.06f * p)
                         scaleX = scale
                         scaleY = scale
-                        translationY = -curtainProgress * fullHeightPx * 0.12f
-                        alpha = (1f - ((curtainProgress - 0.22f).coerceAtLeast(0f) / 0.78f)).coerceIn(0f, 1f)
+                        translationY = -p * fullHeightPx * 0.10f
+                        alpha = (1f - ((p - 0.18f).coerceAtLeast(0f) / 0.82f)).coerceIn(0f, 1f)
                     }
             ) {
                 FirstStrikeHeatmapScreen(
@@ -1025,7 +1006,7 @@ fun LiquidGlassApp(
                     currentLang = currentLang,
                     isAppDarkTheme = isDarkTheme,
                     mapController = heatmapMapController,
-                    isCurtainFullyOpen = !isTransitioning && curtainProgress <= 0.01f,
+                    isCurtainFullyOpen = isCurtainFullyOpen,
                     onEnterApp = { animateCurtainTo(1f) },
                     onNavigateToPersonProfile = { personId ->
                         viewModel.resetFilters()
@@ -1060,7 +1041,8 @@ fun LiquidGlassApp(
                             .fillMaxWidth()
                             .height(2.dp)
                             .graphicsLayer {
-                                alpha = transitionArc
+                                val p = heatmapCurtainProgress.value.coerceIn(0f, 1f)
+                                alpha = sin(p * PI).toFloat().coerceIn(0f, 1f)
                             }
                             .background(
                                 Brush.horizontalGradient(
