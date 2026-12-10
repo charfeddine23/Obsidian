@@ -885,6 +885,39 @@ fun StrikerDetailScreen(
                             )
                         }
 
+                        // Dtype Specification Banner (tap to edit dimensions & Dtype)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(accentViolet.copy(alpha = if (isDarkTheme) 0.14f else 0.08f))
+                                .border(1.dp, accentViolet.copy(alpha = 0.40f), RoundedCornerShape(12.dp))
+                                .clickable {
+                                    HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                                    showQuickDimensionsSheet = true
+                                }
+                                .padding(horizontal = 12.dp, vertical = 9.dp)
+                                .testTag("striker_detail_dtype_row"),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = stringResource(R.string.dtype),
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = individual.dType.ifBlank { "—" },
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontFamily = PlusJakartaSans,
+                                color = accentViolet,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
                         // S / C / F Bars (tap any row to edit tactical points directly)
                         LiquidGlassInnerPanel(
                             modifier = Modifier.fillMaxWidth(),
@@ -1823,8 +1856,8 @@ fun StrikerDetailScreen(
             isDarkTheme = isDarkTheme,
             isHapticEnabled = isHapticFeedbackEnabled,
             onDismiss = { showQuickDimensionsSheet = false },
-            onSave = { l, w ->
-                viewModel.updateIndividualDimensions(individual.id, l, w)
+            onSave = { l, w, dt ->
+                viewModel.updateIndividualDimensions(individual.id, l, w, dt)
                 showQuickDimensionsSheet = false
             }
         )

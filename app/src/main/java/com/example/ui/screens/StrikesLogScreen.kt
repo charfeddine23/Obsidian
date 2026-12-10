@@ -242,7 +242,7 @@ fun StrikesLogScreen(
     }
     val routineCount = remember(personStrikeEvents) {
         personStrikeEvents.filter {
-            !it.isFirstStrike && (it.hasLocation || !IndividualRepository.isHistoricalStrikeType(it.strikeType))
+            !it.isFirstStrike && !IndividualRepository.isHistoricalStrikeType(it.strikeType)
         }.sumOf { it.count.coerceAtLeast(1) }
     }
     val pinnedEventsCount = remember(personStrikeEvents) {

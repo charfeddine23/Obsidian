@@ -12,6 +12,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -134,6 +135,7 @@ fun DataEntryDialog(
     val type by viewModel.formType.collectAsStateWithLifecycle()
     val length by viewModel.formLength.collectAsStateWithLifecycle()
     val width by viewModel.formWidth.collectAsStateWithLifecycle()
+    val dType by viewModel.formDType.collectAsStateWithLifecycle()
     val sScore by viewModel.formSScore.collectAsStateWithLifecycle()
     val fScore by viewModel.formFScore.collectAsStateWithLifecycle()
     val cScore by viewModel.formCScore.collectAsStateWithLifecycle()
@@ -837,6 +839,75 @@ fun DataEntryDialog(
                                             maxLines = 1,
                                             modifier = Modifier.testTag("preview_live_size")
                                         )
+                                    }
+
+                                    // Dtype field + quick preset chips
+                                    OutlinedTextField(
+                                        value = dType,
+                                        onValueChange = { viewModel.formDType.value = it.take(80) },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .testTag("input_dtype"),
+                                        label = { Text(stringResource(R.string.dtype)) },
+                                        placeholder = { Text(stringResource(R.string.dtype_hint)) },
+                                        trailingIcon = if (dType.isNotEmpty()) {
+                                            {
+                                                IconButton(onClick = { viewModel.formDType.value = "" }) {
+                                                    Icon(
+                                                        imageVector = Icons.Default.Close,
+                                                        contentDescription = stringResource(R.string.cancel),
+                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        modifier = Modifier.size(17.dp)
+                                                    )
+                                                }
+                                            }
+                                        } else {
+                                            null
+                                        },
+                                        singleLine = true,
+                                        shape = RoundedCornerShape(14.dp),
+                                        colors = fieldColors
+                                    )
+
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .horizontalScroll(rememberScrollState()),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Individual.DTYPE_PRESETS.forEach { preset ->
+                                            val isSelected = dType.equals(preset, ignoreCase = true)
+                                            Box(
+                                                modifier = Modifier
+                                                    .minimumInteractiveComponentSize()
+                                                    .clip(RoundedCornerShape(11.dp))
+                                                    .background(
+                                                        if (isSelected) accentViolet.copy(alpha = if (isDarkTheme) 0.26f else 0.18f)
+                                                        else if (isDarkTheme) Color(0x160F172A) else Color(0xFFE2E8F0)
+                                                    )
+                                                    .border(
+                                                        width = if (isSelected) 1.2.dp else 0.8.dp,
+                                                        color = if (isSelected) accentViolet else borderSubtle,
+                                                        shape = RoundedCornerShape(11.dp)
+                                                    )
+                                                    .clickable {
+                                                        viewModel.formDType.value = if (isSelected) "" else preset
+                                                    }
+                                                    .padding(horizontal = 11.dp, vertical = 8.dp)
+                                                    .testTag("dtype_preset_${preset.lowercase(Locale.US).replace(' ', '_')}"),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = preset,
+                                                    fontSize = 11.5.sp,
+                                                    fontFamily = PlusJakartaSans,
+                                                    fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                                    color = if (isSelected) accentViolet else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }

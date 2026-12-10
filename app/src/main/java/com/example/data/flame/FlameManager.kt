@@ -738,6 +738,9 @@ object FlameManager {
                 details = details.ifBlank { "Score manually set to ${String.format(Locale.US, "%.1f", clamped)} pts" }
             )
         }
+        if (!_isSimulating.value) {
+            com.example.data.roadmap.RoadmapManager.evaluateMilestoneFeats(context, flameScore = clamped)
+        }
         clamped
     }
 
@@ -785,6 +788,9 @@ object FlameManager {
             }
         }
         logEvent(context, eventTitle, effectiveDelta, updated, reason, details)
+        if (!_isSimulating.value) {
+            com.example.data.roadmap.RoadmapManager.evaluateMilestoneFeats(context, flameScore = updated)
+        }
         updated
     }
 
@@ -1001,6 +1007,7 @@ object FlameManager {
         }
         val strikesCount = liveTodayStrikes.sumOf { it.count.coerceAtLeast(1) }.coerceAtLeast(1)
 
+        val actionUnits = strikeCount.coerceIn(1, 20)
         val result = when {
             // Case 4: Extreme Overload Reset Rule (6 or more Strikes on live today)
             strikesCount >= 6 -> {
@@ -1024,6 +1031,9 @@ object FlameManager {
                     reason = "EXTREME_OVERLOAD",
                     details = details
                 )
+                repeat(actionUnits) {
+                    com.example.data.roadmap.RoadmapManager.onActionOccurred(context, "STRIKE")
+                }
                 StrikeRegistrationResult(oldScore, "EXTREME_OVERLOAD")
             }
 
@@ -1058,7 +1068,9 @@ object FlameManager {
                     _flameLogs.value = currentLogs
                 }
 
-                com.example.data.roadmap.RoadmapManager.onActionOccurred(context, "STRIKE")
+                repeat(actionUnits) {
+                    com.example.data.roadmap.RoadmapManager.onActionOccurred(context, "STRIKE")
+                }
                 StrikeRegistrationResult(penalty, "MULTI_STRIKE_COMBO", "7_DAYS_AUTO")
             }
 
@@ -1090,7 +1102,9 @@ object FlameManager {
                     _flameLogs.value = currentLogs
                 }
 
-                com.example.data.roadmap.RoadmapManager.onActionOccurred(context, "STRIKE")
+                repeat(actionUnits) {
+                    com.example.data.roadmap.RoadmapManager.onActionOccurred(context, "STRIKE")
+                }
                 StrikeRegistrationResult(penalty, "DOUBLE_STRIKE", "3_DAYS_MANUAL")
             }
 
@@ -1104,7 +1118,9 @@ object FlameManager {
                     details = "Strike registered for $personName (-${format(rawDeduction)} BOOST)",
                     title = "New Strike Registered"
                 )
-                com.example.data.roadmap.RoadmapManager.onActionOccurred(context, "STRIKE")
+                repeat(actionUnits) {
+                    com.example.data.roadmap.RoadmapManager.onActionOccurred(context, "STRIKE")
+                }
                 StrikeRegistrationResult(rawDeduction, "SINGLE_STRIKE")
             }
         }
@@ -1592,6 +1608,10 @@ object FlameManager {
             reason = "START_DATE_RECALCULATION",
             details = details
         )
+
+        if (!_isSimulating.value) {
+            com.example.data.roadmap.RoadmapManager.evaluateMilestoneFeats(context, flameScore = newScore)
+        }
 
         result
     }

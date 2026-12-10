@@ -203,6 +203,7 @@ object RoadmapManager {
             init(context)
         }
         syncTimeframeCycles(context, _dailyTasks.value, _weeklyTasks.value, _monthlyTasks.value, now = nowMillis)
+        evaluateMilestoneFeats(context)
     }
 
     private fun syncTimeframeCycles(
@@ -576,6 +577,7 @@ object RoadmapManager {
 
         editor.apply()
         ProfileManager.onTotalXpUpdated(context, newXp)
+        evaluateMilestoneFeats(context, totalXp = newXp)
         newXp
     }
 
@@ -1156,6 +1158,69 @@ object RoadmapManager {
             "POTION" -> item.actionTag == "POTION"
             "PERSON" -> item.actionTag == "PERSON"
             else -> false
+        }
+    }
+
+    /**
+     * Evaluates the 15 Eternal apex feats ("GENERAL" tag) against live Flame Score,
+     * Biological Testosterone calibration percentage, and Station 500 + Eternal Rebirth merit.
+     * Ignored while FlameManager simulation preview mode is active.
+     */
+    @JvmOverloads
+    fun evaluateMilestoneFeats(
+        context: Context,
+        flameScore: Double = FlameManager.flameScore.value,
+        totalXp: Long = _totalXp.value,
+        hasRebirthImmunity: Boolean = ProfileManager.hasRebirthImmunity.value
+    ) = withStateLock {
+        if (FlameManager.isSimulating.value) return@withStateLock
+        init(context)
+        val yearly = _yearlyTasks.value
+        if (yearly.isEmpty()) return@withStateLock
+
+        val bioPercent = com.example.data.deviations.DeviationsManager
+            .getBiologicalTier(flameScore)
+            .testosteronePercent
+        val unlockedStationId = calculateUnlockedStationId(totalXp)
+
+        var changed = false
+        val updated = yearly.map { item ->
+            if (item.status != TaskStatus.PENDING || item.actionTag != "GENERAL") {
+                item
+            } else {
+                val achieved = when (item.titleEn) {
+                    "First Luminous Stability: 1,500 Flame Pts" -> flameScore >= 1_500.0
+                    "Luminous Threshold: 2,000 Pure Flame Pts" -> flameScore >= 2_000.0
+                    "Bio Calibration: 60% Testosterone" -> bioPercent >= 0.60f
+                    "Radiant Ascent: 3,500 Flame Pts" -> flameScore >= 3_500.0
+                    "High Bio Calibration: 75% Testosterone" -> bioPercent >= 0.75f
+                    "Midway Steadfastness: 5,000 Flame Pts" -> flameScore >= 5_000.0
+                    "Biological Sovereignty: 90% Testosterone" -> bioPercent >= 0.90f
+                    "Elite Radiance: 7,500 Flame Pts" -> flameScore >= 7_500.0
+                    "100% Pure Calibration: Hercules Tier" -> bioPercent >= 1.0f
+                    "Gabriel Luminous Summit: 10,000 Flame Pts" -> flameScore >= 10_000.0
+                    "Supreme Ascent: 12,500 Flame Pts" -> flameScore >= 12_500.0
+                    "High Light Guardian: 15,000 Flame Pts" -> flameScore >= 15_000.0
+                    "Horizon of Perfection: 17,500 Flame Pts" -> flameScore >= 17_500.0
+                    "Lord of Penitent Embers: 20,000 Flame Pts" -> flameScore >= 20_000.0
+                    "Eternal Resurgence Pinnacle: Station 500" -> unlockedStationId >= 500 && hasRebirthImmunity
+                    else -> false
+                }
+                if (achieved) {
+                    changed = true
+                    item.copy(
+                        currentCount = item.targetCount,
+                        status = TaskStatus.READY_TO_CLAIM
+                    )
+                } else {
+                    item
+                }
+            }
+        }
+        if (changed) {
+            val sorted = TaskPools.sortTasksProgressively(updated)
+            _yearlyTasks.value = sorted
+            saveTasks(context, KEY_YEARLY_TASKS_JSON, sorted)
         }
     }
 

@@ -376,6 +376,7 @@ class UpgradeAndStartupMatrixTest {
                 AppDatabase.MIGRATION_5_6.migrate(db)
                 AppDatabase.MIGRATION_6_7.migrate(db)
                 AppDatabase.MIGRATION_7_8.migrate(db)
+                AppDatabase.MIGRATION_8_9.migrate(db)
             }
         }
         helper.close()

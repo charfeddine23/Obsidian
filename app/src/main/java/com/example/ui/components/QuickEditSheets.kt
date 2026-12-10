@@ -7,7 +7,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -372,7 +374,7 @@ fun QuickDimensionsEditSheet(
     isDarkTheme: Boolean,
     isHapticEnabled: Boolean,
     onDismiss: () -> Unit,
-    onSave: (length: Double, width: Double) -> Unit
+    onSave: (length: Double, width: Double, dType: String) -> Unit
 ) {
     BackHandler(onBack = onDismiss)
 
@@ -387,6 +389,7 @@ fun QuickDimensionsEditSheet(
 
     var lengthText by remember(individual.id) { mutableStateOf(Individual.formatNumber(individual.length)) }
     var widthText by remember(individual.id) { mutableStateOf(Individual.formatNumber(individual.width)) }
+    var dTypeText by remember(individual.id) { mutableStateOf(individual.dType) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
     val parsedLength = IndividualViewModel.parseLocalizedDouble(lengthText)
@@ -580,6 +583,55 @@ fun QuickDimensionsEditSheet(
                     }
                 )
 
+                // Dtype Field + Preset Chips
+                OutlinedTextField(
+                    value = dTypeText,
+                    onValueChange = { dTypeText = it.take(80) },
+                    label = { Text(stringResource(R.string.dtype)) },
+                    placeholder = { Text(stringResource(R.string.dtype_hint)) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("quick_dim_dtype_input")
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Individual.DTYPE_PRESETS.forEach { preset ->
+                        val isSelected = dTypeText.equals(preset, ignoreCase = true)
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(
+                                    if (isSelected) accentViolet.copy(alpha = if (isDarkTheme) 0.26f else 0.16f)
+                                    else if (isDarkTheme) Color(0x1EFFFFFF) else Color(0xFFE2E8F0)
+                                )
+                                .border(
+                                    width = if (isSelected) 1.1.dp else 0.8.dp,
+                                    color = if (isSelected) accentViolet else accentViolet.copy(alpha = 0.25f),
+                                    shape = RoundedCornerShape(10.dp)
+                                )
+                                .clickable { dTypeText = if (isSelected) "" else preset }
+                                .padding(horizontal = 9.dp, vertical = 6.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = preset,
+                                fontSize = 11.sp,
+                                fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                color = if (isSelected) accentViolet else MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+
                 // Live Size + BOOST Formula Preview
                 Row(
                     modifier = Modifier
@@ -662,7 +714,7 @@ fun QuickDimensionsEditSheet(
                             val w = IndividualViewModel.parseLocalizedDouble(widthText)
                             if (l != null && l > 0.0 && l.isFinite() && w != null && w > 0.0 && w.isFinite()) {
                                 HapticHelper.triggerActionHaptic(context, isHapticEnabled)
-                                onSave(l, w)
+                                onSave(l, w, dTypeText.trim().take(80))
                             } else {
                                 errorMsg = when {
                                     isAr -> "يرجى إدخال طول وعرض موجبين"

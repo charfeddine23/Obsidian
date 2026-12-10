@@ -61,6 +61,7 @@ data class CloudIndividual(
     val sTags: String = "",
     val cTags: String = "",
     val fTags: String = "",
+    val dType: String = "",
     val createdAt: Timestamp? = null,
     val updatedAt: Timestamp? = null
 )
@@ -124,6 +125,7 @@ object CloudModelMapper {
             "sTags" to item.sTags.take(200),
             "cTags" to item.cTags.take(200),
             "fTags" to item.fTags.take(200),
+            "dType" to item.dType.trim().take(80),
             "updatedAt" to FieldValue.serverTimestamp()
         )
         if (hasCoords) {
@@ -178,7 +180,8 @@ object CloudModelMapper {
             firstStrikePlaceName = placeName,
             sTags = (data["sTags"] as? String).orEmpty().take(200),
             cTags = (data["cTags"] as? String).orEmpty().take(200),
-            fTags = (data["fTags"] as? String).orEmpty().take(200)
+            fTags = (data["fTags"] as? String).orEmpty().take(200),
+            dType = (data["dType"] as? String).orEmpty().trim().take(80)
         )
     }
 

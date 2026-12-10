@@ -528,6 +528,7 @@ object ProfileManager {
         editor.apply()
         unlockTitle(context, 50) // Unlock Gary Master
         com.example.data.roadmap.RoadmapManager.onActionOccurred(context, "POTION")
+        com.example.data.roadmap.RoadmapManager.evaluateMilestoneFeats(context, hasRebirthImmunity = true)
         true
     }
 

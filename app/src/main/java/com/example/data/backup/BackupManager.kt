@@ -99,6 +99,7 @@ class BackupManager(private val repository: IndividualRepository) {
                         put("sTags", item.sTags)
                         put("cTags", item.cTags)
                         put("fTags", item.fTags)
+                        put("dType", item.dType)
                     }
                     individualsArray.put(obj)
                 }
@@ -278,7 +279,8 @@ class BackupManager(private val repository: IndividualRepository) {
                         firstStrikePlaceName = parsedPlace,
                         sTags = obj.optString("sTags", "").take(200),
                         cTags = obj.optString("cTags", "").take(200),
-                        fTags = obj.optString("fTags", "").take(200)
+                        fTags = obj.optString("fTags", "").take(200),
+                        dType = obj.optString("dType", "").trim().take(80)
                     )
                 )
             }

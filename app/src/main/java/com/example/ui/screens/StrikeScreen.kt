@@ -125,6 +125,7 @@ private enum class StrikeFeedFilter {
     ALL,
     FIRST,
     ROUTINE,
+    HISTORICAL,
     NO_LOCATION
 }
 
@@ -168,7 +169,12 @@ fun StrikeScreen(
         when (feedFilter) {
             StrikeFeedFilter.ALL -> allStrikeEvents
             StrikeFeedFilter.FIRST -> allStrikeEvents.filter { it.isFirstStrike }
-            StrikeFeedFilter.ROUTINE -> allStrikeEvents.filter { !it.isFirstStrike }
+            StrikeFeedFilter.ROUTINE -> allStrikeEvents.filter {
+                !it.isFirstStrike && !IndividualRepository.isHistoricalStrikeType(it.strikeType)
+            }
+            StrikeFeedFilter.HISTORICAL -> allStrikeEvents.filter {
+                !it.isFirstStrike && IndividualRepository.isHistoricalStrikeType(it.strikeType)
+            }
             StrikeFeedFilter.NO_LOCATION -> allStrikeEvents.filter { !it.hasLocation }
         }
     }
@@ -361,7 +367,8 @@ fun StrikeScreen(
                         Triple(StrikeFeedFilter.ALL, if (isAr) "الكل (${allStrikeEvents.size})" else "All (${allStrikeEvents.size})", accentCyan),
                         Triple(StrikeFeedFilter.FIRST, if (isAr) "أولى" else "First", if (isDarkTheme) NeonAmber else DayOrange),
                         Triple(StrikeFeedFilter.ROUTINE, if (isAr) "روتينية" else "Routine", if (isDarkTheme) Color(0xFFD946EF) else Color(0xFFA21CAF)),
-                        Triple(StrikeFeedFilter.NO_LOCATION, if (isAr) "بدون موقع ($unpinnedCount)" else "Unpinned ($unpinnedCount)", if (isDarkTheme) NeonEmerald else DayEmerald)
+                        Triple(StrikeFeedFilter.HISTORICAL, if (isAr) "تاريخية" else "Historical", if (isDarkTheme) NeonEmerald else DayEmerald),
+                        Triple(StrikeFeedFilter.NO_LOCATION, if (isAr) "بدون موقع ($unpinnedCount)" else "Unpinned ($unpinnedCount)", accentCyan)
                     )
                     val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
                     Row(
@@ -1489,10 +1496,14 @@ fun StrikeLogItem(
     forceOpaque: Boolean = false
 ) {
     val useCustomGlass = !forceOpaque && LocalLiquidGlassConfig.current.customGlassEnabled
+    val isHistorical = !event.isFirstStrike && IndividualRepository.isHistoricalStrikeType(event.strikeType)
     val firstAmber = if (darkTheme) NeonAmber else DayOrange
+    val histEmerald = if (darkTheme) NeonEmerald else DayEmerald
     val cardBg = if (darkTheme) Color(0xFF0D1527) else Color(0xFFFFFFFF)
     val cardBorder = if (event.isFirstStrike) {
         if (forceOpaque) lerp(cardBg, firstAmber, 0.55f) else firstAmber.copy(alpha = 0.42f)
+    } else if (isHistorical) {
+        if (forceOpaque) lerp(cardBg, histEmerald, 0.45f) else histEmerald.copy(alpha = 0.38f)
     } else if (darkTheme) {
         if (forceOpaque) Color(0xFF1F3656) else Color(0x3538BDF8)
     } else {
@@ -1501,12 +1512,19 @@ fun StrikeLogItem(
     val routineMagenta = Color(0xFFD946EF)
     val boltBg = if (event.isFirstStrike) {
         if (forceOpaque) lerp(cardBg, firstAmber, 0.22f) else firstAmber.copy(alpha = 0.2f)
+    } else if (isHistorical) {
+        if (forceOpaque) lerp(cardBg, histEmerald, 0.18f) else histEmerald.copy(alpha = 0.16f)
     } else if (darkTheme) {
         if (forceOpaque) lerp(cardBg, routineMagenta, 0.18f) else routineMagenta.copy(alpha = 0.16f)
     } else {
         if (forceOpaque) lerp(cardBg, DayPurple, 0.14f) else Color(0x208B5CF6)
     }
-    val boltColor = if (event.isFirstStrike) firstAmber else if (darkTheme) routineMagenta else DayPurple
+    val boltColor = when {
+        event.isFirstStrike -> firstAmber
+        isHistorical -> histEmerald
+        darkTheme -> routineMagenta
+        else -> DayPurple
+    }
     val yearColor = if (darkTheme) NeonAmber else DayOrange
     val countColor = if (darkTheme) NeonEmerald else DayEmerald
     val countBg = if (forceOpaque) {
@@ -1586,12 +1604,11 @@ fun StrikeLogItem(
                                 .padding(horizontal = 5.dp, vertical = 1.dp)
                         ) {
                             Text(
-                                text = if (event.isFirstStrike) {
-                                    "First"
-                                } else if (isAr) {
-                                    "روتيني"
-                                } else {
-                                    "Routine"
+                                text = when {
+                                    event.isFirstStrike -> "First"
+                                    isHistorical -> if (isAr) "تاريخي" else "Historical"
+                                    isAr -> "روتيني"
+                                    else -> "Routine"
                                 },
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.ExtraBold,

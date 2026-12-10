@@ -93,6 +93,7 @@ object SmartSearchMatcher {
         val normName = normalizeText(ind.fullName)
         val nameWords = normName.split(' ').filter { it.isNotEmpty() }
         val normType = normalizeText(ind.type)
+        val normDType = normalizeText(ind.dType)
         val typeAliases = typeKeywords(ind.type)
         val phoneDigits = digitsOnly(ind.phoneNumber)
 
@@ -116,8 +117,11 @@ object SmartSearchMatcher {
             return SmartSearchResult(ind, 690, SmartMatchReason.CONTAINS_NAME)
         }
 
-        // 5. Type exact or alias match
-        if (normType == normQuery || typeAliases.any { it == normQuery || (normQuery.length >= 2 && it.startsWith(normQuery)) }) {
+        // 5. Type or Dtype match
+        if (normType == normQuery ||
+            typeAliases.any { it == normQuery || (normQuery.length >= 2 && it.startsWith(normQuery)) } ||
+            (normDType.isNotEmpty() && (normDType == normQuery || (normQuery.length >= 2 && normDType.contains(normQuery))))
+        ) {
             return SmartSearchResult(ind, 640, SmartMatchReason.TYPE_MATCH)
         }
 
@@ -127,9 +131,9 @@ object SmartSearchMatcher {
             return SmartSearchResult(ind, bonus, SmartMatchReason.PHONE_MATCH)
         }
 
-        // 7. Multi-token match across name + type + phone + strikes
+        // 7. Multi-token match across name + type + dtype + phone + strikes
         if (queryTokens.size > 1) {
-            val searchablePool = "$normName $normType ${typeAliases.joinToString(" ")} $phoneDigits ${ind.strikeCount}"
+            val searchablePool = "$normName $normType $normDType ${typeAliases.joinToString(" ")} $phoneDigits ${ind.strikeCount}"
             val allTokensPresent = queryTokens.all { token ->
                 searchablePool.contains(token) || nameWords.any { isWithinFuzzyThreshold(it, token) }
             }

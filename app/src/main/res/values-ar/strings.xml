@@ -13,6 +13,8 @@
     <string name="length">الطول</string>
     <string name="width">العرض</string>
     <string name="size">الحجم</string>
+    <string name="dtype">Dtype</string>
+    <string name="dtype_hint">مثال: Straight, Curved Up…</string>
     <string name="save_record">حفظ السجل</string>
     <string name="update_record">تحديث السجل</string>
     <string name="delete">حذف</string>

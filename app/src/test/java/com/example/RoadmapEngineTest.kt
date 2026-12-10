@@ -1319,4 +1319,91 @@ class RoadmapEngineTest {
         assertTrue(latestSyncEntry.detail.contains("إضافة 11 ضربة تاريخية مع الفرد الجديد"))
         assertTrue(latestSyncEntry.detailEn.contains("Added 11 historical strikes with new person"))
     }
+
+    @Test
+    fun evaluateMilestoneFeats_promotesAll15EternalApexFeatsOnGenuineMeritAndIgnoresSimulation() {
+        val apexTitles = listOf(
+            "First Luminous Stability: 1,500 Flame Pts",
+            "Luminous Threshold: 2,000 Pure Flame Pts",
+            "Bio Calibration: 60% Testosterone",
+            "Radiant Ascent: 3,500 Flame Pts",
+            "High Bio Calibration: 75% Testosterone",
+            "Midway Steadfastness: 5,000 Flame Pts",
+            "Biological Sovereignty: 90% Testosterone",
+            "Elite Radiance: 7,500 Flame Pts",
+            "100% Pure Calibration: Hercules Tier",
+            "Gabriel Luminous Summit: 10,000 Flame Pts",
+            "Supreme Ascent: 12,500 Flame Pts",
+            "High Light Guardian: 15,000 Flame Pts",
+            "Horizon of Perfection: 17,500 Flame Pts",
+            "Lord of Penitent Embers: 20,000 Flame Pts",
+            "Eternal Resurgence Pinnacle: Station 500"
+        )
+
+        // Ensure all 15 start PENDING
+        apexTitles.forEach { title ->
+            val task = RoadmapManager.yearlyTasks.value.firstOrNull { it.titleEn == title }
+            assertNotNull("Expected Eternal feat $title", task)
+            assertEquals(TaskStatus.PENDING, task!!.status)
+        }
+
+        // Simulation preview must NEVER unlock any apex feat
+        FlameManager.beginSimulation(app)
+        FlameManager.previewSimulatedScore(app, 25_000.0)
+        RoadmapManager.evaluateMilestoneFeats(app)
+        apexTitles.forEach { title ->
+            val task = RoadmapManager.yearlyTasks.value.first { it.titleEn == title }
+            assertEquals("Simulation should not unlock $title", TaskStatus.PENDING, task.status)
+        }
+        FlameManager.endSimulation(app)
+
+        // Genuine 12,000 Flame score unlocks 1,500..10,000 + 60% Bio (12000 / 20000 = 0.60), keeps >= 12,500 & >= 75% PENDING
+        FlameManager.setScore(app, 12_000.0, reason = "TEST_GENUINE")
+        val unlockedAt12k = setOf(
+            "First Luminous Stability: 1,500 Flame Pts",
+            "Luminous Threshold: 2,000 Pure Flame Pts",
+            "Bio Calibration: 60% Testosterone",
+            "Radiant Ascent: 3,500 Flame Pts",
+            "Midway Steadfastness: 5,000 Flame Pts",
+            "Elite Radiance: 7,500 Flame Pts",
+            "Gabriel Luminous Summit: 10,000 Flame Pts"
+        )
+        apexTitles.forEach { title ->
+            val task = RoadmapManager.yearlyTasks.value.first { it.titleEn == title }
+            val expected = if (title in unlockedAt12k) TaskStatus.READY_TO_CLAIM else TaskStatus.PENDING
+            assertEquals("Status mismatch at 12k for $title", expected, task.status)
+        }
+
+        // Push genuinely to 20,000 Flame -> all 14 Flame & Bio Calibration feats become READY_TO_CLAIM and claimable
+        FlameManager.addPoints(app, 8_000.0, reason = "TEST_PUSH", details = "to 20k")
+        apexTitles.dropLast(1).forEach { title ->
+            val task = RoadmapManager.yearlyTasks.value.first { it.titleEn == title }
+            assertEquals("Expected READY_TO_CLAIM for $title", TaskStatus.READY_TO_CLAIM, task.status)
+            assertTrue("Expected claimable $title", RoadmapManager.claimTaskReward(app, task.id))
+            assertTrue(title in RoadmapManager.completedTaskIds.value.mapNotNull { TaskPools.findById(it)?.titleEn })
+        }
+
+        // Station 500 + Eternal Rebirth feat stays PENDING until both Station 500 and Eternal Rebirth are active
+        val station500TaskBefore = RoadmapManager.yearlyTasks.value.first {
+            it.titleEn == "Eternal Resurgence Pinnacle: Station 500"
+        }
+        assertEquals(TaskStatus.PENDING, station500TaskBefore.status)
+
+        val neededXp = (TaskPools.getCumulativeXpForStation(500) - RoadmapManager.totalXp.value).coerceAtLeast(0L)
+        if (neededXp > 0L) {
+            RoadmapManager.addXp(app, neededXp)
+        }
+        assertEquals(
+            TaskStatus.PENDING,
+            RoadmapManager.yearlyTasks.value.first { it.titleEn == "Eternal Resurgence Pinnacle: Station 500" }.status
+        )
+
+        ProfileManager.grantPotion(app, com.example.data.profile.PotionType.ETERNAL_REBIRTH_ELIXIR, qty = 1, notifyRoadmapTask = false)
+        assertTrue(ProfileManager.useEternalRebirth(app))
+        val station500TaskAfter = RoadmapManager.yearlyTasks.value.first {
+            it.titleEn == "Eternal Resurgence Pinnacle: Station 500"
+        }
+        assertEquals(TaskStatus.READY_TO_CLAIM, station500TaskAfter.status)
+        assertTrue(RoadmapManager.claimTaskReward(app, station500TaskAfter.id))
+    }
 }

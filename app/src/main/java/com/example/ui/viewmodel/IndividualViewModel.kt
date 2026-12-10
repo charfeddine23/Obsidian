@@ -15,6 +15,7 @@ import com.example.data.backup.BackupResult
 import com.example.data.flame.FlameLogEntry
 import com.example.data.flame.FlameManager
 import com.example.data.local.AppDatabase
+import com.example.data.local.DefaultRecordsSeed
 import com.example.data.local.SecurityPreferences
 import com.example.data.model.Individual
 import com.example.data.model.StrikeEvent
@@ -670,6 +671,7 @@ class IndividualViewModel(
     val formType = MutableStateFlow("M")
     val formLength = MutableStateFlow("20.0")
     val formWidth = MutableStateFlow("10.0")
+    val formDType = MutableStateFlow("")
     val formSScore = MutableStateFlow("0")
     val formFScore = MutableStateFlow("0")
     val formCScore = MutableStateFlow("0")
@@ -794,6 +796,11 @@ class IndividualViewModel(
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
                 try {
+                    DefaultRecordsSeed.seedIfEmpty(
+                        context = application,
+                        repository = repository,
+                        lang = currentLanguage.value
+                    )
                     repository.normalizeBatchStrikeEventsToLiteral()
                     val latestStrikeDate = repository.getLatestStrikeDate()
                     FlameManager.evaluateDailyInactivity(application, latestStrikeDate)
@@ -1766,6 +1773,7 @@ class IndividualViewModel(
         formType.value = "M"
         formLength.value = "25.0"
         formWidth.value = "12.0"
+        formDType.value = ""
         _isSLegacyManual.value = false
         _isCLegacyManual.value = false
         _isFLegacyManual.value = false
@@ -1791,6 +1799,7 @@ class IndividualViewModel(
         formType.value = individual.type
         formLength.value = individual.length.toString()
         formWidth.value = individual.width.toString()
+        formDType.value = individual.dType
         val parsedS = Individual.parseScoreTags(individual.sTags, Individual.S_SCORE_BUTTONS)
         val parsedC = Individual.parseScoreTags(individual.cTags, Individual.C_SCORE_BUTTONS)
         val parsedF = Individual.parseScoreTags(individual.fTags, Individual.F_SCORE_BUTTONS)
@@ -1934,7 +1943,8 @@ class IndividualViewModel(
             fTags = if (_isFLegacyManual.value) "" else Individual.encodeScoreTags(
                 formSelectedFButtons.value,
                 Individual.F_SCORE_BUTTONS
-            )
+            ),
+            dType = formDType.value.trim().take(80)
         )
 
         viewModelScope.launch {
@@ -2151,17 +2161,20 @@ class IndividualViewModel(
     fun updateIndividualDimensions(
         individualId: Long,
         length: Double,
-        width: Double
+        width: Double,
+        dType: String? = null
     ) {
         if (!length.isFinite() || length <= 0.0 || !width.isFinite() || width <= 0.0) return
         val lang = currentLanguage.value
+        val cleanedDType = dType?.trim()?.take(80)
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
                 val existing = repository.getIndividualById(individualId) ?: return@withContext
                 repository.save(
                     existing.copy(
                         length = length,
-                        width = width
+                        width = width,
+                        dType = cleanedDType ?: existing.dType
                     )
                 )
             }

@@ -268,4 +268,37 @@ class MultiStrikeFlameTest {
         assertEquals(1, FlameManager.sevenDayAutoShieldCount.value)
         assertEquals(ActiveShieldType.SHIELD_7D_AUTO, FlameManager.activeShieldType.value)
     }
+
+    @Test
+    fun `extreme overload and multi-quantity strike still advance STRIKE roadmap tasks`() {
+        val rmPrefs = context.getSharedPreferences("strikepulse_roadmap_prefs", Context.MODE_PRIVATE)
+        rmPrefs.edit().clear().commit()
+        com.example.data.roadmap.RoadmapManager.resetForTesting(context)
+
+        val strikeTaskBefore = com.example.data.roadmap.RoadmapManager.yearlyTasks.value.first {
+            it.actionTag == "STRIKE" && it.targetCount >= 5
+        }
+        val beforeCount = strikeTaskBefore.currentCount
+
+        val strikeDate = todayDateStr()
+        val strikes = (1..6).map {
+            StrikeEvent(id = it.toLong(), individualId = it.toLong(), individualName = "Target $it", date = strikeDate, performanceValue = 10.0)
+        }
+
+        val result = FlameManager.onStrikeRegistered(
+            context = context,
+            strikeDate = strikeDate,
+            boost = 10.0,
+            personName = "Target 6",
+            latestDateBeforeInsert = offsetDateStr(-1),
+            strikesToday = strikes,
+            strikeCount = 3
+        )
+
+        assertEquals("EXTREME_OVERLOAD", result.ruleApplied)
+        val strikeTaskAfter = com.example.data.roadmap.RoadmapManager.yearlyTasks.value.first {
+            it.id == strikeTaskBefore.id
+        }
+        assertEquals(beforeCount + 3, strikeTaskAfter.currentCount)
+    }
 }

@@ -964,6 +964,42 @@ fun IndividualRecordCard(
                         )
                     }
                 }
+
+                if (individual.dType.isNotBlank()) {
+                    val dTypeColor = if (darkTheme) NeonViolet else DayPurple
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .then(
+                                if (useCustomGlassCard) {
+                                    Modifier.liquidGlassSurface(
+                                        accentColor = dTypeColor,
+                                        isDarkTheme = darkTheme,
+                                        isInnerPanel = true,
+                                        cornerRadiusOverrideDp = 9.dp
+                                    )
+                                } else {
+                                    Modifier
+                                        .clip(RoundedCornerShape(9.dp))
+                                        .background(dTypeColor.copy(alpha = if (darkTheme) 0.14f else 0.10f))
+                                        .border(0.8.dp, dTypeColor.copy(alpha = 0.42f), RoundedCornerShape(9.dp))
+                                }
+                            )
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .testTag("record_dtype_chip_${individual.id}")
+                    ) {
+                        Text(
+                            text = individual.dType,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = PlusJakartaSans,
+                            color = dTypeColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
             }
 
             // Bottom Metadata + Quick Action Bar

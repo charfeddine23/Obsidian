@@ -13,6 +13,8 @@
     <string name="length">Longueur</string>
     <string name="width">Largeur</string>
     <string name="size">Taille</string>
+    <string name="dtype">Dtype</string>
+    <string name="dtype_hint">ex. Straight, Curved Up…</string>
     <string name="save_record">Enregistrer</string>
     <string name="update_record">Mettre à jour</string>
     <string name="delete">Supprimer</string>

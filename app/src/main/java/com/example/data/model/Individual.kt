@@ -26,7 +26,8 @@ data class Individual(
     val firstStrikePlaceName: String = "",
     val sTags: String = "",
     val cTags: String = "",
-    val fTags: String = ""
+    val fTags: String = "",
+    val dType: String = ""
 ) {
     // Score = boost * strikeCount (النتيجة = ضرب boost في strike)
     val totalScore: Double
@@ -40,6 +41,20 @@ data class Individual(
 
     companion object {
         val VALID_TYPES = listOf("M", "G", "TS", "FG")
+
+        val DTYPE_PRESETS = listOf(
+            "Straight",
+            "High Straight",
+            "Curved Up",
+            "Reverse Curve",
+            "Mechrhoom",
+            "Curved Up Mechrhoom",
+            "Reverse Curve Mechrhoom",
+            "C-Shaped",
+            "Digger",
+            "Crazy Wide",
+            "Micro"
+        )
 
         val S_SCORE_BUTTONS = listOf("MTH", "DPTHR", "HRDCORE", "PSS", "CMTH", "SBALL")
         val C_SCORE_BUTTONS = listOf("CINM", "CINA", "CINLPS", "CINTHR", "COVRA", "CONFLR", "CINFACE")
