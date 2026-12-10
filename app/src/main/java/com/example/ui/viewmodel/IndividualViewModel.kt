@@ -1678,6 +1678,7 @@ class IndividualViewModel(
                     try {
                         if (addedHistUnits > 0 && XpCalculationEngine.isBaselineResetActive(appCtx)) {
                             XpCalculationEngine.onStrikeRecorded(appCtx, addedHistUnits, personName)
+                            RoadmapManager.advanceEternalActionBy(appCtx, "STRIKE", addedHistUnits)
                         } else {
                             syncTelemetryWithEngine(
                                 recalculateExactIfDated = false,
@@ -1994,6 +1995,7 @@ class IndividualViewModel(
                             val addedHistUnits = (newHistTotal - oldHistTotalForSave).coerceAtLeast(0)
                             if (addedHistUnits > 0 && XpCalculationEngine.isBaselineResetActive(appCtx)) {
                                 XpCalculationEngine.onStrikeRecorded(appCtx, addedHistUnits, preparedIndividual.fullName)
+                                RoadmapManager.advanceEternalActionBy(appCtx, "STRIKE", addedHistUnits)
                             } else {
                                 syncTelemetryWithEngine(
                                     recalculateExactIfDated = false,

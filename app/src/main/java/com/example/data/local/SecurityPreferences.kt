@@ -37,6 +37,7 @@ class SecurityPreferences(context: Context) {
         private const val KEY_DEFAULT_RECORDS_SEEDED = "default_records_seeded"
         private const val KEY_DEFAULT_SPECS_V2_APPLIED = "default_specs_v2_applied"
         private const val KEY_DEFAULT_RECORDS_V3_APPLIED = "default_records_v3_applied"
+        private const val KEY_DEFAULT_RECORDS_V4_APPLIED = "default_records_v4_applied"
     }
 
     init {
@@ -71,6 +72,10 @@ class SecurityPreferences(context: Context) {
     var hasAppliedDefaultRecordsV3: Boolean
         get() = prefs.safeGetBoolean(KEY_DEFAULT_RECORDS_V3_APPLIED, false)
         set(value) = prefs.edit().putBoolean(KEY_DEFAULT_RECORDS_V3_APPLIED, value).apply()
+
+    var hasAppliedDefaultRecordsV4: Boolean
+        get() = prefs.safeGetBoolean(KEY_DEFAULT_RECORDS_V4_APPLIED, false)
+        set(value) = prefs.edit().putBoolean(KEY_DEFAULT_RECORDS_V4_APPLIED, value).apply()
 
     var isFingerprintLockEnabled: Boolean
         get() = prefs.safeGetBoolean(KEY_FINGERPRINT_LOCK_ENABLED, false)

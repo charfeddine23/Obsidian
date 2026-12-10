@@ -1224,6 +1224,103 @@ object RoadmapManager {
         }
     }
 
+    /**
+     * Synchronizes cumulative counts from persisted database Records (individuals, strikes, and
+     * genuine non-estimate Deflame / Girl logs) into uncompleted Eternal ("الدائمة / الأبدية") tasks.
+     * Daily, Weekly, and Monthly rotational tasks remain strictly scoped to live in-cycle actions.
+     */
+    @JvmOverloads
+    fun syncEternalTasksFromRecords(
+        context: Context,
+        totalPersons: Int,
+        totalStrikes: Int,
+        totalDeflame: Int = 0,
+        totalGirl: Int = 0
+    ) = withStateLock {
+        init(context)
+        val yearly = _yearlyTasks.value
+        if (yearly.isEmpty()) return@withStateLock
+
+        val safePersons = totalPersons.coerceAtLeast(0)
+        val safeStrikes = totalStrikes.coerceAtLeast(0)
+        val safeDeflame = totalDeflame.coerceAtLeast(0)
+        val safeGirl = totalGirl.coerceAtLeast(0)
+        val safeBalance = safeDeflame + safeGirl
+
+        var changed = false
+        val updated = yearly.map { item ->
+            if (item.status != TaskStatus.PENDING) {
+                item
+            } else {
+                val recordCount = when (item.actionTag) {
+                    "PERSON" -> safePersons
+                    "STRIKE" -> safeStrikes
+                    "DEFLAME" -> safeDeflame
+                    "GIRL" -> safeGirl
+                    "BALANCE" -> safeBalance
+                    else -> 0
+                }
+                if (recordCount > item.currentCount) {
+                    changed = true
+                    val capped = minOf(recordCount, item.targetCount)
+                    if (capped >= item.targetCount) {
+                        item.copy(
+                            currentCount = item.targetCount,
+                            status = TaskStatus.READY_TO_CLAIM
+                        )
+                    } else {
+                        item.copy(currentCount = capped)
+                    }
+                } else {
+                    item
+                }
+            }
+        }
+        if (changed) {
+            val sorted = TaskPools.sortTasksProgressively(updated)
+            _yearlyTasks.value = sorted
+            saveTasks(context, KEY_YEARLY_TASKS_JSON, sorted)
+        }
+    }
+
+    /**
+     * Advances matching pending Eternal tasks by [delta] units in one pass (used when historical
+     * records are added after a baseline reset).
+     */
+    fun advanceEternalActionBy(
+        context: Context,
+        actionType: String,
+        delta: Int
+    ) = withStateLock {
+        if (delta <= 0) return@withStateLock
+        init(context)
+        val yearly = _yearlyTasks.value
+        if (yearly.isEmpty()) return@withStateLock
+
+        var changed = false
+        val updated = yearly.map { item ->
+            if (item.status == TaskStatus.PENDING && shouldIncrement(item, actionType)) {
+                changed = true
+                val nextCount = (item.currentCount + delta).coerceAtMost(item.targetCount)
+                if (nextCount >= item.targetCount) {
+                    item.copy(
+                        currentCount = item.targetCount,
+                        status = TaskStatus.READY_TO_CLAIM
+                    )
+                } else {
+                    item.copy(currentCount = nextCount)
+                }
+            } else {
+                item
+            }
+        }
+        if (changed) {
+            val sorted = TaskPools.sortTasksProgressively(updated)
+            _yearlyTasks.value = sorted
+            saveTasks(context, KEY_YEARLY_TASKS_JSON, sorted)
+        }
+    }
+
     private fun timestampsToJson(map: Map<String, Long>): String {
         val obj = JSONObject()
         map.forEach { (k, v) -> obj.put(k, v) }

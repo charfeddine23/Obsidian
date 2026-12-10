@@ -127,7 +127,7 @@ object DefaultRecordsSeed {
             width = 13.0,
             dType = "Curved Up Mechrhoom",
             count = 10,
-            recordsByYear = emptyMap()
+            recordsByYear = mapOf(2012 to 2, 2013 to 2, 2014 to 2, 2015 to 2, 2016 to 2)
         ),
         DefaultRecordSeedEntry(
             fullName = "FETHI BECHNOUNE",
@@ -429,7 +429,8 @@ object DefaultRecordsSeed {
             length = 12.0,
             width = 10.0,
             dType = "Straight",
-            count = 1
+            count = 2,
+            recordsByYear = mapOf(2026 to 2)
         )
     )
 
@@ -451,13 +452,14 @@ object DefaultRecordsSeed {
                 prefs.hasSeededDefaultRecords = true
                 prefs.hasAppliedDefaultSpecsV2 = true
                 prefs.hasAppliedDefaultRecordsV3 = true
+                prefs.hasAppliedDefaultRecordsV4 = true
                 return@withLock true
             }
 
             prefs.hasSeededDefaultRecords = true
-            if (prefs.hasAppliedDefaultRecordsV3) return@withLock false
+            if (prefs.hasAppliedDefaultRecordsV3 && prefs.hasAppliedDefaultRecordsV4) return@withLock false
 
-            // Non-destructive enrichment for devices that already seeded v1/v2 (28 or 38 partial rows)
+            // Non-destructive enrichment for devices that already seeded v1/v2/v3
             val existingByKey = existing.associateBy { normalizeNameKey(it.fullName) }
             val matchedSeedKeys = entries.count { normalizeNameKey(it.fullName) in existingByKey }
             var changed = false
@@ -469,27 +471,36 @@ object DefaultRecordsSeed {
                     val needsDimensions = match.length <= 0.0 && match.width <= 0.0 &&
                         entry.length > 0.0 && entry.width > 0.0
                     val needsDType = match.dType.isBlank() && entry.dType.isNotBlank()
-                    val needsCountRestore = matchedSeedKeys >= 5 && match.strikeCount == 0 && entry.count > 0
+                    val existingHistory = if (matchedSeedKeys >= 5 && entry.recordsByYear.isNotEmpty()) {
+                        repository.getHistoricalStrikesByYear(match.id)
+                    } else {
+                        emptyList()
+                    }
+                    val needsAnwerV4Bump = matchedSeedKeys >= 5 &&
+                        !prefs.hasAppliedDefaultRecordsV4 &&
+                        key == "ANWER SERAOUI" &&
+                        match.strikeCount == 1 &&
+                        existingHistory.isEmpty()
+                    val needsCountRestore = (matchedSeedKeys >= 5 && match.strikeCount == 0 && entry.count > 0) || needsAnwerV4Bump
 
+                    val effectiveCount = if (needsCountRestore) entry.count else match.strikeCount
                     if (needsDimensions || needsDType || needsCountRestore) {
                         val nextLength = if (needsDimensions) entry.length else match.length
                         val nextWidth = if (needsDimensions) entry.width else match.width
                         val nextDType = if (needsDType) entry.dType else match.dType
-                        val nextCount = if (needsCountRestore) entry.count else match.strikeCount
                         repository.save(
                             match.copy(
                                 length = nextLength,
                                 width = nextWidth,
                                 dType = nextDType,
-                                strikeCount = nextCount
+                                strikeCount = effectiveCount
                             )
                         )
                         changed = true
                     }
 
                     if (matchedSeedKeys >= 5 && entry.recordsByYear.isNotEmpty()) {
-                        val existingHistory = repository.getHistoricalStrikesByYear(match.id)
-                        if (existingHistory.isEmpty() && (match.strikeCount == 0 || match.strikeCount == entry.count)) {
+                        if (existingHistory.isEmpty() && (effectiveCount == entry.count)) {
                             val yearlyPairs = entry.recordsByYear.entries
                                 .filter { it.value > 0 }
                                 .sortedByDescending { it.key }
@@ -512,6 +523,7 @@ object DefaultRecordsSeed {
 
             prefs.hasAppliedDefaultSpecsV2 = true
             prefs.hasAppliedDefaultRecordsV3 = true
+            prefs.hasAppliedDefaultRecordsV4 = true
             changed
         }
     }

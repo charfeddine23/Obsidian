@@ -44,8 +44,8 @@ class DefaultRecordsSeedTest {
     @Test
     fun seedEntriesMatchAll48ProvidedDimensionsDTypeCountsAndYears() {
         assertEquals(48, DefaultRecordsSeed.entries.size)
-        assertEquals(718, DefaultRecordsSeed.entries.sumOf { it.count })
-        assertEquals(707, DefaultRecordsSeed.entries.sumOf { it.recordsByYear.values.sum() })
+        assertEquals(719, DefaultRecordsSeed.entries.sumOf { it.count })
+        assertEquals(719, DefaultRecordsSeed.entries.sumOf { it.recordsByYear.values.sum() })
         assertTrue(DefaultRecordsSeed.entries.all { it.length > 0.0 && it.width > 0.0 && it.dType.isNotBlank() })
 
         val zohir = DefaultRecordsSeed.entries.first { it.fullName == "ZOHIR CHOUFI" }
@@ -71,11 +71,16 @@ class DefaultRecordsSeedTest {
         assertEquals(12.0, abdelouakil.width, 0.001)
         assertEquals(0, abdelouakil.count)
 
+        val ayach = DefaultRecordsSeed.entries.first { it.fullName == "AYACH MEZMAZ" }
+        assertEquals(10, ayach.count)
+        assertEquals(mapOf(2012 to 2, 2013 to 2, 2014 to 2, 2015 to 2, 2016 to 2), ayach.recordsByYear)
+
         val anwer = DefaultRecordsSeed.entries.first { it.fullName == "ANWER SERAOUI" }
         assertEquals(12.0, anwer.length, 0.001)
         assertEquals(10.0, anwer.width, 0.001)
         assertEquals("Straight", anwer.dType)
-        assertEquals(1, anwer.count)
+        assertEquals(2, anwer.count)
+        assertEquals(mapOf(2026 to 2), anwer.recordsByYear)
     }
 
     @Test
@@ -90,13 +95,14 @@ class DefaultRecordsSeedTest {
         assertTrue(prefs.hasSeededDefaultRecords)
         assertTrue(prefs.hasAppliedDefaultSpecsV2)
         assertTrue(prefs.hasAppliedDefaultRecordsV3)
+        assertTrue(prefs.hasAppliedDefaultRecordsV4)
 
         val individuals = repository.getAllIndividualsList()
         assertEquals(48, individuals.size)
-        assertEquals(718, individuals.sumOf { it.strikeCount })
+        assertEquals(719, individuals.sumOf { it.strikeCount })
 
         val events = repository.getAllStrikeEventsList()
-        assertEquals(707, events.size)
+        assertEquals(719, events.size)
 
         val fethi = individuals.first { it.fullName == "FETHI BECHNOUNE" }
         assertEquals(14.0, fethi.length, 0.001)
@@ -158,19 +164,58 @@ class DefaultRecordsSeedTest {
 
         assertTrue(DefaultRecordsSeed.seedIfEmpty(context, repository, allowInRobolectric = true))
         assertTrue(prefs.hasAppliedDefaultRecordsV3)
+        assertTrue(prefs.hasAppliedDefaultRecordsV4)
 
         val updatedList = repository.getAllIndividualsList()
         assertEquals(48, updatedList.size)
-        assertEquals(718, updatedList.sumOf { it.strikeCount })
-        assertEquals(707, repository.getAllStrikeEventsList().size)
+        assertEquals(719, updatedList.sumOf { it.strikeCount })
+        assertEquals(719, repository.getAllStrikeEventsList().size)
 
         val azzedine = updatedList.first { it.fullName == "AZZEDINE BOUCHAMA" }
         assertEquals(mapOf(2004 to 2, 2005 to 2, 2006 to 2, 2007 to 2, 2008 to 2), repository.getHistoricalStrikesByYear(azzedine.id).toMap())
 
+        val ayach = updatedList.first { it.fullName == "AYACH MEZMAZ" }
+        assertEquals(10, ayach.strikeCount)
+        assertEquals(mapOf(2012 to 2, 2013 to 2, 2014 to 2, 2015 to 2, 2016 to 2), repository.getHistoricalStrikesByYear(ayach.id).toMap())
+
         val anwer = updatedList.first { it.fullName == "ANWER SERAOUI" }
-        assertEquals(1, anwer.strikeCount)
+        assertEquals(2, anwer.strikeCount)
+        assertEquals(mapOf(2026 to 2), repository.getHistoricalStrikesByYear(anwer.id).toMap())
         assertEquals(12.0, anwer.length, 0.001)
         assertEquals(10.0, anwer.width, 0.001)
+    }
+
+    @Test
+    fun seedIfEmptyUpgradesV3InstallAnwerSeraouiAndAyachMezmaz() = runBlocking {
+        // Seed full 48 first, then simulate an existing v3 device with ANWER at count=1 (no history) and AYACH with no history
+        assertTrue(DefaultRecordsSeed.seedIfEmpty(context, repository, allowInRobolectric = true))
+        val allSeeded = repository.getAllIndividualsList()
+        val anwerBefore = allSeeded.first { it.fullName == "ANWER SERAOUI" }
+        repository.replaceHistoricalStrikesForIndividual(anwerBefore.id, emptyList(), lang = "ar")
+        repository.save(anwerBefore.copy(strikeCount = 1))
+
+        val ayachBefore = allSeeded.first { it.fullName == "AYACH MEZMAZ" }
+        repository.replaceHistoricalStrikesForIndividual(ayachBefore.id, emptyList(), lang = "ar")
+        repository.save(ayachBefore.copy(strikeCount = 10))
+
+        val prefs = SecurityPreferences(context)
+        prefs.hasAppliedDefaultRecordsV3 = true
+        prefs.hasAppliedDefaultRecordsV4 = false
+
+        assertTrue(DefaultRecordsSeed.seedIfEmpty(context, repository, allowInRobolectric = true))
+        assertTrue(prefs.hasAppliedDefaultRecordsV4)
+
+        val updatedAll = repository.getAllIndividualsList()
+        val anwerAfter = updatedAll.first { it.fullName == "ANWER SERAOUI" }
+        assertEquals(2, anwerAfter.strikeCount)
+        assertEquals(mapOf(2026 to 2), repository.getHistoricalStrikesByYear(anwerAfter.id).toMap())
+
+        val ayachAfter = updatedAll.first { it.fullName == "AYACH MEZMAZ" }
+        assertEquals(10, ayachAfter.strikeCount)
+        assertEquals(mapOf(2012 to 2, 2013 to 2, 2014 to 2, 2015 to 2, 2016 to 2), repository.getHistoricalStrikesByYear(ayachAfter.id).toMap())
+
+        // Subsequent launch is a no-op
+        assertFalse(DefaultRecordsSeed.seedIfEmpty(context, repository, allowInRobolectric = true))
     }
 
     @Test

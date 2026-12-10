@@ -409,6 +409,27 @@ object XpCalculationEngine {
                 .apply()
         }
 
+        val nonEstimateDeflame = flameLogs
+            .filter {
+                it.reason == "DEFLAME" && !it.isRetroactiveEstimate &&
+                    (baselineResetAt <= 0L || it.timestamp > baselineResetAt)
+            }
+            .sumOf { it.actionCount.coerceAtLeast(1) }
+        val nonEstimateGirl = flameLogs
+            .filter {
+                it.reason == "GIRL" && !it.isRetroactiveEstimate &&
+                    (baselineResetAt <= 0L || it.timestamp > baselineResetAt)
+            }
+            .sumOf { it.actionCount.coerceAtLeast(1) }
+        RoadmapManager.syncEternalTasksFromRecords(
+            context = context,
+            totalPersons = computed.personCount,
+            totalStrikes = computed.strikeCount,
+            totalDeflame = nonEstimateDeflame,
+            totalGirl = nonEstimateGirl
+        )
+        RoadmapManager.evaluateMilestoneFeats(context)
+
         val result = computed.copy(deltaCreditedXp = delta)
         _lastBreakdown.value = result
         result
@@ -626,6 +647,33 @@ object XpCalculationEngine {
             .putString(KEY_LAST_SYNCED_START_DATE, trackingStartDate)
             .remove(KEY_BASELINE_RESET_AT_MILLIS)
             .apply()
+
+        val effDeflameStart = deflameStartDate?.takeIf { it.isNotBlank() }?.let { parseStartOfDayMillis(it) }
+            ?: parseStartOfDayMillis(trackingStartDate)
+        val effDeflameEnd = (deflameEndDate ?: trackingEndDate)?.takeIf { it.isNotBlank() }?.let { parseEndOfDayMillis(it) }
+        val effGirlStart = girlStartDate?.takeIf { it.isNotBlank() }?.let { parseStartOfDayMillis(it) }
+            ?: parseStartOfDayMillis(trackingStartDate)
+        val effGirlEnd = (girlEndDate ?: trackingEndDate)?.takeIf { it.isNotBlank() }?.let { parseEndOfDayMillis(it) }
+        val nonEstimateDeflame = if (effDeflameStart != null) {
+            flameLogs.filter {
+                it.reason == "DEFLAME" && !it.isRetroactiveEstimate &&
+                    it.timestamp >= effDeflameStart && (effDeflameEnd == null || it.timestamp <= effDeflameEnd)
+            }.sumOf { it.actionCount.coerceAtLeast(1) }
+        } else 0
+        val nonEstimateGirl = if (effGirlStart != null) {
+            flameLogs.filter {
+                it.reason == "GIRL" && !it.isRetroactiveEstimate &&
+                    it.timestamp >= effGirlStart && (effGirlEnd == null || it.timestamp <= effGirlEnd)
+            }.sumOf { it.actionCount.coerceAtLeast(1) }
+        } else 0
+        RoadmapManager.syncEternalTasksFromRecords(
+            context = context,
+            totalPersons = computed.personCount,
+            totalStrikes = computed.strikeCount,
+            totalDeflame = nonEstimateDeflame,
+            totalGirl = nonEstimateGirl
+        )
+        RoadmapManager.evaluateMilestoneFeats(context)
 
         val result = computed.copy(deltaCreditedXp = delta)
         _lastBreakdown.value = result

@@ -1406,4 +1406,228 @@ class RoadmapEngineTest {
         assertEquals(TaskStatus.READY_TO_CLAIM, station500TaskAfter.status)
         assertTrue(RoadmapManager.claimTaskReward(app, station500TaskAfter.id))
     }
+
+    @Test
+    fun syncAllTimeTelemetry_updatesEternalPersonStrikeAndNonEstimateDeflameGirlTasksWithoutModifyingDailyWeeklyMonthly() {
+        val individuals = (1..48).map { i ->
+            Individual(
+                id = i.toLong(),
+                fullName = "Person $i",
+                type = "M",
+                length = 12.0,
+                width = 10.0,
+                size = 120.0,
+                sScore = 2.0,
+                fScore = 2.0,
+                cScore = 3.0,
+                boost = 8.0,
+                strikeCount = if (i == 1) 500 else 0
+            )
+        }
+        val strikeEvents = listOf(
+            StrikeEvent(
+                id = 1L,
+                individualId = 1L,
+                individualName = "Person 1",
+                year = 2024,
+                date = "2024-06-15",
+                time = "12:00:00",
+                count = 500,
+                strikeType = "Historical Entry",
+                performanceValue = 120.0
+            )
+        )
+        val now = System.currentTimeMillis()
+        val flameLogs = listOf(
+            FlameLogEntry(
+                id = 101L,
+                timestamp = now - 5_000L,
+                title = "Deflame",
+                change = -200.0,
+                resultingScore = 0.0,
+                reason = "DEFLAME",
+                details = "Real Deflame",
+                isRetroactiveEstimate = false,
+                actionCount = 50
+            ),
+            FlameLogEntry(
+                id = 102L,
+                timestamp = now - 4_000L,
+                title = "Girl",
+                change = -200.0,
+                resultingScore = 0.0,
+                reason = "GIRL",
+                details = "Real Girl",
+                isRetroactiveEstimate = false,
+                actionCount = 50
+            ),
+            FlameLogEntry(
+                id = 103L,
+                timestamp = now - 3_000L,
+                title = "Monthly Estimate",
+                change = -800.0,
+                resultingScore = 0.0,
+                reason = "DEFLAME",
+                details = "Monthly Estimate",
+                isRetroactiveEstimate = true,
+                actionCount = 200
+            )
+        )
+
+        val breakdown = XpCalculationEngine.syncAllTimeTelemetry(
+            context = app,
+            flameLogs = flameLogs,
+            strikeEvents = strikeEvents,
+            individuals = individuals
+        )
+        assertEquals(48, breakdown.personCount)
+        assertEquals(500, breakdown.strikeCount)
+
+        val eternalTasks = RoadmapManager.yearlyTasks.value
+
+        // All 55 Eternal STRIKE tasks (10..500) must be READY_TO_CLAIM and claimable
+        val strikeEternal = eternalTasks.filter { it.actionTag == "STRIKE" }
+        assertEquals(55, strikeEternal.size)
+        assertTrue(strikeEternal.all { it.currentCount == it.targetCount && it.status == TaskStatus.READY_TO_CLAIM })
+        assertTrue(RoadmapManager.claimTaskReward(app, strikeEternal.first().id))
+
+        // Eternal PERSON tasks <= 48 must be READY_TO_CLAIM, and > 48 must reflect partial progress (48 / targetCount)
+        val personEternal = eternalTasks.filter { it.actionTag == "PERSON" }
+        assertEquals(25, personEternal.size)
+        personEternal.forEach { task ->
+            if (task.targetCount <= 48) {
+                assertEquals(task.targetCount, task.currentCount)
+                assertEquals(TaskStatus.READY_TO_CLAIM, task.status)
+            } else {
+                assertEquals(48, task.currentCount)
+                assertEquals(TaskStatus.PENDING, task.status)
+            }
+        }
+
+        // Non-estimate DEFLAME (50) and GIRL (50) sync into Eternal tasks; estimate (200) is strictly ignored
+        val deflameEternal = eternalTasks.filter { it.actionTag == "DEFLAME" }
+        assertEquals(50, deflameEternal.first { it.targetCount == 50 }.currentCount)
+        assertEquals(TaskStatus.READY_TO_CLAIM, deflameEternal.first { it.targetCount == 50 }.status)
+        val higherDeflame = deflameEternal.first { it.targetCount > 50 }
+        assertEquals(50, higherDeflame.currentCount)
+        assertEquals(TaskStatus.PENDING, higherDeflame.status)
+
+        val girlEternal = eternalTasks.filter { it.actionTag == "GIRL" }
+        assertEquals(50, girlEternal.first { it.targetCount == 50 }.currentCount)
+        assertEquals(TaskStatus.READY_TO_CLAIM, girlEternal.first { it.targetCount == 50 }.status)
+        val higherGirl = girlEternal.first { it.targetCount > 50 }
+        assertEquals(50, higherGirl.currentCount)
+        assertEquals(TaskStatus.PENDING, higherGirl.status)
+
+        // BALANCE equals real DEFLAME (50) + real GIRL (50) = 100 (never 300)
+        val balanceEternal = eternalTasks.filter { it.actionTag == "BALANCE" }
+        balanceEternal.forEach { task ->
+            val expectedCount = minOf(100, task.targetCount)
+            assertEquals(expectedCount, task.currentCount)
+            val expectedStatus = if (100 >= task.targetCount) TaskStatus.READY_TO_CLAIM else TaskStatus.PENDING
+            assertEquals(expectedStatus, task.status)
+        }
+
+        // Daily, Weekly, and Monthly rotational tasks MUST remain untouched (0 / PENDING)
+        (RoadmapManager.dailyTasks.value +
+            RoadmapManager.weeklyTasks.value +
+            RoadmapManager.monthlyTasks.value).forEach { task ->
+            assertEquals("Rotational task ${task.id} should stay at 0", 0, task.currentCount)
+            assertEquals("Rotational task ${task.id} should stay PENDING", TaskStatus.PENDING, task.status)
+        }
+    }
+
+    @Test
+    fun syncRetroactiveTelemetry_andBaselineResetBehaviorForEternalTasks() {
+        val strikeEvents = listOf(
+            StrikeEvent(
+                id = 1L,
+                individualId = 7L,
+                individualName = "Tariq Test",
+                year = 2024,
+                date = "2024-03-10",
+                time = "09:00:00",
+                count = 15,
+                strikeType = "Historical Entry",
+                performanceValue = 100.0
+            )
+        )
+        val individuals = listOf(
+            Individual(
+                id = 7L,
+                fullName = "Tariq Test",
+                type = "M",
+                length = 12.0,
+                width = 10.0,
+                size = 120.0,
+                sScore = 2.0,
+                fScore = 2.0,
+                cScore = 3.0,
+                boost = 7.0,
+                strikeCount = 15
+            )
+        )
+        val flameLogs = listOf(
+            FlameLogEntry(
+                id = 201L,
+                timestamp = 1715000000000L, // May 2024
+                title = "Estimate",
+                change = -100.0,
+                resultingScore = 0.0,
+                reason = "GIRL",
+                details = "Estimate",
+                isRetroactiveEstimate = true,
+                actionCount = 120
+            )
+        )
+
+        XpCalculationEngine.syncRetroactiveTelemetry(
+            context = app,
+            trackingStartDate = "1998-01-01",
+            trackingEndDate = "2026-11-30",
+            flameLogs = flameLogs,
+            strikeEvents = strikeEvents,
+            individuals = individuals,
+            includeAllHistoricalStrikes = true,
+            includeAllIndividuals = true
+        )
+
+        val strikeTasksAfterRetro = RoadmapManager.yearlyTasks.value.filter { it.actionTag == "STRIKE" }
+        val target10Task = strikeTasksAfterRetro.first { it.targetCount == 10 }
+        assertEquals(10, target10Task.currentCount)
+        assertEquals(TaskStatus.READY_TO_CLAIM, target10Task.status)
+        val higherStrikeTask = strikeTasksAfterRetro.first { it.targetCount > 15 }
+        assertEquals(15, higherStrikeTask.currentCount)
+
+        // Retroactive estimate GIRL log must not advance Eternal GIRL or BALANCE tasks
+        assertTrue(RoadmapManager.yearlyTasks.value.filter { it.actionTag == "GIRL" }.all { it.currentCount == 0 })
+        assertTrue(RoadmapManager.yearlyTasks.value.filter { it.actionTag == "BALANCE" }.all { it.currentCount == 0 })
+
+        // After full game reset (baseline reset active), syncAllTimeTelemetry excludes pre-reset records,
+        // while advanceEternalActionBy advances post-reset historical strikes cleanly without affecting Daily/Weekly/Monthly.
+        XpCalculationEngine.resetAllToZero(app)
+        RoadmapManager.resetAllLevelsToZero(app)
+        assertTrue(XpCalculationEngine.isBaselineResetActive(app))
+
+        XpCalculationEngine.syncAllTimeTelemetry(
+            context = app,
+            flameLogs = emptyList(),
+            strikeEvents = strikeEvents,
+            individuals = individuals
+        )
+        assertTrue(RoadmapManager.yearlyTasks.value.filter { it.actionTag == "STRIKE" }.all { it.currentCount == 0 })
+
+        RoadmapManager.advanceEternalActionBy(app, "STRIKE", 15)
+        val afterPostResetAdvance = RoadmapManager.yearlyTasks.value.filter { it.actionTag == "STRIKE" }
+        assertEquals(TaskStatus.READY_TO_CLAIM, afterPostResetAdvance.first { it.targetCount == 10 }.status)
+        assertEquals(15, afterPostResetAdvance.first { it.targetCount > 15 }.currentCount)
+
+        (RoadmapManager.dailyTasks.value +
+            RoadmapManager.weeklyTasks.value +
+            RoadmapManager.monthlyTasks.value).forEach { task ->
+            assertEquals(0, task.currentCount)
+            assertEquals(TaskStatus.PENDING, task.status)
+        }
+    }
 }
+
