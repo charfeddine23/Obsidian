@@ -31,6 +31,9 @@ interface StrikeEventDao {
     @Query("SELECT * FROM strike_events ORDER BY timestamp DESC, id DESC LIMIT 10000")
     fun getAllStrikeEvents(): Flow<List<StrikeEvent>>
 
+    @Query("SELECT * FROM strike_events ORDER BY timestamp DESC, id DESC")
+    fun getAllStrikeEventsUnlimited(): Flow<List<StrikeEvent>>
+
     @Query("SELECT COALESCE(SUM(count), 0) FROM strike_events")
     fun getAllTimeStrikesCountFlow(): Flow<Int>
 
@@ -104,6 +107,9 @@ interface StrikeEventDao {
 
     @Query("UPDATE strike_events SET individualName = :name WHERE individualId = :id")
     suspend fun updateIndividualNameForEvents(id: Long, name: String)
+
+    @Query("UPDATE strike_events SET performanceValue = :boost WHERE individualId = :id")
+    suspend fun updatePerformanceValueForIndividual(id: Long, boost: Double)
 
     @Query("SELECT COUNT(*) FROM strike_events")
     suspend fun getCount(): Int

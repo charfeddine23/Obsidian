@@ -71,6 +71,7 @@ data class FlameRecalculationResult(
     val girlDaysElapsed: Int = daysElapsed,
     val girlPerMonth: Int = 0,
     val girlPressesCount: Int = 0,
+    val girlPointsPerPress: Double = 3.0,
     val girlPointsDeducted: Double = 0.0,
     val deflameStartDate: String = startDate,
     val deflameEndDate: String = endDate,
@@ -92,6 +93,9 @@ enum class ActiveShieldType(val labelAr: String, val labelEn: String) {
 }
 
 object FlameManager {
+    const val DEFAULT_MAIN_START_DATE = "1998-01-01"
+    const val DEFAULT_GIRL_START_DATE = "2012-10-01"
+    const val DEFAULT_DEFLAME_START_DATE = "2008-01-01"
     private const val PREFS_NAME = "strikepulse_flame_prefs"
     private const val KEY_SCORE = "key_flame_score"
     private const val KEY_START_COUNT_DATE = "key_start_count_date"
@@ -1328,9 +1332,7 @@ object FlameManager {
         val prefs = getPrefs(context)
         val today = todayString()
         val defaultStart = prefs.safeGetString(KEY_START_COUNT_DATE, null)?.takeIf { it.isNotBlank() }
-            ?: SimpleDateFormat("yyyy-MM-dd", Locale.US).format(
-                Date(System.currentTimeMillis() - 30L * 24 * 3600 * 1000L)
-            )
+            ?: DEFAULT_MAIN_START_DATE
         val defaultEnd = prefs.safeGetString(KEY_END_COUNT_DATE, null)?.takeIf { it.isNotBlank() } ?: today
         val rangesJsonStr = prefs.safeGetString(KEY_PER_ITEM_DATE_RANGES, null)
         val json = if (!rangesJsonStr.isNullOrBlank()) {
@@ -1355,8 +1357,16 @@ object FlameManager {
             globalEndDate = defaultEnd,
             inactivityRange = parseRange("inactivity"),
             strikesRange = parseRange("strikes"),
-            girlRange = parseRange("girl"),
-            deflameRange = parseRange("deflame"),
+            girlRange = parseRange("girl") ?: DateRangeConfig(
+                startDate = DEFAULT_GIRL_START_DATE,
+                endDate = defaultEnd,
+                isCustom = true
+            ),
+            deflameRange = parseRange("deflame") ?: DateRangeConfig(
+                startDate = DEFAULT_DEFLAME_START_DATE,
+                endDate = defaultEnd,
+                isCustom = true
+            ),
             girlPerMonth = getSavedGirlPerMonth(context),
             deflamePerMonth = getSavedDeflamePerMonth(context)
         )
@@ -1375,6 +1385,27 @@ object FlameManager {
         return clampedStart to clampedEnd
     }
 
+    private fun normalizeStrikeDate(rawDate: String, fallbackYear: Int): String {
+        val trimmed = rawDate.trim()
+        if (trimmed.length == 10 && trimmed[4] == '-' && trimmed[7] == '-') {
+            return trimmed
+        }
+        val parts = trimmed.split('-', '/', '.')
+        if (parts.size == 3) {
+            val y = parts[0].toIntOrNull()
+            val m = parts[1].toIntOrNull()
+            val d = parts[2].toIntOrNull()
+            if (y != null && y in 1950..2100 && m != null && m in 1..12 && d != null && d in 1..31) {
+                return String.format(Locale.US, "%04d-%02d-%02d", y, m, d)
+            }
+        }
+        return if (fallbackYear in 1950..2100) {
+            String.format(Locale.US, "%04d-06-15", fallbackYear)
+        } else {
+            trimmed
+        }
+    }
+
     /**
      * Preview recalculation using a single start date (up to today) or full per-item custom ranges
      * without modifying persistent state.
@@ -1390,7 +1421,9 @@ object FlameManager {
         inactivityRange: DateRangeConfig? = null,
         strikesRange: DateRangeConfig? = null,
         girlRange: DateRangeConfig? = null,
-        deflameRange: DateRangeConfig? = null
+        deflameRange: DateRangeConfig? = null,
+        individuals: List<com.example.data.model.Individual> = emptyList(),
+        girlDeductionPerPress: Double? = null
     ): FlameRecalculationResult {
         val today = todayString()
         val effectiveGlobalEnd = endDateStr?.takeIf { it.isNotBlank() && it <= today } ?: today
@@ -1404,11 +1437,18 @@ object FlameManager {
         val daysElapsed = daysBetween(inactStart, inactEnd).toInt().coerceAtLeast(0)
         val inactivityPointsAdded = daysElapsed * 3.0
 
+        val boostByIndividualId = individuals.associate { it.id to it.boost.coerceAtLeast(0.0) }
+
         // Filter strikes strictly within [strikesStart, strikesEnd] and exclude future dates (> today)
-        val relevantStrikes = strikeEvents.filter {
-            it.date >= strikesStart && it.date <= strikesEnd && it.date <= today
+        val relevantStrikes = strikeEvents.mapNotNull { ev ->
+            val normDate = normalizeStrikeDate(ev.date, ev.year)
+            if (normDate >= strikesStart && normDate <= strikesEnd && normDate <= today) {
+                normDate to ev
+            } else {
+                null
+            }
         }
-        val strikesByDate = relevantStrikes.groupBy { it.date }
+        val strikesByDate = relevantStrikes.groupBy({ it.first }, { it.second })
 
         val dailyStrikePenalties = mutableMapOf<String, Double>()
         var totalDeductions = 0.0
@@ -1418,8 +1458,10 @@ object FlameManager {
             var dayPenalty = 0.0
             for (ev in dayStrikesRaw) {
                 val n = ev.count.coerceAtLeast(1)
+                val strikerBoost = boostByIndividualId[ev.individualId]
+                    ?: ev.performanceValue.coerceAtLeast(0.0)
                 count += n
-                dayPenalty += ev.performanceValue.coerceAtLeast(0.1) * n
+                dayPenalty += n * strikerBoost
             }
             totalStrikeUnitsCount += count
             dailyStrikePenalties[date] = dayPenalty
@@ -1444,7 +1486,9 @@ object FlameManager {
         } else {
             0
         }
-        val girlPointsDeducted = girlPressesCount * 3.0
+        val effectiveGirlPerPress = (girlDeductionPerPress ?: _girlDeductionPoints.value)
+            .takeIf { it.isFinite() && it >= 0.1 } ?: 3.0
+        val girlPointsDeducted = girlPressesCount * effectiveGirlPerPress
         val deflamePointsDeducted = deflamePressesCount * 3.0
 
         val totalExtinguishedPoints = sanitizeScore(totalDeductions + girlPointsDeducted + deflamePointsDeducted)
@@ -1522,6 +1566,7 @@ object FlameManager {
             girlDaysElapsed = girlDays,
             girlPerMonth = safeGirlPerMonth,
             girlPressesCount = girlPressesCount,
+            girlPointsPerPress = effectiveGirlPerPress,
             girlPointsDeducted = girlPointsDeducted,
             deflameStartDate = deflameStart,
             deflameEndDate = deflameEnd,
@@ -1554,7 +1599,9 @@ object FlameManager {
         inactivityRange: DateRangeConfig? = null,
         strikesRange: DateRangeConfig? = null,
         girlRange: DateRangeConfig? = null,
-        deflameRange: DateRangeConfig? = null
+        deflameRange: DateRangeConfig? = null,
+        individuals: List<com.example.data.model.Individual> = emptyList(),
+        girlDeductionPerPress: Double? = null
     ): FlameRecalculationResult = withStateLock {
         init(context)
         val result = previewRecalculation(
@@ -1566,7 +1613,9 @@ object FlameManager {
             inactivityRange = inactivityRange,
             strikesRange = strikesRange,
             girlRange = girlRange,
-            deflameRange = deflameRange
+            deflameRange = deflameRange,
+            individuals = individuals,
+            girlDeductionPerPress = girlDeductionPerPress
         )
         val oldScore = _flameScore.value
         val newScore = result.resultingScore
@@ -1644,10 +1693,15 @@ object FlameManager {
                 "fr" -> "Action Girl rétroactive (×${result.girlPressesCount})"
                 else -> "Retroactive Girl Action (×${result.girlPressesCount})"
             }
+            val formattedPerPress = if (result.girlPointsPerPress % 1.0 == 0.0) {
+                "${result.girlPointsPerPress.toInt()}"
+            } else {
+                String.format(Locale.US, "%.1f", result.girlPointsPerPress)
+            }
             val girlDetails = when (lang) {
-                "ar" -> "${result.girlPerMonth}/شهر × ${result.girlDaysElapsed} يوم (${result.girlStartDate} → ${result.girlEndDate}) = ${result.girlPressesCount} مرة (+$girlXp XP، دون تعديل عداد المهام)"
-                "fr" -> "${result.girlPerMonth}/mois × ${result.girlDaysElapsed} j (${result.girlStartDate} → ${result.girlEndDate}) = ${result.girlPressesCount} fois (+$girlXp XP)"
-                else -> "${result.girlPerMonth}/mo × ${result.girlDaysElapsed} days (${result.girlStartDate} → ${result.girlEndDate}) = ${result.girlPressesCount} presses (+$girlXp XP)"
+                "ar" -> "${result.girlPerMonth}/شهر × ${result.girlDaysElapsed} يوم (${result.girlStartDate} → ${result.girlEndDate}) = ${result.girlPressesCount} مرة × -$formattedPerPress (+$girlXp XP، دون تعديل عداد المهام)"
+                "fr" -> "${result.girlPerMonth}/mois × ${result.girlDaysElapsed} j (${result.girlStartDate} → ${result.girlEndDate}) = ${result.girlPressesCount} fois × -$formattedPerPress (+$girlXp XP)"
+                else -> "${result.girlPerMonth}/mo × ${result.girlDaysElapsed} days (${result.girlStartDate} → ${result.girlEndDate}) = ${result.girlPressesCount} presses × -$formattedPerPress (+$girlXp XP)"
             }
             logEvent(
                 context = context,

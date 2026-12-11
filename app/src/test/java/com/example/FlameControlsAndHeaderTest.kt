@@ -13,14 +13,17 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.flame.FlameManager
 import com.example.data.local.AppDatabase
+import com.example.data.model.Individual
 import com.example.data.profile.PotionType
 import com.example.data.profile.ProfileManager
+import com.example.data.repository.IndividualRepository
 import com.example.data.roadmap.RoadmapManager
 import com.example.data.roadmap.XpCalculationEngine
 import com.example.ui.components.FlameVisualStage
@@ -350,5 +353,160 @@ class FlameControlsAndHeaderTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("flame_hero_card").assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodesWithTag("flame_activity_log_screen").fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun streakStartDateDialog_locksStartDatesTo1998_forMainStreakDaysAndRecordedStrikes() {
+        openFlameScreen()
+
+        composeRule.onNodeWithTag("flame_dock_startdate_btn").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("streak_start_date_dialog").assertIsDisplayed()
+
+        // 1. Main Counting Period Start Date: defaults to 1998-01-01 and is locked (non-editable)
+        composeRule.onNodeWithTag("btn_pick_global_start_date")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextContains("1998-01-01", substring = true)
+            .performClick()
+        composeRule.waitForIdle()
+        assertEquals(0, composeRule.onAllNodesWithTag("calendar_confirm_btn").fetchSemanticsNodes().size)
+
+        // End Date remains editable via calendar picker
+        composeRule.onNodeWithTag("btn_pick_global_end_date").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("calendar_confirm_btn").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        // 2. Streak Days: enabling Custom shows From locked at 1998-01-01 while To remains editable
+        composeRule.onNodeWithTag("toggle_custom_inactivity").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("btn_pick_inactivity_start")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextContains("1998-01-01", substring = true)
+            .performClick()
+        composeRule.waitForIdle()
+        assertEquals(0, composeRule.onAllNodesWithTag("calendar_confirm_btn").fetchSemanticsNodes().size)
+
+        composeRule.onNodeWithTag("btn_pick_inactivity_end").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("calendar_confirm_btn").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        // 3. Recorded Strikes: enabling Custom shows From locked at 1998-01-01 while To remains editable
+        composeRule.onNodeWithTag("toggle_custom_strikes").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("btn_pick_strikes_start")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextContains("1998-01-01", substring = true)
+            .performClick()
+        composeRule.waitForIdle()
+        assertEquals(0, composeRule.onAllNodesWithTag("calendar_confirm_btn").fetchSemanticsNodes().size)
+
+        composeRule.onNodeWithTag("btn_pick_strikes_end").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("calendar_confirm_btn").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        // 4. Girl Button Presses: defaults to 2012-10-01 and remains editable via calendar picker
+        composeRule.onNodeWithTag("btn_pick_girl_start")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextContains("2012-10-01", substring = true)
+            .performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("calendar_confirm_btn").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        // 5. Deflame Button Presses: defaults to 2008-01-01 and remains editable via calendar picker
+        composeRule.onNodeWithTag("btn_pick_deflame_start")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .assertTextContains("2008-01-01", substring = true)
+            .performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("calendar_confirm_btn").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun streakStartDateDialog_recordedStrikesDisplaysPeriodCountAndBoostProduct() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        runBlocking(Dispatchers.IO) {
+            val db = AppDatabase.getDatabase(ctx)
+            val repo = IndividualRepository(db.individualDao(), db.strikeEventDao())
+            val personId = repo.save(
+                Individual(
+                    fullName = "Test Striker",
+                    type = "M",
+                    length = 10.0,
+                    width = 10.0,
+                    size = 100.0,
+                    sScore = 0.0,
+                    fScore = 0.0,
+                    cScore = 0.0,
+                    boost = 1.0,
+                    strikeCount = 3
+                )
+            )
+            repo.recordHistoricalStrikes(personId, listOf(2015 to 3), lang = "ar")
+            // Update S/C/F so boost increases from 1.0 to 5.0
+            val saved = repo.getIndividualById(personId)!!
+            repo.save(saved.copy(sScore = 2.0, fScore = 1.0, cScore = 1.0))
+        }
+
+        openFlameScreen()
+
+        composeRule.onNodeWithTag("flame_dock_startdate_btn").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("streak_start_date_dialog").assertIsDisplayed()
+
+        // Wait for Room flows to emit 3 strikes * 5.0 boost = -15.0
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithText("3 سترايك • -15.0", substring = true).fetchSemanticsNodes().isNotEmpty() ||
+                composeRule.onAllNodesWithText("3 strikes • -15.0", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("toggle_custom_strikes").performScrollTo()
+        val matchingSubtitles = composeRule.onAllNodesWithText("-15.0", substring = true).fetchSemanticsNodes()
+        org.junit.Assert.assertTrue(matchingSubtitles.isNotEmpty())
+    }
+
+    @Test
+    fun streakStartDateDialog_girlButtonPressesUsesConfiguredGirlCooldownPoints() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        FlameManager.setGirlDeductionPoints(ctx, 10.0)
+
+        val previewExpected = FlameManager.previewRecalculation(
+            startDateStr = FlameManager.DEFAULT_MAIN_START_DATE,
+            strikeEvents = emptyList(),
+            girlPerMonth = 1,
+            girlRange = com.example.data.flame.DateRangeConfig(
+                startDate = FlameManager.DEFAULT_GIRL_START_DATE,
+                endDate = java.time.LocalDate.now().toString(),
+                isCustom = true
+            ),
+            girlDeductionPerPress = 10.0
+        )
+        val expectedDeductionStr = String.format(java.util.Locale.US, "%.1f", previewExpected.girlPointsDeducted)
+
+        openFlameScreen()
+
+        composeRule.onNodeWithTag("flame_dock_startdate_btn").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("streak_start_date_dialog").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("girl_per_month_input").performScrollTo().performTextInput("1")
+        composeRule.waitForIdle()
+
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithText("-$expectedDeductionStr", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("preview_calculation_card").performScrollTo()
+        val rateMatches = composeRule.onAllNodesWithText("×-10", substring = true).fetchSemanticsNodes()
+        org.junit.Assert.assertTrue(rateMatches.isNotEmpty())
     }
 }

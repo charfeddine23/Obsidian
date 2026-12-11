@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
@@ -69,6 +70,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -99,11 +101,8 @@ import java.util.Locale
 import java.util.TimeZone
 
 private enum class PickerTarget {
-    GLOBAL_START,
     GLOBAL_END,
-    INACTIVITY_START,
     INACTIVITY_END,
-    STRIKES_START,
     STRIKES_END,
     GIRL_START,
     GIRL_END,
@@ -126,7 +125,7 @@ fun StreakStartDateDialog(
     val savedConfig = remember { viewModel.getSavedRecalculationConfig() }
     val todayStr = remember { localTodayString() }
 
-    var globalStartDate by remember { mutableStateOf(savedConfig.globalStartDate.coerceMax(todayStr)) }
+    val globalStartDate = com.example.data.flame.FlameManager.DEFAULT_MAIN_START_DATE
     var globalEndDate by remember {
         mutableStateOf(
             savedConfig.globalEndDate.coerceInRange(globalStartDate, todayStr)
@@ -136,22 +135,29 @@ fun StreakStartDateDialog(
     // Per-element custom date range states
     var inactivityRange by remember {
         mutableStateOf(
-            savedConfig.inactivityRange ?: DateRangeConfig(globalStartDate, globalEndDate, isCustom = false)
+            savedConfig.inactivityRange?.takeIf { it.isCustom }?.copy(startDate = globalStartDate)
+                ?: DateRangeConfig(globalStartDate, globalEndDate, isCustom = false)
         )
     }
     var strikesRange by remember {
         mutableStateOf(
-            savedConfig.strikesRange ?: DateRangeConfig(globalStartDate, globalEndDate, isCustom = false)
+            savedConfig.strikesRange?.takeIf { it.isCustom }?.copy(startDate = globalStartDate)
+                ?: DateRangeConfig(globalStartDate, globalEndDate, isCustom = false)
         )
     }
+    val defaultGirlStart = com.example.data.flame.FlameManager.DEFAULT_GIRL_START_DATE.coerceMax(todayStr)
+    val defaultDeflameStart = com.example.data.flame.FlameManager.DEFAULT_DEFLAME_START_DATE.coerceMax(todayStr)
+
     var girlRange by remember {
         mutableStateOf(
-            savedConfig.girlRange ?: DateRangeConfig(globalStartDate, globalEndDate, isCustom = false)
+            savedConfig.girlRange
+                ?: DateRangeConfig(defaultGirlStart, globalEndDate, isCustom = true)
         )
     }
     var deflameRange by remember {
         mutableStateOf(
-            savedConfig.deflameRange ?: DateRangeConfig(globalStartDate, globalEndDate, isCustom = false)
+            savedConfig.deflameRange
+                ?: DateRangeConfig(defaultDeflameStart, globalEndDate, isCustom = true)
         )
     }
 
@@ -167,7 +173,9 @@ fun StreakStartDateDialog(
 
     var activePickerTarget by remember { mutableStateOf<PickerTarget?>(null) }
 
-    val allStrikeEvents by viewModel.allStrikeEvents.collectAsStateWithLifecycle()
+    val allStrikeEvents by viewModel.allStrikeEventsUnlimited.collectAsStateWithLifecycle()
+    val allIndividuals by viewModel.allIndividuals.collectAsStateWithLifecycle()
+    val girlDeductionPoints by viewModel.girlDeductionPoints.collectAsStateWithLifecycle()
 
     val previewResult = remember(
         globalStartDate,
@@ -178,7 +186,9 @@ fun StreakStartDateDialog(
         deflameRange,
         girlPerMonth,
         deflamePerMonth,
-        allStrikeEvents
+        allStrikeEvents,
+        allIndividuals,
+        girlDeductionPoints
     ) {
         viewModel.previewStartDateRecalculation(
             startDateStr = globalStartDate,
@@ -188,7 +198,8 @@ fun StreakStartDateDialog(
             inactivityRange = inactivityRange,
             strikesRange = strikesRange,
             girlRange = girlRange,
-            deflameRange = deflameRange
+            deflameRange = deflameRange,
+            girlDeductionPerPress = girlDeductionPoints
         )
     }
 
@@ -341,9 +352,9 @@ fun StreakStartDateDialog(
 
                     Text(
                         text = when {
-                            isAr -> "اختر تاريخ البداية والنهاية من التقويم فقط لمنع تداخل الحسابات، مع إمكانية تخصيص فترة مستقلة لكل عنصر على حدة."
-                            isFr -> "Choisissez la date de début et de fin uniquement depuis le calendrier et personnalisez chaque élément indépendamment."
-                            else -> "Pick start & end dates exclusively from the calendar to keep period math isolated, and customize dates per element if needed."
+                            isAr -> "بداية العد الرئيسية ثابتة (1998-01-01)، واختر تاريخ النهاية أو خصص التواريخ لكل عنصر من التقويم."
+                            isFr -> "La date de début principale est fixée (1998-01-01) ; choisissez la date de fin ou personnalisez chaque élément."
+                            else -> "Main Start Date is fixed to 1998-01-01; pick the End Date or customize per-element dates from the calendar."
                         },
                         fontSize = 11.5.sp,
                         color = secondaryTextColor.copy(alpha = 0.82f),
@@ -438,7 +449,13 @@ fun StreakStartDateDialog(
                                     accentColor = accentCyan,
                                     isDarkTheme = isDarkTheme,
                                     testTag = "btn_pick_global_start_date",
-                                    onClick = { activePickerTarget = PickerTarget.GLOBAL_START },
+                                    onClick = {},
+                                    isLocked = true,
+                                    lockedBadgeText = when {
+                                        isAr -> "ثابت"
+                                        isFr -> "Fixe"
+                                        else -> "Locked"
+                                    },
                                     modifier = Modifier.weight(1f)
                                 )
                                 CalendarDateButton(
@@ -509,18 +526,24 @@ fun StreakStartDateDialog(
                         toggleTestTag = "toggle_custom_inactivity",
                         startBtnTestTag = "btn_pick_inactivity_start",
                         endBtnTestTag = "btn_pick_inactivity_end",
+                        isStartLocked = true,
+                        startLockedBadgeText = when {
+                            isAr -> "ثابت"
+                            isFr -> "Fixe"
+                            else -> "Locked"
+                        },
                         onToggleCustom = { enabled ->
                             inactivityRange = if (enabled) {
                                 DateRangeConfig(
-                                    startDate = inactivityRange.startDate.ifBlank { globalStartDate }.coerceMax(todayStr),
+                                    startDate = globalStartDate,
                                     endDate = inactivityRange.endDate.ifBlank { globalEndDate }.coerceInRange(globalStartDate, todayStr),
                                     isCustom = true
                                 )
                             } else {
-                                inactivityRange.copy(isCustom = false)
+                                inactivityRange.copy(startDate = globalStartDate, isCustom = false)
                             }
                         },
-                        onPickStart = { activePickerTarget = PickerTarget.INACTIVITY_START },
+                        onPickStart = {},
                         onPickEnd = { activePickerTarget = PickerTarget.INACTIVITY_END }
                     )
 
@@ -548,18 +571,24 @@ fun StreakStartDateDialog(
                         toggleTestTag = "toggle_custom_strikes",
                         startBtnTestTag = "btn_pick_strikes_start",
                         endBtnTestTag = "btn_pick_strikes_end",
+                        isStartLocked = true,
+                        startLockedBadgeText = when {
+                            isAr -> "ثابت"
+                            isFr -> "Fixe"
+                            else -> "Locked"
+                        },
                         onToggleCustom = { enabled ->
                             strikesRange = if (enabled) {
                                 DateRangeConfig(
-                                    startDate = strikesRange.startDate.ifBlank { globalStartDate }.coerceMax(todayStr),
+                                    startDate = globalStartDate,
                                     endDate = strikesRange.endDate.ifBlank { globalEndDate }.coerceInRange(globalStartDate, todayStr),
                                     isCustom = true
                                 )
                             } else {
-                                strikesRange.copy(isCustom = false)
+                                strikesRange.copy(startDate = globalStartDate, isCustom = false)
                             }
                         },
-                        onPickStart = { activePickerTarget = PickerTarget.STRIKES_START },
+                        onPickStart = {},
                         onPickEnd = { activePickerTarget = PickerTarget.STRIKES_END }
                     )
 
@@ -573,9 +602,11 @@ fun StreakStartDateDialog(
                             else -> "Girl Button Presses"
                         },
                         subtitle = "${previewResult.girlPressesCount} " +
-                            (if (isAr) "مرة خلال" else if (isFr) "fois sur" else "presses over") +
-                            " ${previewResult.girlDaysElapsed} " +
-                            (if (isAr) "يوم" else if (isFr) "j" else "d"),
+                            (if (isAr) "مرة" else if (isFr) "fois" else "presses") +
+                            " • ${previewResult.girlDaysElapsed} " +
+                            (if (isAr) "يوم" else if (isFr) "j" else "d") +
+                            " • -${String.format(Locale.US, "%.1f", previewResult.girlPointsDeducted)} " +
+                            (if (isAr) "نقطة" else "PTS"),
                         icon = Icons.Default.Favorite,
                         accentColor = girlAccent,
                         isDarkTheme = isDarkTheme,
@@ -589,9 +620,15 @@ fun StreakStartDateDialog(
                         endBtnTestTag = "btn_pick_girl_end",
                         onToggleCustom = { enabled ->
                             girlRange = if (enabled) {
+                                val nextStart = girlRange.startDate
+                                    .takeIf { it.isNotBlank() && it != globalStartDate }
+                                    ?: defaultGirlStart
+                                val nextEnd = girlRange.endDate
+                                    .ifBlank { globalEndDate }
+                                    .coerceInRange(nextStart, todayStr)
                                 DateRangeConfig(
-                                    startDate = girlRange.startDate.ifBlank { globalStartDate }.coerceMax(todayStr),
-                                    endDate = girlRange.endDate.ifBlank { globalEndDate }.coerceInRange(globalStartDate, todayStr),
+                                    startDate = nextStart.coerceMax(todayStr),
+                                    endDate = nextEnd,
                                     isCustom = true
                                 )
                             } else {
@@ -669,9 +706,15 @@ fun StreakStartDateDialog(
                         endBtnTestTag = "btn_pick_deflame_end",
                         onToggleCustom = { enabled ->
                             deflameRange = if (enabled) {
+                                val nextStart = deflameRange.startDate
+                                    .takeIf { it.isNotBlank() && it != globalStartDate }
+                                    ?: defaultDeflameStart
+                                val nextEnd = deflameRange.endDate
+                                    .ifBlank { globalEndDate }
+                                    .coerceInRange(nextStart, todayStr)
                                 DateRangeConfig(
-                                    startDate = deflameRange.startDate.ifBlank { globalStartDate }.coerceMax(todayStr),
-                                    endDate = deflameRange.endDate.ifBlank { globalEndDate }.coerceInRange(globalStartDate, todayStr),
+                                    startDate = nextStart.coerceMax(todayStr),
+                                    endDate = nextEnd,
                                     isCustom = true
                                 )
                             } else {
@@ -809,12 +852,17 @@ fun StreakStartDateDialog(
                             )
 
                             if (previewResult.girlPerMonth > 0 || previewResult.girlPressesCount > 0) {
+                                val perPressFormatted = if (previewResult.girlPointsPerPress % 1.0 == 0.0) {
+                                    "${previewResult.girlPointsPerPress.toInt()}"
+                                } else {
+                                    String.format(Locale.US, "%.1f", previewResult.girlPointsPerPress)
+                                }
                                 PreviewLineRow(
                                     icon = Icons.Default.Favorite,
                                     tint = girlAccent,
                                     label = when {
-                                        isAr -> "Girl (${previewResult.girlPressesCount}× • ${previewResult.girlStartDate}→${previewResult.girlEndDate}):"
-                                        else -> "Girl (${previewResult.girlPressesCount}× • ${previewResult.girlStartDate}→${previewResult.girlEndDate}):"
+                                        isAr -> "Girl (${previewResult.girlPressesCount}×-$perPressFormatted • ${previewResult.girlStartDate}→${previewResult.girlEndDate}):"
+                                        else -> "Girl (${previewResult.girlPressesCount}×-$perPressFormatted • ${previewResult.girlStartDate}→${previewResult.girlEndDate}):"
                                     },
                                     value = "-${String.format(Locale.US, "%.1f", previewResult.girlPointsDeducted)} " + if (isAr) "نقطة" else "PTS",
                                     isDarkTheme = isDarkTheme
@@ -956,7 +1004,8 @@ fun StreakStartDateDialog(
                                     inactivityRange = inactivityRange,
                                     strikesRange = strikesRange,
                                     girlRange = girlRange,
-                                    deflameRange = deflameRange
+                                    deflameRange = deflameRange,
+                                    girlDeductionPerPress = girlDeductionPoints
                                 )
                                 onDismiss()
                             },
@@ -1000,12 +1049,9 @@ fun StreakStartDateDialog(
     // CALENDAR-ONLY PICKER DIALOG (Material 3 Calendar Grid with Dark Liquid Glass styling)
     activePickerTarget?.let { target ->
         val (currentSelectedStr, minBoundStr) = when (target) {
-            PickerTarget.GLOBAL_START -> globalStartDate to null
             PickerTarget.GLOBAL_END -> globalEndDate to globalStartDate
-            PickerTarget.INACTIVITY_START -> inactivityRange.startDate to null
-            PickerTarget.INACTIVITY_END -> inactivityRange.endDate to inactivityRange.startDate
-            PickerTarget.STRIKES_START -> strikesRange.startDate to null
-            PickerTarget.STRIKES_END -> strikesRange.endDate to strikesRange.startDate
+            PickerTarget.INACTIVITY_END -> inactivityRange.endDate to globalStartDate
+            PickerTarget.STRIKES_END -> strikesRange.endDate to globalStartDate
             PickerTarget.GIRL_START -> girlRange.startDate to null
             PickerTarget.GIRL_END -> girlRange.endDate to girlRange.startDate
             PickerTarget.DEFLAME_START -> deflameRange.startDate to null
@@ -1039,30 +1085,20 @@ fun StreakStartDateDialog(
                         val pickedMillis = datePickerState.selectedDateMillis ?: initialUtcMillis
                         val pickedStr = utcMidnightMillisToDateString(pickedMillis).coerceMax(todayStr)
                         when (target) {
-                            PickerTarget.GLOBAL_START -> {
-                                globalStartDate = pickedStr
-                                if (globalEndDate < pickedStr) globalEndDate = pickedStr
-                            }
                             PickerTarget.GLOBAL_END -> {
                                 globalEndDate = pickedStr.coerceInRange(globalStartDate, todayStr)
                             }
-                            PickerTarget.INACTIVITY_START -> {
-                                val nextEnd = if (inactivityRange.endDate < pickedStr) pickedStr else inactivityRange.endDate
-                                inactivityRange = inactivityRange.copy(startDate = pickedStr, endDate = nextEnd, isCustom = true)
-                            }
                             PickerTarget.INACTIVITY_END -> {
                                 inactivityRange = inactivityRange.copy(
-                                    endDate = pickedStr.coerceInRange(inactivityRange.startDate, todayStr),
+                                    startDate = globalStartDate,
+                                    endDate = pickedStr.coerceInRange(globalStartDate, todayStr),
                                     isCustom = true
                                 )
                             }
-                            PickerTarget.STRIKES_START -> {
-                                val nextEnd = if (strikesRange.endDate < pickedStr) pickedStr else strikesRange.endDate
-                                strikesRange = strikesRange.copy(startDate = pickedStr, endDate = nextEnd, isCustom = true)
-                            }
                             PickerTarget.STRIKES_END -> {
                                 strikesRange = strikesRange.copy(
-                                    endDate = pickedStr.coerceInRange(strikesRange.startDate, todayStr),
+                                    startDate = globalStartDate,
+                                    endDate = pickedStr.coerceInRange(globalStartDate, todayStr),
                                     isCustom = true
                                 )
                             }
@@ -1151,19 +1187,23 @@ private fun CalendarDateButton(
     isDarkTheme: Boolean,
     testTag: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isLocked: Boolean = false,
+    lockedBadgeText: String? = null
 ) {
     val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
+    val effectiveAccent = if (isLocked) accentColor.copy(alpha = 0.68f) else accentColor
     Row(
         modifier = modifier
             .heightIn(min = 48.dp)
             .minimumInteractiveComponentSize()
+            .semantics(mergeDescendants = true) {}
             .then(
                 if (useCustomGlass) {
                     Modifier.liquidGlassSurface(
-                        accentColor = accentColor,
+                        accentColor = effectiveAccent,
                         isDarkTheme = isDarkTheme,
-                        isButton = true,
+                        isButton = !isLocked,
                         isInnerPanel = true,
                         cornerRadiusOverrideDp = 12.dp
                     )
@@ -1171,10 +1211,14 @@ private fun CalendarDateButton(
                     Modifier
                         .clip(RoundedCornerShape(12.dp))
                         .background(if (isDarkTheme) Color(0x330F172A) else Color(0xFFF1F5F9))
-                        .border(1.dp, accentColor.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                        .border(
+                            width = 1.dp,
+                            color = effectiveAccent.copy(alpha = if (isLocked) 0.30f else 0.5f),
+                            shape = RoundedCornerShape(12.dp)
+                        )
                 }
             )
-            .clickable(onClick = onClick)
+            .then(if (isLocked) Modifier else Modifier.clickable(onClick = onClick))
             .padding(horizontal = 10.dp, vertical = 9.dp)
             .testTag(testTag),
         verticalAlignment = Alignment.CenterVertically,
@@ -1184,24 +1228,39 @@ private fun CalendarDateButton(
             modifier = Modifier
                 .size(28.dp)
                 .clip(RoundedCornerShape(8.dp))
-                .background(accentColor.copy(alpha = 0.16f)),
+                .background(effectiveAccent.copy(alpha = 0.16f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
-                imageVector = Icons.Default.CalendarMonth,
+                imageVector = if (isLocked) Icons.Default.Lock else Icons.Default.CalendarMonth,
                 contentDescription = label,
-                tint = accentColor,
+                tint = effectiveAccent,
                 modifier = Modifier.size(16.dp)
             )
         }
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = label,
-                fontSize = 10.sp,
-                color = accentColor.copy(alpha = 0.9f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = label,
+                    fontSize = 10.sp,
+                    color = effectiveAccent.copy(alpha = 0.9f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                if (isLocked && !lockedBadgeText.isNullOrBlank()) {
+                    Text(
+                        text = lockedBadgeText,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = effectiveAccent,
+                        maxLines = 1
+                    )
+                }
+            }
             Text(
                 text = dateStr,
                 fontSize = 12.5.sp,
@@ -1232,6 +1291,8 @@ private fun PerElementDateCard(
     onToggleCustom: (Boolean) -> Unit,
     onPickStart: () -> Unit,
     onPickEnd: () -> Unit,
+    isStartLocked: Boolean = false,
+    startLockedBadgeText: String? = null,
     extraContent: (@Composable () -> Unit)? = null
 ) {
     val activeStart = if (range.isCustom) range.startDate else globalStartDate
@@ -1373,6 +1434,8 @@ private fun PerElementDateCard(
                         isDarkTheme = isDarkTheme,
                         testTag = startBtnTestTag,
                         onClick = onPickStart,
+                        isLocked = isStartLocked,
+                        lockedBadgeText = startLockedBadgeText,
                         modifier = Modifier.weight(1f)
                     )
                     CalendarDateButton(
@@ -1445,7 +1508,7 @@ private fun daysBetweenStrings(fromStr: String, toStr: String): Int {
         val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { isLenient = false }
         val from = sdf.parse(fromStr) ?: return 0
         val to = sdf.parse(toStr) ?: return 0
-        ((to.time - from.time) / (24L * 3600L * 1000L)).toInt().coerceAtLeast(0)
+        kotlin.math.round((to.time - from.time) / (24.0 * 3600.0 * 1000.0)).toInt().coerceAtLeast(0)
     } catch (_: Exception) {
         0
     }

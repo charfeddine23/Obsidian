@@ -28,6 +28,7 @@ class IndividualRepository(
 
     val allIndividuals: Flow<List<Individual>> = dao.getAllIndividuals()
     val allStrikeEvents: Flow<List<StrikeEvent>> = strikeEventDao.getAllStrikeEvents()
+    val allStrikeEventsUnlimited: Flow<List<StrikeEvent>> = strikeEventDao.getAllStrikeEventsUnlimited()
     val allTimeStrikesCountFlow: Flow<Int> = strikeEventDao.getAllTimeStrikesCountFlow()
     val yearlyPersonAggregatesFlow: Flow<List<YearlyPersonAggregate>> = strikeEventDao.getYearlyPersonAggregatesFlow()
     val latestStrikeDateByIndividualFlow: Flow<List<IndividualLatestDateTuple>> =
@@ -71,6 +72,7 @@ class IndividualRepository(
         return if (prepared.id > 0L) {
             dao.update(prepared)
             strikeEventDao.updateIndividualNameForEvents(prepared.id, prepared.fullName)
+            strikeEventDao.updatePerformanceValueForIndividual(prepared.id, prepared.boost)
             prepared.id
         } else {
             dao.insert(prepared)

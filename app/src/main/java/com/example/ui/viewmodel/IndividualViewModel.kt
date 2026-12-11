@@ -445,6 +445,18 @@ class IndividualViewModel(
             initialValue = emptyList()
         )
 
+    // Unlimited strike events stream for accurate period totals without 10k truncation
+    val allStrikeEventsUnlimited: StateFlow<List<StrikeEvent>> = repository.allStrikeEventsUnlimited
+        .catch { e ->
+            Log.e("IndividualViewModel", "Failed reading unlimited strike events stream", e)
+            emit(emptyList())
+        }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000),
+            initialValue = emptyList()
+        )
+
     // Unfiltered SQL-aggregated historical strikes by year per individual (never truncated by LIMIT 10000)
     val historicalStrikesByIndividual: StateFlow<Map<Long, List<Pair<Int, Int>>>> =
         repository.historicalYearlyByIndividualFlow
@@ -1020,18 +1032,22 @@ class IndividualViewModel(
         inactivityRange: com.example.data.flame.DateRangeConfig? = null,
         strikesRange: com.example.data.flame.DateRangeConfig? = null,
         girlRange: com.example.data.flame.DateRangeConfig? = null,
-        deflameRange: com.example.data.flame.DateRangeConfig? = null
+        deflameRange: com.example.data.flame.DateRangeConfig? = null,
+        girlDeductionPerPress: Double = girlDeductionPoints.value
     ): com.example.data.flame.FlameRecalculationResult {
+        val eventsForCalc = allStrikeEventsUnlimited.value.ifEmpty { allStrikeEvents.value }
         return FlameManager.previewRecalculation(
             startDateStr = startDateStr,
-            strikeEvents = allStrikeEvents.value,
+            strikeEvents = eventsForCalc,
             girlPerMonth = girlPerMonth,
             deflamePerMonth = deflamePerMonth,
             endDateStr = endDateStr,
             inactivityRange = inactivityRange,
             strikesRange = strikesRange,
             girlRange = girlRange,
-            deflameRange = deflameRange
+            deflameRange = deflameRange,
+            individuals = allIndividuals.value,
+            girlDeductionPerPress = girlDeductionPerPress
         )
     }
 
@@ -1043,12 +1059,14 @@ class IndividualViewModel(
         inactivityRange: com.example.data.flame.DateRangeConfig? = null,
         strikesRange: com.example.data.flame.DateRangeConfig? = null,
         girlRange: com.example.data.flame.DateRangeConfig? = null,
-        deflameRange: com.example.data.flame.DateRangeConfig? = null
+        deflameRange: com.example.data.flame.DateRangeConfig? = null,
+        girlDeductionPerPress: Double = girlDeductionPoints.value
     ): com.example.data.flame.FlameRecalculationResult {
+        val eventsForCalc = allStrikeEventsUnlimited.value.ifEmpty { allStrikeEvents.value }
         val result = FlameManager.recalculateFromStartDate(
             context = getApplication(),
             startDateStr = startDateStr,
-            strikeEvents = allStrikeEvents.value,
+            strikeEvents = eventsForCalc,
             lang = currentLanguage.value,
             girlPerMonth = girlPerMonth,
             deflamePerMonth = deflamePerMonth,
@@ -1056,7 +1074,9 @@ class IndividualViewModel(
             inactivityRange = inactivityRange,
             strikesRange = strikesRange,
             girlRange = girlRange,
-            deflameRange = deflameRange
+            deflameRange = deflameRange,
+            individuals = allIndividuals.value,
+            girlDeductionPerPress = girlDeductionPerPress
         )
         viewModelScope.launch {
             withContext(Dispatchers.IO) {

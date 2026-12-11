@@ -3,6 +3,7 @@ package com.example
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.flame.FlameManager
+import com.example.data.model.Individual
 import com.example.data.model.StrikeEvent
 import com.example.data.profile.ProfileManager
 import com.example.data.roadmap.RoadmapManager
@@ -437,5 +438,133 @@ class StreakStartDateRecalculationTest {
         assertEquals(70.0, result.totalDeductions, 0.001)
         // Score = 120.0 - 70.0 = 50.0 (no overload inflation or future leakage)
         assertEquals(50.0, result.resultingScore, 0.001)
+    }
+
+    @Test
+    fun `test default saved recalculation config start date is 1998-01-01`() {
+        assertEquals("1998-01-01", FlameManager.DEFAULT_MAIN_START_DATE)
+        assertEquals("2012-10-01", FlameManager.DEFAULT_GIRL_START_DATE)
+        assertEquals("2008-01-01", FlameManager.DEFAULT_DEFLAME_START_DATE)
+        val saved = FlameManager.getSavedRecalculationConfig(context)
+        assertEquals("1998-01-01", saved.globalStartDate)
+        assertEquals("2012-10-01", saved.girlRange?.startDate)
+        assertEquals(true, saved.girlRange?.isCustom)
+        assertEquals("2008-01-01", saved.deflameRange?.startDate)
+        assertEquals(true, saved.deflameRange?.isCustom)
+    }
+
+    @Test
+    fun `test recorded strikes sums total strikes in period and multiplies each strike by striker boost`() {
+        val personA = Individual(
+            id = 101L,
+            fullName = "Striker A",
+            type = "M",
+            length = 14.0,
+            width = 10.0,
+            size = 140.0,
+            sScore = 3.0,
+            fScore = 2.0,
+            cScore = 1.0,
+            boost = 7.4,
+            strikeCount = 10
+        )
+        val personB = Individual(
+            id = 102L,
+            fullName = "Striker B",
+            type = "M",
+            length = 12.0,
+            width = 10.0,
+            size = 120.0,
+            sScore = 1.0,
+            fScore = 0.0,
+            cScore = 0.0,
+            boost = 2.2,
+            strikeCount = 5
+        )
+        val personCZero = Individual(
+            id = 103L,
+            fullName = "Striker C Zero",
+            type = "M",
+            length = 0.0,
+            width = 0.0,
+            size = 0.0,
+            sScore = 0.0,
+            fScore = 0.0,
+            cScore = 0.0,
+            boost = 0.0,
+            strikeCount = 3
+        )
+
+        // Deliberately keep stale performanceValue on events to verify current Individual.boost is used
+        val strikes = listOf(
+            // Inside 1998-01-01..2020-12-31
+            StrikeEvent(id = 1L, individualId = 101L, individualName = "Striker A", year = 2012, date = "2012-06-15", count = 4, performanceValue = 1.4),
+            StrikeEvent(id = 2L, individualId = 101L, individualName = "Striker A", year = 2015, date = "2015-06-15", count = 1, performanceValue = 1.4),
+            StrikeEvent(id = 3L, individualId = 102L, individualName = "Striker B", year = 2018, date = "2018-6-5", count = 3, performanceValue = 1.2),
+            StrikeEvent(id = 4L, individualId = 103L, individualName = "Striker C Zero", year = 2019, date = "2019-06-15", count = 2, performanceValue = 0.0),
+            // Outside upper bound 2020-12-31 -> excluded from custom period
+            StrikeEvent(id = 5L, individualId = 101L, individualName = "Striker A", year = 2024, date = "2024-06-15", count = 5, performanceValue = 1.4),
+            StrikeEvent(id = 6L, individualId = 102L, individualName = "Striker B", year = 2025, date = "2025-06-15", count = 2, performanceValue = 1.2)
+        )
+
+        val periodRange = com.example.data.flame.DateRangeConfig(
+            startDate = "1998-01-01",
+            endDate = "2020-12-31",
+            isCustom = true
+        )
+
+        val result = FlameManager.previewRecalculation(
+            startDateStr = "1998-01-01",
+            strikeEvents = strikes,
+            endDateStr = "2026-12-11",
+            strikesRange = periodRange,
+            individuals = listOf(personA, personB, personCZero)
+        )
+
+        // Total strikes inside 1998-01-01..2020-12-31 = 4 + 1 + 3 + 2 = 10
+        assertEquals(10, result.totalStrikesCount)
+        // Total deductions = (5 * 7.4) + (3 * 2.2) + (2 * 0.0) = 37.0 + 6.6 + 0.0 = 43.6
+        assertEquals(43.6, result.totalDeductions, 0.001)
+    }
+
+    @Test
+    fun `test girl button presses uses Tune Girl cooldown points per press instead of hardcoded 3`() {
+        val startDate = getDateDaysAgo(30) // 30 * 3.0 = +90.0 inactivity
+        val girlRange = com.example.data.flame.DateRangeConfig(
+            startDate = getDateDaysAgo(30),
+            endDate = getDateDaysAgo(0), // 30 days = 1 month -> 4 presses
+            isCustom = true
+        )
+
+        // Configure Tune Girl cooldown to 12.5 pts/press
+        FlameManager.setGirlDeductionPoints(context, 12.5)
+        FlameManager.resetForTesting(context)
+        assertEquals(12.5, FlameManager.girlDeductionPoints.value, 0.001)
+
+        val preview = FlameManager.previewRecalculation(
+            startDateStr = startDate,
+            strikeEvents = emptyList(),
+            girlPerMonth = 4,
+            girlRange = girlRange
+        )
+        assertEquals(4, preview.girlPressesCount)
+        assertEquals(12.5, preview.girlPointsPerPress, 0.001)
+        assertEquals(50.0, preview.girlPointsDeducted, 0.001)
+        // 90.0 - 50.0 = 40.0
+        assertEquals(40.0, preview.resultingScore, 0.001)
+
+        val applied = FlameManager.recalculateFromStartDate(
+            context = context,
+            startDateStr = startDate,
+            strikeEvents = emptyList(),
+            lang = "ar",
+            girlPerMonth = 4,
+            girlRange = girlRange
+        )
+        assertEquals(4, applied.girlPressesCount)
+        assertEquals(12.5, applied.girlPointsPerPress, 0.001)
+        assertEquals(50.0, applied.girlPointsDeducted, 0.001)
+        assertEquals(40.0, applied.resultingScore, 0.001)
+        assertEquals(40.0, FlameManager.getScore(context), 0.001)
     }
 }
