@@ -101,9 +101,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.zIndex
@@ -380,7 +384,7 @@ class MainActivity : FragmentActivity() {
             ) {
                 StrikePulseTheme(
                     darkTheme = isDarkTheme,
-                    liquidGlassConfig = liquidGlassConfig
+                    liquidGlassConfig = liquidGlassConfig.copy(customGlassEnabled = false)
                 ) {
                     if (!isAuthSatisfied) {
                         ObsidianAuthScreen(
@@ -783,7 +787,10 @@ fun LiquidGlassApp(
         }
 
         if (showMainPages) {
-        CompositionLocalProvider(LocalAppBackdropCapture provides null) {
+        val mainBackdropLayer = rememberGraphicsLayer()
+        var mainBackdropCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+        var mainBackdropReady by remember { mutableStateOf(false) }
+        var mainBackdropTick by remember { mutableLongStateOf(0L) }
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -837,16 +844,27 @@ fun LiquidGlassApp(
                     currentScreen != AppScreen.FLAME_RULES &&
                     currentScreen != AppScreen.FLAME_ACTIVITY_LOG
                 ) {
-                    LiquidGlassBottomBar(
-                        currentScreen = currentScreen,
-                        isDarkTheme = isDarkTheme,
-                        onScreenSelected = { screen ->
-                            if (screen != AppScreen.DASHBOARD) {
-                                showRecordsDashboardDialog = false
+                    CompositionLocalProvider(
+                        LocalLiquidGlassConfig provides liquidGlassConfig,
+                        LocalAppBackdropCapture provides AppBackdropCapture(
+                            layer = mainBackdropLayer,
+                            getRootCoordinates = { mainBackdropCoords },
+                            isReady = { mainBackdropReady }
+                        )
+                    ) {
+                        LiquidGlassBottomBar(
+                            currentScreen = currentScreen,
+                            isDarkTheme = isDarkTheme,
+                            backdropRedrawTick = mainBackdropTick + (heatmapCurtainProgress.value * 1000f).toInt(),
+                            onScreenSelected = { screen ->
+                                if (screen != AppScreen.DASHBOARD) {
+                                    showRecordsDashboardDialog = false
+                                }
+                                currentScreen = screen
+                                mainBackdropTick++
                             }
-                            currentScreen = screen
-                        }
-                    )
+                        )
+                    }
                 }
             },
             snackbarHost = {
@@ -859,10 +877,58 @@ fun LiquidGlassApp(
             CompositionLocalProvider(LocalScaffoldContentPadding provides innerPadding) {
                 val topBlurHeight = innerPadding.calculateTopPadding() + 20.dp
                 val bottomBlurHeight = innerPadding.calculateBottomPadding().coerceAtLeast(32.dp) + 22.dp
+                val captureBackdropForBottomBar = liquidGlassConfig.customGlassEnabled &&
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                    !isRobolectricRuntime()
+                var flingSettleNonce by remember { mutableStateOf(0) }
+                LaunchedEffect(captureBackdropForBottomBar, flingSettleNonce) {
+                    if (!captureBackdropForBottomBar || flingSettleNonce == 0) return@LaunchedEffect
+                    repeat(18) {
+                        kotlinx.coroutines.delay(24L)
+                        mainBackdropTick++
+                    }
+                }
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .clipToBounds()
+                        .onGloballyPositioned { mainBackdropCoords = it }
+                        .pointerInput(captureBackdropForBottomBar) {
+                            if (!captureBackdropForBottomBar) return@pointerInput
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    val released = event.changes.any { !it.pressed && it.previousPressed }
+                                    if (event.changes.any {
+                                            it.pressed ||
+                                                it.position != it.previousPosition ||
+                                                it.scrollDelta != Offset.Zero
+                                        }
+                                    ) {
+                                        mainBackdropTick++
+                                    }
+                                    if (released) {
+                                        flingSettleNonce++
+                                    }
+                                }
+                            }
+                        }
+                        .drawWithContent {
+                            if (captureBackdropForBottomBar && size.width >= 2f && size.height >= 2f) {
+                                mainBackdropLayer.record {
+                                    this@drawWithContent.drawContent()
+                                }
+                                if (!mainBackdropReady) {
+                                    mainBackdropReady = true
+                                }
+                                drawLayer(mainBackdropLayer)
+                            } else {
+                                if (mainBackdropReady) {
+                                    mainBackdropReady = false
+                                }
+                                drawContent()
+                            }
+                        }
                 ) {
                     LiquidGlassBackground(darkTheme = isDarkTheme) {
                         Box(
@@ -1090,7 +1156,6 @@ fun LiquidGlassApp(
                 onDismiss = { viewModel.closeDataEntry() },
                 isDarkTheme = isDarkTheme
             )
-        }
         }
         }
         }
@@ -1334,8 +1399,6 @@ fun LiquidGlassTopBar(
     var topBarCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val latestPullDelta by rememberUpdatedState(onPullDownHeatmapDelta)
     val latestPullEnd by rememberUpdatedState(onPullDownHeatmapEnd)
-    val glassConfig = LocalLiquidGlassConfig.current
-    val backdropCapture = LocalAppBackdropCapture.current
 
     Box(
         modifier = Modifier
@@ -1349,24 +1412,9 @@ fun LiquidGlassTopBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .onGloballyPositioned { topBarCoords = it }
-                .then(
-                    if (glassConfig.customGlassEnabled) {
-                        Modifier.liquidGlassBackdropRefraction(
-                            backdropLayer = backdropCapture?.layer,
-                            backdropCoordsProvider = backdropCapture?.getRootCoordinates,
-                            backdropReadyProvider = backdropCapture?.isReady,
-                            cornerRadiusDp = glassConfig.cornerRadiusDp.dp,
-                            config = glassConfig,
-                            accentColor = cyanColor,
-                            isDarkTheme = isDarkTheme
-                        )
-                    } else {
-                        Modifier
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(topGlassFill)
-                            .border(0.9.dp, topGlassBorder, RoundedCornerShape(24.dp))
-                    }
-                )
+                .clip(RoundedCornerShape(24.dp))
+                .background(topGlassFill)
+                .border(0.9.dp, topGlassBorder, RoundedCornerShape(24.dp))
                 .pointerInput(Unit) {
                     val slop = viewConfiguration.touchSlop
                     awaitEachGesture {
@@ -1500,10 +1548,7 @@ fun LiquidGlassTopBar(
                 val goldTone = if (isDarkTheme) Color(0xFFFFD700) else Color(0xFFB45309)
                 val secondaryTextTone = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
 
-                val dropdownShape = RoundedCornerShape(
-                    if (glassConfig.customGlassEnabled) (glassConfig.cornerRadiusDp * 0.72f).coerceIn(10f, 22f).dp
-                    else 14.dp
-                )
+                val dropdownShape = RoundedCornerShape(14.dp)
                 val dropdownAccent = if (isStreakShieldActive) emeraldTone else amberTone
 
                 DropdownMenu(
@@ -1511,28 +1556,17 @@ fun LiquidGlassTopBar(
                     onDismissRequest = onDismissShieldDropdown,
                     offset = DpOffset(x = (-12).dp, y = 8.dp),
                     shape = dropdownShape,
-                    containerColor = if (glassConfig.customGlassEnabled) Color.Transparent else dropdownBg,
+                    containerColor = dropdownBg,
                     tonalElevation = 0.dp,
-                    shadowElevation = if (glassConfig.customGlassEnabled) 0.dp else 4.dp,
+                    shadowElevation = 4.dp,
                     modifier = Modifier
                         .width(250.dp)
-                        .then(
-                            if (glassConfig.customGlassEnabled) {
-                                Modifier.liquidGlassSurface(
-                                    shape = dropdownShape,
-                                    accentColor = dropdownAccent,
-                                    isDarkTheme = isDarkTheme
-                                )
-                            } else {
-                                Modifier
-                                    .clip(dropdownShape)
-                                    .background(dropdownBg)
-                                    .border(
-                                        1.2.dp,
-                                        dropdownAccent.copy(alpha = if (isStreakShieldActive) 0.7f else 0.6f),
-                                        dropdownShape
-                                    )
-                            }
+                        .clip(dropdownShape)
+                        .background(dropdownBg)
+                        .border(
+                            1.2.dp,
+                            dropdownAccent.copy(alpha = if (isStreakShieldActive) 0.7f else 0.6f),
+                            dropdownShape
                         )
                         .testTag("top_bar_shield_readonly_dropdown")
                 ) {
@@ -1572,21 +1606,8 @@ fun LiquidGlassTopBar(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .then(
-                                    if (glassConfig.customGlassEnabled) {
-                                        Modifier.liquidGlassSurface(
-                                            shape = RoundedCornerShape(10.dp),
-                                            accentColor = cyanTone,
-                                            isDarkTheme = isDarkTheme,
-                                            isInnerPanel = true,
-                                            cornerRadiusOverrideDp = 10.dp
-                                        )
-                                    } else {
-                                        Modifier
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(dropdownSurfaceInner)
-                                    }
-                                )
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(dropdownSurfaceInner)
                                 .padding(horizontal = 10.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
@@ -1698,6 +1719,7 @@ private fun ShieldReadOnlyCountRow(
 fun LiquidGlassBottomBar(
     currentScreen: AppScreen,
     isDarkTheme: Boolean = LocalAppDarkTheme.current,
+    backdropRedrawTick: Long = 0L,
     onScreenSelected: (AppScreen) -> Unit
 ) {
     val dashColor = if (isDarkTheme) NeonCyan else DayCyan
@@ -1763,7 +1785,8 @@ fun LiquidGlassBottomBar(
                             cornerRadiusDp = glassConfig.cornerRadiusDp.dp,
                             config = glassConfig,
                             accentColor = dashColor,
-                            isDarkTheme = isDarkTheme
+                            isDarkTheme = isDarkTheme,
+                            redrawTickProvider = { backdropRedrawTick to currentScreen }
                         )
                     } else {
                         Modifier

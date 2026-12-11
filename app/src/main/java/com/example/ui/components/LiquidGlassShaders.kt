@@ -10,13 +10,15 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -25,14 +27,14 @@ import androidx.compose.ui.graphics.RenderEffect as ComposeRenderEffect
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asComposeRenderEffect
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
@@ -130,9 +132,12 @@ half4 main(float2 fragCoord) {
     float2 coordG = clamp(refractedCoord, float2(0.0), maxCoord);
     float2 coordB = clamp(refractedCoord - edgeNormal * dispPx, float2(0.0), maxCoord);
 
-    half rCh = uBackground.eval(coordR).r;
-    half gCh = uBackground.eval(coordG).g;
-    half bCh = uBackground.eval(coordB).b;
+    half4 sampleR = uBackground.eval(coordR);
+    half4 sampleG = uBackground.eval(coordG);
+    half4 sampleB = uBackground.eval(coordB);
+    half rCh = sampleR.r + half(uTintColor.r) * (half(1.0) - clamp(sampleR.a, half(0.0), half(1.0)));
+    half gCh = sampleG.g + half(uTintColor.g) * (half(1.0) - clamp(sampleG.a, half(0.0), half(1.0)));
+    half bCh = sampleB.b + half(uTintColor.b) * (half(1.0) - clamp(sampleB.a, half(0.0), half(1.0)));
     half3 refractedRgb = half3(rCh, gCh, bCh);
 
     // 4. Translucent glass tint scrim, perimeter accent glow & directional specular rim
@@ -404,9 +409,10 @@ fun createLiquidGlassBackdropRenderEffect(
 }
 
 /**
- * Draws an AGSL optical glass surface for floating chrome (TopBar, BottomBar, SettingsDrawer)
- * safely via [liquidGlassSurface] without nested cross-node GraphicsLayer recording or
- * chained RenderEffect passes that can abort HWUI RenderThread on some Android 13–15 GPUs.
+ * Draws a live AGSL optical backdrop refraction + blur lens (API 33+ RuntimeShader,
+ * API 31–32 RenderEffect blur + lens zoom, and clean Surface ShaderBrush fallback on API <31 / Robolectric).
+ * Only captures sibling [backdropLayer] slices into a local [lensBackdropLayer] so foreground icons
+ * and text remain 100% razor-sharp with zero nested cross-node recording cycles.
  */
 fun Modifier.liquidGlassBackdropRefraction(
     backdropLayer: GraphicsLayer?,
@@ -417,21 +423,225 @@ fun Modifier.liquidGlassBackdropRefraction(
     shape: Shape? = null,
     config: LiquidGlassConfig? = null,
     accentColor: Color? = null,
-    isDarkTheme: Boolean? = null
+    isDarkTheme: Boolean? = null,
+    redrawTickProvider: (() -> Any?)? = null
 ): Modifier = composed {
     val activeConfig = (config ?: LocalLiquidGlassConfig.current).clamped()
     val dark = isDarkTheme ?: LocalAppDarkTheme.current
     val resolvedAccent = accentColor ?: if (dark) NeonCyan else DayCyan
+    val resolvedSecondary = if (dark) NeonViolet else DayPurple
     val resolvedCornerDp = cornerRadiusDp ?: activeConfig.cornerRadiusDp.dp
     val resolvedShape = shape ?: RoundedCornerShape(resolvedCornerDp)
-    this.liquidGlassSurface(
-        shape = resolvedShape,
-        accentColor = resolvedAccent,
-        isDarkTheme = dark,
-        configOverride = activeConfig,
-        cornerRadiusOverrideDp = resolvedCornerDp,
-        forceGlass = true
-    )
+    val density = LocalDensity.current
+    val layoutDirection = androidx.compose.ui.platform.LocalLayoutDirection.current
+    val cornerPx = with(density) { resolvedCornerDp.toPx() }
+    val blurPx = with(density) { activeConfig.blurIntensityDp.dp.toPx() }.coerceIn(0f, 96f)
+    val tintColor = if (dark) Color(0xFF0B162C) else Color(0xFFF6FAFF)
+
+    var ownCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var ownSizePx by remember { mutableStateOf(IntSize.Zero) }
+    val lensBackdropLayer = rememberGraphicsLayer()
+
+    val agslBackdropRenderEffect = if (isAgslDeviceSupported() && ownSizePx.width >= 2 && ownSizePx.height >= 2) {
+        remember(
+            activeConfig,
+            ownSizePx,
+            resolvedShape,
+            cornerPx,
+            blurPx,
+            dark,
+            resolvedAccent,
+            layoutDirection
+        ) {
+            runCatching {
+                val wPx = ownSizePx.width.toFloat().coerceAtLeast(2f)
+                val hPx = ownSizePx.height.toFloat().coerceAtLeast(2f)
+                val radii = resolveCornerRadiiPx(
+                    shape = resolvedShape,
+                    fallbackRadiusPx = cornerPx,
+                    size = Size(wPx, hPx),
+                    layoutDirection = layoutDirection,
+                    density = density
+                )
+                val shader = RuntimeShader(LIQUID_GLASS_REFRACTION_AGSL)
+                createLiquidGlassBackdropRenderEffect(
+                    shader = shader,
+                    widthPx = wPx,
+                    heightPx = hPx,
+                    cornerRadiiPx = radii,
+                    blurRadiusPx = blurPx,
+                    config = activeConfig,
+                    isDarkTheme = dark,
+                    accentColor = resolvedAccent
+                )
+            }.getOrNull()
+        }
+    } else {
+        null
+    }
+
+    val api31BlurRenderEffect = if (
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU &&
+        !isRobolectricTestRuntime() &&
+        blurPx >= 0.8f
+    ) {
+        remember(blurPx) {
+            runCatching {
+                AndroidRenderEffect.createBlurEffect(
+                    blurPx,
+                    blurPx,
+                    Shader.TileMode.CLAMP
+                ).asComposeRenderEffect()
+            }.getOrNull()
+        }
+    } else {
+        null
+    }
+
+    val surfaceShader = if (isAgslDeviceSupported()) {
+        remember { runCatching { RuntimeShader(LIQUID_GLASS_SURFACE_AGSL) }.getOrNull() }
+    } else {
+        null
+    }
+
+    val rawBorderAlpha = (0.28f + activeConfig.specularRim * 0.55f).coerceIn(0.22f, 0.90f)
+    val glassBorderBrush = remember(
+        dark,
+        resolvedAccent,
+        resolvedSecondary,
+        activeConfig.dispersion,
+        activeConfig.specularRim
+    ) {
+        if (activeConfig.dispersion > 0.02f) {
+            Brush.linearGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = (0.42f + activeConfig.specularRim * 0.42f).coerceIn(0.25f, 0.90f)),
+                    resolvedAccent.copy(alpha = rawBorderAlpha),
+                    Color(0xFFEC4899).copy(alpha = (activeConfig.dispersion * 2.0f).coerceIn(0.12f, 0.58f)),
+                    resolvedSecondary.copy(alpha = rawBorderAlpha * 0.85f)
+                )
+            )
+        } else {
+            Brush.linearGradient(
+                colors = listOf(
+                    Color.White.copy(alpha = (0.42f + activeConfig.specularRim * 0.42f).coerceIn(0.25f, 0.90f)),
+                    resolvedAccent.copy(alpha = rawBorderAlpha),
+                    resolvedSecondary.copy(alpha = rawBorderAlpha * 0.75f)
+                )
+            )
+        }
+    }
+
+    this
+        .onSizeChanged { ownSizePx = it }
+        .onGloballyPositioned { ownCoords = it }
+        .clip(resolvedShape)
+        .drawWithContent {
+            // Observe animation/scroll ticks when rendering live refracted backdrops
+            redrawTickProvider?.invoke()
+            val w = size.width
+            val h = size.height
+            val isRealBackdropDevice = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !isRobolectricTestRuntime()
+            val backdropReady = isRealBackdropDevice &&
+                backdropLayer != null &&
+                (backdropReadyProvider?.invoke() != false) &&
+                backdropLayer.size.width > 0 &&
+                backdropLayer.size.height > 0
+            val offsetInBackdrop = if (backdropReady) {
+                explicitOffsetInBackdropPx ?: run {
+                    val bCoords = backdropCoordsProvider?.invoke()
+                    val oCoords = ownCoords
+                    if (bCoords != null && oCoords != null && bCoords.isAttached && oCoords.isAttached) {
+                        bCoords.localPositionOf(oCoords, Offset.Zero)
+                    } else {
+                        null
+                    }
+                }
+            } else {
+                null
+            }
+
+            if (w >= 2f && h >= 2f && backdropLayer != null && backdropReady && offsetInBackdrop != null) {
+                val intW = w.toInt().coerceAtLeast(2)
+                val intH = h.toInt().coerceAtLeast(2)
+                if (agslBackdropRenderEffect != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    lensBackdropLayer.record(size = IntSize(intW, intH)) {
+                        translate(left = -offsetInBackdrop.x, top = -offsetInBackdrop.y) {
+                            drawLayer(backdropLayer)
+                        }
+                    }
+                    lensBackdropLayer.renderEffect = agslBackdropRenderEffect
+                    drawLayer(lensBackdropLayer)
+                    drawContent()
+                    return@drawWithContent
+                } else {
+                    val zoom = activeConfig.lensZoom.coerceIn(0.90f, 1.15f)
+                    lensBackdropLayer.record(size = IntSize(intW, intH)) {
+                        scale(scaleX = zoom, scaleY = zoom, pivot = Offset(w * 0.5f, h * 0.5f)) {
+                            translate(left = -offsetInBackdrop.x, top = -offsetInBackdrop.y) {
+                                drawLayer(backdropLayer)
+                            }
+                        }
+                    }
+                    lensBackdropLayer.renderEffect = api31BlurRenderEffect
+                    drawLayer(lensBackdropLayer)
+                    drawRect(color = tintColor.copy(alpha = activeConfig.tintScrim.coerceIn(0.04f, 0.72f)))
+                    drawContent()
+                    return@drawWithContent
+                }
+            }
+
+            if (w >= 2f && h >= 2f) {
+                val radii = resolveCornerRadiiPx(
+                    shape = resolvedShape,
+                    fallbackRadiusPx = cornerPx,
+                    size = size,
+                    layoutDirection = layoutDirection,
+                    density = density
+                )
+                val effectiveBlurNorm = (activeConfig.blurIntensityDp / 32f).coerceIn(0f, 1f)
+                val agslBrush = if (surfaceShader != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    runCatching {
+                        surfaceShader.setFloatUniform("uSize", w, h)
+                        surfaceShader.setFloatUniform("uCornerRadii", radii[0], radii[1], radii[2], radii[3])
+                        surfaceShader.setFloatUniform("uRefraction", activeConfig.refraction)
+                        surfaceShader.setFloatUniform("uSpecularRim", activeConfig.specularRim)
+                        surfaceShader.setFloatUniform("uTintScrim", activeConfig.tintScrim)
+                        surfaceShader.setFloatUniform("uAccentGlow", activeConfig.accentGlow)
+                        surfaceShader.setFloatUniform("uEdgeFalloff", activeConfig.edgeFalloff)
+                        surfaceShader.setFloatUniform("uLensZoom", activeConfig.lensZoom)
+                        surfaceShader.setFloatUniform("uRefractionCurve", activeConfig.refractionCurve)
+                        surfaceShader.setFloatUniform("uDispersion", activeConfig.dispersion)
+                        surfaceShader.setFloatUniform("uBlurIntensity", effectiveBlurNorm)
+                        surfaceShader.setFloatUniform("uTintColor", tintColor.red, tintColor.green, tintColor.blue, 1f)
+                        surfaceShader.setFloatUniform("uAccentColor", resolvedAccent.red, resolvedAccent.green, resolvedAccent.blue, 1f)
+                        surfaceShader.setFloatUniform("uSecondaryColor", resolvedSecondary.red, resolvedSecondary.green, resolvedSecondary.blue, 1f)
+                        ShaderBrush(surfaceShader)
+                    }.getOrNull()
+                } else {
+                    null
+                }
+                if (agslBrush != null) {
+                    drawRect(brush = agslBrush)
+                } else {
+                    val fillAlpha = (activeConfig.tintScrim * 0.82f + effectiveBlurNorm * 0.10f + if (dark) 0.16f else 0.24f)
+                        .coerceIn(0.10f, 0.78f)
+                    val midAlpha = (fillAlpha * 0.42f + activeConfig.accentGlow * 0.14f).coerceIn(0.08f, 0.45f)
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                tintColor.copy(alpha = (fillAlpha + activeConfig.specularRim * 0.12f).coerceIn(0.12f, 0.85f)),
+                                resolvedAccent.copy(alpha = midAlpha),
+                                tintColor.copy(alpha = fillAlpha)
+                            )
+                        )
+                    )
+                }
+            }
+            drawContent()
+        }
+        .border(1.1.dp, glassBorderBrush, resolvedShape)
 }
 
 /**

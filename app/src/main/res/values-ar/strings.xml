@@ -221,8 +221,8 @@
     <string name="settings_appearance_desc">الوضع النهاري/الليلي، الزجاج المخصص ومختبر AGSL</string>
     <string name="appearance_title">المظهر (Appearance)</string>
     <string name="appearance_subtitle">تخصيص المظهر العام وبصريات الزجاج السائل الفعلي</string>
-    <string name="custom_glass_toggle_title">تفعيل الإعدادات المخصصة (زجاج فعلي)</string>
-    <string name="custom_glass_toggle_desc">اجعل جميع الأزرار والحاويات في كامل التطبيق زجاجية فعلياً بإعداداتك</string>
+    <string name="custom_glass_toggle_title">الوضع الزجاجي للشريط السفلي</string>
+    <string name="custom_glass_toggle_desc">تطبيق تأثير الزجاج السائل (AGSL) على الشريط السفلي للتطبيق فقط</string>
     <string name="custom_glass_active_badge">مفعّل</string>
     <string name="custom_glass_off_badge">افتراضي</string>
     <string name="liquid_glass_lab_title">Liquid Glass Lab (AGSL)</string>

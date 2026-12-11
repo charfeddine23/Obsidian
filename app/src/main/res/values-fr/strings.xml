@@ -221,8 +221,8 @@
     <string name="settings_appearance_desc">Thème, Verre Liquide personnalisé &amp; Lab AGSL</string>
     <string name="appearance_title">Apparence (Appearance)</string>
     <string name="appearance_subtitle">Personnaliser le thème et l\'optique Verre Liquide en temps réel</string>
-    <string name="custom_glass_toggle_title">Mode Verre Liquide personnalisé</string>
-    <string name="custom_glass_toggle_desc">Rendre tous les boutons et conteneurs véritablement vitrés</string>
+    <string name="custom_glass_toggle_title">Verre Liquide barre inférieure</string>
+    <string name="custom_glass_toggle_desc">Appliquer vos réglages AGSL sur la barre de navigation inférieure uniquement</string>
     <string name="custom_glass_active_badge">Actif</string>
     <string name="custom_glass_off_badge">Standard</string>
     <string name="liquid_glass_lab_title">Liquid Glass Lab (AGSL)</string>

@@ -18,6 +18,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.flame.FlameManager
@@ -263,6 +265,82 @@ class RoadmapAndThemeEnhancementsTest {
         assertEquals(LiquidGlassConfigDefaults.REFRACTION_CURVE, afterReset.refractionCurve, 0.01f)
         assertEquals(LiquidGlassConfigDefaults.DISPERSION, afterReset.dispersion, 0.01f)
         assertTrue(afterReset.customGlassEnabled)
+    }
+
+    @Test
+    fun liquidGlassLab_previewLensDragsPhysicallyInRtl_andScopeIsBottomBarOnly() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        assertEquals("ar", SecurityPreferences(ctx).selectedLanguage)
+
+        enterMainAppFromHeatmap()
+        composeRule.onNodeWithTag("top_bar_settings_btn").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("settings_drawer_panel").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithTag("settings_open_appearance_btn").performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("appearance_settings_sheet").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Toggle description clearly states Liquid Glass applies only to the bottom bar
+        composeRule.onNodeWithText("الشريط السفلي", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("custom_glass_enabled_switch").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        assertTrue(SecurityPreferences(ctx).liquidGlassConfig.customGlassEnabled)
+
+        // Open Liquid Glass Lab and test interactive preview window in RTL (ar)
+        composeRule.onNodeWithTag("open_liquid_glass_lab_btn").performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("liquid_glass_lab_sheet").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.waitForIdle()
+
+        val stageBounds = composeRule.onNodeWithTag("lab_refraction_stage").getBoundsInRoot()
+        val lensBeforeDrag = composeRule.onNodeWithTag("lab_preview_glass_card").getBoundsInRoot()
+
+        // Drag physically right inside Arabic RTL — must move rightward, never inverted
+        composeRule.onNodeWithTag("lab_preview_glass_card").performTouchInput {
+            swipeRight(
+                startX = centerX,
+                endX = centerX + 90f,
+                durationMillis = 200
+            )
+        }
+        composeRule.waitForIdle()
+
+        val lensAfterDrag = composeRule.onNodeWithTag("lab_preview_glass_card").getBoundsInRoot()
+        assertTrue(
+            "Expected lens left edge (${lensAfterDrag.left.value}) > initial (${lensBeforeDrag.left.value}) on physical swipeRight in RTL",
+            lensAfterDrag.left.value > lensBeforeDrag.left.value + 5f
+        )
+        assertTrue(lensAfterDrag.left.value >= stageBounds.left.value - 1f)
+        assertTrue(lensAfterDrag.right.value <= stageBounds.right.value + 1f)
+
+        // Play/Pause toggle (resume -> advance frames -> pause so Robolectric frame clock can idle) and Reset re-center lens
+        composeRule.mainClock.autoAdvance = false
+        composeRule.onNodeWithTag("lab_stage_scroll_toggle_btn").performClick()
+        composeRule.mainClock.advanceTimeBy(120L)
+        composeRule.onNodeWithTag("lab_stage_scroll_toggle_btn").performClick()
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("lab_reset_optics_btn").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        val lensAfterReset = composeRule.onNodeWithTag("lab_preview_glass_card").getBoundsInRoot()
+        assertEquals(lensBeforeDrag.left.value, lensAfterReset.left.value, 1.5f)
+
+        // Close Lab & Appearance, navigate tabs to confirm bottom bar + rest of app render cleanly
+        composeRule.onNodeWithTag("lab_close_btn").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("appearance_close_btn").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("bottom_bar_outer_container").assertIsDisplayed()
+        composeRule.onNodeWithTag("nav_tab_tasks").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("tasks_screen").assertIsDisplayed()
     }
 
     @Test

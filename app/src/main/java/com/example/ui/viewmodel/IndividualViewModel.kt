@@ -2473,15 +2473,15 @@ class IndividualViewModel(
             val lang = currentLanguage.value
             val msg = if (enabled) {
                 when (lang) {
-                    "ar" -> "تم تفعيل وضع الزجاج الفعلي المخصص في كامل التطبيق"
-                    "fr" -> "Mode Verre Liquide personnalisé activé dans toute l'application"
-                    else -> "Custom Liquid Glass enabled across the app"
+                    "ar" -> "تم تفعيل وضع الزجاج السائل على الشريط السفلي للتطبيق"
+                    "fr" -> "Verre Liquide activé sur la barre de navigation inférieure"
+                    else -> "Liquid Glass enabled for bottom navigation bar"
                 }
             } else {
                 when (lang) {
-                    "ar" -> "تم تعطيل وضع الزجاج المخصص والعودة للمظهر الافتراضي"
-                    "fr" -> "Mode Verre Liquide personnalisé désactivé"
-                    else -> "Custom Liquid Glass disabled"
+                    "ar" -> "تم تعطيل وضع الزجاج المخصص على الشريط السفلي"
+                    "fr" -> "Verre Liquide désactivé sur la barre inférieure"
+                    else -> "Bottom bar Liquid Glass disabled"
                 }
             }
             emitMessage(msg)

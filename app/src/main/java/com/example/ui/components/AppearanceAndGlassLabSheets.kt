@@ -13,11 +13,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -72,14 +72,17 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.ui.theme.AppThemeMode
@@ -199,22 +202,9 @@ fun AppearanceSettingsSheet(
                     Box(
                         modifier = Modifier
                             .size(44.dp)
-                            .then(
-                                if (glassConfig.customGlassEnabled) {
-                                    Modifier.liquidGlassSurface(
-                                        shape = CircleShape,
-                                        accentColor = activeCyan,
-                                        isDarkTheme = isDarkTheme,
-                                        isButton = true,
-                                        cornerRadiusOverrideDp = 22.dp
-                                    )
-                                } else {
-                                    Modifier
-                                        .clip(CircleShape)
-                                        .background(activeCyan.copy(alpha = 0.14f))
-                                        .border(1.dp, activeCyan.copy(alpha = 0.45f), CircleShape)
-                                }
-                            ),
+                            .clip(CircleShape)
+                            .background(activeCyan.copy(alpha = 0.14f))
+                            .border(1.dp, activeCyan.copy(alpha = 0.45f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -262,19 +252,9 @@ fun AppearanceSettingsSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(
-                        if (glassConfig.customGlassEnabled) {
-                            Modifier.liquidGlassSurface(
-                                accentColor = activeCyan,
-                                isDarkTheme = isDarkTheme
-                            )
-                        } else {
-                            Modifier
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(cardBg)
-                                .border(1.1.dp, cardBorder, RoundedCornerShape(20.dp))
-                        }
-                    )
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(cardBg)
+                    .border(1.1.dp, cardBorder, RoundedCornerShape(20.dp))
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -349,29 +329,15 @@ fun AppearanceSettingsSheet(
                             modifier = Modifier
                                 .weight(1f)
                                 .minimumInteractiveComponentSize()
-                                .then(
-                                    if (glassConfig.customGlassEnabled) {
-                                        Modifier.liquidGlassSurface(
-                                            accentColor = accent,
-                                            isDarkTheme = isDarkTheme,
-                                            isButton = true,
-                                            selected = isSelected,
-                                            isInnerPanel = true,
-                                            cornerRadiusOverrideDp = 12.dp
-                                        )
-                                    } else {
-                                        Modifier
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(
-                                                if (isSelected) accent.copy(alpha = if (isDarkTheme) 0.22f else 0.14f)
-                                                else if (isDarkTheme) Color(0x18FFFFFF) else Color(0xFFF1F5F9)
-                                            )
-                                            .border(
-                                                width = if (isSelected) 1.4.dp else 1.dp,
-                                                color = if (isSelected) accent else cardBorder,
-                                                shape = RoundedCornerShape(12.dp)
-                                            )
-                                    }
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(
+                                    if (isSelected) accent.copy(alpha = if (isDarkTheme) 0.22f else 0.14f)
+                                    else if (isDarkTheme) Color(0x18FFFFFF) else Color(0xFFF1F5F9)
+                                )
+                                .border(
+                                    width = if (isSelected) 1.4.dp else 1.dp,
+                                    color = if (isSelected) accent else cardBorder,
+                                    shape = RoundedCornerShape(12.dp)
                                 )
                                 .clickable { viewModel.setThemeMode(mode) }
                                 .padding(horizontal = 8.dp, vertical = 12.dp)
@@ -399,24 +365,13 @@ fun AppearanceSettingsSheet(
                 }
             }
 
-            // 2. Custom Liquid Glass Mode Global Toggle
+            // 2. Bottom Bar Liquid Glass Mode Toggle
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(
-                        if (glassConfig.customGlassEnabled) {
-                            Modifier.liquidGlassSurface(
-                                accentColor = activeEmerald,
-                                secondaryColor = activeCyan,
-                                isDarkTheme = isDarkTheme
-                            )
-                        } else {
-                            Modifier
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(cardBg)
-                                .border(1.1.dp, cardBorder, RoundedCornerShape(20.dp))
-                        }
-                    )
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(cardBg)
+                    .border(1.1.dp, cardBorder, RoundedCornerShape(20.dp))
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -536,14 +491,17 @@ fun AppearanceSettingsSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .minimumInteractiveComponentSize()
-                    .liquidGlassSurface(
-                        accentColor = activeViolet,
-                        secondaryColor = activeCyan,
-                        isDarkTheme = isDarkTheme,
-                        isButton = true,
-                        configOverride = glassConfig,
-                        forceGlass = true
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(
+                        Brush.linearGradient(
+                            colors = if (isDarkTheme) {
+                                listOf(Color(0xE00F1B33), Color(0xE0161C38))
+                            } else {
+                                listOf(Color(0xF5FFFFFF), Color(0xF0F1F5FF))
+                            }
+                        )
                     )
+                    .border(1.2.dp, activeCyan.copy(alpha = 0.55f), RoundedCornerShape(20.dp))
                     .clickable(onClick = onOpenLiquidGlassLab)
                     .padding(horizontal = 18.dp, vertical = 18.dp)
                     .testTag("open_liquid_glass_lab_btn")
@@ -711,6 +669,7 @@ fun LiquidGlassLabSheet(
     val density = LocalDensity.current
     val stageBackdropLayer = rememberGraphicsLayer()
     var stageRootCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var stageBackdropReady by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
@@ -750,15 +709,9 @@ fun LiquidGlassLabSheet(
                     Box(
                         modifier = Modifier
                             .size(44.dp)
-                            .liquidGlassSurface(
-                                shape = CircleShape,
-                                accentColor = activeCyan,
-                                isDarkTheme = isDarkTheme,
-                                isButton = true,
-                                configOverride = glassConfig,
-                                cornerRadiusOverrideDp = 22.dp,
-                                forceGlass = true
-                            ),
+                            .clip(CircleShape)
+                            .background(activeCyan.copy(alpha = 0.14f))
+                            .border(1.dp, activeCyan.copy(alpha = 0.48f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -803,7 +756,9 @@ fun LiquidGlassLabSheet(
             }
 
             // Live Interactive AGSL Refraction Stage (pinned at top so slider edits are always visible)
+            // Always rendered in LTR physical coordinates so card ribbon & drag offsets match finger direction in RTL locales.
             var stageSizePx by remember { mutableStateOf(IntSize.Zero) }
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -827,17 +782,22 @@ fun LiquidGlassLabSheet(
                 val totalTrackPx = cardStridePx * stageCards.size
                 val lensWidthPx = with(density) { 236.dp.toPx() }
                 val lensHeightPx = with(density) { 126.dp.toPx() }
-                val maxDragX = ((stageWpx - lensWidthPx) * 0.45f).coerceAtLeast(16f)
-                val maxDragY = ((stageHpx - lensHeightPx) * 0.42f).coerceAtLeast(12f)
+                val maxDragX = ((stageWpx - lensWidthPx) * 0.48f).coerceAtLeast(16f)
+                val maxDragY = ((stageHpx - lensHeightPx) * 0.46f).coerceAtLeast(12f)
+                val supportsBackdropLayer = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S &&
+                    !isRobolectricTestRuntime()
 
                 // Recorded Vibrant Backdrop Layer (refractable by AGSL lens)
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .drawWithContent {
-                            if (isAgslDeviceSupported()) {
+                            if (supportsBackdropLayer && size.width >= 2f && size.height >= 2f) {
                                 stageBackdropLayer.record {
                                     this@drawWithContent.drawContent()
+                                }
+                                if (!stageBackdropReady) {
+                                    stageBackdropReady = true
                                 }
                                 drawLayer(stageBackdropLayer)
                             } else {
@@ -858,18 +818,18 @@ fun LiquidGlassLabSheet(
                     Canvas(modifier = Modifier.fillMaxSize()) {
                         val gridStep = 24.dp.toPx()
                         val gridColor = if (isDarkTheme) {
-                            Color.White.copy(alpha = 0.08f)
+                            Color.White.copy(alpha = 0.14f)
                         } else {
-                            Color(0xFF0F172A).copy(alpha = 0.08f)
+                            Color(0xFF0F172A).copy(alpha = 0.12f)
                         }
                         var x = 0f
                         while (x < size.width) {
-                            drawLine(gridColor, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1f)
+                            drawLine(gridColor, Offset(x, 0f), Offset(x, size.height), strokeWidth = 1.2f)
                             x += gridStep
                         }
                         var y = 0f
                         while (y < size.height) {
-                            drawLine(gridColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1f)
+                            drawLine(gridColor, Offset(0f, y), Offset(size.width, y), strokeWidth = 1.2f)
                             y += gridStep
                         }
                     }
@@ -882,7 +842,7 @@ fun LiquidGlassLabSheet(
                         if (xPx > -cardStridePx && xPx < stageWpx + cardStridePx) {
                             Box(
                                 modifier = Modifier
-                                    .offset {
+                                    .absoluteOffset {
                                         IntOffset(
                                             x = xPx.roundToInt(),
                                             y = if (copyIdx % 2 == 0) 20 else 44
@@ -934,11 +894,15 @@ fun LiquidGlassLabSheet(
                     }
                 }
 
-                // Floating Draggable AGSL Optical Glass Preview Card
+                // Floating Draggable AGSL Optical Glass Preview Lens
+                val lensExplicitOffset = Offset(
+                    x = ((stageWpx - lensWidthPx) * 0.5f) + lensDragOffset.x,
+                    y = ((stageHpx - lensHeightPx) * 0.5f) + lensDragOffset.y
+                )
                 Box(
                     modifier = Modifier
                         .align(Alignment.Center)
-                        .offset {
+                        .absoluteOffset {
                             IntOffset(
                                 x = lensDragOffset.x.roundToInt(),
                                 y = lensDragOffset.y.roundToInt()
@@ -955,39 +919,44 @@ fun LiquidGlassLabSheet(
                             }
                         }
                         .liquidGlassBackdropRefraction(
-                            backdropLayer = if (isAgslDeviceSupported()) stageBackdropLayer else null,
+                            backdropLayer = if (supportsBackdropLayer) stageBackdropLayer else null,
                             backdropCoordsProvider = { stageRootCoords },
+                            backdropReadyProvider = { stageBackdropReady },
+                            explicitOffsetInBackdropPx = lensExplicitOffset,
                             cornerRadiusDp = glassConfig.cornerRadiusDp.dp,
                             config = glassConfig,
                             accentColor = activeCyan,
-                            isDarkTheme = isDarkTheme
+                            isDarkTheme = isDarkTheme,
+                            redrawTickProvider = { scrollPhasePx }
                         )
-                        .padding(14.dp)
+                        .padding(10.dp)
                         .testTag("lab_preview_glass_card"),
-                    contentAlignment = Alignment.Center
+                    contentAlignment = Alignment.BottomCenter
                 ) {
                     Column(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(
+                                if (isDarkTheme) Color(0x66060D1C) else Color(0x88FFFFFF)
+                            )
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Text(
                             text = "AGSL Liquid Glass",
                             fontFamily = PlusJakartaSans,
                             fontWeight = FontWeight.Black,
-                            fontSize = 15.sp,
+                            fontSize = 12.sp,
                             color = if (isDarkTheme) Color.White else DayTextPrimary
                         )
                         Text(
-                            text = "Zoom ${String.format(Locale.US, "%.2fx", glassConfig.lensZoom)} • Curve ${String.format(Locale.US, "%.1f", glassConfig.refractionCurve)}",
-                            fontSize = 11.sp,
+                            text = "Zoom ${String.format(Locale.US, "%.2fx", glassConfig.lensZoom)} • Curve ${String.format(Locale.US, "%.1f", glassConfig.refractionCurve)} • Falloff ${(glassConfig.edgeFalloff * 100f).roundToInt()}% • RGB ${(glassConfig.dispersion * 100f).roundToInt()}%",
+                            fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
-                            color = activeCyan
-                        )
-                        Text(
-                            text = "Falloff ${(glassConfig.edgeFalloff * 100f).roundToInt()}% • RGB ${(glassConfig.dispersion * 100f).roundToInt()}%",
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (isDarkTheme) Color(0xFFE2E8F0) else DayTextSecondary
+                            color = activeCyan,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -1020,19 +989,18 @@ fun LiquidGlassLabSheet(
                     }
                 }
             }
+            }
 
             // Optics & Shader Controls Bottom Sheet / Panel (independently scrollable below pinned preview)
+            val panelBg = if (isDarkTheme) Color(0xCC0D182E) else Color(0xF2FFFFFF)
+            val panelBorder = if (isDarkTheme) Color(0x4538BDF8) else Color(0xFFCBD5E1)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .liquidGlassSurface(
-                        accentColor = activeCyan,
-                        secondaryColor = activeViolet,
-                        isDarkTheme = isDarkTheme,
-                        configOverride = glassConfig,
-                        forceGlass = true
-                    )
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(panelBg)
+                    .border(1.1.dp, panelBorder, RoundedCornerShape(22.dp))
                     .testTag("lab_optics_controls_panel")
             ) {
                 Column(
@@ -1063,11 +1031,13 @@ fun LiquidGlassLabSheet(
                         )
                     }
 
-                    GlassOutlinedButton(
+                    androidx.compose.material3.OutlinedButton(
                         onClick = {
                             lensDragOffset = Offset.Zero
                             viewModel.resetLiquidGlassOptics()
                         },
+                        border = androidx.compose.foundation.BorderStroke(1.2.dp, activeCyan.copy(alpha = 0.6f)),
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .height(48.dp)
                             .testTag("lab_reset_optics_btn"),

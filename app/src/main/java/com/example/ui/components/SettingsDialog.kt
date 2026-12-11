@@ -261,35 +261,14 @@ fun SettingsSideDrawer(
 
                     // Wrap in LTR for rounded corners strictly on physical left face of drawer
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                        val glassConfig = LocalLiquidGlassConfig.current
-                        val drawerGlassConfig = remember(glassConfig) {
-                            resolveSettingsDrawerGlassConfig(glassConfig)
-                        }
-                        val backdropCapture = LocalAppBackdropCapture.current
                         Box(
                             modifier = Modifier
                                 .fillMaxHeight()
                                 .fillMaxWidth(0.82f)
                                 .widthIn(min = 270.dp, max = 350.dp)
-                                .then(
-                                    if (glassConfig.customGlassEnabled) {
-                                        Modifier.liquidGlassBackdropRefraction(
-                                            backdropLayer = backdropCapture?.layer,
-                                            backdropCoordsProvider = backdropCapture?.getRootCoordinates,
-                                            backdropReadyProvider = backdropCapture?.isReady,
-                                            cornerRadiusDp = 28.dp,
-                                            shape = panelShape,
-                                            config = drawerGlassConfig,
-                                            accentColor = if (isDarkTheme) NeonCyan else DayCyan,
-                                            isDarkTheme = isDarkTheme
-                                        )
-                                    } else {
-                                        Modifier
-                                            .clip(panelShape)
-                                            .background(panelBrush)
-                                            .border(1.4.dp, panelBorderBrush, panelShape)
-                                    }
-                                )
+                                .clip(panelShape)
+                                .background(panelBrush)
+                                .border(1.4.dp, panelBorderBrush, panelShape)
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = null,
@@ -353,8 +332,8 @@ private fun SettingsPanelBody(
     modifier: Modifier = Modifier
 ) {
     val currentLang by viewModel.currentLanguage.collectAsStateWithLifecycle()
-    val glassConfig by viewModel.liquidGlassConfig.collectAsStateWithLifecycle()
     val isDarkTheme = LocalAppDarkTheme.current
+    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
     val palette = rememberSettingsPalette(isDarkTheme)
 
     val subPageTitle = when (currentSubPage) {
@@ -380,7 +359,7 @@ private fun SettingsPanelBody(
             currentSubPage = currentSubPage,
             subPageTitle = subPageTitle,
             palette = palette,
-            customGlassEnabled = glassConfig.customGlassEnabled,
+            customGlassEnabled = customGlassEnabled,
             onBack = { onSelectSubPage(SettingsSubPage.MAIN) },
             onDismiss = onDismiss
         )
@@ -409,7 +388,7 @@ private fun SettingsPanelBody(
                     SettingsSubPage.MAIN -> SettingsMainSubPage(
                         viewModel = viewModel,
                         palette = palette,
-                        customGlassEnabled = glassConfig.customGlassEnabled,
+                        customGlassEnabled = customGlassEnabled,
                         currentLang = currentLang,
                         onSelectSubPage = onSelectSubPage,
                         onDismiss = onDismiss,
@@ -419,42 +398,42 @@ private fun SettingsPanelBody(
                     SettingsSubPage.CLOUD_SYNC -> SettingsCloudSyncSubPage(
                         viewModel = viewModel,
                         palette = palette,
-                        customGlassEnabled = glassConfig.customGlassEnabled,
+                        customGlassEnabled = customGlassEnabled,
                         onDismiss = onDismiss,
                         onSignOut = onSignOut
                     )
                     SettingsSubPage.CALL_DETECTION -> SettingsCallDetectionSubPage(
                         palette = palette,
-                        customGlassEnabled = glassConfig.customGlassEnabled
+                        customGlassEnabled = customGlassEnabled
                     )
                     SettingsSubPage.SECURITY_PRIVACY -> SettingsSecurityPrivacySubPage(
                         viewModel = viewModel,
                         palette = palette,
-                        customGlassEnabled = glassConfig.customGlassEnabled,
+                        customGlassEnabled = customGlassEnabled,
                         onDismiss = onDismiss,
                         onLockAppNow = onLockAppNow
                     )
                     SettingsSubPage.PREFERENCES_LANGUAGE -> SettingsPreferencesSubPage(
                         viewModel = viewModel,
                         palette = palette,
-                        customGlassEnabled = glassConfig.customGlassEnabled,
+                        customGlassEnabled = customGlassEnabled,
                         currentLang = currentLang
                     )
                     SettingsSubPage.UPDATES_VERSION -> SettingsUpdatesSubPage(
                         viewModel = viewModel,
                         palette = palette,
-                        customGlassEnabled = glassConfig.customGlassEnabled,
+                        customGlassEnabled = customGlassEnabled,
                         currentLang = currentLang
                     )
                     SettingsSubPage.BACKUP_RESTORE -> SettingsBackupRestoreSubPage(
                         viewModel = viewModel,
                         palette = palette,
-                        customGlassEnabled = glassConfig.customGlassEnabled
+                        customGlassEnabled = customGlassEnabled
                     )
                     SettingsSubPage.RESET_LEVELS -> SettingsResetLevelsSubPage(
                         viewModel = viewModel,
                         palette = palette,
-                        customGlassEnabled = glassConfig.customGlassEnabled,
+                        customGlassEnabled = customGlassEnabled,
                         onDismiss = onDismiss
                     )
                 }

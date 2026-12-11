@@ -221,8 +221,8 @@
     <string name="settings_appearance_desc">Theme mode, Custom Liquid Glass &amp; AGSL Lab</string>
     <string name="appearance_title">Appearance</string>
     <string name="appearance_subtitle">Customize theme mode &amp; real-time Liquid Glass optics</string>
-    <string name="custom_glass_toggle_title">Custom Liquid Glass Mode</string>
-    <string name="custom_glass_toggle_desc">Make all buttons &amp; containers genuinely glassy using your AGSL settings</string>
+    <string name="custom_glass_toggle_title">Bottom Bar Liquid Glass</string>
+    <string name="custom_glass_toggle_desc">Apply your AGSL Liquid Glass optics to the bottom navigation bar only</string>
     <string name="custom_glass_active_badge">Glass Active</string>
     <string name="custom_glass_off_badge">Standard</string>
     <string name="liquid_glass_lab_title">Liquid Glass Lab (AGSL)</string>
