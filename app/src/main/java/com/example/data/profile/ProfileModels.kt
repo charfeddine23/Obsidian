@@ -153,8 +153,8 @@ enum class PotionType(
         id = "potion_eternal_rebirth",
         nameAr = "جرعة الانبعاث الأبدي",
         nameEn = "Eternal Resurgence Potion",
-        descriptionAr = "الجائزة الكبرى للمحطة 500: تمنح درع مناعة أبدي ضد التصفير ولقب سيد النقوشة (Gary Master).",
-        descriptionEn = "Grand Reward of Station 500: grants eternal immunity against system resets and unlocks the Gary Master title.",
+        descriptionAr = "الجائزة الكبرى للمحطة 500 (1×) والمحطة 700 (2×): تمنح درع مناعة أبدي ضد التصفير ولقب سيد النقوشة (Gary Master).",
+        descriptionEn = "Grand Reward of Station 500 (1x) & Station 700 (2x): grants eternal immunity against system resets and unlocks the Gary Master title.",
         durationLabelAr = "أبدي",
         durationLabelEn = "Eternal",
         color = Color(0xFFFF007A)

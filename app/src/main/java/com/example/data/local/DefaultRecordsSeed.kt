@@ -476,12 +476,22 @@ object DefaultRecordsSeed {
                     } else {
                         emptyList()
                     }
+                    val expectedRecordsMap = entry.recordsByYear.filterValues { it > 0 }
+                    val expectedYearlyPairs = expectedRecordsMap.entries
+                        .sortedByDescending { it.key }
+                        .map { it.key to it.value }
                     val needsAnwerV4Bump = matchedSeedKeys >= 5 &&
                         !prefs.hasAppliedDefaultRecordsV4 &&
                         key == "ANWER SERAOUI" &&
                         match.strikeCount == 1 &&
                         existingHistory.isEmpty()
-                    val needsCountRestore = (matchedSeedKeys >= 5 && match.strikeCount == 0 && entry.count > 0) || needsAnwerV4Bump
+                    val needsAyachV4Fix = matchedSeedKeys >= 5 &&
+                        !prefs.hasAppliedDefaultRecordsV4 &&
+                        key == "AYACH MEZMAZ" &&
+                        (match.strikeCount != entry.count || existingHistory.toMap() != expectedRecordsMap)
+                    val needsCountRestore = (matchedSeedKeys >= 5 && match.strikeCount == 0 && entry.count > 0) ||
+                        needsAnwerV4Bump ||
+                        (needsAyachV4Fix && existingHistory.isEmpty())
 
                     val effectiveCount = if (needsCountRestore) entry.count else match.strikeCount
                     if (needsDimensions || needsDType || needsCountRestore) {
@@ -499,20 +509,30 @@ object DefaultRecordsSeed {
                         changed = true
                     }
 
-                    if (matchedSeedKeys >= 5 && entry.recordsByYear.isNotEmpty()) {
-                        if (existingHistory.isEmpty() && (effectiveCount == entry.count)) {
-                            val yearlyPairs = entry.recordsByYear.entries
-                                .filter { it.value > 0 }
-                                .sortedByDescending { it.key }
-                                .map { it.key to it.value }
-                            if (yearlyPairs.isNotEmpty()) {
-                                repository.recordHistoricalStrikes(
-                                    individualId = match.id,
-                                    historicalEntries = yearlyPairs,
-                                    lang = lang
-                                )
-                                changed = true
+                    if (matchedSeedKeys >= 5 && expectedYearlyPairs.isNotEmpty()) {
+                        if (needsAyachV4Fix && existingHistory.isNotEmpty()) {
+                            val liveEventsSum = repository.getEventsForIndividualList(match.id)
+                                .filterNot { IndividualRepository.isHistoricalStrikeType(it.strikeType) }
+                                .sumOf { it.count.coerceAtLeast(1) }
+                            val newTotal = repository.replaceHistoricalStrikesForIndividual(
+                                individualId = match.id,
+                                historicalEntries = expectedYearlyPairs,
+                                lang = lang
+                            )
+                            val desiredTotal = entry.count + liveEventsSum
+                            if (newTotal != desiredTotal) {
+                                repository.getIndividualById(match.id)?.let { latest ->
+                                    repository.save(latest.copy(strikeCount = desiredTotal))
+                                }
                             }
+                            changed = true
+                        } else if (existingHistory.isEmpty() && (effectiveCount == entry.count)) {
+                            repository.recordHistoricalStrikes(
+                                individualId = match.id,
+                                historicalEntries = expectedYearlyPairs,
+                                lang = lang
+                            )
+                            changed = true
                         }
                     }
                 } else if (matchedSeedKeys >= 5) {

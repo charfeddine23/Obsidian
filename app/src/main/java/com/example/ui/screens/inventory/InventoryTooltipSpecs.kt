@@ -392,9 +392,9 @@ object InventoryTooltipFactory {
             ),
             expirationRules = locText(
                 lang,
-                "تُفعّل يدوياً من المخزون؛ وتُستهلك بضربة واحدة فور تنفيذ الستريك التالي.",
-                "Activation manuelle depuis l'inventaire ; consommée lors du prochain strike.",
-                "Manual activation from Inventory; consumed automatically on your next recorded strike."
+                "تُفعّل يدوياً من المخزون أو تتفعل تلقائياً بعد 30 يوماً من الاستلام؛ وتُستهلك بضربة واحدة فور تنفيذ الستريك التالي.",
+                "Activation manuelle ou automatique après 30 jours ; consommée lors du prochain strike.",
+                "Activate manually from Inventory (or auto-arms after 30 days if unused); consumed on your next strike."
             ),
             howToObtain = locText(
                 lang,
@@ -430,9 +430,9 @@ object InventoryTooltipFactory {
             ),
             howToObtain = locText(
                 lang,
-                "تُمنح حصرياً كجائزة كبرى عند الوصول إلى المحطة النهائية #500 في خارطة الطريق والمطالبة بمكافأتها.",
-                "Attribuée exclusivement comme grand prix de la station finale #500 de la Feuille de route.",
-                "Awarded exclusively as the Grand Prize upon reaching & claiming Station #500 on the Roadmap."
+                "تُمنح كجائزة كبرى عند الوصول إلى المحطة #500 (1×) والمحطة النهائية #700 (2×) في خارطة الطريق.",
+                "Attribuée comme grand prix aux stations #500 (1×) et #700 (2×) de la Feuille de route.",
+                "Awarded as the Grand Prize at Station #500 (1x) and final Station #700 (2x) on the Roadmap."
             )
         )
     }
@@ -451,9 +451,9 @@ object InventoryTooltipFactory {
             )
             title.id == 50 -> locText(
                 lang,
-                "يُفتح عند بلوغ المحطة #500 في خارطة الطريق أو عند تفعيل «جرعة الانبعاث الأبدي».",
-                "Débloqué à la station #500 ou en activant la Potion de Résurgence Éternelle.",
-                "Unlocked upon reaching Station #500 on the Roadmap or activating the Eternal Resurgence Potion."
+                "يُفتح عند بلوغ المحطة #500 أو #700 في خارطة الطريق، أو عند تفعيل «جرعة الانبعاث الأبدي».",
+                "Débloqué aux stations #500 ou #700, ou en activant la Potion de Résurgence Éternelle.",
+                "Unlocked at Station #500 or #700 on the Roadmap, or upon activating the Eternal Resurgence Potion."
             )
             title.unlockStation != null && title.unlockStation <= 1 -> locText(
                 lang,

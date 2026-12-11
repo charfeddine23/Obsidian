@@ -391,13 +391,37 @@ object RoadmapManager {
         saveTasks(context, KEY_YEARLY_TASKS_JSON, freshEverlasting)
     }
 
+    fun syncShieldInventoryCounts(
+        context: Context,
+        shields24h: Int,
+        shields48h: Int,
+        shields72h: Int
+    ) = withStateLock {
+        init(context)
+        val safe24 = shields24h.coerceAtLeast(0)
+        val safe48 = shields48h.coerceAtLeast(0)
+        val safe72 = shields72h.coerceAtLeast(0)
+        _shields24h.value = safe24
+        _shields48h.value = safe48
+        _shields72h.value = safe72
+        getPrefs(context).edit()
+            .putInt(KEY_SHIELDS_24H, safe24)
+            .putInt(KEY_SHIELDS_48H, safe48)
+            .putInt(KEY_SHIELDS_72H, safe72)
+            .apply()
+    }
+
     /**
      * Literally resets all Roadmap levels, XP (back to 0 XP / Station 0), claimed stations,
      * completed tasks, and shield inventory counts back to zero.
      */
-    fun resetAllLevelsToZero(context: Context) = withStateLock {
+    @JvmOverloads
+    fun resetAllLevelsToZero(
+        context: Context,
+        excludedPersonIds: Set<Long> = emptySet()
+    ) = withStateLock {
         init(context)
-        XpCalculationEngine.resetAllToZero(context)
+        XpCalculationEngine.resetAllToZero(context, excludedPersonIds)
         _totalXp.value = 0L
         _claimedStations.value = emptySet()
         _completedTaskIds.value = emptySet()
@@ -1544,7 +1568,7 @@ object RoadmapManager {
         val prefs = getPrefs(context)
 
         val importedXp = json.optLong("totalXp", 0L).coerceAtLeast(0L)
-        val finalXp = if (replaceExisting) importedXp else (_totalXp.value + importedXp)
+        val finalXp = if (replaceExisting) importedXp else maxOf(_totalXp.value, importedXp)
 
         val importedStations = mutableSetOf<Int>()
         json.optJSONArray("claimedStations")?.let { arr ->
@@ -1610,9 +1634,9 @@ object RoadmapManager {
             TaskPools.getEverlastingTasks(finalCompleted, mergedSaved)
         }
 
-        val s24 = if (replaceExisting) json.optInt("shields24h", 0) else (_shields24h.value + json.optInt("shields24h", 0))
-        val s48 = if (replaceExisting) json.optInt("shields48h", 0) else (_shields48h.value + json.optInt("shields48h", 0))
-        val s72 = if (replaceExisting) json.optInt("shields72h", 0) else (_shields72h.value + json.optInt("shields72h", 0))
+        val s24 = if (replaceExisting) json.optInt("shields24h", 0) else maxOf(_shields24h.value, json.optInt("shields24h", 0))
+        val s48 = if (replaceExisting) json.optInt("shields48h", 0) else maxOf(_shields48h.value, json.optInt("shields48h", 0))
+        val s72 = if (replaceExisting) json.optInt("shields72h", 0) else maxOf(_shields72h.value, json.optInt("shields72h", 0))
 
         val importedXpHistory = jsonArrayToXpHistory(json.optJSONArray("xpHistory"))
         val finalXpHistory = if (replaceExisting) {

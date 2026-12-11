@@ -134,6 +134,7 @@
     <string name="flame_analytics_extinguished">Points Éteints</string>
     <string name="flame_analytics_efficiency">Taux d\'Extinction</string>
     <string name="flame_status_stable">Flamme Contrôlée</string>
+    <string name="flame_status_cracking">Dégel / Fissuration</string>
     <string name="flame_status_heating">Escalade Thermique</string>
     <string name="flame_status_critical">Alerte Brasier</string>
     <string name="flame_status_overload">Surcharge Supernova</string>

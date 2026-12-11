@@ -1489,7 +1489,7 @@ object TaskPools {
             val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { isLenient = false }
             val start = sdf.parse(startDate.trim()) ?: return Int.MAX_VALUE
             val end = sdf.parse(endDate.trim()) ?: return Int.MAX_VALUE
-            ((end.time - start.time) / DAILY_FULFILLMENT_WINDOW_MILLIS).toInt()
+            kotlin.math.round((end.time - start.time) / DAILY_FULFILLMENT_WINDOW_MILLIS.toDouble()).toInt()
         } catch (_: Exception) {
             Int.MAX_VALUE
         }
@@ -1515,7 +1515,7 @@ object TaskPools {
             val sdf = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { isLenient = false }
             val start = sdf.parse(startDate) ?: return Int.MAX_VALUE
             val end = sdf.parse(endDate) ?: return Int.MAX_VALUE
-            ((end.time - start.time) / WEEKLY_FULFILLMENT_WINDOW_MILLIS).toInt()
+            kotlin.math.round((end.time - start.time) / WEEKLY_FULFILLMENT_WINDOW_MILLIS.toDouble()).toInt()
         } catch (_: Exception) {
             Int.MAX_VALUE
         }

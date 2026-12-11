@@ -109,6 +109,7 @@ service cloud.firestore {
           'sTags',
           'cTags',
           'fTags',
+          'dType',
           'createdAt',
           'updatedAt'
         ]) &&
@@ -135,6 +136,7 @@ service cloud.firestore {
         data.sTags is string && data.sTags.size() <= 200 &&
         data.cTags is string && data.cTags.size() <= 200 &&
         data.fTags is string && data.fTags.size() <= 200 &&
+        (!('dType' in data) || data.dType == null || (data.dType is string && data.dType.size() <= 80)) &&
         data.createdAt is timestamp && data.createdAt <= request.time &&
         data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
@@ -273,6 +275,7 @@ service cloud.firestore {
             'sTags',
             'cTags',
             'fTags',
+            'dType',
             'updatedAt'
           ]);
         allow delete: if isOwner(userId);

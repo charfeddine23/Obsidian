@@ -302,7 +302,7 @@ class BackupManager(private val repository: IndividualRepository) {
                         id = obj.optLong("id", 0L).coerceAtLeast(0L),
                         individualId = obj.optLong("individualId", 1L).coerceAtLeast(1L),
                         individualName = obj.optString("individualName", "").take(200),
-                        year = obj.optInt("year", 2026).coerceIn(1970, 2100),
+                        year = obj.optInt("year", 2026).coerceIn(1950, 2100),
                         date = obj.optString("date", "2026-01-01").take(32),
                         time = obj.optString("time", "12:00:00").take(32),
                         count = obj.optInt("count", 1).coerceAtLeast(1),

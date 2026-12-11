@@ -82,7 +82,7 @@ fun getFlameColors(score: Double): Triple<Color, Color, Color> {
             )
         }
         score <= 3_000.0 -> {
-            val t = ((score - 61.0) / (3_000.0 - 61.0)).toFloat().coerceIn(0f, 1f)
+            val t = ((score - 60.0) / (3_000.0 - 60.0)).toFloat().coerceIn(0f, 1f)
             val apex = when {
                 t < 0.30f -> lerp(Color(0xFF38BDF8), Color(0xFFFDE047), t / 0.30f)
                 t < 0.70f -> lerp(Color(0xFFFDE047), Color(0xFFFB923C), (t - 0.30f) / 0.40f)
@@ -101,7 +101,7 @@ fun getFlameColors(score: Double): Triple<Color, Color, Color> {
             Triple(apex, body, base)
         }
         score <= 12_000.0 -> {
-            val t = ((score - 3_001.0) / (12_000.0 - 3_001.0)).toFloat().coerceIn(0f, 1f)
+            val t = ((score - 3_000.0) / (12_000.0 - 3_000.0)).toFloat().coerceIn(0f, 1f)
             Triple(
                 lerp(Color(0xFFFFFBEB), Color(0xFFFDE047), t), // White-gold apex
                 lerp(Color(0xFFF97316), Color(0xFFEF4444), t), // Blazing furnace orange-crimson
@@ -109,7 +109,7 @@ fun getFlameColors(score: Double): Triple<Color, Color, Color> {
             )
         }
         score <= 24_000.0 -> {
-            val t = ((score - 12_001.0) / (24_000.0 - 12_001.0)).toFloat().coerceIn(0f, 1f)
+            val t = ((score - 12_000.0) / (24_000.0 - 12_000.0)).toFloat().coerceIn(0f, 1f)
             Triple(
                 Color(0xFFFFFFFF),                             // Blinding white apex
                 lerp(Color(0xFFFB7185), Color(0xFFC084FC), t), // Solar rose -> neon ultraviolet
@@ -117,8 +117,8 @@ fun getFlameColors(score: Double): Triple<Color, Color, Color> {
             )
         }
         else -> {
-            // Obsidian Black Plasma (24,001 .. 30,000+)
-            val t = ((score - 24_001.0) / (30_000.0 - 24_001.0)).toFloat().coerceIn(0f, 1f)
+            // Obsidian Black Plasma (24,000+ .. 30,000+)
+            val t = ((score - 24_000.0) / (30_000.0 - 24_000.0)).toFloat().coerceIn(0f, 1f)
             Triple(
                 lerp(Color(0xFFF5D0FE), Color(0xFFFFFFFF), t), // White-hot plasma tip
                 lerp(Color(0xFF9333EA), Color(0xFF1E0836), t), // Deepening into Obsidian Violet-Black body

@@ -885,6 +885,17 @@ class IndividualViewModel(
      * "Deflame" Button: Decreases the total Flame score by [points] (default 3.0) plus any active Pulse Elixir (+5.0).
      */
     fun deflame(points: Double = 3.0) {
+        if (FlameManager.flameScore.value <= 0.0) {
+            viewModelScope.launch {
+                val msg = when (currentLanguage.value) {
+                    "ar" -> "نقاط الشعلة وصلت بالفعل إلى 0.0"
+                    "fr" -> "Le score de flamme est déjà à 0.0"
+                    else -> "Flame score is already at 0.0"
+                }
+                emitMessage(msg)
+            }
+            return
+        }
         val pulseBonus = if (ProfileManager.pulseElixirUsesLeft.value > 0) 5.0 else 0.0
         val effectivePoints = (points + pulseBonus).coerceAtLeast(0.1)
         val newScore = FlameManager.deflame(getApplication(), points)
@@ -925,6 +936,17 @@ class IndividualViewModel(
      * "Girl" Button: Decreases the total Flame score by [points] (defaults to saved girlDeductionPoints).
      */
     fun girl(points: Double? = null) {
+        if (FlameManager.flameScore.value <= 0.0) {
+            viewModelScope.launch {
+                val msg = when (currentLanguage.value) {
+                    "ar" -> "نقاط الشعلة وصلت بالفعل إلى 0.0"
+                    "fr" -> "Le score de flamme est déjà à 0.0"
+                    else -> "Flame score is already at 0.0"
+                }
+                emitMessage(msg)
+            }
+            return
+        }
         val resolvedPoints = (points ?: FlameManager.girlDeductionPoints.value).coerceAtLeast(0.1)
         val newScore = FlameManager.girl(getApplication(), resolvedPoints)
         scheduleSubsystemsCloudSync()
@@ -1542,8 +1564,15 @@ class IndividualViewModel(
                     strikeCount = delta
                 )
 
-                if (result.penaltyDeducted > 0.0) {
-                    repository.updateEventNotes(eventId, "PENALTY:${result.penaltyDeducted}|RULE:${result.ruleApplied}")
+                if (result.penaltyDeducted > 0.0 || result.cryoBonusApplied > 0.0) {
+                    val notesStr = buildString {
+                        append("PENALTY:${result.penaltyDeducted}")
+                        if (result.cryoBonusApplied > 0.0) {
+                            append("|CRYO:${result.cryoBonusApplied}")
+                        }
+                        append("|RULE:${result.ruleApplied}")
+                    }
+                    repository.updateEventNotes(eventId, notesStr)
                 }
 
                 val typeTag = if (isFirstStrike) {
@@ -1987,6 +2016,8 @@ class IndividualViewModel(
                             size = preparedIndividual.size,
                             personName = preparedIndividual.fullName
                         )
+                    } else {
+                        XpCalculationEngine.excludeBaselinePersonIdIfResetActive(appCtx, effectiveId)
                     }
 
                     if ((isNewRecord && historicalSnapshot.isNotEmpty()) || historicalChanged) {
@@ -2266,13 +2297,19 @@ class IndividualViewModel(
      */
     fun deleteStrikeEvent(event: StrikeEvent) {
         viewModelScope.launch {
-            val effective = event.getEffectivePenalty()
-            val penaltyValue = if (effective > 0.0) {
-                effective
-            } else if (event.performanceValue > 0.0) {
-                event.performanceValue
+            val isHistoricalWithoutPenalty = IndividualRepository.isHistoricalStrikeType(event.strikeType) &&
+                !event.notes.contains("PENALTY:")
+            val penaltyValue = if (isHistoricalWithoutPenalty) {
+                0.0
             } else {
-                repository.getIndividualById(event.individualId)?.boost ?: 0.0
+                val effective = event.getEffectivePenalty()
+                if (effective > 0.0) {
+                    effective
+                } else if (event.performanceValue > 0.0) {
+                    event.performanceValue
+                } else {
+                    repository.getIndividualById(event.individualId)?.boost ?: 0.0
+                }
             }
 
             // 1. Update database
@@ -2296,10 +2333,18 @@ class IndividualViewModel(
             }
             scheduleSubsystemsCloudSync()
 
-            val msg = when (currentLanguage.value) {
-                "ar" -> "تم حذف الضربة واستعادة نقاط الشعلة (+${String.format(Locale.US, "%.1f", penaltyValue)})"
-                "fr" -> "Strike supprimé et points de flamme restitués (+${String.format(Locale.US, "%.1f", penaltyValue)})"
-                else -> "Strike deleted & flame points restored (+${String.format(Locale.US, "%.1f", penaltyValue)})"
+            val msg = if (penaltyValue > 0.0) {
+                when (currentLanguage.value) {
+                    "ar" -> "تم حذف الضربة واستعادة نقاط الشعلة (+${String.format(Locale.US, "%.1f", penaltyValue)})"
+                    "fr" -> "Strike supprimé et points de flamme restitués (+${String.format(Locale.US, "%.1f", penaltyValue)})"
+                    else -> "Strike deleted & flame points restored (+${String.format(Locale.US, "%.1f", penaltyValue)})"
+                }
+            } else {
+                when (currentLanguage.value) {
+                    "ar" -> "تم حذف الضربة دون تغيير نقاط الشعلة"
+                    "fr" -> "Strike supprimé sans modifier le score de flamme"
+                    else -> "Strike deleted without altering flame score"
+                }
             }
             val undoLabel = when (currentLanguage.value) {
                 "ar" -> "تراجع"
@@ -2318,13 +2363,19 @@ class IndividualViewModel(
 
     fun undoDeleteStrikeEvent(event: StrikeEvent) {
         viewModelScope.launch {
-            val effective = event.getEffectivePenalty()
-            val penaltyValue = if (effective > 0.0) {
-                effective
-            } else if (event.performanceValue > 0.0) {
-                event.performanceValue
+            val isHistoricalWithoutPenalty = IndividualRepository.isHistoricalStrikeType(event.strikeType) &&
+                !event.notes.contains("PENALTY:")
+            val penaltyValue = if (isHistoricalWithoutPenalty) {
+                0.0
             } else {
-                repository.getIndividualById(event.individualId)?.boost ?: 0.0
+                val effective = event.getEffectivePenalty()
+                if (effective > 0.0) {
+                    effective
+                } else if (event.performanceValue > 0.0) {
+                    event.performanceValue
+                } else {
+                    repository.getIndividualById(event.individualId)?.boost ?: 0.0
+                }
             }
 
             // 1. Restore to database
@@ -2447,7 +2498,10 @@ class IndividualViewModel(
     fun resetAllGameLevelsToZero() {
         val app = getApplication<android.app.Application>()
         viewModelScope.launch {
-            RoadmapManager.resetAllLevelsToZero(app)
+            val existingIds = withContext(Dispatchers.IO) {
+                repository.getAllIndividualsList().map { it.id }.toSet()
+            }
+            RoadmapManager.resetAllLevelsToZero(app, existingIds)
             FlameManager.resetAllLevelsToZero(app)
             ProfileManager.resetAllProgressToZero(app)
             scheduleSubsystemsCloudSync()

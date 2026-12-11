@@ -83,6 +83,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
@@ -603,11 +604,13 @@ fun FlameScreen(
                     val deflameBoostColor = if (isDarkTheme) NeonCyan else DayPurple
                     val girlColor = if (isDarkTheme) Color(0xFFFB7185) else DayRose
                     val useCustomGlass = com.example.ui.theme.LocalLiquidGlassConfig.current.customGlassEnabled
+                    val canCoolFlame = flameScore > 0.0
                     LiquidGlassCard(
                         modifier = Modifier
                             .weight(1f)
+                            .alpha(if (canCoolFlame) 1f else 0.45f)
                             .then(if (useCustomGlass) Modifier else Modifier.clip(RoundedCornerShape(18.dp)))
-                            .clickable {
+                            .clickable(enabled = canCoolFlame) {
                                 HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                                 view.playSoundEffect(SoundEffectConstants.CLICK)
                                 showDeflameConfirmDialog = true
@@ -688,8 +691,9 @@ fun FlameScreen(
                     LiquidGlassCard(
                         modifier = Modifier
                             .weight(1f)
+                            .alpha(if (canCoolFlame) 1f else 0.45f)
                             .then(if (useCustomGlass) Modifier else Modifier.clip(RoundedCornerShape(18.dp)))
-                            .clickable {
+                            .clickable(enabled = canCoolFlame) {
                                 HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                                 view.playSoundEffect(SoundEffectConstants.CLICK)
                                 showGirlConfirmDialog = true
@@ -794,6 +798,7 @@ fun FlameScreen(
                             flameScore > 12_000.0 -> stringResource(R.string.flame_status_overload)
                             flameScore > 3_000.0 -> stringResource(R.string.flame_status_critical)
                             flameScore > 60.0 -> stringResource(R.string.flame_status_heating)
+                            flameScore > 30.0 -> stringResource(R.string.flame_status_cracking)
                             else -> stringResource(R.string.flame_status_stable)
                         }
                         Box(

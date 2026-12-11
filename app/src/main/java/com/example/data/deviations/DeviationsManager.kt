@@ -260,17 +260,17 @@ object DeviationsManager {
     }
 
     /**
-     * Light Ranks (Score 2001 to 20000):
-     * As score rises from 2001 to 20000, rank ascends from 1 (التائب) to 20 (جبريل).
+     * Light Ranks (Score > 2000 to 20000):
+     * As score rises from 2000 to 20000, rank ascends from 1 (التائب) to 20 (جبريل).
      */
     fun getLightRank(score: Double, lang: String = "ar"): LightRank {
-        val clamped = score.coerceIn(2001.0, MAX_FLAME)
-        val fraction = (clamped - 2001.0) / (MAX_FLAME - 2001.0)
+        val clamped = score.coerceIn(DARK_THRESHOLD, MAX_FLAME)
+        val fraction = (clamped - DARK_THRESHOLD) / (MAX_FLAME - DARK_THRESHOLD)
         val rawIndex = (fraction * 19.999).toInt().coerceIn(0, 19)
         val rankNumber = rawIndex + 1
-        val step = (MAX_FLAME - 2001.0) / 20.0
-        val minSc = 2001.0 + rawIndex * step
-        val maxSc = 2001.0 + (rawIndex + 1) * step
+        val step = (MAX_FLAME - DARK_THRESHOLD) / 20.0
+        val minSc = DARK_THRESHOLD + rawIndex * step
+        val maxSc = DARK_THRESHOLD + (rawIndex + 1) * step
 
         return LightRank(
             index = rankNumber,
@@ -282,15 +282,15 @@ object DeviationsManager {
     }
 
     /**
-     * Biological 50-Tier Progression System (Score 0 to 20000):
+     * Biological 50-Tier Progression System (Score 0 to 20000; Tier 50 reserved for 20,000 peak):
      */
     fun getBiologicalTier(score: Double, lang: String = "ar"): BiologicalTier {
         val clamped = score.coerceIn(0.0, MAX_FLAME)
-        val step = MAX_FLAME / 50.0
-        val rawIndex = (clamped / step).toInt().coerceIn(0, 49)
+        val step = MAX_FLAME / 49.0
+        val rawIndex = if (clamped >= MAX_FLAME) 49 else (clamped / step).toInt().coerceIn(0, 48)
         val tierNumber = rawIndex + 1
-        val minSc = rawIndex * step
-        val maxSc = (rawIndex + 1) * step
+        val minSc = if (rawIndex == 49) MAX_FLAME else rawIndex * step
+        val maxSc = if (rawIndex == 49) MAX_FLAME else (rawIndex + 1) * step
 
         val tPercent = (clamped / MAX_FLAME).toFloat().coerceIn(0f, 1f)
         val ePercent = 1f - tPercent

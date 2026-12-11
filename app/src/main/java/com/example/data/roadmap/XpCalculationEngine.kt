@@ -65,6 +65,7 @@ object XpCalculationEngine {
     private const val KEY_CREDITED_TELEMETRY_XP = "key_credited_telemetry_xp"
     private const val KEY_LAST_SYNCED_START_DATE = "key_last_synced_start_date"
     private const val KEY_BASELINE_RESET_AT_MILLIS = "key_baseline_reset_at_millis"
+    private const val KEY_BASELINE_EXCLUDED_PERSON_IDS = "key_baseline_excluded_person_ids"
 
     private val _creditedTelemetryXp = MutableStateFlow(0L)
     val creditedTelemetryXp: StateFlow<Long> = _creditedTelemetryXp.asStateFlow()
@@ -94,19 +95,36 @@ object XpCalculationEngine {
         init(context)
     }
 
-    fun resetAllToZero(context: Context) = withStateLock {
+    @JvmOverloads
+    fun resetAllToZero(
+        context: Context,
+        excludedPersonIds: Set<Long> = emptySet()
+    ) = withStateLock {
         init(context)
         _creditedTelemetryXp.value = 0L
         _lastBreakdown.value = RetroactiveXpBreakdown()
         getPrefs(context).edit()
             .putLong(KEY_CREDITED_TELEMETRY_XP, 0L)
             .putLong(KEY_BASELINE_RESET_AT_MILLIS, System.currentTimeMillis())
+            .putStringSet(KEY_BASELINE_EXCLUDED_PERSON_IDS, excludedPersonIds.map { it.toString() }.toSet())
             .remove(KEY_LAST_SYNCED_START_DATE)
             .apply()
     }
 
     fun isBaselineResetActive(context: Context): Boolean {
         return getPrefs(context).safeGetLong(KEY_BASELINE_RESET_AT_MILLIS, 0L) > 0L
+    }
+
+    fun excludeBaselinePersonIdIfResetActive(context: Context, personId: Long) = withStateLock {
+        if (personId <= 0L) return@withStateLock
+        val prefs = getPrefs(context)
+        if (prefs.safeGetLong(KEY_BASELINE_RESET_AT_MILLIS, 0L) <= 0L) return@withStateLock
+        val current = runCatching {
+            prefs.getStringSet(KEY_BASELINE_EXCLUDED_PERSON_IDS, emptySet())?.toMutableSet()
+        }.getOrNull() ?: mutableSetOf()
+        if (current.add(personId.toString())) {
+            prefs.edit().putStringSet(KEY_BASELINE_EXCLUDED_PERSON_IDS, current).apply()
+        }
     }
 
     /**
@@ -252,11 +270,13 @@ object XpCalculationEngine {
      * Used when no Flame trackingStartDate filter is configured so all real player data counts
      * immediately toward Roadmap Level.
      */
+    @JvmOverloads
     fun calculateAllTimeTelemetryFromLogs(
         flameLogs: List<FlameLogEntry>,
         strikeEvents: List<StrikeEvent>,
         individuals: List<Individual>,
-        minTimestampExclusiveMillis: Long = 0L
+        minTimestampExclusiveMillis: Long = 0L,
+        excludedBaselinePersonIds: Set<Long> = emptySet()
     ): RetroactiveXpBreakdown {
         val afterResetLogs = if (minTimestampExclusiveMillis > 0L) {
             flameLogs.filter { it.timestamp > minTimestampExclusiveMillis }
@@ -289,7 +309,7 @@ object XpCalculationEngine {
         val strikeCount = eventStrikeCount + legacyUntrackedStrikes
 
         val relevantPersons = if (minTimestampExclusiveMillis > 0L) {
-            individuals.filter { it.updatedAt > minTimestampExclusiveMillis }
+            individuals.filter { it.updatedAt > minTimestampExclusiveMillis && it.id !in excludedBaselinePersonIds }
         } else {
             individuals
         }
@@ -336,12 +356,19 @@ object XpCalculationEngine {
         init(context)
         RoadmapManager.init(context)
 
-        val baselineResetAt = getPrefs(context).safeGetLong(KEY_BASELINE_RESET_AT_MILLIS, 0L)
+        val prefs = getPrefs(context)
+        val baselineResetAt = prefs.safeGetLong(KEY_BASELINE_RESET_AT_MILLIS, 0L)
+        val excludedPersonIds = runCatching {
+            prefs.getStringSet(KEY_BASELINE_EXCLUDED_PERSON_IDS, emptySet())
+                ?.mapNotNull { it.toLongOrNull() }
+                ?.toSet()
+        }.getOrNull() ?: emptySet()
         val computed = calculateAllTimeTelemetryFromLogs(
             flameLogs = flameLogs,
             strikeEvents = strikeEvents,
             individuals = individuals,
-            minTimestampExclusiveMillis = baselineResetAt
+            minTimestampExclusiveMillis = baselineResetAt,
+            excludedBaselinePersonIds = excludedPersonIds
         )
 
         val prevCredited = _creditedTelemetryXp.value
@@ -646,6 +673,7 @@ object XpCalculationEngine {
             .putLong(KEY_CREDITED_TELEMETRY_XP, targetCredited)
             .putString(KEY_LAST_SYNCED_START_DATE, trackingStartDate)
             .remove(KEY_BASELINE_RESET_AT_MILLIS)
+            .remove(KEY_BASELINE_EXCLUDED_PERSON_IDS)
             .apply()
 
         val effDeflameStart = deflameStartDate?.takeIf { it.isNotBlank() }?.let { parseStartOfDayMillis(it) }
@@ -731,7 +759,7 @@ object XpCalculationEngine {
         val finalCredited = if (replaceExisting) {
             importedCredited
         } else {
-            (_creditedTelemetryXp.value + importedCredited).coerceAtLeast(0L)
+            maxOf(_creditedTelemetryXp.value, importedCredited).coerceAtLeast(0L)
         }
         val importedDate = json.optString("lastSyncedStartDate", "").trim()
 
@@ -744,6 +772,7 @@ object XpCalculationEngine {
                 remove(KEY_LAST_SYNCED_START_DATE)
             }
             remove(KEY_BASELINE_RESET_AT_MILLIS)
+            remove(KEY_BASELINE_EXCLUDED_PERSON_IDS)
             apply()
         }
         if (importedDate.isNotEmpty()) {

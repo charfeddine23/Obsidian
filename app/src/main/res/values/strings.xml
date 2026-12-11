@@ -134,6 +134,7 @@
     <string name="flame_analytics_extinguished">Extinguished</string>
     <string name="flame_analytics_efficiency">Extinguish Ratio</string>
     <string name="flame_status_stable">Flame Controlled</string>
+    <string name="flame_status_cracking">Ice Cracking</string>
     <string name="flame_status_heating">Thermal Escalation</string>
     <string name="flame_status_critical">Inferno Warning</string>
     <string name="flame_status_overload">Supernova Overload</string>

@@ -168,8 +168,31 @@ object ProfileManager {
         _bronzeKeysCount.value = prefs.safeGetInt(KEY_KEYS_BRONZE, 0)
         _silverKeysCount.value = prefs.safeGetInt(KEY_KEYS_SILVER, 0)
 
+        checkAndAutoArmCryoIfExpired(prefs, now)
         isInitialized = true
     }
+
+    private fun checkAndAutoArmCryoIfExpired(prefs: SharedPreferences, now: Long = System.currentTimeMillis()) {
+        if (_hasCryoBuffArmed.value || _cryoInfusionCount.value <= 0) return
+        val autoAt = prefs.safeGetLong(KEY_CRYO_INFUSION_AUTO_EXPIRES_AT, 0L)
+        if (autoAt > 0L && now >= autoAt) {
+            val nextCount = (_cryoInfusionCount.value - 1).coerceAtLeast(0)
+            _cryoInfusionCount.value = nextCount
+            _hasCryoBuffArmed.value = true
+            prefs.edit().apply {
+                putInt(KEY_POTION_CRYO_INFUSION, nextCount)
+                putBoolean(KEY_HAS_CRYO_BUFF_ARMED, true)
+                if (nextCount > 0) {
+                    putLong(KEY_CRYO_INFUSION_AUTO_EXPIRES_AT, now + CRYO_AUTO_TRIGGER_DELAY_MILLIS)
+                } else {
+                    remove(KEY_CRYO_INFUSION_AUTO_EXPIRES_AT)
+                }
+                apply()
+            }
+        }
+    }
+
+    private const val CRYO_AUTO_TRIGGER_DELAY_MILLIS = 30L * 24L * 3600L * 1000L
 
     fun setUserName(context: Context, name: String) = withStateLock {
         init(context)
@@ -404,13 +427,21 @@ object ProfileManager {
                 prefs.edit().putInt(KEY_POTION_SHADOW_SERUM, newCount).apply()
             }
             PotionType.GABRIEL_PURITY_DROPLET -> {
-                // Instantly auto-activates upon receipt!
-                activateGabrielDroplet(context, notifyRoadmapTask = notifyRoadmapTask)
+                // Instantly auto-activates upon receipt (stacks duration by quantity)!
+                activateGabrielDroplet(context, qty = qty, notifyRoadmapTask = notifyRoadmapTask)
             }
             PotionType.ABSOLUTE_CRYO_INFUSION -> {
                 val newCount = (_cryoInfusionCount.value + qty).coerceAtMost(3)
                 _cryoInfusionCount.value = newCount
-                prefs.edit().putInt(KEY_POTION_CRYO_INFUSION, newCount).apply()
+                val now = System.currentTimeMillis()
+                val existingAutoAt = prefs.safeGetLong(KEY_CRYO_INFUSION_AUTO_EXPIRES_AT, 0L)
+                prefs.edit().apply {
+                    putInt(KEY_POTION_CRYO_INFUSION, newCount)
+                    if (newCount > 0 && existingAutoAt <= 0L) {
+                        putLong(KEY_CRYO_INFUSION_AUTO_EXPIRES_AT, now + CRYO_AUTO_TRIGGER_DELAY_MILLIS)
+                    }
+                    apply()
+                }
             }
             PotionType.ETERNAL_REBIRTH_ELIXIR -> {
                 val newCount = (_eternalRebirthCount.value + qty).coerceAtMost(3)
@@ -424,11 +455,12 @@ object ProfileManager {
         init(context)
         if (_pulseElixirCount.value <= 0) return@withStateLock false
         val newCount = _pulseElixirCount.value - 1
+        val stackedUses = _pulseElixirUsesLeft.value.coerceAtLeast(0) + 3
         _pulseElixirCount.value = newCount
-        _pulseElixirUsesLeft.value = 3
+        _pulseElixirUsesLeft.value = stackedUses
         getPrefs(context).edit()
             .putInt(KEY_POTION_PULSE_ELIXIR, newCount)
-            .putInt(KEY_PULSE_ELIXIR_USES_LEFT, 3)
+            .putInt(KEY_PULSE_ELIXIR_USES_LEFT, stackedUses)
             .apply()
         com.example.data.roadmap.RoadmapManager.onActionOccurred(context, "POTION")
         true
@@ -453,7 +485,8 @@ object ProfileManager {
         if (_shadowSerumCount.value <= 0) return@withStateLock false
         val newCount = _shadowSerumCount.value - 1
         val now = System.currentTimeMillis()
-        val exp = now + 3 * 24 * 3600 * 1000L
+        val base = maxOf(now, _shadowSerumExpiresAt.value ?: now)
+        val exp = base + 3L * 24L * 3600L * 1000L
         _shadowSerumCount.value = newCount
         _shadowSerumExpiresAt.value = exp
         getPrefs(context).edit()
@@ -469,10 +502,13 @@ object ProfileManager {
         return System.currentTimeMillis() < exp
     }
 
-    fun activateGabrielDroplet(context: Context, notifyRoadmapTask: Boolean = true) = withStateLock {
+    @JvmOverloads
+    fun activateGabrielDroplet(context: Context, qty: Int = 1, notifyRoadmapTask: Boolean = true) = withStateLock {
         init(context)
+        val safeQty = qty.coerceAtLeast(1)
         val now = System.currentTimeMillis()
-        val exp = now + 7 * 24 * 3600 * 1000L
+        val base = maxOf(now, _gabrielDropletExpiresAt.value ?: now)
+        val exp = base + (safeQty * 7L * 24L * 3600L * 1000L)
         _gabrielDropletExpiresAt.value = exp
         getPrefs(context).edit()
             .putLong(KEY_GABRIEL_DROPLET_EXPIRES_AT, exp)
@@ -493,19 +529,28 @@ object ProfileManager {
         val newCount = _cryoInfusionCount.value - 1
         _cryoInfusionCount.value = newCount
         _hasCryoBuffArmed.value = true
-        getPrefs(context).edit()
-            .putInt(KEY_POTION_CRYO_INFUSION, newCount)
-            .putBoolean(KEY_HAS_CRYO_BUFF_ARMED, true)
-            .apply()
+        val now = System.currentTimeMillis()
+        getPrefs(context).edit().apply {
+            putInt(KEY_POTION_CRYO_INFUSION, newCount)
+            putBoolean(KEY_HAS_CRYO_BUFF_ARMED, true)
+            if (newCount > 0) {
+                putLong(KEY_CRYO_INFUSION_AUTO_EXPIRES_AT, now + CRYO_AUTO_TRIGGER_DELAY_MILLIS)
+            } else {
+                remove(KEY_CRYO_INFUSION_AUTO_EXPIRES_AT)
+            }
+            apply()
+        }
         com.example.data.roadmap.RoadmapManager.onActionOccurred(context, "POTION")
         true
     }
 
     fun consumeCryoBuffIfArmed(context: Context): Double = withStateLock {
         init(context)
+        val prefs = getPrefs(context)
+        checkAndAutoArmCryoIfExpired(prefs, System.currentTimeMillis())
         if (_hasCryoBuffArmed.value) {
             _hasCryoBuffArmed.value = false
-            getPrefs(context).edit().putBoolean(KEY_HAS_CRYO_BUFF_ARMED, false).apply()
+            prefs.edit().putBoolean(KEY_HAS_CRYO_BUFF_ARMED, false).apply()
             return@withStateLock 100.0
         }
         0.0
@@ -726,11 +771,11 @@ object ProfileManager {
         val eqTitleId = json.optInt("equippedTitleId", _equippedTitle.value.id)
         val resolvedTitle = resolveTitleByIdIfUnlocked(eqTitleId, finalTitles)
 
-        val pulse = if (replaceExisting) json.optInt("pulseElixirCount", 0) else (_pulseElixirCount.value + json.optInt("pulseElixirCount", 0))
-        val shadow = if (replaceExisting) json.optInt("shadowSerumCount", 0) else (_shadowSerumCount.value + json.optInt("shadowSerumCount", 0))
-        val gabriel = if (replaceExisting) json.optInt("gabrielDropletCount", 0) else (_gabrielDropletCount.value + json.optInt("gabrielDropletCount", 0))
-        val cryo = if (replaceExisting) json.optInt("cryoInfusionCount", 0) else (_cryoInfusionCount.value + json.optInt("cryoInfusionCount", 0))
-        val eternal = if (replaceExisting) json.optInt("eternalRebirthCount", 0) else (_eternalRebirthCount.value + json.optInt("eternalRebirthCount", 0))
+        val pulse = if (replaceExisting) json.optInt("pulseElixirCount", 0) else maxOf(_pulseElixirCount.value, json.optInt("pulseElixirCount", 0))
+        val shadow = if (replaceExisting) json.optInt("shadowSerumCount", 0) else maxOf(_shadowSerumCount.value, json.optInt("shadowSerumCount", 0))
+        val gabriel = if (replaceExisting) json.optInt("gabrielDropletCount", 0) else maxOf(_gabrielDropletCount.value, json.optInt("gabrielDropletCount", 0))
+        val cryo = if (replaceExisting) json.optInt("cryoInfusionCount", 0) else maxOf(_cryoInfusionCount.value, json.optInt("cryoInfusionCount", 0))
+        val eternal = if (replaceExisting) json.optInt("eternalRebirthCount", 0) else maxOf(_eternalRebirthCount.value, json.optInt("eternalRebirthCount", 0))
 
         val pulseUses = if (replaceExisting) json.optInt("pulseElixirUsesLeft", 0) else maxOf(_pulseElixirUsesLeft.value, json.optInt("pulseElixirUsesLeft", 0))
         val rawShadowExp = json.optLong("shadowSerumExpiresAt", 0L)
@@ -742,9 +787,9 @@ object ProfileManager {
         val cryoArmed = if (replaceExisting) json.optBoolean("hasCryoBuffArmed", false) else (_hasCryoBuffArmed.value || json.optBoolean("hasCryoBuffArmed", false))
         val rebirthImmune = if (replaceExisting) json.optBoolean("hasRebirthImmunity", false) else (_hasRebirthImmunity.value || json.optBoolean("hasRebirthImmunity", false))
 
-        val wooden = if (replaceExisting) json.optInt("woodenKeysCount", 0) else (_woodenKeysCount.value + json.optInt("woodenKeysCount", 0))
-        val bronze = if (replaceExisting) json.optInt("bronzeKeysCount", 0) else (_bronzeKeysCount.value + json.optInt("bronzeKeysCount", 0))
-        val silver = if (replaceExisting) json.optInt("silverKeysCount", 0) else (_silverKeysCount.value + json.optInt("silverKeysCount", 0))
+        val wooden = if (replaceExisting) json.optInt("woodenKeysCount", 0) else maxOf(_woodenKeysCount.value, json.optInt("woodenKeysCount", 0))
+        val bronze = if (replaceExisting) json.optInt("bronzeKeysCount", 0) else maxOf(_bronzeKeysCount.value, json.optInt("bronzeKeysCount", 0))
+        val silver = if (replaceExisting) json.optInt("silverKeysCount", 0) else maxOf(_silverKeysCount.value, json.optInt("silverKeysCount", 0))
 
         _userName.value = importedName
         _unlockedAvatarIds.value = finalAvatars

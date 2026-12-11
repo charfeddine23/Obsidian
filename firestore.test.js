@@ -145,6 +145,7 @@ test("owner CRUD, filtered list, and strict field validation on individuals", as
       sTags: "MTH",
       cTags: "CINM",
       fTags: "DGS",
+      dType: "Straight",
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     })
@@ -161,6 +162,14 @@ test("owner CRUD, filtered list, and strict field validation on individuals", as
   await assertSucceeds(
     updateDoc(indRef, {
       strikeCount: 3,
+      dType: "Reverse Curve",
+      updatedAt: serverTimestamp(),
+    })
+  );
+
+  await assertFails(
+    updateDoc(indRef, {
+      dType: "X".repeat(81),
       updatedAt: serverTimestamp(),
     })
   );

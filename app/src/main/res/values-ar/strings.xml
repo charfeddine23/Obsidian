@@ -134,6 +134,7 @@
     <string name="flame_analytics_extinguished">النقاط المخمدة / المخصومة</string>
     <string name="flame_analytics_efficiency">معدل الإخماد</string>
     <string name="flame_status_stable">تحت السيطرة</string>
+    <string name="flame_status_cracking">بداية الذوبان</string>
     <string name="flame_status_heating">تصاعد حراري</string>
     <string name="flame_status_critical">تحذير جحيم</string>
     <string name="flame_status_overload">انفجار كوني مفرط</string>

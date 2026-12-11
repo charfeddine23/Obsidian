@@ -33,7 +33,8 @@ data class FlameLogEntry(
 data class StrikeRegistrationResult(
     val penaltyDeducted: Double,
     val ruleApplied: String, // "RETROACTIVE", "SINGLE_STRIKE", "DOUBLE_STRIKE", "MULTI_STRIKE_COMBO", "EXTREME_OVERLOAD"
-    val shieldGranted: String = "" // "3_DAYS_MANUAL", "7_DAYS_AUTO", ""
+    val shieldGranted: String = "", // "3_DAYS_MANUAL", "7_DAYS_AUTO", ""
+    val cryoBonusApplied: Double = 0.0
 )
 
 data class DateRangeConfig(
@@ -224,11 +225,21 @@ object FlameManager {
         if (expires != null) {
             val now = System.currentTimeMillis()
             if (now < expires) return true
+            _activeShieldExpiresAt.value = null
+            _isStreakShieldActive.value = false
+            _activeShieldType.value = ActiveShieldType.NONE
+            return false
         }
         return _isStreakShieldActive.value
     }
 
+    private fun resolveShieldTypeOnActivate(newType: ActiveShieldType, wasActiveBefore: Boolean): ActiveShieldType {
+        if (!wasActiveBefore) return newType
+        return if (_activeShieldType.value.ordinal > newType.ordinal) _activeShieldType.value else newType
+    }
+
     fun getActiveShieldRemainingMillis(): Long {
+        if (!isShieldActiveNow()) return 0L
         val expires = _activeShieldExpiresAt.value ?: return 0L
         return (expires - System.currentTimeMillis()).coerceAtLeast(0L)
     }
@@ -379,6 +390,7 @@ object FlameManager {
             .putInt(KEY_SEVEN_DAY_AUTO_TRIGGERS, 0)
             .remove(KEY_ACTIVE_SHIELD_TYPE)
             .apply()
+        com.example.data.roadmap.RoadmapManager.syncShieldInventoryCounts(context, 0, 0, 0)
     }
 
     /**
@@ -428,6 +440,7 @@ object FlameManager {
             putString(KEY_LAST_INACTIVITY_DATE, today)
             apply()
         }
+        com.example.data.roadmap.RoadmapManager.syncShieldInventoryCounts(context, 0, 0, 0)
     }
 
     fun getScore(context: Context): Double {
@@ -445,29 +458,44 @@ object FlameManager {
         val newCount = (_availableManualShields.value + count.coerceAtLeast(1)).coerceAtLeast(0)
         _availableManualShields.value = newCount
         getPrefs(context).edit().putInt(KEY_AVAILABLE_MANUAL_SHIELDS, newCount).apply()
+        com.example.data.roadmap.RoadmapManager.syncShieldInventoryCounts(
+            context,
+            _available1DayShields.value,
+            _available48hShields.value,
+            newCount
+        )
         newCount
     }
 
     fun activateManualShield(context: Context, days: Int = 3, notifyRoadmapTask: Boolean = true): Boolean = withStateLock {
         init(context)
         if (_availableManualShields.value <= 0) return@withStateLock false
+        val wasActive = isShieldActiveNow()
         val now = System.currentTimeMillis()
         val currentExpires = _activeShieldExpiresAt.value
         val base = if (currentExpires != null && currentExpires > now) currentExpires else now
         val newExpires = base + days * 24 * 3600 * 1000L
 
         val newCount = (_availableManualShields.value - 1).coerceAtLeast(0)
+        val resolvedType = resolveShieldTypeOnActivate(ActiveShieldType.SHIELD_72H, wasActive)
         _availableManualShields.value = newCount
         _activeShieldExpiresAt.value = newExpires
         _isStreakShieldActive.value = true
-        _activeShieldType.value = ActiveShieldType.SHIELD_72H
+        _activeShieldType.value = resolvedType
 
         getPrefs(context).edit()
             .putInt(KEY_AVAILABLE_MANUAL_SHIELDS, newCount)
             .putLong(KEY_ACTIVE_SHIELD_EXPIRES_AT, newExpires)
             .putBoolean(KEY_STREAK_SHIELD, true)
-            .putString(KEY_ACTIVE_SHIELD_TYPE, ActiveShieldType.SHIELD_72H.name)
+            .putString(KEY_ACTIVE_SHIELD_TYPE, resolvedType.name)
             .apply()
+
+        com.example.data.roadmap.RoadmapManager.syncShieldInventoryCounts(
+            context,
+            _available1DayShields.value,
+            _available48hShields.value,
+            newCount
+        )
 
         val expiryStr = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(newExpires))
         val countdown = formatRemaining(newExpires - now)
@@ -490,29 +518,44 @@ object FlameManager {
         val newCount = (_available48hShields.value + count).coerceAtLeast(0)
         _available48hShields.value = newCount
         getPrefs(context).edit().putInt(KEY_AVAILABLE_48H_SHIELDS, newCount).apply()
+        com.example.data.roadmap.RoadmapManager.syncShieldInventoryCounts(
+            context,
+            _available1DayShields.value,
+            newCount,
+            _availableManualShields.value
+        )
         newCount
     }
 
     fun activate48hShield(context: Context, notifyRoadmapTask: Boolean = true): Boolean = withStateLock {
         init(context)
         if (_available48hShields.value <= 0) return@withStateLock false
+        val wasActive = isShieldActiveNow()
         val now = System.currentTimeMillis()
         val currentExpires = _activeShieldExpiresAt.value
         val base = if (currentExpires != null && currentExpires > now) currentExpires else now
         val newExpires = base + 2 * 24 * 3600 * 1000L
 
         val newCount = (_available48hShields.value - 1).coerceAtLeast(0)
+        val resolvedType = resolveShieldTypeOnActivate(ActiveShieldType.SHIELD_48H, wasActive)
         _available48hShields.value = newCount
         _activeShieldExpiresAt.value = newExpires
         _isStreakShieldActive.value = true
-        _activeShieldType.value = ActiveShieldType.SHIELD_48H
+        _activeShieldType.value = resolvedType
 
         getPrefs(context).edit()
             .putInt(KEY_AVAILABLE_48H_SHIELDS, newCount)
             .putLong(KEY_ACTIVE_SHIELD_EXPIRES_AT, newExpires)
             .putBoolean(KEY_STREAK_SHIELD, true)
-            .putString(KEY_ACTIVE_SHIELD_TYPE, ActiveShieldType.SHIELD_48H.name)
+            .putString(KEY_ACTIVE_SHIELD_TYPE, resolvedType.name)
             .apply()
+
+        com.example.data.roadmap.RoadmapManager.syncShieldInventoryCounts(
+            context,
+            _available1DayShields.value,
+            newCount,
+            _availableManualShields.value
+        )
 
         val expiryStr = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(newExpires))
         val countdown = formatRemaining(newExpires - now)
@@ -535,29 +578,44 @@ object FlameManager {
         val newCount = (_available1DayShields.value + count).coerceAtLeast(0)
         _available1DayShields.value = newCount
         getPrefs(context).edit().putInt(KEY_AVAILABLE_1DAY_SHIELDS, newCount).apply()
+        com.example.data.roadmap.RoadmapManager.syncShieldInventoryCounts(
+            context,
+            newCount,
+            _available48hShields.value,
+            _availableManualShields.value
+        )
         newCount
     }
 
     fun activate1DayShield(context: Context, notifyRoadmapTask: Boolean = true): Boolean = withStateLock {
         init(context)
         if (_available1DayShields.value <= 0) return@withStateLock false
+        val wasActive = isShieldActiveNow()
         val now = System.currentTimeMillis()
         val currentExpires = _activeShieldExpiresAt.value
         val base = if (currentExpires != null && currentExpires > now) currentExpires else now
         val newExpires = base + 1 * 24 * 3600 * 1000L
 
         val newCount = (_available1DayShields.value - 1).coerceAtLeast(0)
+        val resolvedType = resolveShieldTypeOnActivate(ActiveShieldType.SHIELD_24H, wasActive)
         _available1DayShields.value = newCount
         _activeShieldExpiresAt.value = newExpires
         _isStreakShieldActive.value = true
-        _activeShieldType.value = ActiveShieldType.SHIELD_24H
+        _activeShieldType.value = resolvedType
 
         getPrefs(context).edit()
             .putInt(KEY_AVAILABLE_1DAY_SHIELDS, newCount)
             .putLong(KEY_ACTIVE_SHIELD_EXPIRES_AT, newExpires)
             .putBoolean(KEY_STREAK_SHIELD, true)
-            .putString(KEY_ACTIVE_SHIELD_TYPE, ActiveShieldType.SHIELD_24H.name)
+            .putString(KEY_ACTIVE_SHIELD_TYPE, resolvedType.name)
             .apply()
+
+        com.example.data.roadmap.RoadmapManager.syncShieldInventoryCounts(
+            context,
+            newCount,
+            _available48hShields.value,
+            _availableManualShields.value
+        )
 
         val expiryStr = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(newExpires))
         val countdown = formatRemaining(newExpires - now)
@@ -577,12 +635,14 @@ object FlameManager {
 
     fun grantAndActivateAutoShield(context: Context, days: Int = 7, reason: String = "Multi-Strike Combo Reward"): Long = withStateLock {
         init(context)
+        val wasActive = isShieldActiveNow()
         val now = System.currentTimeMillis()
         val currentExpires = _activeShieldExpiresAt.value
         val base = if (currentExpires != null && currentExpires > now) currentExpires else now
         val newExpires = base + days * 24 * 3600 * 1000L
 
-        val shieldType = if (days >= 7) ActiveShieldType.SHIELD_7D_AUTO else ActiveShieldType.SHIELD_72H
+        val candidateType = if (days >= 7) ActiveShieldType.SHIELD_7D_AUTO else ActiveShieldType.SHIELD_72H
+        val shieldType = resolveShieldTypeOnActivate(candidateType, wasActive)
         _activeShieldExpiresAt.value = newExpires
         _isStreakShieldActive.value = true
         _activeShieldType.value = shieldType
@@ -839,6 +899,7 @@ object FlameManager {
      */
     fun deflame(context: Context, delta: Double = 3.0): Double = withStateLock {
         init(context)
+        if (_flameScore.value <= 0.0) return@withStateLock 0.0
         com.example.data.roadmap.RoadmapManager.onActionOccurred(context, "DEFLAME")
         val pulseElixirBonus = com.example.data.profile.ProfileManager.consumePulseElixirUseIfActive(context)
         val safeDelta = (delta + pulseElixirBonus).coerceAtLeast(0.1)
@@ -862,6 +923,7 @@ object FlameManager {
      */
     fun girl(context: Context, delta: Double? = null): Double = withStateLock {
         init(context)
+        if (_flameScore.value <= 0.0) return@withStateLock 0.0
         com.example.data.roadmap.RoadmapManager.onActionOccurred(context, "GIRL")
         val safeDelta = (delta ?: _girlDeductionPoints.value).coerceAtLeast(0.1)
         val formatted = if (safeDelta % 1.0 == 0.0) "${safeDelta.toInt()}" else String.format(Locale.US, "%.1f", safeDelta)
@@ -925,11 +987,14 @@ object FlameManager {
 
         if (days > 0) {
             val addedPoints = days * 3.0
+            val shadowFactor = if (com.example.data.profile.ProfileManager.isShadowSerumActive()) 0.5 else 1.0
+            val gabrielFactor = if (com.example.data.profile.ProfileManager.isGabrielDropletActive()) 1.5 else 1.0
+            val effectiveAdded = addedPoints * shadowFactor * gabrielFactor
             addPoints(
                 context = context,
                 delta = addedPoints,
                 reason = "INACTIVITY",
-                details = "$days calendar day${if (days > 1) "s" else ""} elapsed without strike (+${addedPoints.toInt()} pts)",
+                details = "$days calendar day${if (days > 1) "s" else ""} elapsed without strike (+${format(effectiveAdded)} pts)",
                 title = "Daily Inactivity Accrual"
             )
             prefs.edit().putString(KEY_LAST_INACTIVITY_DATE, today).apply()
@@ -1007,6 +1072,16 @@ object FlameManager {
         }
         val strikesCount = liveTodayStrikes.sumOf { it.count.coerceAtLeast(1) }.coerceAtLeast(1)
 
+        fun parseAppliedBasePenalty(notes: String): Double {
+            if (!notes.contains("PENALTY:")) return 0.0
+            val total = notes.substringAfter("PENALTY:").substringBefore("|").toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+            val cryo = if (notes.contains("CRYO:")) {
+                notes.substringAfter("CRYO:").substringBefore("|").toDoubleOrNull()?.coerceAtLeast(0.0) ?: 0.0
+            } else 0.0
+            return (total - cryo).coerceAtLeast(0.0)
+        }
+
+        val alreadyAppliedBaseToday = liveTodayStrikes.sumOf { parseAppliedBasePenalty(it.notes) }
         val actionUnits = strikeCount.coerceIn(1, 20)
         val result = when {
             // Case 4: Extreme Overload Reset Rule (6 or more Strikes on live today)
@@ -1042,36 +1117,55 @@ object FlameManager {
                 val sumBoosts = expandedToday.sumOf {
                     if (it.performanceValue > 0.0) it.performanceValue else boost.coerceAtLeast(0.1)
                 }
-                val penalty = sumBoosts * strikesCount
-                deductPoints(
+                val targetTotalPenalty = sumBoosts * strikesCount
+                val incrementalBase = (targetTotalPenalty - alreadyAppliedBaseToday).coerceAtLeast(0.0)
+                val cryoBonus = com.example.data.profile.ProfileManager.consumeCryoBuffIfArmed(context)
+                val deductionToApply = incrementalBase + cryoBonus
+                val scoreBefore = _flameScore.value
+                val scoreAfter = deductPoints(
                     context = context,
-                    delta = penalty,
+                    delta = deductionToApply,
                     reason = "MULTI_STRIKE_COMBO",
                     details = "",
-                    title = "${strikesCount}x Multi-Strike Combo (-${format(penalty)} PTS)"
+                    title = "${strikesCount}x Multi-Strike Combo (-${format(deductionToApply)} PTS)"
                 )
+                val actualDeducted = (scoreBefore - scoreAfter).coerceAtLeast(0.0)
 
-                // Auto grant & activate 7-day shield
-                val expiresAt = grantAndActivateAutoShield(context, days = 7, reason = "Multi-Strike Combo Reward")
-                val expiryStr = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(expiresAt))
-                val countdown = formatRemaining(expiresAt - System.currentTimeMillis())
+                val alreadyGrantedComboShieldToday = liveTodayStrikes.any { it.notes.contains("RULE:MULTI_STRIKE_COMBO") }
+                val rewardSuffix = if (!alreadyGrantedComboShieldToday) {
+                    val expiresAt = grantAndActivateAutoShield(context, days = 7, reason = "Multi-Strike Combo Reward")
+                    val expiryStr = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(expiresAt))
+                    val countdown = formatRemaining(expiresAt - System.currentTimeMillis())
+                    " Reward: 7-Day Auto Streak Shield activated (Active until $expiryStr, countdown: $countdown)."
+                } else {
+                    " (7-Day Auto Streak Shield already active for today's combo)."
+                }
+
                 val namesList = expandedToday.joinToString(", ") {
                     "${it.individualName} (BOOST ${format(if (it.performanceValue > 0.0) it.performanceValue else boost)})"
                 }
+                val cryoNote = if (cryoBonus > 0.0) " [Cryo-Infusion: +${format(cryoBonus)} pts]" else ""
+                val deltaNote = if (alreadyAppliedBaseToday > 0.0) {
+                    " (Previously deducted today: ${format(alreadyAppliedBaseToday)}, additional combo delta: ${format(incrementalBase)})"
+                } else ""
+                val details = "${strikesCount} strikes today: $namesList. Formula: Sum of Boosts (${format(sumBoosts)}) × $strikesCount strikes = ${format(targetTotalPenalty)} PTS$deltaNote.$cryoNote$rewardSuffix"
 
-                val details = "${strikesCount} strikes today: $namesList. Formula: Sum of Boosts (${format(sumBoosts)}) × $strikesCount strikes = ${format(penalty)} PTS deducted. Reward: 7-Day Auto Streak Shield activated (Active until $expiryStr, countdown: $countdown)."
-
-                // Update the log entry details
                 val currentLogs = _flameLogs.value.toMutableList()
                 if (currentLogs.isNotEmpty() && currentLogs[0].reason == "MULTI_STRIKE_COMBO") {
                     currentLogs[0] = currentLogs[0].copy(details = details)
                     _flameLogs.value = currentLogs
+                    persistLogs(context, currentLogs)
                 }
 
                 repeat(actionUnits) {
                     com.example.data.roadmap.RoadmapManager.onActionOccurred(context, "STRIKE")
                 }
-                StrikeRegistrationResult(penalty, "MULTI_STRIKE_COMBO", "7_DAYS_AUTO")
+                StrikeRegistrationResult(
+                    penaltyDeducted = actualDeducted,
+                    ruleApplied = "MULTI_STRIKE_COMBO",
+                    shieldGranted = if (!alreadyGrantedComboShieldToday) "7_DAYS_AUTO" else "",
+                    cryoBonusApplied = cryoBonus
+                )
             }
 
             // Case 2: Double Strike Penalty Rule (2 Strikes on live today)
@@ -1081,47 +1175,68 @@ object FlameManager {
                 val b1 = if (s1.performanceValue > 0.0) s1.performanceValue else boost.coerceAtLeast(0.1)
                 val b2 = if (s2.performanceValue > 0.0) s2.performanceValue else boost.coerceAtLeast(0.1)
                 val sumBoosts = b1 + b2
-                val penalty = sumBoosts * 3.0
-
-                deductPoints(
+                val targetTotalPenalty = sumBoosts * 3.0
+                val incrementalBase = (targetTotalPenalty - alreadyAppliedBaseToday).coerceAtLeast(0.0)
+                val cryoBonus = com.example.data.profile.ProfileManager.consumeCryoBuffIfArmed(context)
+                val deductionToApply = incrementalBase + cryoBonus
+                val scoreBefore = _flameScore.value
+                val scoreAfter = deductPoints(
                     context = context,
-                    delta = penalty,
+                    delta = deductionToApply,
                     reason = "DOUBLE_STRIKE",
                     details = "",
-                    title = "Double Strike Penalty (-${format(penalty)} PTS)"
+                    title = "Double Strike Penalty (-${format(deductionToApply)} PTS)"
                 )
+                val actualDeducted = (scoreBefore - scoreAfter).coerceAtLeast(0.0)
 
                 // Grant 3-day manual shield
                 val availableCount = grantManualShield(context, days = 3, reason = "Double Strike Reward")
-                val details = "2 strikes today: ${s1.individualName} (BOOST ${format(b1)}) + ${s2.individualName} (BOOST ${format(b2)}). Formula: (${format(b1)} + ${format(b2)}) × 3 = ${format(penalty)} PTS deducted. Reward: 3-Day Manual Streak Shield unlocked (Available: $availableCount, tap Shield to activate)."
+                val cryoNote = if (cryoBonus > 0.0) " [Cryo-Infusion: +${format(cryoBonus)} pts]" else ""
+                val deltaNote = if (alreadyAppliedBaseToday > 0.0) {
+                    " (Previously deducted today: ${format(alreadyAppliedBaseToday)}, additional penalty: ${format(incrementalBase)})"
+                } else ""
+                val details = "2 strikes today: ${s1.individualName} (BOOST ${format(b1)}) + ${s2.individualName} (BOOST ${format(b2)}). Formula: (${format(b1)} + ${format(b2)}) × 3 = ${format(targetTotalPenalty)} PTS$deltaNote.$cryoNote Reward: 3-Day Manual Streak Shield unlocked (Available: $availableCount, tap Shield to activate)."
 
-                // Update the log entry details
                 val currentLogs = _flameLogs.value.toMutableList()
                 if (currentLogs.isNotEmpty() && currentLogs[0].reason == "DOUBLE_STRIKE") {
                     currentLogs[0] = currentLogs[0].copy(details = details)
                     _flameLogs.value = currentLogs
+                    persistLogs(context, currentLogs)
                 }
 
                 repeat(actionUnits) {
                     com.example.data.roadmap.RoadmapManager.onActionOccurred(context, "STRIKE")
                 }
-                StrikeRegistrationResult(penalty, "DOUBLE_STRIKE", "3_DAYS_MANUAL")
+                StrikeRegistrationResult(
+                    penaltyDeducted = actualDeducted,
+                    ruleApplied = "DOUBLE_STRIKE",
+                    shieldGranted = "3_DAYS_MANUAL",
+                    cryoBonusApplied = cryoBonus
+                )
             }
 
             // Case 1: Normal Single Strike on live today
             else -> {
-                val rawDeduction = boost.coerceAtLeast(0.0)
-                deductPoints(
+                val cryoBonus = com.example.data.profile.ProfileManager.consumeCryoBuffIfArmed(context)
+                val rawDeduction = boost.coerceAtLeast(0.0) + cryoBonus
+                val cryoNote = if (cryoBonus > 0.0) " [Cryo-Infusion: +${format(cryoBonus)} pts]" else ""
+                val scoreBefore = _flameScore.value
+                val scoreAfter = deductPoints(
                     context = context,
                     delta = rawDeduction,
                     reason = "STRIKE_DEDUCTION",
-                    details = "Strike registered for $personName (-${format(rawDeduction)} BOOST)",
+                    details = "Strike registered for $personName (-${format(rawDeduction)} PTS)$cryoNote",
                     title = "New Strike Registered"
                 )
+                val actualDeducted = (scoreBefore - scoreAfter).coerceAtLeast(0.0)
                 repeat(actionUnits) {
                     com.example.data.roadmap.RoadmapManager.onActionOccurred(context, "STRIKE")
                 }
-                StrikeRegistrationResult(rawDeduction, "SINGLE_STRIKE")
+                StrikeRegistrationResult(
+                    penaltyDeducted = actualDeducted,
+                    ruleApplied = "SINGLE_STRIKE",
+                    cryoBonusApplied = cryoBonus
+                )
             }
         }
 
@@ -1634,7 +1749,7 @@ object FlameManager {
             val from = sdf.parse(fromDateStr) ?: return 0
             val to = sdf.parse(toDateStr) ?: return 0
             val diff = to.time - from.time
-            (diff / (24 * 60 * 60 * 1000L)).coerceAtLeast(0)
+            kotlin.math.round(diff / (24.0 * 60 * 60 * 1000.0)).toLong().coerceAtLeast(0L)
         } catch (e: Exception) {
             Log.w("FlameManager", "Failed to compute day difference (${e.javaClass.simpleName})")
             0
@@ -1737,8 +1852,8 @@ object FlameManager {
 
         val finalScore = if (replaceExisting) importedScore else maxOf(_flameScore.value, importedScore)
         val finalPeak = if (replaceExisting) maxOf(importedScore, importedPeak) else maxOf(_peakScore.value, importedPeak, finalScore)
-        val finalGained = if (replaceExisting) importedGained else (_totalPointsGained.value + importedGained)
-        val finalExt = if (replaceExisting) importedExt else (_totalPointsExtinguished.value + importedExt)
+        val finalGained = if (replaceExisting) importedGained else maxOf(_totalPointsGained.value, importedGained)
+        val finalExt = if (replaceExisting) importedExt else maxOf(_totalPointsExtinguished.value, importedExt)
 
         val rawExpires = json.optLong("activeShieldExpiresAt", 0L)
         val finalExpires: Long? = if (replaceExisting) {
@@ -1765,10 +1880,10 @@ object FlameManager {
             ActiveShieldType.NONE
         }
 
-        val s72 = if (replaceExisting) json.optInt("availableManualShields", 0) else (_availableManualShields.value + json.optInt("availableManualShields", 0))
-        val s48 = if (replaceExisting) json.optInt("available48hShields", 0) else (_available48hShields.value + json.optInt("available48hShields", 0))
-        val s24 = if (replaceExisting) json.optInt("available1DayShields", 0) else (_available1DayShields.value + json.optInt("available1DayShields", 0))
-        val autoCount = if (replaceExisting) json.optInt("sevenDayAutoShieldCount", 0) else (_sevenDayAutoShieldCount.value + json.optInt("sevenDayAutoShieldCount", 0))
+        val s72 = if (replaceExisting) json.optInt("availableManualShields", 0) else maxOf(_availableManualShields.value, json.optInt("availableManualShields", 0))
+        val s48 = if (replaceExisting) json.optInt("available48hShields", 0) else maxOf(_available48hShields.value, json.optInt("available48hShields", 0))
+        val s24 = if (replaceExisting) json.optInt("available1DayShields", 0) else maxOf(_available1DayShields.value, json.optInt("available1DayShields", 0))
+        val autoCount = if (replaceExisting) json.optInt("sevenDayAutoShieldCount", 0) else maxOf(_sevenDayAutoShieldCount.value, json.optInt("sevenDayAutoShieldCount", 0))
 
         val importedLogs = mutableListOf<FlameLogEntry>()
         json.optJSONArray("logs")?.let { arr ->
@@ -1858,5 +1973,11 @@ object FlameManager {
             apply()
         }
         isInitialized = true
+        com.example.data.roadmap.RoadmapManager.syncShieldInventoryCounts(
+            context,
+            _available1DayShields.value,
+            _available48hShields.value,
+            _availableManualShields.value
+        )
     }
 }
