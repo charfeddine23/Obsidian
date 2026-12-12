@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -48,6 +49,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -63,6 +65,7 @@ import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.Whatshot
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -114,10 +117,7 @@ import com.example.R
 import com.example.data.model.Individual
 import com.example.data.model.StrikeEvent
 import com.example.data.repository.IndividualRepository
-import com.example.ui.components.DynamicAnimatedProfileCard
 import com.example.ui.components.GlassTypeBadge
-import com.example.ui.components.LiquidGlassCard
-import com.example.ui.components.LiquidGlassInnerPanel
 import com.example.ui.components.LuxuryGlassConfirmDialog
 import com.example.ui.components.PersonHistoricalStrikesEditorDialog
 import com.example.ui.components.QuickDimensionsEditSheet
@@ -147,6 +147,7 @@ import com.example.ui.theme.NeonEmerald
 import com.example.ui.theme.NeonRose
 import com.example.ui.theme.NeonSky
 import com.example.ui.theme.NeonViolet
+import com.example.ui.theme.PlayfairDisplay
 import com.example.ui.theme.PlusJakartaSans
 import com.example.ui.viewmodel.IndividualViewModel
 import com.example.util.HapticHelper
@@ -211,7 +212,10 @@ fun StrikerDetailScreen(
     val accentRose = if (isDarkTheme) NeonRose else DayRose
     val accentSky = if (isDarkTheme) NeonSky else DayCyan
     val routineMagenta = if (isDarkTheme) Color(0xFFD946EF) else Color(0xFFA21CAF)
-    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
+    val editorialAccent = palette.verifiedEmerald
+    val editorialInk = palette.inkPrimary
+    val customGlassEnabled = false
 
     val individual = remember(allList, individualId) {
         allList.firstOrNull { it.id == individualId }
@@ -251,6 +255,7 @@ fun StrikerDetailScreen(
         Box(
             modifier = modifier
                 .fillMaxSize()
+                .background(palette.pageBackground)
                 .padding(
                     top = scaffoldPadding.calculateTopPadding() + 16.dp,
                     bottom = scaffoldPadding.calculateBottomPadding() + 16.dp,
@@ -259,11 +264,11 @@ fun StrikerDetailScreen(
                 ),
             contentAlignment = Alignment.Center
         ) {
-            LiquidGlassCard(
+            EditorialSectionCard(
+                palette = palette,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 460.dp),
-                darkTheme = isDarkTheme
+                    .widthIn(max = 460.dp)
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -284,29 +289,16 @@ fun StrikerDetailScreen(
                         },
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = palette.inkPrimary
                     )
                     Box(
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
-                            .heightIn(min = 48.dp)
-                            .then(
-                                if (customGlassEnabled) {
-                                    Modifier.liquidGlassSurface(
-                                        accentColor = accentCyan,
-                                        isDarkTheme = isDarkTheme,
-                                        isButton = true,
-                                        cornerRadiusOverrideDp = 14.dp
-                                    )
-                                } else {
-                                    Modifier
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(accentCyan.copy(alpha = 0.18f))
-                                        .border(1.dp, accentCyan.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
-                                }
-                            )
+                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(palette.ctaBackground)
                             .clickable(onClick = onNavigateBack)
-                            .padding(horizontal = 18.dp, vertical = 10.dp)
+                            .padding(horizontal = 20.dp, vertical = 10.dp)
                             .testTag("striker_detail_back_btn"),
                         contentAlignment = Alignment.Center
                     ) {
@@ -317,13 +309,13 @@ fun StrikerDetailScreen(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = null,
-                                tint = accentCyan,
+                                tint = palette.ctaContent,
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
                                 text = stringResource(R.string.nav_dashboard),
                                 fontWeight = FontWeight.Bold,
-                                color = accentCyan
+                                color = palette.ctaContent
                             )
                         }
                     }
@@ -365,9 +357,10 @@ fun StrikerDetailScreen(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
+            .background(palette.pageBackground)
             .padding(
                 top = scaffoldPadding.calculateTopPadding() + 4.dp,
-                bottom = scaffoldPadding.calculateBottomPadding()
+                bottom = scaffoldPadding.calculateBottomPadding().coerceAtLeast(76.dp)
             )
             .testTag("striker_detail_screen"),
         contentAlignment = Alignment.TopCenter
@@ -386,7 +379,7 @@ fun StrikerDetailScreen(
                 ),
             verticalArrangement = Arrangement.spacedBy(if (selectedSection == StrikerDetailTab.LOCATIONS) 10.dp else 14.dp)
         ) {
-            // 1. Top Tactical Action Strip (Back + Edit / Strike / Compare / Delete)
+            // 1. Minimalist Editorial Top Navigation Row
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -395,27 +388,15 @@ fun StrikerDetailScreen(
                 Row(
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
-                        .heightIn(min = 48.dp)
-                        .then(
-                            if (customGlassEnabled) {
-                                Modifier.liquidGlassSurface(
-                                    accentColor = accentCyan,
-                                    isDarkTheme = isDarkTheme,
-                                    isButton = true,
-                                    cornerRadiusOverrideDp = 14.dp
-                                )
-                            } else {
-                                Modifier
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(if (isDarkTheme) Color(0x281E293B) else Color(0xECFFFFFF))
-                                    .border(1.dp, accentCyan.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
-                            }
-                        )
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(palette.cardBackground)
+                        .border(1.dp, palette.cardBorder, RoundedCornerShape(50))
                         .clickable {
                             HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
                             onNavigateBack()
                         }
-                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
                         .testTag("striker_detail_back_btn"),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -423,7 +404,7 @@ fun StrikerDetailScreen(
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = stringResource(R.string.nav_dashboard),
-                        tint = accentCyan,
+                        tint = editorialInk,
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
@@ -431,70 +412,81 @@ fun StrikerDetailScreen(
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
                         fontFamily = PlusJakartaSans,
-                        color = accentCyan
+                        color = editorialInk
                     )
                 }
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    DetailTopActionCircle(
-                        icon = Icons.Default.Bolt,
-                        contentDescription = stringResource(R.string.nav_strike),
-                        tint = accentAmber,
-                        isDarkTheme = isDarkTheme,
-                        testTag = "striker_detail_strike_btn",
-                        onClick = {
-                            HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
-                            onNavigateToStrike(individual.id)
-                        }
-                    )
-                    DetailTopActionCircle(
-                        icon = Icons.AutoMirrored.Filled.CompareArrows,
-                        contentDescription = stringResource(R.string.nav_compare),
-                        tint = accentViolet,
-                        isDarkTheme = isDarkTheme,
-                        testTag = "striker_detail_compare_btn",
-                        onClick = {
-                            HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
-                            onNavigateToCompare(individual.id)
-                        }
-                    )
-                    DetailTopActionCircle(
-                        icon = Icons.Default.Edit,
-                        contentDescription = stringResource(R.string.update_record),
-                        tint = accentEmerald,
-                        isDarkTheme = isDarkTheme,
-                        testTag = "record_edit_btn_${individual.id}",
-                        onClick = {
-                            HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
-                            viewModel.openDataEntryForEdit(individual)
-                        }
-                    )
-                    DetailTopActionCircle(
-                        icon = Icons.Default.Delete,
-                        contentDescription = stringResource(R.string.delete),
-                        tint = accentRose,
-                        isDarkTheme = isDarkTheme,
-                        testTag = "striker_detail_delete_btn",
-                        onClick = {
-                            HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
-                            showDeleteConfirmDialog = true
-                        }
+                if (selectedSection == StrikerDetailTab.LOCATIONS) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        EditorialActionIconButton(
+                            icon = Icons.Default.Bolt,
+                            contentDescription = stringResource(R.string.nav_strike),
+                            tint = editorialInk,
+                            palette = palette,
+                            testTag = "striker_detail_strike_btn",
+                            onClick = {
+                                HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                                onNavigateToStrike(individual.id)
+                            }
+                        )
+                        EditorialActionIconButton(
+                            icon = Icons.AutoMirrored.Filled.CompareArrows,
+                            contentDescription = stringResource(R.string.nav_compare),
+                            tint = editorialInk,
+                            palette = palette,
+                            testTag = "striker_detail_compare_btn",
+                            onClick = {
+                                HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                                onNavigateToCompare(individual.id)
+                            }
+                        )
+                        EditorialActionIconButton(
+                            icon = Icons.Default.Edit,
+                            contentDescription = stringResource(R.string.update_record),
+                            tint = editorialAccent,
+                            palette = palette,
+                            testTag = "record_edit_btn_${individual.id}",
+                            onClick = {
+                                HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                                viewModel.openDataEntryForEdit(individual)
+                            }
+                        )
+                        EditorialActionIconButton(
+                            icon = Icons.Default.Delete,
+                            contentDescription = stringResource(R.string.delete),
+                            tint = Color(0xFFDC2626),
+                            palette = palette,
+                            testTag = "striker_detail_delete_btn",
+                            onClick = {
+                                HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                                showDeleteConfirmDialog = true
+                            }
+                        )
+                    }
+                } else {
+                    Text(
+                        text = "PROFILE  •  #${individual.id}",
+                        fontSize = 10.5.sp,
+                        letterSpacing = 1.6.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontFamily = PlusJakartaSans,
+                        color = palette.inkMuted
                     )
                 }
             }
 
-            // 2. Hero Striker Identity & Telemetry Banner (Compacts in Locations tab to keep map + list side-by-side)
+            // 2. Hero Editorial Profile Card (Compacts in Locations tab to keep map + list side-by-side)
             if (selectedSection == StrikerDetailTab.LOCATIONS) {
-                DynamicAnimatedProfileCard(
-                    status = status,
+                EditorialSectionCard(
+                    palette = palette,
+                    cornerRadius = 18.dp,
+                    contentPadding = 12.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("striker_detail_hero_card"),
-                    shape = RoundedCornerShape(16.dp),
-                    darkTheme = isDarkTheme
+                        .testTag("striker_detail_hero_card")
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -503,217 +495,73 @@ fun StrikerDetailScreen(
                     ) {
                         Text(
                             text = individual.fullName,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Black,
-                            fontFamily = PlusJakartaSans,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = PlayfairDisplay,
+                            color = palette.inkPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
+                        Box(
+                            modifier = Modifier
+                                .size(17.dp)
+                                .clip(CircleShape)
+                                .background(palette.verifiedEmerald),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(11.dp)
+                            )
+                        }
                         StrikerStatusBadge(status = status, darkTheme = isDarkTheme)
                         GlassTypeBadge(type = individual.type, darkTheme = isDarkTheme)
                     }
                 }
             } else {
-                DynamicAnimatedProfileCard(
+                StrikerEditorialHeroCard(
+                    individual = individual,
                     status = status,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("striker_detail_hero_card"),
-                    shape = RoundedCornerShape(22.dp),
-                    darkTheme = isDarkTheme
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.Top,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text(
-                                    text = individual.fullName,
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    fontWeight = FontWeight.Black,
-                                    fontFamily = PlusJakartaSans,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    StrikerStatusBadge(status = status, darkTheme = isDarkTheme)
-                                    GlassTypeBadge(type = individual.type, darkTheme = isDarkTheme)
-                                }
-                            }
-
-                            // Last updated badge
-                            Column(
-                                horizontalAlignment = Alignment.End,
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                Text(
-                                    text = when {
-                                        isAr -> "آخر تحديث"
-                                        isFr -> "Mise à jour"
-                                        else -> "Updated"
-                                    },
-                                    fontSize = 10.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = formattedUpdatedAt,
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontFamily = PlusJakartaSans,
-                                    color = accentCyan
-                                )
-                            }
-                        }
-
-                        // Phone Number strip (Tap opens Quick Phone Sheet: Copy / Call / Inline Edit)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .minimumInteractiveComponentSize()
-                                .then(
-                                    if (customGlassEnabled) {
-                                        Modifier.liquidGlassSurface(
-                                            accentColor = accentCyan,
-                                            isDarkTheme = isDarkTheme,
-                                            isButton = true,
-                                            isInnerPanel = true,
-                                            cornerRadiusOverrideDp = 12.dp
-                                        )
-                                    } else {
-                                        Modifier
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(if (isDarkTheme) Color(0x201E293B) else Color(0x90F1F5F9))
-                                            .border(
-                                                1.dp,
-                                                accentCyan.copy(alpha = if (individual.phoneNumber.isNotBlank()) 0.38f else 0.2f),
-                                                RoundedCornerShape(12.dp)
-                                            )
-                                    }
-                                )
-                                .clickable {
-                                    HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
-                                    showQuickPhoneSheet = true
-                                }
-                                .padding(horizontal = 12.dp, vertical = 9.dp)
-                                .testTag("striker_detail_phone_row"),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Phone,
-                                    contentDescription = stringResource(R.string.phone_number),
-                                    tint = if (individual.phoneNumber.isNotBlank()) accentCyan else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    text = if (individual.phoneNumber.isNotBlank()) {
-                                        individual.phoneNumber
-                                    } else when {
-                                        isAr -> "لا يوجد رقم هاتف — اضغط لإضافته"
-                                        isFr -> "Aucun numéro — appuyez pour ajouter"
-                                        else -> "No phone linked — tap to add"
-                                    },
-                                    fontSize = 12.5.sp,
-                                    fontWeight = if (individual.phoneNumber.isNotBlank()) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (individual.phoneNumber.isNotBlank()) {
-                                        MaterialTheme.colorScheme.onSurface
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            Icon(
-                                imageVector = if (individual.phoneNumber.isNotBlank()) Icons.Default.ContentCopy else Icons.Default.Edit,
-                                contentDescription = null,
-                                tint = accentCyan,
-                                modifier = Modifier.size(15.dp)
-                            )
-                        }
-
-                        // 3-Column Primary KPI Telemetry Strip (BOOST, Strikes, Total Score)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            HeroKpiTile(
-                                label = if (isAr) "BOOST" else "BOOST",
-                                value = "${individual.boost}",
-                                accent = accentEmerald,
-                                isDarkTheme = isDarkTheme,
-                                modifier = Modifier.weight(1f)
-                            )
-                            HeroKpiTile(
-                                label = when {
-                                    isAr -> "الضربات"
-                                    isFr -> "Strikes"
-                                    else -> "Strikes"
-                                },
-                                value = "${individual.strikeCount}",
-                                accent = accentAmber,
-                                isDarkTheme = isDarkTheme,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("record_strike_count_${individual.id}")
-                            )
-                            HeroKpiTile(
-                                label = when {
-                                    isAr -> "النتيجة"
-                                    isFr -> "Score"
-                                    else -> "Total Score"
-                                },
-                                value = "${individual.totalScore}",
-                                accent = accentSky,
-                                isDarkTheme = isDarkTheme,
-                                modifier = Modifier.weight(1.1f)
-                            )
-                        }
+                    formattedUpdatedAt = formattedUpdatedAt,
+                    isDarkTheme = isDarkTheme,
+                    isAr = isAr,
+                    isFr = isFr,
+                    palette = palette,
+                    onPhoneClick = {
+                        HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                        showQuickPhoneSheet = true
+                    },
+                    onStrikeClick = {
+                        HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                        onNavigateToStrike(individual.id)
+                    },
+                    onEditClick = {
+                        HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                        viewModel.openDataEntryForEdit(individual)
+                    },
+                    onCompareClick = {
+                        HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                        onNavigateToCompare(individual.id)
+                    },
+                    onDeleteClick = {
+                        HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                        showDeleteConfirmDialog = true
                     }
-                }
+                )
             }
 
-            // 3. Single-Row Segmented Dossier Switcher (Specs | Strikes | Locations)
+            // 3. Single-Row Editorial Segmented Switcher (Specs | Strikes | Locations)
             Row(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(
-                        if (customGlassEnabled) {
-                            Modifier.liquidGlassSurface(
-                                accentColor = accentCyan,
-                                isDarkTheme = isDarkTheme,
-                                cornerRadiusOverrideDp = 16.dp
-                            )
-                        } else {
-                            Modifier
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(if (isDarkTheme) Color(0x280B1324) else Color(0xE8F1F5F9))
-                                .border(
-                                    1.dp,
-                                    if (isDarkTheme) Color(0x33FFFFFF) else Color(0x3094A3B8),
-                                    RoundedCornerShape(16.dp)
-                                )
-                        }
-                    )
+                    .clip(RoundedCornerShape(50))
+                    .background(palette.cardBackground)
+                    .border(1.dp, palette.cardBorder, RoundedCornerShape(50))
                     .padding(5.dp)
             ) {
                 val sectionTabs = listOf(
@@ -747,42 +595,14 @@ fun StrikerDetailScreen(
                 )
                 sectionTabs.forEach { (tab, tabIcon, label) ->
                     val isSelected = selectedSection == tab
-                    val tabColor = when (tab) {
-                        StrikerDetailTab.SPECS -> accentEmerald
-                        StrikerDetailTab.STRIKES -> accentAmber
-                        StrikerDetailTab.LOCATIONS -> accentViolet
-                    }
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .testTag("detail_section_tab_${tab.name.lowercase()}")
                             .minimumInteractiveComponentSize()
-                            .then(
-                                if (customGlassEnabled) {
-                                    Modifier.liquidGlassSurface(
-                                        accentColor = tabColor,
-                                        isDarkTheme = isDarkTheme,
-                                        isButton = true,
-                                        selected = isSelected,
-                                        isInnerPanel = true,
-                                        cornerRadiusOverrideDp = 12.dp
-                                    )
-                                } else {
-                                    Modifier
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(
-                                            if (isSelected) {
-                                                tabColor.copy(alpha = if (isDarkTheme) 0.24f else 0.16f)
-                                            } else {
-                                                Color.Transparent
-                                            }
-                                        )
-                                        .border(
-                                            if (isSelected) 1.3.dp else 0.dp,
-                                            if (isSelected) tabColor.copy(alpha = 0.75f) else Color.Transparent,
-                                            RoundedCornerShape(12.dp)
-                                        )
-                                }
+                            .clip(RoundedCornerShape(50))
+                            .background(
+                                if (isSelected) palette.ctaBackground else Color.Transparent
                             )
                             .clickable {
                                 HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
@@ -799,15 +619,15 @@ fun StrikerDetailScreen(
                             Icon(
                                 imageVector = tabIcon,
                                 contentDescription = null,
-                                tint = if (isSelected) tabColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                tint = if (isSelected) palette.ctaContent else palette.inkMuted,
                                 modifier = Modifier.size(15.dp)
                             )
                             Text(
                                 text = label,
                                 fontSize = 12.sp,
-                                fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                                 fontFamily = PlusJakartaSans,
-                                color = if (isSelected) tabColor else MaterialTheme.colorScheme.onSurface,
+                                color = if (isSelected) palette.ctaContent else palette.inkSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -818,12 +638,11 @@ fun StrikerDetailScreen(
 
             // 4. SECTION 1: Physical Metrics, Dimensions & S/F/C Tactical Scores
             if (selectedSection == StrikerDetailTab.SPECS) {
-                LiquidGlassCard(
+                EditorialSectionCard(
+                    palette = palette,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("person_specs_panel_${individual.id}"),
-                    shape = RoundedCornerShape(20.dp),
-                    darkTheme = isDarkTheme
+                        .testTag("person_specs_panel_${individual.id}")
                 ) {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
@@ -836,7 +655,7 @@ fun StrikerDetailScreen(
                                 isFr -> "Mesures & Évaluations"
                                 else -> "Measurements & Tactical Ratings"
                             },
-                            accent = accentEmerald,
+                            accent = editorialAccent,
                             actionLabel = when {
                                 isAr -> "تعديل"
                                 isFr -> "Modifier"
@@ -865,21 +684,21 @@ fun StrikerDetailScreen(
                             DimensionTile(
                                 label = stringResource(R.string.length),
                                 value = "${individual.length}",
-                                accent = accentCyan,
+                                accent = editorialInk,
                                 isDarkTheme = isDarkTheme,
                                 modifier = Modifier.weight(1f)
                             )
                             DimensionTile(
                                 label = stringResource(R.string.width),
                                 value = "${individual.width}",
-                                accent = accentViolet,
+                                accent = editorialInk,
                                 isDarkTheme = isDarkTheme,
                                 modifier = Modifier.weight(1f)
                             )
                             DimensionTile(
                                 label = stringResource(R.string.size),
                                 value = "${individual.size}",
-                                accent = accentEmerald,
+                                accent = editorialAccent,
                                 isDarkTheme = isDarkTheme,
                                 modifier = Modifier.weight(1f)
                             )
@@ -889,14 +708,14 @@ fun StrikerDetailScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(accentViolet.copy(alpha = if (isDarkTheme) 0.14f else 0.08f))
-                                .border(1.dp, accentViolet.copy(alpha = 0.40f), RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(palette.sagePillBg.copy(alpha = 0.72f))
+                                .border(1.dp, palette.cardBorder, RoundedCornerShape(14.dp))
                                 .clickable {
                                     HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
                                     showQuickDimensionsSheet = true
                                 }
-                                .padding(horizontal = 12.dp, vertical = 9.dp)
+                                .padding(horizontal = 14.dp, vertical = 10.dp)
                                 .testTag("striker_detail_dtype_row"),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
@@ -905,23 +724,23 @@ fun StrikerDetailScreen(
                                 text = stringResource(R.string.dtype),
                                 fontSize = 11.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = palette.inkMuted
                             )
                             Text(
                                 text = individual.dType.ifBlank { "—" },
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontFamily = PlusJakartaSans,
-                                color = accentViolet,
+                                color = palette.inkPrimary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
 
                         // S / C / F Bars (tap any row to edit tactical points directly)
-                        LiquidGlassInnerPanel(
-                            modifier = Modifier.fillMaxWidth(),
-                            darkTheme = isDarkTheme
+                        EditorialInnerPanel(
+                            palette = palette,
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(
                                 modifier = Modifier.fillMaxWidth(),
@@ -937,7 +756,7 @@ fun StrikerDetailScreen(
                                         fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Bold,
                                         fontFamily = PlusJakartaSans,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = palette.inkMuted
                                     )
                                     Text(
                                         text = when {
@@ -947,7 +766,7 @@ fun StrikerDetailScreen(
                                         },
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = accentCyan
+                                        color = editorialAccent
                                     )
                                 }
                                 ScoreBarRow(
@@ -959,7 +778,7 @@ fun StrikerDetailScreen(
                                         100.0
                                     },
                                     tagsRaw = individual.sTags,
-                                    accent = accentSky,
+                                    accent = editorialInk,
                                     isDarkTheme = isDarkTheme,
                                     testTag = "striker_detail_score_row_s",
                                     onClick = {
@@ -993,7 +812,7 @@ fun StrikerDetailScreen(
                                         100.0
                                     },
                                     tagsRaw = individual.fTags,
-                                    accent = accentViolet,
+                                    accent = editorialAccent,
                                     isDarkTheme = isDarkTheme,
                                     testTag = "striker_detail_score_row_f",
                                     onClick = {
@@ -1005,65 +824,42 @@ fun StrikerDetailScreen(
                         }
 
                         // Formula Summary Banner
-                        Box(
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .then(
-                                    if (customGlassEnabled) {
-                                        Modifier.liquidGlassSurface(
-                                            accentColor = accentEmerald,
-                                            isDarkTheme = isDarkTheme,
-                                            isInnerPanel = true,
-                                            cornerRadiusOverrideDp = 12.dp
-                                        )
-                                    } else {
-                                        Modifier
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(
-                                                Brush.horizontalGradient(
-                                                    listOf(
-                                                        accentEmerald.copy(alpha = if (isDarkTheme) 0.16f else 0.10f),
-                                                        accentCyan.copy(alpha = if (isDarkTheme) 0.14f else 0.08f)
-                                                    )
-                                                )
-                                            )
-                                            .border(0.9.dp, accentEmerald.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
-                                    }
-                                )
-                                .padding(horizontal = 12.dp, vertical = 9.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(palette.sagePillBg)
+                                .border(1.dp, palette.cardBorder, RoundedCornerShape(14.dp))
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.weight(1f)
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Speed,
-                                        contentDescription = null,
-                                        tint = accentEmerald,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Text(
-                                        text = "${individual.boost} × ${individual.strikeCount}",
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        fontFamily = PlusJakartaSans,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
+                                Icon(
+                                    imageVector = Icons.Default.Speed,
+                                    contentDescription = null,
+                                    tint = editorialAccent,
+                                    modifier = Modifier.size(16.dp)
+                                )
                                 Text(
-                                    text = "= ${individual.totalScore}",
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Black,
+                                    text = "${individual.boost} × ${individual.strikeCount}",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
                                     fontFamily = PlusJakartaSans,
-                                    color = accentAmber
+                                    color = palette.inkSecondary
                                 )
                             }
+                            Text(
+                                text = "= ${individual.totalScore}",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Black,
+                                fontFamily = PlusJakartaSans,
+                                color = palette.inkPrimary
+                            )
                         }
                     }
                 }
@@ -1082,12 +878,11 @@ fun StrikerDetailScreen(
                     } else 0
                 }
 
-                LiquidGlassCard(
+                EditorialSectionCard(
+                    palette = palette,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("person_yearly_strikes_panel_${individual.id}"),
-                    shape = RoundedCornerShape(20.dp),
-                    darkTheme = isDarkTheme
+                        .testTag("person_yearly_strikes_panel_${individual.id}")
                 ) {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
@@ -1100,7 +895,7 @@ fun StrikerDetailScreen(
                                 isFr -> "Strikes historiques par année"
                                 else -> "Historical Strikes by Year"
                             },
-                            accent = accentCyan,
+                            accent = editorialAccent,
                             actionLabel = when {
                                 personHistoricalByYear.isEmpty() && isAr -> "إضافة سنة"
                                 personHistoricalByYear.isEmpty() && isFr -> "Ajouter"
@@ -1118,9 +913,9 @@ fun StrikerDetailScreen(
                         )
 
                         if (personHistoricalByYear.isEmpty()) {
-                            LiquidGlassInnerPanel(
-                                modifier = Modifier.fillMaxWidth(),
-                                darkTheme = isDarkTheme
+                            EditorialInnerPanel(
+                                palette = palette,
+                                modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -1131,14 +926,14 @@ fun StrikerDetailScreen(
                                         modifier = Modifier
                                             .size(40.dp)
                                             .clip(RoundedCornerShape(12.dp))
-                                            .background(accentCyan.copy(alpha = 0.14f))
-                                            .border(1.dp, accentCyan.copy(alpha = 0.35f), RoundedCornerShape(12.dp)),
+                                            .background(palette.sagePillBg)
+                                            .border(1.dp, palette.cardBorder, RoundedCornerShape(12.dp)),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.CalendarToday,
                                             contentDescription = null,
-                                            tint = accentCyan,
+                                            tint = editorialAccent,
                                             modifier = Modifier.size(19.dp)
                                         )
                                     }
@@ -1155,7 +950,7 @@ fun StrikerDetailScreen(
                                             fontSize = 12.5.sp,
                                             fontWeight = FontWeight.Bold,
                                             fontFamily = PlusJakartaSans,
-                                            color = MaterialTheme.colorScheme.onSurface
+                                            color = palette.inkPrimary
                                         )
                                         Text(
                                             text = when {
@@ -1164,7 +959,7 @@ fun StrikerDetailScreen(
                                                 else -> "Log prior years to review annual distribution and edit totals cleanly"
                                             },
                                             fontSize = 11.sp,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            color = palette.inkMuted,
                                             lineHeight = 15.sp
                                         )
                                     }
@@ -1184,7 +979,7 @@ fun StrikerDetailScreen(
                                     },
                                     value = "${personHistoricalByYear.size}",
                                     subValue = "${personHistoricalByYear.last().first}–${personHistoricalByYear.first().first}",
-                                    accent = accentViolet,
+                                    accent = editorialInk,
                                     isDarkTheme = isDarkTheme,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -1196,7 +991,7 @@ fun StrikerDetailScreen(
                                     },
                                     value = "$historicalStrikesCount",
                                     subValue = "$histSharePct%",
-                                    accent = accentCyan,
+                                    accent = editorialAccent,
                                     isDarkTheme = isDarkTheme,
                                     modifier = Modifier.weight(1f)
                                 )
@@ -1217,7 +1012,7 @@ fun StrikerDetailScreen(
                             if (personHistoricalByYear.size >= 2) {
                                 HistoricalAnnualTrendChart(
                                     yearlyData = personHistoricalByYear.sortedBy { it.first },
-                                    accentCyan = accentCyan,
+                                    accentCyan = editorialAccent,
                                     accentAmber = accentAmber,
                                     isDarkTheme = isDarkTheme,
                                     isAr = isAr
@@ -1246,8 +1041,8 @@ fun StrikerDetailScreen(
                                         isDarkTheme = isDarkTheme,
                                         isAr = isAr,
                                         isFr = isFr,
-                                        accentCyan = accentCyan,
-                                        accentEmerald = accentEmerald,
+                                        accentCyan = editorialAccent,
+                                        accentEmerald = editorialAccent,
                                         accentAmber = accentAmber,
                                         accentRose = accentRose,
                                         onIncrement = {
@@ -1278,18 +1073,16 @@ fun StrikerDetailScreen(
                 }
 
                 // 5B. Strikes Log & Events Navigation Button Card (Opens Dedicated Page)
-                LiquidGlassCard(
+                EditorialSectionCard(
+                    palette = palette,
+                    onClick = {
+                        HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                        onNavigateToStrikesLog(individual.id)
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .minimumInteractiveComponentSize()
-                        .clip(RoundedCornerShape(20.dp))
-                        .clickable {
-                            HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
-                            onNavigateToStrikesLog(individual.id)
-                        }
-                        .testTag("btn_open_strikes_log_${individual.id}"),
-                    shape = RoundedCornerShape(20.dp),
-                    darkTheme = isDarkTheme
+                        .testTag("btn_open_strikes_log_${individual.id}")
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1299,16 +1092,9 @@ fun StrikerDetailScreen(
                         Box(
                             modifier = Modifier
                                 .size(44.dp)
-                                .clip(RoundedCornerShape(13.dp))
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(
-                                            accentAmber.copy(alpha = 0.24f),
-                                            accentCyan.copy(alpha = 0.16f)
-                                        )
-                                    )
-                                )
-                                .border(1.dp, accentAmber.copy(alpha = 0.55f), RoundedCornerShape(13.dp)),
+                                .clip(CircleShape)
+                                .background(palette.sagePillBg)
+                                .border(1.dp, palette.cardBorder, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -1332,7 +1118,7 @@ fun StrikerDetailScreen(
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontFamily = PlusJakartaSans,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = palette.inkPrimary
                             )
                             Text(
                                 text = when {
@@ -1341,7 +1127,7 @@ fun StrikerDetailScreen(
                                     else -> "First: $firstStrikesCount • Routine: $routineStrikesCount • Historical: $historicalStrikesCount"
                                 },
                                 fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = palette.inkMuted,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -1351,10 +1137,10 @@ fun StrikerDetailScreen(
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(7.dp))
-                                        .background(accentCyan.copy(alpha = if (isDarkTheme) 0.16f else 0.12f))
-                                        .border(0.8.dp, accentCyan.copy(alpha = 0.4f), RoundedCornerShape(7.dp))
-                                        .padding(horizontal = 7.dp, vertical = 2.dp)
+                                        .clip(RoundedCornerShape(50))
+                                        .background(palette.softSurface)
+                                        .border(0.8.dp, palette.cardBorder, RoundedCornerShape(50))
+                                        .padding(horizontal = 8.dp, vertical = 2.dp)
                                 ) {
                                     Text(
                                         text = when {
@@ -1364,15 +1150,15 @@ fun StrikerDetailScreen(
                                         },
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = accentCyan
+                                        color = palette.inkSecondary
                                     )
                                 }
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(7.dp))
-                                        .background(accentEmerald.copy(alpha = if (isDarkTheme) 0.16f else 0.12f))
-                                        .border(0.8.dp, accentEmerald.copy(alpha = 0.4f), RoundedCornerShape(7.dp))
-                                        .padding(horizontal = 7.dp, vertical = 2.dp)
+                                        .clip(RoundedCornerShape(50))
+                                        .background(palette.sagePillBg)
+                                        .border(0.8.dp, palette.cardBorder, RoundedCornerShape(50))
+                                        .padding(horizontal = 8.dp, vertical = 2.dp)
                                 ) {
                                     Text(
                                         text = when {
@@ -1382,7 +1168,7 @@ fun StrikerDetailScreen(
                                         },
                                         fontSize = 10.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = accentEmerald
+                                        color = editorialAccent
                                     )
                                 }
                             }
@@ -1390,10 +1176,9 @@ fun StrikerDetailScreen(
 
                         Box(
                             modifier = Modifier
-                                .size(34.dp)
+                                .size(38.dp)
                                 .clip(CircleShape)
-                                .background(accentCyan.copy(alpha = if (isDarkTheme) 0.18f else 0.12f))
-                                .border(1.dp, accentCyan.copy(alpha = 0.45f), CircleShape),
+                                .background(palette.ctaBackground),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -1403,7 +1188,7 @@ fun StrikerDetailScreen(
                                     isFr -> "Ouvrir le journal"
                                     else -> "Open Strikes Log"
                                 },
-                                tint = accentCyan,
+                                tint = palette.ctaContent,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -1450,12 +1235,11 @@ fun StrikerDetailScreen(
                 // Balanced fixed map height with quick-step switcher bar anchored directly beneath
                 val mapPreviewHeight = (availableViewportHeight * 0.44f).coerceIn(240.dp, 360.dp)
 
-                LiquidGlassCard(
+                EditorialSectionCard(
+                    palette = palette,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .testTag("person_first_strike_location_panel_${individual.id}"),
-                    shape = RoundedCornerShape(20.dp),
-                    darkTheme = isDarkTheme
+                        .testTag("person_first_strike_location_panel_${individual.id}")
                 ) {
                     Column(
                         modifier = Modifier.fillMaxWidth(),
@@ -1475,19 +1259,15 @@ fun StrikerDetailScreen(
                                 Box(
                                     modifier = Modifier
                                         .size(32.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background((if (hasFirstLoc) accentAmber else accentCyan).copy(alpha = 0.16f))
-                                        .border(
-                                            1.dp,
-                                            (if (hasFirstLoc) accentAmber else accentCyan).copy(alpha = 0.45f),
-                                            RoundedCornerShape(10.dp)
-                                        ),
+                                        .clip(CircleShape)
+                                        .background(palette.sagePillBg)
+                                        .border(1.dp, palette.cardBorder, CircleShape),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.LocationOn,
                                         contentDescription = null,
-                                        tint = if (hasFirstLoc) accentAmber else accentCyan,
+                                        tint = if (hasFirstLoc) accentAmber else editorialAccent,
                                         modifier = Modifier.size(17.dp)
                                     )
                                 }
@@ -1500,7 +1280,7 @@ fun StrikerDetailScreen(
                                     fontSize = 13.5.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     fontFamily = PlusJakartaSans,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    color = palette.inkPrimary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -1510,28 +1290,16 @@ fun StrikerDetailScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 modifier = Modifier
-                                    .then(
-                                        if (customGlassEnabled) {
-                                            Modifier.liquidGlassSurface(
-                                                accentColor = accentViolet,
-                                                isDarkTheme = isDarkTheme,
-                                                isInnerPanel = true,
-                                                cornerRadiusOverrideDp = 10.dp
-                                            )
-                                        } else {
-                                            Modifier
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .background(accentViolet.copy(alpha = if (isDarkTheme) 0.18f else 0.12f))
-                                                .border(1.dp, accentViolet.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
-                                        }
-                                    )
-                                    .padding(horizontal = 9.dp, vertical = 5.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(palette.sagePillBg)
+                                    .border(1.dp, palette.cardBorder, RoundedCornerShape(50))
+                                    .padding(horizontal = 10.dp, vertical = 5.dp)
                                     .testTag("badge_geospatial_view_only_${individual.id}")
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Visibility,
                                     contentDescription = null,
-                                    tint = accentViolet,
+                                    tint = palette.sagePillText,
                                     modifier = Modifier.size(13.dp)
                                 )
                                 Text(
@@ -1542,7 +1310,7 @@ fun StrikerDetailScreen(
                                     },
                                     fontSize = 10.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = accentViolet
+                                    color = palette.sagePillText
                                 )
                             }
                         }
@@ -1560,7 +1328,7 @@ fun StrikerDetailScreen(
                                 isDarkTheme = isDarkTheme,
                                 isAr = isAr,
                                 isFr = isFr,
-                                accentCyan = accentCyan,
+                                accentCyan = editorialAccent,
                                 accentViolet = accentViolet,
                                 routineMagenta = routineMagenta,
                                 onMapReady = { map -> readonlyMapRef = map }
@@ -1568,27 +1336,15 @@ fun StrikerDetailScreen(
 
                             // Active Point Quick-Step Bar (ONLY Prev / Next buttons below map switch locations)
                             if (focusedPoint != null) {
-                                val activeColor = if (focusedPoint.isFirstStrike) accentAmber else routineMagenta
+                                val activeColor = if (focusedPoint.isFirstStrike) accentAmber else editorialAccent
                                 val coordsText = String.format(Locale.US, "%.4f, %.4f", focusedPoint.lat, focusedPoint.lng)
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .then(
-                                            if (customGlassEnabled) {
-                                                Modifier.liquidGlassSurface(
-                                                    accentColor = activeColor,
-                                                    isDarkTheme = isDarkTheme,
-                                                    isInnerPanel = true,
-                                                    cornerRadiusOverrideDp = 12.dp
-                                                )
-                                            } else {
-                                                Modifier
-                                                    .clip(RoundedCornerShape(12.dp))
-                                                    .background(activeColor.copy(alpha = if (isDarkTheme) 0.14f else 0.09f))
-                                                    .border(1.dp, activeColor.copy(alpha = 0.42f), RoundedCornerShape(12.dp))
-                                            }
-                                        )
-                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(palette.softSurface)
+                                        .border(1.dp, palette.cardBorder, RoundedCornerShape(16.dp))
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
@@ -1609,7 +1365,7 @@ fun StrikerDetailScreen(
                                                 fontSize = 12.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 fontFamily = PlusJakartaSans,
-                                                color = MaterialTheme.colorScheme.onSurface,
+                                                color = palette.inkPrimary,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -1621,7 +1377,7 @@ fun StrikerDetailScreen(
                                             Text(
                                                 text = subtitleParts.joinToString(" • "),
                                                 fontSize = 10.sp,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                color = palette.inkMuted,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -1637,21 +1393,9 @@ fun StrikerDetailScreen(
                                                 modifier = Modifier
                                                     .minimumInteractiveComponentSize()
                                                     .size(48.dp)
-                                                    .then(
-                                                        if (customGlassEnabled) {
-                                                            Modifier.liquidGlassSurface(
-                                                                shape = CircleShape,
-                                                                accentColor = activeColor,
-                                                                isDarkTheme = isDarkTheme,
-                                                                isButton = true,
-                                                                isInnerPanel = true
-                                                            )
-                                                        } else {
-                                                            Modifier
-                                                                .clip(CircleShape)
-                                                                .background(if (isDarkTheme) Color(0x28FFFFFF) else Color(0xFFE2E8F0))
-                                                        }
-                                                    )
+                                                    .clip(CircleShape)
+                                                    .background(palette.cardBackground)
+                                                    .border(1.dp, palette.cardBorder, CircleShape)
                                                     .clickable {
                                                         HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
                                                         val prevIdx = (focusedIdx - 1 + allMappedPoints.size) % allMappedPoints.size
@@ -1663,7 +1407,7 @@ fun StrikerDetailScreen(
                                                 Icon(
                                                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
                                                     contentDescription = if (isAr) "السابق" else "Previous",
-                                                    tint = MaterialTheme.colorScheme.onSurface,
+                                                    tint = palette.inkPrimary,
                                                     modifier = Modifier.size(20.dp)
                                                 )
                                             }
@@ -1671,21 +1415,8 @@ fun StrikerDetailScreen(
                                                 modifier = Modifier
                                                     .minimumInteractiveComponentSize()
                                                     .size(48.dp)
-                                                    .then(
-                                                        if (customGlassEnabled) {
-                                                            Modifier.liquidGlassSurface(
-                                                                shape = CircleShape,
-                                                                accentColor = activeColor,
-                                                                isDarkTheme = isDarkTheme,
-                                                                isButton = true,
-                                                                isInnerPanel = true
-                                                            )
-                                                        } else {
-                                                            Modifier
-                                                                .clip(CircleShape)
-                                                                .background(if (isDarkTheme) Color(0x28FFFFFF) else Color(0xFFE2E8F0))
-                                                        }
-                                                    )
+                                                    .clip(CircleShape)
+                                                    .background(palette.ctaBackground)
                                                     .clickable {
                                                         HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
                                                         val nextIdx = (focusedIdx + 1) % allMappedPoints.size
@@ -1697,7 +1428,7 @@ fun StrikerDetailScreen(
                                                 Icon(
                                                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                                                     contentDescription = if (isAr) "التالي" else "Next",
-                                                    tint = MaterialTheme.colorScheme.onSurface,
+                                                    tint = palette.ctaContent,
                                                     modifier = Modifier.size(20.dp)
                                                 )
                                             }
@@ -1707,9 +1438,9 @@ fun StrikerDetailScreen(
                             }
                         } else {
                             // Empty State when no locations are pinned yet
-                            LiquidGlassInnerPanel(
-                                modifier = Modifier.fillMaxWidth(),
-                                darkTheme = isDarkTheme
+                            EditorialInnerPanel(
+                                palette = palette,
+                                modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -1720,13 +1451,13 @@ fun StrikerDetailScreen(
                                         modifier = Modifier
                                             .size(36.dp)
                                             .clip(CircleShape)
-                                            .background(accentCyan.copy(alpha = 0.16f)),
+                                            .background(palette.sagePillBg),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.MyLocation,
                                             contentDescription = null,
-                                            tint = accentCyan,
+                                            tint = editorialAccent,
                                             modifier = Modifier.size(18.dp)
                                         )
                                     }
@@ -1738,7 +1469,7 @@ fun StrikerDetailScreen(
                                         },
                                         fontSize = 12.5.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        color = palette.inkPrimary
                                     )
                                 }
                             }
@@ -1935,99 +1666,6 @@ fun StrikerDetailScreen(
 }
 
 @Composable
-private fun DetailTopActionCircle(
-    icon: ImageVector,
-    contentDescription: String,
-    tint: Color,
-    isDarkTheme: Boolean,
-    testTag: String,
-    onClick: () -> Unit
-) {
-    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
-    Box(
-        modifier = Modifier
-            .minimumInteractiveComponentSize()
-            .size(48.dp)
-            .then(
-                if (customGlassEnabled) {
-                    Modifier.liquidGlassSurface(
-                        shape = CircleShape,
-                        accentColor = tint,
-                        isDarkTheme = isDarkTheme,
-                        isButton = true
-                    )
-                } else {
-                    Modifier
-                        .clip(CircleShape)
-                        .background(tint.copy(alpha = if (isDarkTheme) 0.16f else 0.12f))
-                        .border(1.dp, tint.copy(alpha = 0.5f), CircleShape)
-                }
-            )
-            .clickable(onClick = onClick)
-            .testTag(testTag),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = tint,
-            modifier = Modifier.size(19.dp)
-        )
-    }
-}
-
-@Composable
-private fun HeroKpiTile(
-    label: String,
-    value: String,
-    accent: Color,
-    isDarkTheme: Boolean,
-    modifier: Modifier = Modifier
-) {
-    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
-    Column(
-        modifier = modifier
-            .then(
-                if (customGlassEnabled) {
-                    Modifier.liquidGlassSurface(
-                        accentColor = accent,
-                        isDarkTheme = isDarkTheme,
-                        isInnerPanel = true,
-                        cornerRadiusOverrideDp = 14.dp
-                    )
-                } else {
-                    Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(accent.copy(alpha = if (isDarkTheme) 0.14f else 0.10f))
-                        .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
-                }
-            )
-            .padding(horizontal = 10.dp, vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(3.dp)
-    ) {
-        Text(
-            text = label,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold,
-            fontFamily = PlusJakartaSans,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Text(
-            text = value,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Black,
-            fontFamily = PlusJakartaSans,
-            color = accent,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
-}
-
-@Composable
 private fun SectionHeaderRow(
     icon: ImageVector,
     title: String,
@@ -2037,7 +1675,7 @@ private fun SectionHeaderRow(
     isDarkTheme: Boolean,
     onActionClick: () -> Unit
 ) {
-    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -2052,8 +1690,8 @@ private fun SectionHeaderRow(
                 modifier = Modifier
                     .size(32.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(accent.copy(alpha = 0.16f))
-                    .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(10.dp)),
+                    .background(accent.copy(alpha = if (isDarkTheme) 0.16f else 0.11f))
+                    .border(1.dp, accent.copy(alpha = 0.36f), RoundedCornerShape(10.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -2065,10 +1703,10 @@ private fun SectionHeaderRow(
             }
             Text(
                 text = title,
-                fontSize = 13.5.sp,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.ExtraBold,
                 fontFamily = PlusJakartaSans,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = palette.inkPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -2077,42 +1715,30 @@ private fun SectionHeaderRow(
         Box(
             modifier = Modifier
                 .minimumInteractiveComponentSize()
-                .then(
-                    if (customGlassEnabled) {
-                        Modifier.liquidGlassSurface(
-                            accentColor = accent,
-                            isDarkTheme = isDarkTheme,
-                            isButton = true,
-                            isInnerPanel = true,
-                            cornerRadiusOverrideDp = 10.dp
-                        )
-                    } else {
-                        Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(accent.copy(alpha = if (isDarkTheme) 0.18f else 0.12f))
-                            .border(1.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
-                    }
-                )
+                .clip(RoundedCornerShape(50))
+                .background(palette.softSurface)
+                .border(1.dp, palette.cardBorder, RoundedCornerShape(50))
                 .clickable(onClick = onActionClick)
-                .padding(horizontal = 10.dp, vertical = 6.dp)
+                .padding(horizontal = 12.dp, vertical = 7.dp)
                 .testTag(actionTestTag),
             contentAlignment = Alignment.Center
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Icon(
                     imageVector = Icons.Default.Edit,
                     contentDescription = actionLabel,
-                    tint = accent,
+                    tint = palette.inkPrimary,
                     modifier = Modifier.size(13.dp)
                 )
                 Text(
                     text = actionLabel,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
-                    color = accent
+                    fontFamily = PlusJakartaSans,
+                    color = palette.inkPrimary
                 )
             }
         }
@@ -2127,25 +1753,13 @@ private fun DimensionTile(
     isDarkTheme: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     Column(
         modifier = modifier
-            .then(
-                if (customGlassEnabled) {
-                    Modifier.liquidGlassSurface(
-                        accentColor = accent,
-                        isDarkTheme = isDarkTheme,
-                        isInnerPanel = true,
-                        cornerRadiusOverrideDp = 12.dp
-                    )
-                } else {
-                    Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(if (isDarkTheme) Color(0x1E1E293B) else Color(0x88F1F5F9))
-                        .border(0.9.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-                }
-            )
-            .padding(horizontal = 10.dp, vertical = 9.dp),
+            .clip(RoundedCornerShape(14.dp))
+            .background(palette.softSurface)
+            .border(1.dp, palette.cardBorder, RoundedCornerShape(14.dp))
+            .padding(horizontal = 10.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
@@ -2154,14 +1768,14 @@ private fun DimensionTile(
             fontSize = 10.5.sp,
             fontWeight = FontWeight.Medium,
             fontFamily = PlusJakartaSans,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = palette.inkMuted
         )
         Text(
             text = value,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.ExtraBold,
+            fontSize = 14.5.sp,
+            fontWeight = FontWeight.Black,
             fontFamily = PlusJakartaSans,
-            color = accent
+            color = palette.inkPrimary
         )
     }
 }
@@ -2178,6 +1792,7 @@ private fun ScoreBarRow(
     testTag: String? = null,
     onClick: (() -> Unit)? = null
 ) {
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     val safeScale = maxScale.coerceAtLeast(1.0)
     val progress = if (value <= 0.0) 0f else (value / safeScale).toFloat().coerceIn(0.06f, 1f)
     val tagList = remember(tagsRaw) {
@@ -2231,7 +1846,7 @@ private fun ScoreBarRow(
                 fontSize = 12.5.sp,
                 fontWeight = FontWeight.ExtraBold,
                 fontFamily = PlusJakartaSans,
-                color = MaterialTheme.colorScheme.onSurface
+                color = palette.inkPrimary
             )
         }
         Box(
@@ -2239,7 +1854,7 @@ private fun ScoreBarRow(
                 .fillMaxWidth()
                 .height(7.dp)
                 .clip(CircleShape)
-                .background(if (isDarkTheme) Color(0x22FFFFFF) else Color(0xFFE2E8F0))
+                .background(if (isDarkTheme) Color(0x22FFFFFF) else palette.cardBorder)
         ) {
             if (progress > 0f) {
                 Box(
@@ -2292,25 +1907,13 @@ private fun HistoricalAnnualTrendChart(
 ) {
     if (yearlyData.isEmpty()) return
     val maxVal = (yearlyData.maxOfOrNull { it.second } ?: 1).coerceAtLeast(1)
-    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .then(
-                if (customGlassEnabled) {
-                    Modifier.liquidGlassSurface(
-                        accentColor = accentCyan,
-                        isDarkTheme = isDarkTheme,
-                        isInnerPanel = true,
-                        cornerRadiusOverrideDp = 14.dp
-                    )
-                } else {
-                    Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(if (isDarkTheme) Color(0x1C1E293B) else Color(0xFFF1F5F9))
-                        .border(0.9.dp, accentCyan.copy(alpha = 0.25f), RoundedCornerShape(14.dp))
-                }
-            )
+            .clip(RoundedCornerShape(16.dp))
+            .background(palette.softSurface)
+            .border(1.dp, palette.cardBorder, RoundedCornerShape(16.dp))
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
@@ -2318,7 +1921,7 @@ private fun HistoricalAnnualTrendChart(
             text = if (isAr) "المنحنى السنوي للضربات" else "Annual Strike Trajectory",
             fontSize = 10.5.sp,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = palette.inkSecondary
         )
         Canvas(
             modifier = Modifier
@@ -2350,7 +1953,7 @@ private fun HistoricalAnnualTrendChart(
                     text = yr.toString().takeLast(2).let { "'$it" },
                     fontSize = 9.5.sp,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = palette.inkMuted
                 )
             }
         }
@@ -2366,25 +1969,13 @@ private fun HistoricalStatMiniTile(
     isDarkTheme: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     Column(
         modifier = modifier
-            .then(
-                if (customGlassEnabled) {
-                    Modifier.liquidGlassSurface(
-                        accentColor = accent,
-                        isDarkTheme = isDarkTheme,
-                        isInnerPanel = true,
-                        cornerRadiusOverrideDp = 12.dp
-                    )
-                } else {
-                    Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(accent.copy(alpha = if (isDarkTheme) 0.14f else 0.09f))
-                        .border(0.9.dp, accent.copy(alpha = 0.36f), RoundedCornerShape(12.dp))
-                }
-            )
-            .padding(horizontal = 9.dp, vertical = 8.dp),
+            .clip(RoundedCornerShape(14.dp))
+            .background(palette.softSurface)
+            .border(1.dp, palette.cardBorder, RoundedCornerShape(14.dp))
+            .padding(horizontal = 9.dp, vertical = 9.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
@@ -2393,7 +1984,7 @@ private fun HistoricalStatMiniTile(
             fontSize = 9.5.sp,
             fontWeight = FontWeight.Bold,
             fontFamily = PlusJakartaSans,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = palette.inkMuted,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -2411,7 +2002,7 @@ private fun HistoricalStatMiniTile(
                 fontSize = 9.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 fontFamily = PlusJakartaSans,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = palette.inkSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -2439,6 +2030,7 @@ private fun HistoricalYearLedgerRow(
     onDecrement: () -> Unit,
     onOpenEditor: () -> Unit
 ) {
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     val barColor = if (isPeakYear) accentAmber else accentCyan
     val barEndColor = if (isPeakYear) accentRose else accentEmerald
     val progress = (count.toFloat() / maxCount.toFloat()).coerceIn(0.08f, 1f)
@@ -2447,30 +2039,17 @@ private fun HistoricalYearLedgerRow(
         isFr -> if (count == 1) "strike" else "strikes"
         else -> if (count == 1) "strike" else "strikes"
     }
-    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("hist_year_ledger_row_${individualId}_$year")
-            .then(
-                if (customGlassEnabled) {
-                    Modifier.liquidGlassSurface(
-                        accentColor = barColor,
-                        isDarkTheme = isDarkTheme,
-                        isInnerPanel = true,
-                        cornerRadiusOverrideDp = 14.dp
-                    )
-                } else {
-                    Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(if (isDarkTheme) Color(0x201E293B) else Color(0xFFF1F5F9))
-                        .border(
-                            1.dp,
-                            barColor.copy(alpha = if (isPeakYear) 0.55f else 0.34f),
-                            RoundedCornerShape(14.dp)
-                        )
-                }
+            .clip(RoundedCornerShape(14.dp))
+            .background(palette.softSurface)
+            .border(
+                1.dp,
+                if (isPeakYear) barColor.copy(alpha = 0.55f) else palette.cardBorder,
+                RoundedCornerShape(14.dp)
             )
             .clickable(onClick = onOpenEditor)
             .padding(horizontal = 10.dp, vertical = 9.dp),
@@ -2481,21 +2060,9 @@ private fun HistoricalYearLedgerRow(
         Column(
             modifier = Modifier
                 .width(58.dp)
-                .then(
-                    if (customGlassEnabled) {
-                        Modifier.liquidGlassSurface(
-                            accentColor = barColor,
-                            isDarkTheme = isDarkTheme,
-                            isInnerPanel = true,
-                            cornerRadiusOverrideDp = 11.dp
-                        )
-                    } else {
-                        Modifier
-                            .clip(RoundedCornerShape(11.dp))
-                            .background(barColor.copy(alpha = if (isDarkTheme) 0.20f else 0.14f))
-                            .border(1.dp, barColor.copy(alpha = 0.55f), RoundedCornerShape(11.dp))
-                    }
-                )
+                .clip(RoundedCornerShape(11.dp))
+                .background(barColor.copy(alpha = if (isDarkTheme) 0.20f else 0.14f))
+                .border(1.dp, barColor.copy(alpha = 0.48f), RoundedCornerShape(11.dp))
                 .padding(vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(1.dp)
@@ -2512,7 +2079,7 @@ private fun HistoricalYearLedgerRow(
                 fontSize = 9.5.sp,
                 fontWeight = FontWeight.Bold,
                 fontFamily = PlusJakartaSans,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = palette.inkMuted
             )
         }
 
@@ -2535,13 +2102,13 @@ private fun HistoricalYearLedgerRow(
                         fontSize = 14.5.sp,
                         fontWeight = FontWeight.Black,
                         fontFamily = PlusJakartaSans,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = palette.inkPrimary
                     )
                     Text(
                         text = strikesLabel,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = palette.inkMuted
                     )
                 }
                 Text(
@@ -2558,7 +2125,7 @@ private fun HistoricalYearLedgerRow(
                     .fillMaxWidth()
                     .height(6.dp)
                     .clip(CircleShape)
-                    .background(if (isDarkTheme) Color(0x22FFFFFF) else Color(0xFFE2E8F0))
+                    .background(if (isDarkTheme) Color(0x22FFFFFF) else palette.cardBorder)
             ) {
                 Box(
                     modifier = Modifier

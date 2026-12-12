@@ -445,4 +445,92 @@ class StrikerDetailScreenTest {
         val remainingEvents = runBlocking(Dispatchers.IO) { db.strikeEventDao().getEventsForIndividualList(personId) }
         assertTrue("Deleted strike event must be removed", remainingEvents.none { it.id == eventId })
     }
+
+    @Test
+    fun recordsDirectory_sortAndListGridToggleWorkAndDetailHeroButtonsMeetTouchTargets() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val db = AppDatabase.getDatabase(ctx)
+        val repo = IndividualRepository(db.individualDao(), db.strikeEventDao())
+
+        val firstId = runBlocking(Dispatchers.IO) {
+            repo.save(
+                Individual(
+                    fullName = "Zack Alpha",
+                    type = "M",
+                    length = 20.0,
+                    width = 10.0,
+                    size = 200.0,
+                    sScore = 60.0,
+                    fScore = 60.0,
+                    cScore = 60.0,
+                    boost = 150.0,
+                    strikeCount = 1
+                )
+            )
+        }
+        val secondId = runBlocking(Dispatchers.IO) {
+            repo.save(
+                Individual(
+                    fullName = "Amine Bravo",
+                    type = "G",
+                    length = 22.0,
+                    width = 11.0,
+                    size = 242.0,
+                    sScore = 90.0,
+                    fScore = 90.0,
+                    cScore = 90.0,
+                    boost = 300.0,
+                    strikeCount = 3
+                )
+            )
+        }
+
+        composeRule.waitForIdle()
+        if (composeRule.onAllNodesWithTag("heatmap_swipe_up_hide_btn").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithTag("heatmap_swipe_up_hide_btn").performClick()
+            composeRule.waitForIdle()
+        }
+        composeRule.onNodeWithTag("home_records_btn").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("record_card_$firstId").fetchSemanticsNodes().isNotEmpty() &&
+                composeRule.onAllNodesWithTag("record_card_$secondId").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Verify sort pill and list/grid view toggle meet >= 48.dp touch target and function cleanly
+        val sortBounds = composeRule.onNodeWithTag("records_sort_pill").assertIsDisplayed().getBoundsInRoot()
+        val listBounds = composeRule.onNodeWithTag("records_view_list_btn").assertIsDisplayed().getBoundsInRoot()
+        val gridBounds = composeRule.onNodeWithTag("records_view_grid_btn").assertIsDisplayed().getBoundsInRoot()
+        assertTrue((sortBounds.bottom - sortBounds.top).value >= 47.5f)
+        assertTrue((listBounds.right - listBounds.left).value >= 47.5f && (listBounds.bottom - listBounds.top).value >= 47.5f)
+        assertTrue((gridBounds.right - gridBounds.left).value >= 47.5f && (gridBounds.bottom - gridBounds.top).value >= 47.5f)
+
+        composeRule.onNodeWithTag("records_sort_pill").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("sort_option_SCORE_DESC").performClick()
+        composeRule.waitForIdle()
+
+        // Toggle Grid -> List and ensure record cards and overflow action remain displayed
+        composeRule.onNodeWithTag("records_view_grid_btn").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("record_card_$firstId").assertIsDisplayed()
+        composeRule.onNodeWithTag("record_card_$secondId").assertIsDisplayed()
+        composeRule.onNodeWithTag("records_view_list_btn").performClick()
+        composeRule.waitForIdle()
+
+        // Open Striker Detail via trailing ... button and verify editorial CTA & icon buttons >= 48.dp
+        composeRule.onNodeWithTag("record_expand_btn_$secondId").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("striker_detail_screen").fetchSemanticsNodes().isNotEmpty()
+        }
+        val strikeBtn = composeRule.onNodeWithTag("striker_detail_strike_btn").assertIsDisplayed().getBoundsInRoot()
+        val compareBtn = composeRule.onNodeWithTag("striker_detail_compare_btn").assertIsDisplayed().getBoundsInRoot()
+        val editBtn = composeRule.onNodeWithTag("record_edit_btn_$secondId").assertIsDisplayed().getBoundsInRoot()
+        val deleteBtn = composeRule.onNodeWithTag("striker_detail_delete_btn").assertIsDisplayed().getBoundsInRoot()
+        assertTrue((strikeBtn.bottom - strikeBtn.top).value >= 47.5f)
+        assertTrue((compareBtn.right - compareBtn.left).value >= 47.5f && (compareBtn.bottom - compareBtn.top).value >= 47.5f)
+        assertTrue((editBtn.right - editBtn.left).value >= 47.5f && (editBtn.bottom - editBtn.top).value >= 47.5f)
+        assertTrue((deleteBtn.right - deleteBtn.left).value >= 47.5f && (deleteBtn.bottom - deleteBtn.top).value >= 47.5f)
+    }
 }

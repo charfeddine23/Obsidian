@@ -17,6 +17,11 @@ val CaveatHandwriting = FontFamily(
     Font(R.font.caveat, FontWeight.Normal)
 )
 
+val PlayfairDisplay = FontFamily(
+    Font(R.font.playfair_display, FontWeight.Normal),
+    Font(R.font.playfair_display, FontWeight.Bold)
+)
+
 // Liquid Glass v5 Typography System
 val Typography = Typography(
     displayLarge = TextStyle(
