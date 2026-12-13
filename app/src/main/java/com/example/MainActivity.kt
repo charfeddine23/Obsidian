@@ -224,6 +224,7 @@ enum class AppScreen {
     DEVIATIONS,
     TASKS,
     ROADMAP,
+    KNOWLEDGE_GRAPH,
     PROFILE
 }
 
@@ -811,42 +812,45 @@ fun LiquidGlassApp(
         Scaffold(
             containerColor = Color.Transparent,
             topBar = {
-                LiquidGlassTopBar(
-                    currentScreen = currentScreen,
-                    isStreakShieldActive = shieldActuallyActive,
-                    activeShieldType = effectiveActiveShieldType,
-                    shieldRemainingMillis = currentShieldRemainingMillis,
-                    available24hShields = available1DayShields,
-                    available48hShields = available48hShields,
-                    available72hShields = availableManualShields,
-                    sevenDayAutoShieldCount = sevenDayAutoShieldCount,
-                    showShieldDropdown = showShieldDropdown,
-                    onOpenShieldDropdown = { showShieldDropdown = true },
-                    onDismissShieldDropdown = { showShieldDropdown = false },
-                    onOpenProfile = { currentScreen = AppScreen.PROFILE },
-                    onOpenSettings = { showSettingsDialog = true },
-                    onLongPressProfile5s = { viewModel.hardResetAllTaskCompletionStates() },
-                    onPullDownHeatmapDelta = { deltaRootY ->
-                        snapCurtainDelta(deltaRootY, dragSpanPx)
-                    },
-                    onPullDownHeatmapEnd = { velRootY ->
-                        val velProgress = -velRootY / dragSpanPx
-                        if (heatmapCurtainProgress.value <= 0.78f || velRootY >= 420f) {
-                            animateCurtainTo(0f, velProgress)
-                        } else {
-                            animateCurtainTo(1f, velProgress)
-                        }
-                    },
-                    currentLang = currentLang,
-                    isDarkTheme = isDarkTheme,
-                    isHapticEnabled = isHapticEnabled
-                )
+                if (currentScreen != AppScreen.KNOWLEDGE_GRAPH) {
+                    LiquidGlassTopBar(
+                        currentScreen = currentScreen,
+                        isStreakShieldActive = shieldActuallyActive,
+                        activeShieldType = effectiveActiveShieldType,
+                        shieldRemainingMillis = currentShieldRemainingMillis,
+                        available24hShields = available1DayShields,
+                        available48hShields = available48hShields,
+                        available72hShields = availableManualShields,
+                        sevenDayAutoShieldCount = sevenDayAutoShieldCount,
+                        showShieldDropdown = showShieldDropdown,
+                        onOpenShieldDropdown = { showShieldDropdown = true },
+                        onDismissShieldDropdown = { showShieldDropdown = false },
+                        onOpenProfile = { currentScreen = AppScreen.PROFILE },
+                        onOpenSettings = { showSettingsDialog = true },
+                        onLongPressProfile5s = { viewModel.hardResetAllTaskCompletionStates() },
+                        onPullDownHeatmapDelta = { deltaRootY ->
+                            snapCurtainDelta(deltaRootY, dragSpanPx)
+                        },
+                        onPullDownHeatmapEnd = { velRootY ->
+                            val velProgress = -velRootY / dragSpanPx
+                            if (heatmapCurtainProgress.value <= 0.78f || velRootY >= 420f) {
+                                animateCurtainTo(0f, velProgress)
+                            } else {
+                                animateCurtainTo(1f, velProgress)
+                            }
+                        },
+                        currentLang = currentLang,
+                        isDarkTheme = isDarkTheme,
+                        isHapticEnabled = isHapticEnabled
+                    )
+                }
             },
             bottomBar = {
                 if (currentScreen != AppScreen.STRIKER_DETAIL &&
                     currentScreen != AppScreen.STRIKES_LOG &&
                     currentScreen != AppScreen.FLAME_RULES &&
-                    currentScreen != AppScreen.FLAME_ACTIVITY_LOG
+                    currentScreen != AppScreen.FLAME_ACTIVITY_LOG &&
+                    currentScreen != AppScreen.KNOWLEDGE_GRAPH
                 ) {
                     CompositionLocalProvider(
                         LocalLiquidGlassConfig provides liquidGlassConfig,
@@ -879,8 +883,16 @@ fun LiquidGlassApp(
             }
         ) { innerPadding ->
             CompositionLocalProvider(LocalScaffoldContentPadding provides innerPadding) {
-                val topBlurHeight = innerPadding.calculateTopPadding() + 20.dp
-                val bottomBlurHeight = innerPadding.calculateBottomPadding().coerceAtLeast(32.dp) + 22.dp
+                val topBlurHeight = if (currentScreen == AppScreen.KNOWLEDGE_GRAPH) {
+                    0.dp
+                } else {
+                    innerPadding.calculateTopPadding() + 20.dp
+                }
+                val bottomBlurHeight = if (currentScreen == AppScreen.KNOWLEDGE_GRAPH) {
+                    0.dp
+                } else {
+                    innerPadding.calculateBottomPadding().coerceAtLeast(32.dp) + 22.dp
+                }
                 val captureBackdropForBottomBar = liquidGlassConfig.customGlassEnabled &&
                     Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
                     !isRobolectricRuntime()
@@ -980,6 +992,7 @@ fun LiquidGlassApp(
                         onOpenRecords = { currentScreen = AppScreen.DASHBOARD },
                         onOpenAddStrike = { currentScreen = AppScreen.STRIKE },
                         onOpenRoadmap = { currentScreen = AppScreen.ROADMAP },
+                        onOpenKnowledgeGraph = { currentScreen = AppScreen.KNOWLEDGE_GRAPH },
                         isDarkTheme = isDarkTheme
                     )
 
@@ -1090,6 +1103,18 @@ fun LiquidGlassApp(
                         isDarkTheme = isDarkTheme,
                         initialMainTab = roadmapMainTab,
                         onMainTabChanged = { roadmapMainTab = it }
+                    )
+
+                    AppScreen.KNOWLEDGE_GRAPH -> com.example.ui.screens.KnowledgeGraphScreen(
+                        viewModel = viewModel,
+                        onNavigateBack = { currentScreen = AppScreen.HOME },
+                        onOpenStrikerDetail = { personId ->
+                            selectedStrikerDetailId = personId
+                            strikerDetailReturnScreen = AppScreen.KNOWLEDGE_GRAPH
+                            strikerDetailInitialTab = com.example.ui.screens.StrikerDetailTab.SPECS
+                            currentScreen = AppScreen.STRIKER_DETAIL
+                        },
+                        isDarkTheme = isDarkTheme
                     )
 
                     AppScreen.PROFILE -> com.example.ui.screens.ProfileScreen(
@@ -1357,6 +1382,7 @@ fun LiquidGlassTopBar(
         AppScreen.DEVIATIONS -> stringResource(R.string.deviations_title)
         AppScreen.TASKS -> stringResource(R.string.nav_tasks)
         AppScreen.ROADMAP -> stringResource(R.string.roadmap_title)
+        AppScreen.KNOWLEDGE_GRAPH -> "Knowledge Graph"
         AppScreen.PROFILE -> when (currentLang) {
             "ar" -> "الملف الشخصي"
             "fr" -> "Profil"

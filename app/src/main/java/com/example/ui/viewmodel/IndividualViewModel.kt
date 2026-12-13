@@ -14,6 +14,9 @@ import com.example.data.backup.BackupManager
 import com.example.data.backup.BackupResult
 import com.example.data.flame.FlameLogEntry
 import com.example.data.flame.FlameManager
+import com.example.data.graph.KnowledgeGraphManager
+import com.example.data.graph.KnowledgeGraphState
+import com.example.data.graph.SourceGProfile
 import com.example.data.local.AppDatabase
 import com.example.data.local.DefaultRecordsSeed
 import com.example.data.local.SecurityPreferences
@@ -794,6 +797,7 @@ class IndividualViewModel(
 
     val girlDeductionPoints: StateFlow<Double> = FlameManager.girlDeductionPoints
     val pulseElixirUsesLeft: StateFlow<Int> = ProfileManager.pulseElixirUsesLeft
+    val knowledgeGraphState: StateFlow<KnowledgeGraphState> = KnowledgeGraphManager.state
 
 
     init {
@@ -805,6 +809,8 @@ class IndividualViewModel(
             .onFailure { Log.e("IndividualViewModel", "RoadmapManager.init failed", it) }
         runCatching { XpCalculationEngine.init(application) }
             .onFailure { Log.e("IndividualViewModel", "XpCalculationEngine.init failed", it) }
+        runCatching { KnowledgeGraphManager.ensureInitialized(application) }
+            .onFailure { Log.e("IndividualViewModel", "KnowledgeGraphManager.ensureInitialized failed", it) }
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
                 try {
@@ -987,6 +993,71 @@ class IndividualViewModel(
 
     fun endFlameSimulation() {
         FlameManager.endSimulation(getApplication())
+    }
+
+    fun updateSourceGProfile(profile: SourceGProfile) {
+        val saved = KnowledgeGraphManager.updateSourceG(getApplication(), profile)
+        scheduleSubsystemsCloudSync()
+        viewModelScope.launch {
+            val label = saved.displayName(currentLanguage.value == "ar")
+            val msg = when (currentLanguage.value) {
+                "ar" -> "تم حفظ معلومات $label"
+                "fr" -> "Informations de $label enregistrées"
+                else -> "Saved $label info"
+            }
+            emitMessage(msg)
+        }
+    }
+
+    fun addKnowledgeGraphLink(
+        striker: Individual,
+        receiver: Individual,
+        label: String = "",
+        strikeWeight: Int = 1
+    ): Boolean {
+        if (!KnowledgeGraphManager.isStrikerCategory(striker.type) ||
+            !KnowledgeGraphManager.isReceiverCategoryG(receiver.type)
+        ) {
+            viewModelScope.launch {
+                val msg = when (currentLanguage.value) {
+                    "ar" -> "المستقبل للضربات يجب أن يكون من فئة G والضارب من باقي الفئات"
+                    "fr" -> "Le receveur doit être de catégorie G et le frappeur d'une autre catégorie"
+                    else -> "Receiver must be category G and striker from another category"
+                }
+                emitMessage(msg)
+            }
+            return false
+        }
+        val link = KnowledgeGraphManager.addOrUpdateLink(
+            context = getApplication(),
+            striker = striker,
+            receiver = receiver,
+            label = label,
+            strikeWeight = strikeWeight
+        ) ?: return false
+        scheduleSubsystemsCloudSync()
+        viewModelScope.launch {
+            val msg = when (currentLanguage.value) {
+                "ar" -> "تم ربط ${striker.fullName} ← ${receiver.fullName} (×${link.strikeWeight})"
+                "fr" -> "${striker.fullName} lié à ${receiver.fullName} (×${link.strikeWeight})"
+                else -> "Linked ${striker.fullName} → ${receiver.fullName} (×${link.strikeWeight})"
+            }
+            emitMessage(msg)
+        }
+        return true
+    }
+
+    fun removeKnowledgeGraphLink(linkId: String) {
+        KnowledgeGraphManager.removeLink(getApplication(), linkId)
+        scheduleSubsystemsCloudSync()
+    }
+
+    fun saveKnowledgeGraphNodePosition(nodeKey: String, x: Float, y: Float) {
+        KnowledgeGraphManager.saveNodePosition(getApplication(), nodeKey, x, y)
+    }
+
+    fun resetKnowledgeGraphPositions() {
+        KnowledgeGraphManager.clearNodePositions(getApplication())
     }
 
     fun setFlameScore(score: Double) {

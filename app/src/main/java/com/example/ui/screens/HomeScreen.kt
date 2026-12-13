@@ -111,6 +111,7 @@ fun HomeScreen(
     onOpenRecords: () -> Unit,
     onOpenAddStrike: () -> Unit,
     onOpenRoadmap: () -> Unit,
+    onOpenKnowledgeGraph: () -> Unit = {},
     modifier: Modifier = Modifier,
     isDarkTheme: Boolean = LocalAppDarkTheme.current
 ) {
@@ -127,6 +128,7 @@ fun HomeScreen(
     val allTimeStrikesCount by viewModel.allTimeStrikesCount.collectAsStateWithLifecycle()
     val personA by viewModel.personA.collectAsStateWithLifecycle()
     val personB by viewModel.personB.collectAsStateWithLifecycle()
+    val knowledgeGraphState by viewModel.knowledgeGraphState.collectAsStateWithLifecycle()
 
     val totalAllTimeStrikes = maxOf(allTimeStrikesCount, allIndividuals.sumOf { it.strikeCount })
     val mappedPointsCount = remember(allIndividuals, allStrikeEvents) {
@@ -204,7 +206,8 @@ fun HomeScreen(
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 600.dp),
+                .widthIn(max = 600.dp)
+                .testTag("home_lazy_list"),
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
@@ -526,6 +529,35 @@ fun HomeScreen(
                         onOpenAddStrike()
                     },
                     modifier = Modifier.testTag("home_add_strike_btn")
+                )
+            }
+
+            // 6. KNOWLEDGE GRAPH NETWORK EXPLORER
+            item(key = "knowledge_graph_entry") {
+                val kgBg = remember(palette) {
+                    Brush.horizontalGradient(listOf(palette.cardBackground, palette.softSurface))
+                }
+                val sourceGLabel = knowledgeGraphState.sourceG.displayName(isAr)
+                val kgSummary = when {
+                    isAr -> "$sourceGLabel • ${allIndividuals.size + 1} عقدة • ${knowledgeGraphState.links.size} رابط"
+                    isFr -> "$sourceGLabel • ${allIndividuals.size + 1} nœuds • ${knowledgeGraphState.links.size} liens"
+                    else -> "$sourceGLabel • ${allIndividuals.size + 1} nodes • ${knowledgeGraphState.links.size} links"
+                }
+
+                HomeWideActionCard(
+                    title = "Knowledge Graph",
+                    subtitle = kgSummary,
+                    leadingIcon = Icons.Default.Hub,
+                    leadingDescription = "Knowledge Graph",
+                    accentPrimary = amberAccent,
+                    standardBackground = kgBg,
+                    palette = palette,
+                    isHeroDarkCta = false,
+                    onClick = {
+                        HapticHelper.triggerActionHaptic(context, isHapticEnabled)
+                        onOpenKnowledgeGraph()
+                    },
+                    modifier = Modifier.testTag("home_knowledge_graph_btn")
                 )
             }
         }

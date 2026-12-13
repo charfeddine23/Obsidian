@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import com.example.R
 import com.example.data.flame.FlameManager
+import com.example.data.graph.KnowledgeGraphManager
 import com.example.data.local.SecurityPreferences
 import com.example.data.model.Individual
 import com.example.data.model.StrikeEvent
@@ -46,6 +47,7 @@ class FirestoreCloudRepository(private val appContext: Context) {
         const val STATE_ROADMAP = "roadmap_state"
         const val STATE_XP_ENGINE = "xp_engine_state"
         const val STATE_PREFS = "preferences_state"
+        const val STATE_KNOWLEDGE_GRAPH = "knowledge_graph_state"
     }
 
     private val databaseId: String by lazy {
@@ -243,7 +245,8 @@ class FirestoreCloudRepository(private val appContext: Context) {
             STATE_PROFILE to ProfileManager.exportSnapshot(appContext),
             STATE_ROADMAP to RoadmapManager.exportSnapshot(appContext),
             STATE_XP_ENGINE to XpCalculationEngine.exportSnapshot(appContext),
-            STATE_PREFS to SecurityPreferences(appContext).exportSnapshot()
+            STATE_PREFS to SecurityPreferences(appContext).exportSnapshot(),
+            STATE_KNOWLEDGE_GRAPH to KnowledgeGraphManager.exportSnapshot(appContext)
         )
         for ((stateType, payload) in snapshots) {
             upsertCloudState(stateType, payload)
@@ -328,7 +331,8 @@ class FirestoreCloudRepository(private val appContext: Context) {
                 STATE_PROFILE to ProfileManager.exportSnapshot(appContext),
                 STATE_ROADMAP to RoadmapManager.exportSnapshot(appContext),
                 STATE_XP_ENGINE to XpCalculationEngine.exportSnapshot(appContext),
-                STATE_PREFS to prefs.exportSnapshot()
+                STATE_PREFS to prefs.exportSnapshot(),
+                STATE_KNOWLEDGE_GRAPH to KnowledgeGraphManager.exportSnapshot(appContext)
             )
             for ((stateKey, payload) in states) {
                 val ref = cloudStatesCol(uid).document(stateKey)
@@ -446,6 +450,7 @@ class FirestoreCloudRepository(private val appContext: Context) {
             statesMap[STATE_FLAME]?.let { FlameManager.restoreSnapshot(appContext, it, replaceExisting) }
             statesMap[STATE_ROADMAP]?.let { RoadmapManager.restoreSnapshot(appContext, it, replaceExisting) }
             statesMap[STATE_XP_ENGINE]?.let { XpCalculationEngine.restoreSnapshot(appContext, it, replaceExisting) }
+            statesMap[STATE_KNOWLEDGE_GRAPH]?.let { KnowledgeGraphManager.restoreSnapshot(appContext, it, replaceExisting) }
             if (replaceExisting) {
                 statesMap[STATE_PREFS]?.let { SecurityPreferences(appContext).restoreSnapshot(it) }
             }
