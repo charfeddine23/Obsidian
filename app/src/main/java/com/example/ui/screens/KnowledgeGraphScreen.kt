@@ -33,6 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddLink
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
@@ -62,6 +63,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -78,6 +80,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.graph.DoubleStrikeLink
 import com.example.data.graph.GraphPersonLink
 import com.example.data.graph.KnowledgeGraphManager
 import com.example.data.model.Individual
@@ -96,7 +99,8 @@ private enum class KnowledgeGraphFilter {
     ALL,
     LINKED,
     STRIKERS,
-    G_RECEIVERS
+    G_RECEIVERS,
+    DOUBLE_STRIKE
 }
 
 @Composable
@@ -127,10 +131,16 @@ fun KnowledgeGraphScreen(
     var showLinkDialog by remember { mutableStateOf(false) }
     var linkDialogInitialStrikerId by remember { mutableStateOf<Long?>(null) }
     var linkDialogInitialReceiverId by remember { mutableStateOf<Long?>(null) }
+    var showDoubleStrikeDialog by remember { mutableStateOf(false) }
+    var doubleStrikeInitialStrikerAId by remember { mutableStateOf<Long?>(null) }
+    var doubleStrikeInitialTargetGId by remember { mutableStateOf<Long?>(null) }
 
     var isInteractiveLinkMode by remember { mutableStateOf(false) }
     var pendingCanvasStrikerId by remember { mutableStateOf<Long?>(null) }
     var pendingCanvasReceiverId by remember { mutableStateOf<Long?>(null) }
+
+    var isDoubleStrikeCanvasMode by remember { mutableStateOf(false) }
+    var pendingDoubleStrikerAId by remember { mutableStateOf<Long?>(null) }
 
     val transientDragOffsets = remember { mutableStateMapOf<String, Offset>() }
 
@@ -144,16 +154,30 @@ fun KnowledgeGraphScreen(
     val validLinks = remember(graphState.links, validIds) {
         graphState.links.filter { it.strikerId in validIds && it.receiverId in validIds }
     }
-    val linkedPersonIds = remember(validLinks) {
-        validLinks.flatMap { listOf(it.strikerId, it.receiverId) }.toSet()
+    val validDoubleStrikes = remember(graphState.doubleStrikes, validIds) {
+        graphState.doubleStrikes.filter {
+            it.strikerAId in validIds &&
+                it.strikerBId in validIds &&
+                (it.targetGId == null || it.targetGId in validIds)
+        }
+    }
+    val doubleStrikeParticipantIds = remember(validDoubleStrikes) {
+        validDoubleStrikes.flatMap { listOfNotNull(it.strikerAId, it.strikerBId, it.targetGId) }.toSet()
+    }
+    val linkedPersonIds = remember(validLinks, doubleStrikeParticipantIds) {
+        validLinks.flatMap { listOf(it.strikerId, it.receiverId) }.toSet() + doubleStrikeParticipantIds
     }
 
     val queryTrimmed = searchQuery.trim()
     val sourceGDisplay = graphState.sourceG.displayName(isAr)
-    val showSourceGNode = remember(activeFilter, queryTrimmed, sourceGDisplay) {
-        val filterAllows = activeFilter == KnowledgeGraphFilter.ALL ||
-            activeFilter == KnowledgeGraphFilter.LINKED ||
-            activeFilter == KnowledgeGraphFilter.G_RECEIVERS
+    val showSourceGNode = remember(activeFilter, queryTrimmed, sourceGDisplay, validDoubleStrikes) {
+        val filterAllows = when (activeFilter) {
+            KnowledgeGraphFilter.ALL,
+            KnowledgeGraphFilter.LINKED,
+            KnowledgeGraphFilter.G_RECEIVERS -> true
+            KnowledgeGraphFilter.DOUBLE_STRIKE -> validDoubleStrikes.any { it.targetGId == null }
+            KnowledgeGraphFilter.STRIKERS -> false
+        }
         if (!filterAllows) false
         else if (queryTrimmed.isBlank()) true
         else sourceGDisplay.contains(queryTrimmed, ignoreCase = true) ||
@@ -162,13 +186,14 @@ fun KnowledgeGraphScreen(
             graphState.sourceG.notes.contains(queryTrimmed, ignoreCase = true)
     }
 
-    val visibleIndividuals = remember(individuals, activeFilter, queryTrimmed, linkedPersonIds) {
+    val visibleIndividuals = remember(individuals, activeFilter, queryTrimmed, linkedPersonIds, doubleStrikeParticipantIds) {
         individuals.filter { ind ->
             val filterMatch = when (activeFilter) {
                 KnowledgeGraphFilter.ALL -> true
                 KnowledgeGraphFilter.LINKED -> ind.id in linkedPersonIds
                 KnowledgeGraphFilter.STRIKERS -> KnowledgeGraphManager.isStrikerCategory(ind.type)
                 KnowledgeGraphFilter.G_RECEIVERS -> KnowledgeGraphManager.isReceiverCategoryG(ind.type)
+                KnowledgeGraphFilter.DOUBLE_STRIKE -> ind.id in doubleStrikeParticipantIds
             }
             if (!filterMatch) return@filter false
             if (queryTrimmed.isBlank()) return@filter true
@@ -182,8 +207,17 @@ fun KnowledgeGraphScreen(
     val visibleCustomLinks = remember(validLinks, visibleIds) {
         validLinks.filter { it.strikerId in visibleIds && it.receiverId in visibleIds }
     }
+    val visibleDoubleStrikes = remember(validDoubleStrikes, visibleIds) {
+        validDoubleStrikes.filter {
+            it.strikerAId in visibleIds &&
+                it.strikerBId in visibleIds &&
+                (it.targetGId == null || it.targetGId in visibleIds)
+        }
+    }
     val totalVisibleNodes = visibleIndividuals.size + if (showSourceGNode) 1 else 0
-    val totalVisibleEdges = visibleCustomLinks.size + if (showSourceGNode) visibleIndividuals.size else 0
+    val totalVisibleEdges = visibleCustomLinks.size +
+        visibleDoubleStrikes.size +
+        if (showSourceGNode) visibleIndividuals.size else 0
 
     // Colors matching Obsidian reference screenshot in dark mode + refined Atelier in light mode
     val pageBg = if (isDarkTheme) Color(0xFF06080C) else Color(0xFFF6F5F1)
@@ -196,6 +230,7 @@ fun KnowledgeGraphScreen(
     val emeraldG = if (isDarkTheme) Color(0xFF22C58A) else Color(0xFF0E9B75)
     val sourceGColor = if (isDarkTheme) Color(0xFFFF8C42) else Color(0xFFD96B27)
     val lavenderEdge = if (isDarkTheme) Color(0xFF8F7FF7) else Color(0xFF6D5BD0)
+    val doubleCoral = if (isDarkTheme) Color(0xFFFF5A6E) else Color(0xFFD63B52)
     val canvasCenterGlow = if (isDarkTheme) Color(0xFF0F192B) else Color(0xFFFCFBF8)
     val canvasEdgeBg = if (isDarkTheme) Color(0xFF070A10) else Color(0xFFF1EFE8)
     val dotGridColor = if (isDarkTheme) Color(0xFF212B3D) else Color(0xFFD6D3C9)
@@ -240,6 +275,36 @@ fun KnowledgeGraphScreen(
 
     fun handleNodeTap(nodeKey: String, tappedPerson: Individual?) {
         HapticHelper.triggerActionHaptic(context, isHapticEnabled)
+        if (isDoubleStrikeCanvasMode) {
+            if (tappedPerson == null) {
+                showSourceGDialog = true
+                return
+            }
+            if (KnowledgeGraphManager.isStrikerCategory(tappedPerson.type)) {
+                val firstId = pendingDoubleStrikerAId
+                if (firstId == null || firstId == tappedPerson.id) {
+                    pendingDoubleStrikerAId = tappedPerson.id
+                    selectedNodeKey = nodeKey
+                } else {
+                    val strikerA = individuals.find { it.id == firstId }
+                    if (strikerA != null) {
+                        viewModel.addKnowledgeGraphDoubleStrike(strikerA, tappedPerson, targetG = null)
+                    }
+                    pendingDoubleStrikerAId = null
+                    isDoubleStrikeCanvasMode = false
+                    selectedNodeKey = nodeKey
+                }
+            } else {
+                // Tapped a G node while in Double Strike mode -> open dialog targeting that G
+                doubleStrikeInitialStrikerAId = pendingDoubleStrikerAId
+                doubleStrikeInitialTargetGId = tappedPerson.id
+                isDoubleStrikeCanvasMode = false
+                pendingDoubleStrikerAId = null
+                showDoubleStrikeDialog = true
+            }
+            return
+        }
+
         if (!isInteractiveLinkMode) {
             if (nodeKey == KnowledgeGraphManager.SOURCE_G_NODE_KEY &&
                 selectedNodeKey == KnowledgeGraphManager.SOURCE_G_NODE_KEY
@@ -517,6 +582,18 @@ fun KnowledgeGraphScreen(
                         modifier = Modifier.testTag("kg_filter_g")
                     )
                 }
+                item {
+                    KgFilterPill(
+                        label = if (isAr) "مزدوج (${validDoubleStrikes.size})" else "2× Double (${validDoubleStrikes.size})",
+                        selected = activeFilter == KnowledgeGraphFilter.DOUBLE_STRIKE,
+                        activeColor = doubleCoral,
+                        inactiveBg = softChipBg,
+                        borderCol = borderCol,
+                        inkPrimary = inkPrimary,
+                        onClick = { activeFilter = KnowledgeGraphFilter.DOUBLE_STRIKE },
+                        modifier = Modifier.testTag("kg_filter_double")
+                    )
+                }
             }
 
             // 4. INTERACTIVE GRAPH CANVAS
@@ -611,6 +688,76 @@ fun KnowledgeGraphScreen(
                             strokeWidth = if (isHighlighted) 2.6.dp.toPx() else 1.9.dp.toPx()
                         )
                     }
+
+                    // 3) Double Strike Links: Striker A <-> Striker B (+ dashed vector toward G target)
+                    visibleDoubleStrikes.forEachIndexed { idx, ds ->
+                        val aKey = KnowledgeGraphManager.individualNodeKey(ds.strikerAId)
+                        val bKey = KnowledgeGraphManager.individualNodeKey(ds.strikerBId)
+                        val targetKey = ds.targetGId?.let { KnowledgeGraphManager.individualNodeKey(it) }
+                            ?: KnowledgeGraphManager.SOURCE_G_NODE_KEY
+                        val aScreen = centerPx + (getNodeWorldPx(aKey) * zoom)
+                        val bScreen = centerPx + (getNodeWorldPx(bKey) * zoom)
+                        val isHighlighted = selectedNodeKey == aKey ||
+                            selectedNodeKey == bKey ||
+                            selectedNodeKey == targetKey
+                        val curveApex = drawDoubleStrikeTwinEdge(
+                            from = aScreen,
+                            to = bScreen,
+                            curveSign = if (idx % 2 == 0) -1f else 1f,
+                            curveMagnitude = 32.dp.toPx() * zoom,
+                            strandGap = 3.2.dp.toPx(),
+                            color = if (isHighlighted) doubleCoral else doubleCoral.copy(alpha = 0.86f),
+                            strokeWidth = if (isHighlighted) 2.2.dp.toPx() else 1.6.dp.toPx()
+                        )
+                        if (isHighlighted && (ds.targetGId != null || showSourceGNode)) {
+                            val targetScreen = centerPx + (getNodeWorldPx(targetKey) * zoom)
+                            drawDashedTargetRay(
+                                from = curveApex,
+                                to = targetScreen,
+                                color = doubleCoral.copy(alpha = 0.65f),
+                                strokeWidth = 1.6.dp.toPx()
+                            )
+                        }
+                    }
+                }
+
+                // Midpoint 2× badges for Double Strike links
+                visibleDoubleStrikes.forEachIndexed { idx, ds ->
+                    val aScreen = centerPx + (getNodeWorldPx(KnowledgeGraphManager.individualNodeKey(ds.strikerAId)) * zoom)
+                    val bScreen = centerPx + (getNodeWorldPx(KnowledgeGraphManager.individualNodeKey(ds.strikerBId)) * zoom)
+                    val apex = computeCurvedMidpoint(
+                        from = aScreen,
+                        to = bScreen,
+                        curveSign = if (idx % 2 == 0) -1f else 1f,
+                        curveMagnitude = with(density) { 32.dp.toPx() * zoom }
+                    )
+                    val halfBadgePx = with(density) { 14.dp.toPx() }
+                    Box(
+                        modifier = Modifier
+                            .offset {
+                                IntOffset(
+                                    x = (apex.x - halfBadgePx).roundToInt(),
+                                    y = (apex.y - halfBadgePx).roundToInt()
+                                )
+                            }
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(cardBg.copy(alpha = 0.94f))
+                            .border(1.4.dp, doubleCoral, CircleShape)
+                            .clickable {
+                                selectedNodeKey = KnowledgeGraphManager.individualNodeKey(ds.strikerAId)
+                            }
+                            .testTag("kg_ds_badge_${ds.strikerAId}_${ds.strikerBId}"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "2×",
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontFamily = PlusJakartaSans,
+                            color = doubleCoral
+                        )
+                    }
                 }
 
                 // Node overlays (Source G + Visible Individuals)
@@ -650,7 +797,9 @@ fun KnowledgeGraphScreen(
                     val nodeKey = KnowledgeGraphManager.individualNodeKey(ind.id)
                     val screenPos = centerPx + (getNodeWorldPx(nodeKey) * zoom)
                     val isG = KnowledgeGraphManager.isReceiverCategoryG(ind.type)
-                    val isPending = pendingCanvasStrikerId == ind.id || pendingCanvasReceiverId == ind.id
+                    val isPending = pendingCanvasStrikerId == ind.id ||
+                        pendingCanvasReceiverId == ind.id ||
+                        pendingDoubleStrikerAId == ind.id
                     GraphNodeChip(
                         nodeKey = nodeKey,
                         screenPos = screenPos,
@@ -687,11 +836,12 @@ fun KnowledgeGraphScreen(
                         .border(1.dp, borderCol, RoundedCornerShape(50))
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
                     LegendDotItem(color = amberGold, label = if (isAr) "ضارب" else "Striker", inkPrimary = inkPrimary)
                     LegendDotItem(color = emeraldG, label = "G", inkPrimary = inkPrimary)
                     LegendDotItem(color = sourceGColor, label = if (isAr) "G المصدر" else "Source G", inkPrimary = inkPrimary)
+                    LegendDotItem(color = doubleCoral, label = "2×", inkPrimary = inkPrimary)
                 }
 
                 // Top-right Zoom Pill
@@ -741,14 +891,27 @@ fun KnowledgeGraphScreen(
                     }
                 }
 
-                // Interactive Link Mode Floating Helper
+                // Interactive Link / Double Strike Mode Floating Helper
                 androidx.compose.animation.AnimatedVisibility(
-                    visible = isInteractiveLinkMode,
+                    visible = isInteractiveLinkMode || isDoubleStrikeCanvasMode,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .padding(12.dp)
                 ) {
+                    val activeAccent = if (isDoubleStrikeCanvasMode) doubleCoral else amberGold
                     val promptText = when {
+                        isDoubleStrikeCanvasMode -> {
+                            val name = pendingDoubleStrikerAId?.let { id ->
+                                individuals.find { it.id == id }?.fullName
+                            }
+                            if (name != null) {
+                                if (isAr) "الضربة المزدوجة: اختر الضارب الثاني للشراكة مع $name"
+                                else "Double Strike: Tap 2nd Striker to pair with $name"
+                            } else {
+                                if (isAr) "الضربة المزدوجة: اختر ضاربين من الخريطة"
+                                else "Double Strike: Tap two Strikers on the map"
+                            }
+                        }
                         pendingCanvasStrikerId != null -> {
                             val name = individuals.find { it.id == pendingCanvasStrikerId }?.fullName.orEmpty()
                             if (isAr) "الآن اختر شخصاً من فئة G للربط مع $name"
@@ -768,7 +931,7 @@ fun KnowledgeGraphScreen(
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
                             .background(cardBg.copy(alpha = 0.96f))
-                            .border(1.dp, amberGold, RoundedCornerShape(50))
+                            .border(1.dp, activeAccent, RoundedCornerShape(50))
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -778,7 +941,7 @@ fun KnowledgeGraphScreen(
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             fontFamily = PlusJakartaSans,
-                            color = amberGold,
+                            color = activeAccent,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
@@ -794,6 +957,8 @@ fun KnowledgeGraphScreen(
                                     isInteractiveLinkMode = false
                                     pendingCanvasStrikerId = null
                                     pendingCanvasReceiverId = null
+                                    isDoubleStrikeCanvasMode = false
+                                    pendingDoubleStrikerAId = null
                                 }
                                 .padding(horizontal = 6.dp, vertical = 2.dp)
                         )
@@ -818,11 +983,11 @@ fun KnowledgeGraphScreen(
                 ) {
                     Text(
                         text = if (isAr) {
-                            "الضاربون: ${strikers.size} • G: ${gReceivers.size} • الروابط: ${validLinks.size}"
+                            "الضاربون: ${strikers.size} • G: ${gReceivers.size} • روابط: ${validLinks.size} • 2×: ${validDoubleStrikes.size}"
                         } else {
-                            "Strikers: ${strikers.size} • G: ${gReceivers.size} • Links: ${validLinks.size}"
+                            "Strikers: ${strikers.size} • G: ${gReceivers.size} • Links: ${validLinks.size} • 2×: ${validDoubleStrikes.size}"
                         },
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         fontFamily = PlusJakartaSans,
                         color = inkPrimary,
@@ -830,7 +995,23 @@ fun KnowledgeGraphScreen(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        CompactActionPill(
+                            icon = Icons.Default.Bolt,
+                            label = if (isAr) "مزدوجة" else "2×",
+                            accent = doubleCoral,
+                            filled = isDoubleStrikeCanvasMode,
+                            onClick = {
+                                doubleStrikeInitialStrikerAId = selectedIndividual?.takeIf {
+                                    KnowledgeGraphManager.isStrikerCategory(it.type)
+                                }?.id
+                                doubleStrikeInitialTargetGId = selectedIndividual?.takeIf {
+                                    KnowledgeGraphManager.isReceiverCategoryG(it.type)
+                                }?.id
+                                showDoubleStrikeDialog = true
+                            },
+                            modifier = Modifier.testTag("kg_open_double_strike_btn")
+                        )
                         CompactActionPill(
                             icon = Icons.Default.AddLink,
                             label = if (isAr) "ربط" else "Link",
@@ -862,55 +1043,75 @@ fun KnowledgeGraphScreen(
                 when {
                     isSourceGSelected -> {
                         val sg = graphState.sourceG
-                        Row(
+                        val sourceDoubleStrikes = validDoubleStrikes.filter { it.targetGId == null }
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(softChipBg)
                                 .border(1.dp, sourceGColor.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
                                 .padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = sg.displayName(isAr),
-                                    fontSize = 14.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    fontFamily = PlayfairDisplay,
-                                    color = sourceGColor
-                                )
-                                Text(
-                                    text = buildString {
-                                        append(if (isAr) "ضربه جميع القائمة (${individuals.size})" else "Struck by all ${individuals.size} people")
-                                        if (sg.boost > 0.0) append(" • BOOST ${Individual.formatNumber(sg.boost)}")
-                                        if (sg.phoneNumber.isNotBlank()) append(" • ${sg.phoneNumber}")
-                                    },
-                                    fontSize = 11.5.sp,
-                                    fontFamily = PlusJakartaSans,
-                                    color = inkMuted,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                if (sg.notes.isNotBlank()) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = sg.notes,
-                                        fontSize = 11.sp,
+                                        text = sg.displayName(isAr),
+                                        fontSize = 14.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        fontFamily = PlayfairDisplay,
+                                        color = sourceGColor
+                                    )
+                                    Text(
+                                        text = buildString {
+                                            append(if (isAr) "ضربه جميع القائمة (${individuals.size})" else "Struck by all ${individuals.size} people")
+                                            if (sg.boost > 0.0) append(" • BOOST ${Individual.formatNumber(sg.boost)}")
+                                            if (sg.phoneNumber.isNotBlank()) append(" • ${sg.phoneNumber}")
+                                        },
+                                        fontSize = 11.5.sp,
                                         fontFamily = PlusJakartaSans,
-                                        color = inkPrimary.copy(alpha = 0.85f),
-                                        maxLines = 1,
+                                        color = inkMuted,
+                                        maxLines = 2,
                                         overflow = TextOverflow.Ellipsis
                                     )
+                                    if (sg.notes.isNotBlank()) {
+                                        Text(
+                                            text = sg.notes,
+                                            fontSize = 11.sp,
+                                            fontFamily = PlusJakartaSans,
+                                            color = inkPrimary.copy(alpha = 0.85f),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                CompactActionPill(
+                                    icon = Icons.Default.Edit,
+                                    label = if (isAr) "تعديل" else "Edit",
+                                    accent = amberGold,
+                                    filled = true,
+                                    onClick = { showSourceGDialog = true }
+                                )
                             }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            CompactActionPill(
-                                icon = Icons.Default.Edit,
-                                label = if (isAr) "تعديل" else "Edit",
-                                accent = amberGold,
-                                filled = true,
-                                onClick = { showSourceGDialog = true }
-                            )
+                            if (sourceDoubleStrikes.isNotEmpty()) {
+                                DoubleStrikeChipsRow(
+                                    doubleStrikes = sourceDoubleStrikes,
+                                    selectedPersonId = null,
+                                    individuals = individuals,
+                                    sourceGDisplay = sourceGDisplay,
+                                    doubleCoral = doubleCoral,
+                                    cardBg = cardBg,
+                                    borderCol = borderCol,
+                                    inkPrimary = inkPrimary,
+                                    isAr = isAr,
+                                    onRemove = { viewModel.removeKnowledgeGraphDoubleStrike(it) }
+                                )
+                            }
                         }
                     }
 
@@ -918,6 +1119,9 @@ fun KnowledgeGraphScreen(
                         val sel = selectedIndividual
                         val isSelG = KnowledgeGraphManager.isReceiverCategoryG(sel.type)
                         val personLinks = validLinks.filter { it.strikerId == sel.id || it.receiverId == sel.id }
+                        val personDoubleStrikes = validDoubleStrikes.filter {
+                            it.strikerAId == sel.id || it.strikerBId == sel.id || it.targetGId == sel.id
+                        }
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -955,22 +1159,38 @@ fun KnowledgeGraphScreen(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
-                                CompactActionPill(
-                                    icon = Icons.Default.AddLink,
-                                    label = if (isAr) "ربط على الخريطة" else "Map Link",
-                                    accent = lavenderEdge,
-                                    filled = false,
-                                    onClick = {
-                                        isInteractiveLinkMode = true
-                                        if (isSelG) {
-                                            pendingCanvasReceiverId = sel.id
-                                            pendingCanvasStrikerId = null
-                                        } else {
-                                            pendingCanvasStrikerId = sel.id
-                                            pendingCanvasReceiverId = null
-                                        }
+                                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    if (!isSelG) {
+                                        CompactActionPill(
+                                            icon = Icons.Default.Bolt,
+                                            label = if (isAr) "2× خريطة" else "2× Map",
+                                            accent = doubleCoral,
+                                            filled = false,
+                                            onClick = {
+                                                isInteractiveLinkMode = false
+                                                isDoubleStrikeCanvasMode = true
+                                                pendingDoubleStrikerAId = sel.id
+                                            }
+                                        )
                                     }
-                                )
+                                    CompactActionPill(
+                                        icon = Icons.Default.AddLink,
+                                        label = if (isAr) "ربط" else "Map Link",
+                                        accent = lavenderEdge,
+                                        filled = false,
+                                        onClick = {
+                                            isDoubleStrikeCanvasMode = false
+                                            isInteractiveLinkMode = true
+                                            if (isSelG) {
+                                                pendingCanvasReceiverId = sel.id
+                                                pendingCanvasStrikerId = null
+                                            } else {
+                                                pendingCanvasStrikerId = sel.id
+                                                pendingCanvasReceiverId = null
+                                            }
+                                        }
+                                    )
+                                }
                             }
 
                             if (personLinks.isNotEmpty()) {
@@ -1010,6 +1230,21 @@ fun KnowledgeGraphScreen(
                                         }
                                     }
                                 }
+                            }
+
+                            if (personDoubleStrikes.isNotEmpty()) {
+                                DoubleStrikeChipsRow(
+                                    doubleStrikes = personDoubleStrikes,
+                                    selectedPersonId = sel.id,
+                                    individuals = individuals,
+                                    sourceGDisplay = sourceGDisplay,
+                                    doubleCoral = doubleCoral,
+                                    cardBg = cardBg,
+                                    borderCol = borderCol,
+                                    inkPrimary = inkPrimary,
+                                    isAr = isAr,
+                                    onRemove = { viewModel.removeKnowledgeGraphDoubleStrike(it) }
+                                )
                             }
                         }
                     }
@@ -1073,6 +1308,8 @@ fun KnowledgeGraphScreen(
                             isInteractiveLinkMode = false
                             pendingCanvasStrikerId = null
                             pendingCanvasReceiverId = null
+                            isDoubleStrikeCanvasMode = false
+                            pendingDoubleStrikerAId = null
                             resetViewportAndPositions(clearCustomPositions = true)
                         },
                         shape = RoundedCornerShape(16.dp),
@@ -1191,6 +1428,152 @@ fun KnowledgeGraphScreen(
             }
         )
     }
+
+    if (showDoubleStrikeDialog) {
+        DoubleStrikeLinkDialog(
+            individuals = individuals,
+            sourceGDisplayName = sourceGDisplay,
+            initialStrikerAId = doubleStrikeInitialStrikerAId,
+            initialTargetGId = doubleStrikeInitialTargetGId,
+            currentLang = currentLang,
+            isDarkTheme = isDarkTheme,
+            onDismiss = { showDoubleStrikeDialog = false },
+            onConfirmDoubleStrike = { strikerA, strikerB, targetG, label, strikeCount ->
+                if (viewModel.addKnowledgeGraphDoubleStrike(strikerA, strikerB, targetG, label, strikeCount)) {
+                    showDoubleStrikeDialog = false
+                    selectedNodeKey = KnowledgeGraphManager.individualNodeKey(strikerA.id)
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun DoubleStrikeChipsRow(
+    doubleStrikes: List<DoubleStrikeLink>,
+    selectedPersonId: Long?,
+    individuals: List<Individual>,
+    sourceGDisplay: String,
+    doubleCoral: Color,
+    cardBg: Color,
+    borderCol: Color,
+    inkPrimary: Color,
+    isAr: Boolean,
+    onRemove: (String) -> Unit
+) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        items(doubleStrikes, key = { it.id }) { ds ->
+            val a = individuals.find { it.id == ds.strikerAId }
+            val b = individuals.find { it.id == ds.strikerBId }
+            val targetName = ds.targetGId?.let { id -> individuals.find { it.id == id }?.fullName } ?: sourceGDisplay
+            if (a != null && b != null) {
+                val chipLabel = when (selectedPersonId) {
+                    a.id -> "⚡ ${b.fullName} → $targetName (2×${ds.strikeCount})"
+                    b.id -> "⚡ ${a.fullName} → $targetName (2×${ds.strikeCount})"
+                    else -> "⚡ ${a.fullName} + ${b.fullName} (2×${ds.strikeCount})"
+                }
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(cardBg)
+                        .border(1.dp, doubleCoral.copy(alpha = 0.55f), RoundedCornerShape(50))
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = chipLabel,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontFamily = PlusJakartaSans,
+                        color = inkPrimary
+                    )
+                    Icon(
+                        imageVector = Icons.Default.LinkOff,
+                        contentDescription = if (isAr) "إزالة الضربة المزدوجة" else "Remove Double Strike",
+                        tint = doubleCoral,
+                        modifier = Modifier
+                            .size(14.dp)
+                            .clickable { onRemove(ds.id) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun computeCurvedMidpoint(
+    from: Offset,
+    to: Offset,
+    curveSign: Float,
+    curveMagnitude: Float
+): Offset {
+    val dx = to.x - from.x
+    val dy = to.y - from.y
+    val dist = sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
+    val mid = Offset((from.x + to.x) * 0.5f, (from.y + to.y) * 0.5f)
+    val perp = Offset(-dy / dist, dx / dist)
+    val control = mid + (perp * curveSign * curveMagnitude)
+    // Quadratic Bezier point at t = 0.5: 0.25*P0 + 0.5*C + 0.25*P1
+    return Offset(
+        x = 0.25f * from.x + 0.5f * control.x + 0.25f * to.x,
+        y = 0.25f * from.y + 0.5f * control.y + 0.25f * to.y
+    )
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDoubleStrikeTwinEdge(
+    from: Offset,
+    to: Offset,
+    curveSign: Float,
+    curveMagnitude: Float,
+    strandGap: Float,
+    color: Color,
+    strokeWidth: Float
+): Offset {
+    val dx = to.x - from.x
+    val dy = to.y - from.y
+    val dist = sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
+    val mid = Offset((from.x + to.x) * 0.5f, (from.y + to.y) * 0.5f)
+    val perp = Offset(-dy / dist, dx / dist)
+    val control = mid + (perp * curveSign * curveMagnitude)
+    val shift = perp * strandGap
+
+    val strand1 = Path().apply {
+        moveTo(from.x + shift.x, from.y + shift.y)
+        quadraticTo(control.x + shift.x, control.y + shift.y, to.x + shift.x, to.y + shift.y)
+    }
+    val strand2 = Path().apply {
+        moveTo(from.x - shift.x, from.y - shift.y)
+        quadraticTo(control.x - shift.x, control.y - shift.y, to.x - shift.x, to.y - shift.y)
+    }
+    drawPath(path = strand1, color = color, style = Stroke(width = strokeWidth, cap = StrokeCap.Round))
+    drawPath(path = strand2, color = color.copy(alpha = 0.72f), style = Stroke(width = strokeWidth, cap = StrokeCap.Round))
+
+    return Offset(
+        x = 0.25f * from.x + 0.5f * control.x + 0.25f * to.x,
+        y = 0.25f * from.y + 0.5f * control.y + 0.25f * to.y
+    )
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDashedTargetRay(
+    from: Offset,
+    to: Offset,
+    color: Color,
+    strokeWidth: Float
+) {
+    val path = Path().apply {
+        moveTo(from.x, from.y)
+        lineTo(to.x, to.y)
+    }
+    drawPath(
+        path = path,
+        color = color,
+        style = Stroke(
+            width = strokeWidth,
+            cap = StrokeCap.Round,
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 10f), 0f)
+        )
+    )
 }
 
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCurvedGraphEdge(

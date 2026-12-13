@@ -1052,6 +1052,75 @@ class IndividualViewModel(
         scheduleSubsystemsCloudSync()
     }
 
+    fun addKnowledgeGraphDoubleStrike(
+        strikerA: Individual,
+        strikerB: Individual,
+        targetG: Individual? = null,
+        label: String = "",
+        strikeCount: Int = 1
+    ): Boolean {
+        if (strikerA.id == strikerB.id) {
+            viewModelScope.launch {
+                val msg = when (currentLanguage.value) {
+                    "ar" -> "اختر شخصين مختلفين لتسجيل الضربة المزدوجة"
+                    "fr" -> "Sélectionnez deux personnes distinctes pour la double frappe"
+                    else -> "Select two distinct strikers for a Double Strike"
+                }
+                emitMessage(msg)
+            }
+            return false
+        }
+        if (!KnowledgeGraphManager.isStrikerCategory(strikerA.type) ||
+            !KnowledgeGraphManager.isStrikerCategory(strikerB.type)
+        ) {
+            viewModelScope.launch {
+                val msg = when (currentLanguage.value) {
+                    "ar" -> "الضربة المزدوجة تربط ضاربين من باقي الفئات (غير فئة G)"
+                    "fr" -> "La double frappe associe deux frappeurs (hors catégorie G)"
+                    else -> "Double Strike pairs two strikers from non-G categories"
+                }
+                emitMessage(msg)
+            }
+            return false
+        }
+        if (targetG != null && !KnowledgeGraphManager.isReceiverCategoryG(targetG.type)) {
+            viewModelScope.launch {
+                val msg = when (currentLanguage.value) {
+                    "ar" -> "الهدف المستلم للضربة المزدوجة يجب أن يكون من فئة G أو G المصدر"
+                    "fr" -> "La cible doit être de catégorie G ou G Source"
+                    else -> "Double Strike target must be category G or Source G"
+                }
+                emitMessage(msg)
+            }
+            return false
+        }
+        val created = KnowledgeGraphManager.addOrUpdateDoubleStrike(
+            context = getApplication(),
+            strikerA = strikerA,
+            strikerB = strikerB,
+            targetG = targetG,
+            label = label,
+            strikeCount = strikeCount
+        ) ?: return false
+        scheduleSubsystemsCloudSync()
+        val targetName = targetG?.fullName
+            ?: KnowledgeGraphManager.state.value.sourceG.displayName(currentLanguage.value == "ar")
+        viewModelScope.launch {
+            val msg = when (currentLanguage.value) {
+                "ar" -> "ضربة مزدوجة: ${strikerA.fullName} ⚡ ${strikerB.fullName} ← $targetName (×${created.strikeCount})"
+                "fr" -> "Double frappe : ${strikerA.fullName} ⚡ ${strikerB.fullName} → $targetName (×${created.strikeCount})"
+                else -> "Double Strike: ${strikerA.fullName} ⚡ ${strikerB.fullName} → $targetName (×${created.strikeCount})"
+            }
+            emitMessage(msg)
+        }
+        return true
+    }
+
+    fun removeKnowledgeGraphDoubleStrike(doubleStrikeId: String) {
+        KnowledgeGraphManager.removeDoubleStrike(getApplication(), doubleStrikeId)
+        scheduleSubsystemsCloudSync()
+    }
+
     fun saveKnowledgeGraphNodePosition(nodeKey: String, x: Float, y: Float) {
         KnowledgeGraphManager.saveNodePosition(getApplication(), nodeKey, x, y)
     }

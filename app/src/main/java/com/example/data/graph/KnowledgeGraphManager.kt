@@ -48,6 +48,17 @@ data class GraphPersonLink(
 )
 
 @Immutable
+data class DoubleStrikeLink(
+    val id: String,
+    val strikerAId: Long,
+    val strikerBId: Long,
+    val targetGId: Long? = null,
+    val label: String = "",
+    val strikeCount: Int = 1,
+    val createdAtMillis: Long = System.currentTimeMillis()
+)
+
+@Immutable
 data class GraphNodeOffset(
     val x: Float,
     val y: Float
@@ -57,6 +68,7 @@ data class GraphNodeOffset(
 data class KnowledgeGraphState(
     val sourceG: SourceGProfile = SourceGProfile(),
     val links: List<GraphPersonLink> = emptyList(),
+    val doubleStrikes: List<DoubleStrikeLink> = emptyList(),
     val nodePositions: Map<String, GraphNodeOffset> = emptyMap()
 )
 
@@ -191,6 +203,72 @@ object KnowledgeGraphManager {
         }
     }
 
+    /**
+     * Creates or updates a Double Strike pairing two distinct strikers (both non-G)
+     * who struck a G target together (either a specific G individual or Source G when targetG == null).
+     */
+    fun addOrUpdateDoubleStrike(
+        context: Context,
+        strikerA: Individual,
+        strikerB: Individual,
+        targetG: Individual? = null,
+        label: String = "",
+        strikeCount: Int = 1
+    ): DoubleStrikeLink? {
+        if (strikerA.id <= 0L || strikerB.id <= 0L || strikerA.id == strikerB.id) return null
+        if (!isStrikerCategory(strikerA.type) || !isStrikerCategory(strikerB.type)) return null
+        if (targetG != null && (targetG.id <= 0L || !isReceiverCategoryG(targetG.type))) return null
+
+        val firstId = minOf(strikerA.id, strikerB.id)
+        val secondId = maxOf(strikerA.id, strikerB.id)
+        val targetId = targetG?.id
+
+        ensureInitialized(context)
+        synchronized(stateLock) {
+            val current = _state.value
+            val cleanCount = strikeCount.coerceIn(1, 999)
+            val cleanLabel = label.trim()
+            val existingIndex = current.doubleStrikes.indexOfFirst {
+                it.strikerAId == firstId && it.strikerBId == secondId && it.targetGId == targetId
+            }
+            val resulting = if (existingIndex >= 0) {
+                current.doubleStrikes[existingIndex].copy(
+                    label = cleanLabel,
+                    strikeCount = cleanCount
+                )
+            } else {
+                DoubleStrikeLink(
+                    id = UUID.randomUUID().toString(),
+                    strikerAId = firstId,
+                    strikerBId = secondId,
+                    targetGId = targetId,
+                    label = cleanLabel,
+                    strikeCount = cleanCount,
+                    createdAtMillis = System.currentTimeMillis()
+                )
+            }
+            val updatedList = current.doubleStrikes.toMutableList()
+            if (existingIndex >= 0) {
+                updatedList[existingIndex] = resulting
+            } else {
+                updatedList.add(0, resulting)
+            }
+            persistLocked(context, current.copy(doubleStrikes = updatedList))
+            return resulting
+        }
+    }
+
+    fun removeDoubleStrike(context: Context, doubleStrikeId: String) {
+        ensureInitialized(context)
+        synchronized(stateLock) {
+            val current = _state.value
+            val updated = current.doubleStrikes.filterNot { it.id == doubleStrikeId }
+            if (updated.size != current.doubleStrikes.size) {
+                persistLocked(context, current.copy(doubleStrikes = updated))
+            }
+        }
+    }
+
     fun saveNodePosition(context: Context, nodeKey: String, x: Float, y: Float) {
         if (!x.isFinite() || !y.isFinite()) return
         ensureInitialized(context)
@@ -226,6 +304,9 @@ object KnowledgeGraphManager {
             } else {
                 val cur = _state.value
                 val mergedLinks = (cur.links + incoming.links).distinctBy { it.strikerId to it.receiverId }
+                val mergedDoubleStrikes = (cur.doubleStrikes + incoming.doubleStrikes).distinctBy {
+                    Triple(it.strikerAId, it.strikerBId, it.targetGId)
+                }
                 val mergedPositions = incoming.nodePositions + cur.nodePositions
                 val mergedSourceG = if (cur.sourceG.updatedAtMillis >= incoming.sourceG.updatedAtMillis) {
                     cur.sourceG
@@ -237,6 +318,7 @@ object KnowledgeGraphManager {
                     KnowledgeGraphState(
                         sourceG = mergedSourceG,
                         links = mergedLinks,
+                        doubleStrikes = mergedDoubleStrikes,
                         nodePositions = mergedPositions
                     )
                 )
@@ -282,6 +364,26 @@ object KnowledgeGraphManager {
             )
         }
         root.put("links", linksArr)
+
+        val dsArr = JSONArray()
+        state.doubleStrikes.forEach { ds ->
+            dsArr.put(
+                JSONObject().apply {
+                    put("id", ds.id)
+                    put("strikerAId", ds.strikerAId)
+                    put("strikerBId", ds.strikerBId)
+                    if (ds.targetGId != null) {
+                        put("targetGId", ds.targetGId)
+                    } else {
+                        put("targetGId", JSONObject.NULL)
+                    }
+                    put("label", ds.label)
+                    put("strikeCount", ds.strikeCount)
+                    put("createdAtMillis", ds.createdAtMillis)
+                }
+            )
+        }
+        root.put("doubleStrikes", dsArr)
 
         val posObj = JSONObject()
         state.nodePositions.forEach { (key, offset) ->
@@ -336,6 +438,35 @@ object KnowledgeGraphManager {
             }
         }
 
+        val doubleStrikes = mutableListOf<DoubleStrikeLink>()
+        val dsArr = json.optJSONArray("doubleStrikes")
+        if (dsArr != null) {
+            for (i in 0 until dsArr.length()) {
+                val item = dsArr.optJSONObject(i) ?: continue
+                val aId = item.optLong("strikerAId", -1L)
+                val bId = item.optLong("strikerBId", -1L)
+                if (aId <= 0L || bId <= 0L || aId == bId) continue
+                val firstId = minOf(aId, bId)
+                val secondId = maxOf(aId, bId)
+                val targetId = if (item.has("targetGId") && !item.isNull("targetGId")) {
+                    item.optLong("targetGId", -1L).takeIf { it > 0L }
+                } else {
+                    null
+                }
+                doubleStrikes.add(
+                    DoubleStrikeLink(
+                        id = item.optString("id").ifBlank { UUID.randomUUID().toString() },
+                        strikerAId = firstId,
+                        strikerBId = secondId,
+                        targetGId = targetId,
+                        label = item.optString("label", ""),
+                        strikeCount = item.optInt("strikeCount", 1).coerceIn(1, 999),
+                        createdAtMillis = item.optLong("createdAtMillis", System.currentTimeMillis())
+                    )
+                )
+            }
+        }
+
         val positions = linkedMapOf<String, GraphNodeOffset>()
         val posObj = json.optJSONObject("nodePositions")
         if (posObj != null) {
@@ -354,6 +485,7 @@ object KnowledgeGraphManager {
         return KnowledgeGraphState(
             sourceG = sourceG,
             links = links,
+            doubleStrikes = doubleStrikes,
             nodePositions = positions
         )
     }

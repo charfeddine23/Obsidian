@@ -99,6 +99,25 @@ class KnowledgeGraphTest {
         assertNull(KnowledgeGraphManager.addOrUpdateLink(ctx, receiverG, strikerM))
         assertNull(KnowledgeGraphManager.addOrUpdateLink(ctx, receiverG, receiverG))
 
+        // Double Strike constraints: two distinct non-G strikers can pair targeting G or Source G
+        val dsWithTarget = KnowledgeGraphManager.addOrUpdateDoubleStrike(
+            ctx,
+            strikerA = strikerTS,
+            strikerB = strikerM,
+            targetG = receiverG,
+            label = "Coordinated",
+            strikeCount = 2
+        )
+        assertNotNull(dsWithTarget)
+        assertEquals(1L, dsWithTarget!!.strikerAId)
+        assertEquals(2L, dsWithTarget.strikerBId)
+        assertEquals(3L, dsWithTarget.targetGId)
+
+        // Reject invalid Double Strikes: self-pair, G as striker, non-G as target
+        assertNull(KnowledgeGraphManager.addOrUpdateDoubleStrike(ctx, strikerM, strikerM))
+        assertNull(KnowledgeGraphManager.addOrUpdateDoubleStrike(ctx, strikerM, receiverG))
+        assertNull(KnowledgeGraphManager.addOrUpdateDoubleStrike(ctx, strikerM, strikerTS, targetG = strikerM))
+
         // Save Source G profile and test JSON snapshot round-trip
         val savedSource = KnowledgeGraphManager.updateSourceG(
             ctx,
@@ -127,6 +146,11 @@ class KnowledgeGraphTest {
         assertEquals(1L, restored.links.first().strikerId)
         assertEquals(3L, restored.links.first().receiverId)
         assertEquals(3, restored.links.first().strikeWeight)
+        assertEquals(1, restored.doubleStrikes.size)
+        assertEquals(1L, restored.doubleStrikes.first().strikerAId)
+        assertEquals(2L, restored.doubleStrikes.first().strikerBId)
+        assertEquals(3L, restored.doubleStrikes.first().targetGId)
+        assertEquals(2, restored.doubleStrikes.first().strikeCount)
     }
 
     @Test
@@ -135,7 +159,7 @@ class KnowledgeGraphTest {
         val db = AppDatabase.getDatabase(ctx)
         val repo = IndividualRepository(db.individualDao(), db.strikeEventDao())
 
-        val (strikerId, gId) = runBlocking(Dispatchers.IO) {
+        val (strikerId, striker2Id, gId) = runBlocking(Dispatchers.IO) {
             val sId = repo.save(
                 Individual(
                     fullName = "Karim Striker",
@@ -148,6 +172,20 @@ class KnowledgeGraphTest {
                     cScore = 15.0,
                     boost = 60.72,
                     strikeCount = 3
+                )
+            )
+            val s2Id = repo.save(
+                Individual(
+                    fullName = "Rami Striker",
+                    type = "M",
+                    length = 10.0,
+                    width = 5.0,
+                    size = 50.0,
+                    sScore = 18.0,
+                    fScore = 20.0,
+                    cScore = 12.0,
+                    boost = 50.5,
+                    strikeCount = 2
                 )
             )
             val rId = repo.save(
@@ -164,7 +202,7 @@ class KnowledgeGraphTest {
                     strikeCount = 1
                 )
             )
-            sId to rId
+            Triple(sId, s2Id, rId)
         }
 
         Shadows.shadowOf(Looper.getMainLooper()).idle()
@@ -212,6 +250,23 @@ class KnowledgeGraphTest {
         assertEquals(1, links.size)
         assertEquals(strikerId, links.first().strikerId)
         assertEquals(gId, links.first().receiverId)
+
+        // Open Double Strike dialog and pair the two strikers hitting G together
+        composeRule.onNodeWithTag("kg_open_double_strike_btn").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("kg_double_strike_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("kg_ds_striker1_$strikerId").performClick()
+        composeRule.onNodeWithTag("kg_ds_striker2_$striker2Id").performClick()
+        composeRule.onNodeWithTag("kg_ds_target_g_$gId").performClick()
+        composeRule.onNodeWithTag("kg_ds_confirm_btn").performClick()
+        composeRule.waitForIdle()
+
+        val doubleStrikes = KnowledgeGraphManager.state.value.doubleStrikes
+        assertEquals(1, doubleStrikes.size)
+        assertEquals(minOf(strikerId, striker2Id), doubleStrikes.first().strikerAId)
+        assertEquals(maxOf(strikerId, striker2Id), doubleStrikes.first().strikerBId)
+        assertEquals(gId, doubleStrikes.first().targetGId)
+        composeRule.onNodeWithTag("kg_filter_double").assertTextContains("1", substring = true)
 
         // Close Knowledge Graph back to Home
         composeRule.onNodeWithTag("kg_close_btn").performClick()

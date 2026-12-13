@@ -538,10 +538,11 @@ fun HomeScreen(
                     Brush.horizontalGradient(listOf(palette.cardBackground, palette.softSurface))
                 }
                 val sourceGLabel = knowledgeGraphState.sourceG.displayName(isAr)
+                val totalKgLinks = knowledgeGraphState.links.size + knowledgeGraphState.doubleStrikes.size
                 val kgSummary = when {
-                    isAr -> "$sourceGLabel • ${allIndividuals.size + 1} عقدة • ${knowledgeGraphState.links.size} رابط"
-                    isFr -> "$sourceGLabel • ${allIndividuals.size + 1} nœuds • ${knowledgeGraphState.links.size} liens"
-                    else -> "$sourceGLabel • ${allIndividuals.size + 1} nodes • ${knowledgeGraphState.links.size} links"
+                    isAr -> "$sourceGLabel • ${allIndividuals.size + 1} عقدة • $totalKgLinks رابط"
+                    isFr -> "$sourceGLabel • ${allIndividuals.size + 1} nœuds • $totalKgLinks liens"
+                    else -> "$sourceGLabel • ${allIndividuals.size + 1} nodes • $totalKgLinks links"
                 }
 
                 HomeWideActionCard(
