@@ -2,8 +2,10 @@ package com.example.ui.components
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -18,6 +20,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -31,11 +34,13 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,9 +56,12 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -290,53 +298,13 @@ fun AppUpdateCardDialog(
                     }
 
                     is AppUpdateState.Downloading -> {
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            val pctText = if (state.progress >= 0f) {
-                                "${(state.progress * 100).toInt()}%"
-                            } else {
-                                "..."
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = pctText,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = titleTextColor
-                                )
-                                Text(
-                                    text = "${AppUpdateManager.formatBytes(state.bytesDownloaded)} / ${AppUpdateManager.formatBytes(state.totalBytes)}",
-                                    fontSize = 12.sp,
-                                    color = mutedText
-                                )
-                            }
-                            if (state.progress >= 0f) {
-                                LinearProgressIndicator(
-                                    progress = { state.progress },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(6.dp)
-                                        .clip(RoundedCornerShape(3.dp)),
-                                    color = primaryRed,
-                                    trackColor = lerp(cardBg, primaryRed, 0.24f)
-                                )
-                            } else {
-                                LinearProgressIndicator(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(6.dp)
-                                        .clip(RoundedCornerShape(3.dp)),
-                                    color = primaryRed,
-                                    trackColor = lerp(cardBg, primaryRed, 0.24f)
-                                )
-                            }
-                        }
+                        DownloadingProgressSection(
+                            state = state,
+                            titleTextColor = titleTextColor,
+                            mutedText = mutedText,
+                            primaryRed = primaryRed,
+                            cardBg = cardBg
+                        )
                     }
 
                     is AppUpdateState.ReadyToInstall -> {
@@ -586,9 +554,105 @@ fun AppUpdateCardDialog(
 }
 
 @Composable
+private fun DownloadingProgressSection(
+    state: AppUpdateState.Downloading,
+    titleTextColor: Color,
+    mutedText: Color,
+    primaryRed: Color,
+    cardBg: Color
+) {
+    val pctText = if (state.progress >= 0f) {
+        "${(state.progress * 100).toInt()}%"
+    } else {
+        "..."
+    }
+    val speedText = AppUpdateManager.formatSpeed(state.bytesPerSecond)
+    val bytesText = "${AppUpdateManager.formatBytes(state.bytesDownloaded)} / ${AppUpdateManager.formatBytes(state.totalBytes)}"
+    val tabularStyle = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 66.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = pctText,
+                    fontSize = 13.sp,
+                    fontFamily = PlusJakartaSans,
+                    fontWeight = FontWeight.Bold,
+                    color = titleTextColor,
+                    maxLines = 1,
+                    softWrap = false,
+                    style = tabularStyle
+                )
+                Text(
+                    text = speedText,
+                    fontSize = 12.sp,
+                    fontFamily = PlusJakartaSans,
+                    fontWeight = FontWeight.SemiBold,
+                    color = primaryRed,
+                    maxLines = 1,
+                    softWrap = false,
+                    style = tabularStyle
+                )
+            }
+        }
+
+        if (state.progress >= 0f) {
+            val smoothProgress by animateFloatAsState(
+                targetValue = state.progress.coerceIn(0f, 1f),
+                animationSpec = tween(durationMillis = 190, easing = LinearEasing),
+                label = "modal_download_progress"
+            )
+            LinearProgressIndicator(
+                progress = { smoothProgress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(3.dp)),
+                color = primaryRed,
+                trackColor = lerp(cardBg, primaryRed, 0.24f)
+            )
+        } else {
+            LinearProgressIndicator(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(3.dp)),
+                color = primaryRed,
+                trackColor = lerp(cardBg, primaryRed, 0.24f)
+            )
+        }
+
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Text(
+                text = bytesText,
+                fontSize = 12.sp,
+                fontFamily = PlusJakartaSans,
+                color = mutedText,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                style = tabularStyle,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+@Composable
 private fun RocketUpdateEmblem(modifier: Modifier = Modifier) {
     val infiniteTransition = rememberInfiniteTransition(label = "rocket_flame")
-    val flamePulse by infiniteTransition.animateFloat(
+    val flamePulseState = infiniteTransition.animateFloat(
         initialValue = 0.88f,
         targetValue = 1.12f,
         animationSpec = infiniteRepeatable(
@@ -599,6 +663,7 @@ private fun RocketUpdateEmblem(modifier: Modifier = Modifier) {
     )
 
     Canvas(modifier = modifier) {
+        val flamePulse = flamePulseState.value
         val w = size.width
         val h = size.height
         val cx = w / 2f

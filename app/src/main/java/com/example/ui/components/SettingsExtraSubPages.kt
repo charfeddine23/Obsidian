@@ -3,6 +3,9 @@ package com.example.ui.components
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -36,12 +39,14 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,9 +57,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -617,29 +625,48 @@ private fun UpdateStatusCard(
                 } else {
                     "..."
                 }
+                val speedText = AppUpdateManager.formatSpeed(state.bytesPerSecond)
+                val tabularStyle = LocalTextStyle.current.copy(fontFeatureSettings = "tnum")
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = when (currentLang) {
-                            "ar" -> "جاري التحميل داخل التطبيق ($pctText)"
-                            "fr" -> "Téléchargement ($pctText)"
-                            else -> "Downloading In-App ($pctText)"
+                            "ar" -> "جاري التحميل داخل التطبيق"
+                            "fr" -> "Téléchargement"
+                            else -> "Downloading In-App"
                         },
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = palette.activeCyan
+                        color = palette.activeCyan,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
                     )
-                    Text(
-                        text = "${AppUpdateManager.formatBytes(state.bytesDownloaded)} / ${AppUpdateManager.formatBytes(state.totalBytes)}",
-                        fontSize = 10.sp,
-                        color = palette.descColor
-                    )
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        Text(
+                            text = pctText,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.activeCyan,
+                            maxLines = 1,
+                            softWrap = false,
+                            style = tabularStyle
+                        )
+                    }
                 }
                 if (state.progress >= 0f) {
+                    val smoothProgress by animateFloatAsState(
+                        targetValue = state.progress.coerceIn(0f, 1f),
+                        animationSpec = tween(durationMillis = 190, easing = LinearEasing),
+                        label = "settings_download_progress"
+                    )
                     LinearProgressIndicator(
-                        progress = { state.progress },
+                        progress = { smoothProgress },
                         modifier = Modifier.fillMaxWidth(),
                         color = palette.activeCyan,
                         trackColor = lerp(updatePanelBase, palette.activeCyan, 0.25f)
@@ -650,6 +677,33 @@ private fun UpdateStatusCard(
                         color = palette.activeCyan,
                         trackColor = lerp(updatePanelBase, palette.activeCyan, 0.25f)
                     )
+                }
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "${AppUpdateManager.formatBytes(state.bytesDownloaded)} / ${AppUpdateManager.formatBytes(state.totalBytes)}",
+                            fontSize = 10.sp,
+                            color = palette.descColor,
+                            maxLines = 1,
+                            softWrap = false,
+                            style = tabularStyle
+                        )
+                        if (speedText.isNotEmpty()) {
+                            Text(
+                                text = speedText,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = palette.activeCyan,
+                                maxLines = 1,
+                                softWrap = false,
+                                style = tabularStyle
+                            )
+                        }
+                    }
                 }
                 OutlinedButton(
                     onClick = onCancelDownload,

@@ -72,7 +72,7 @@ class OptionalUpdateDialogTest {
     }
 
     @Test
-    fun `optional Downloading state shows cancel button and invokes callback`() {
+    fun `optional Downloading state shows percentage speed and cancel button`() {
         composeRule.mainClock.autoAdvance = false
         var cancelled = false
 
@@ -82,7 +82,8 @@ class OptionalUpdateDialogTest {
                     release = sampleRelease,
                     progress = 0.45f,
                     bytesDownloaded = 4_500_000L,
-                    totalBytes = 10_000_000L
+                    totalBytes = 10_000_000L,
+                    bytesPerSecond = (4.2 * 1024.0 * 1024.0).toLong()
                 ),
                 currentLang = "ar",
                 onUpdateClick = {},
@@ -94,6 +95,8 @@ class OptionalUpdateDialogTest {
         }
         composeRule.mainClock.advanceTimeByFrame()
 
+        assertTrue(composeRule.onAllNodesWithText("45%").fetchSemanticsNodes().isNotEmpty())
+        assertTrue(composeRule.onAllNodesWithText("4.2 MB/s").fetchSemanticsNodes().isNotEmpty())
         composeRule.onNodeWithTag("modal_cancel_download_btn").assertIsDisplayed()
         composeRule.onNodeWithTag("modal_cancel_download_btn").performClick()
         composeRule.mainClock.advanceTimeByFrame()

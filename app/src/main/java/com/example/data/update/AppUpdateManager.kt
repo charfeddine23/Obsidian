@@ -10,22 +10,35 @@ import androidx.core.content.FileProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
+import okhttp3.ConnectionPool
+import okhttp3.Dispatcher
+import okhttp3.Dns
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileOutputStream
+import java.io.RandomAccessFile
+import java.net.Inet4Address
+import java.net.InetAddress
 import java.net.URI
 import java.net.URLEncoder
+import java.nio.ByteBuffer
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.coroutines.coroutineContext
 
 data class GitHubReleaseInfo(
     val tagName: String,
@@ -47,7 +60,8 @@ sealed class AppUpdateState {
         val release: GitHubReleaseInfo,
         val progress: Float,
         val bytesDownloaded: Long,
-        val totalBytes: Long
+        val totalBytes: Long,
+        val bytesPerSecond: Long = 0L
     ) : AppUpdateState()
     data class ReadyToInstall(val release: GitHubReleaseInfo, val apkFile: File) : AppUpdateState()
     data class Error(
@@ -88,6 +102,12 @@ object AppUpdateManager {
 
     private const val MAX_METADATA_BYTES = 5L * 1024L * 1024L
     private const val MAX_APK_DOWNLOAD_BYTES = 250L * 1024L * 1024L
+    private const val DOWNLOAD_BUFFER_BYTES = 128 * 1024
+    private const val FILE_WRITE_BUFFER_BYTES = 256 * 1024
+    private const val PROGRESS_EMIT_INTERVAL_MS = 200L
+    private const val MIN_PARALLEL_DOWNLOAD_BYTES = 1536L * 1024L
+    private const val PARALLEL_SEGMENTS = 4
+    private val CONTENT_RANGE_TOTAL_REGEX = Regex("""bytes\s+\d+-\d+/(\d+)""", RegexOption.IGNORE_CASE)
 
     private val TRUSTED_GITHUB_HOSTS = setOf(
         "github.com",
@@ -114,10 +134,48 @@ object AppUpdateManager {
         }
     }
 
-    private val client: OkHttpClient by lazy {
+    /**
+     * Prefers IPv4 addresses first so broken/stalled mobile IPv6 routes never delay
+     * TLS handshakes to GitHub or its CDN, while retaining IPv6 fallback for IPv6-only networks.
+     */
+    private val ipv4FirstDns = object : Dns {
+        override fun lookup(hostname: String): List<InetAddress> {
+            val all = Dns.SYSTEM.lookup(hostname)
+            if (all.size <= 1) return all
+            val v4 = ArrayList<InetAddress>(all.size)
+            val others = ArrayList<InetAddress>(all.size)
+            for (addr in all) {
+                if (addr is Inet4Address) v4.add(addr) else others.add(addr)
+            }
+            return if (v4.isEmpty()) all else v4 + others
+        }
+    }
+
+    private val metadataClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
+            .dns(ipv4FirstDns)
+            .connectTimeout(8, TimeUnit.SECONDS)
+            .readTimeout(12, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
+            .followRedirects(true)
+            .followSslRedirects(true)
+            .build()
+    }
+
+    private val downloadClient: OkHttpClient by lazy {
+        val dispatcher = Dispatcher().apply {
+            maxRequests = 16
+            maxRequestsPerHost = 8
+        }
+        OkHttpClient.Builder()
+            .dns(ipv4FirstDns)
+            .dispatcher(dispatcher)
+            .connectionPool(ConnectionPool(8, 2, TimeUnit.MINUTES))
             .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(60, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .writeTimeout(30, TimeUnit.SECONDS)
+            .callTimeout(0, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(true)
             .followRedirects(true)
             .followSslRedirects(true)
             .build()
@@ -494,7 +552,7 @@ object AppUpdateManager {
 
             var bestRelease = latestRes?.takeIf { it.isSuccessful }?.body?.let { parseReleaseJson(it) }
 
-            if (bestRelease == null || bestRelease.apkDownloadUrl.isNullOrBlank()) {
+            if ((bestRelease == null || bestRelease.apkDownloadUrl.isNullOrBlank()) && !sawRateLimit) {
                 val listRes = fetchUrlResult(GITHUB_RELEASES_LIST_API, accept = "application/vnd.github+json")
                 if (listRes == null) {
                     sawNetworkFailure = true
@@ -562,9 +620,11 @@ object AppUpdateManager {
             }
 
             // Tier 3: GitHub Tags API & Repo Contents APK Fallback (if repository uses tags or direct APK commits)
-            if (bestRelease == null) {
+            if (bestRelease == null && !sawRateLimit) {
                 val tagsRes = fetchUrlResult(GITHUB_TAGS_API, accept = "application/vnd.github+json")
-                if (tagsRes?.isSuccessful == true && !tagsRes.body.isNullOrBlank()) {
+                if (tagsRes?.code == 403 || tagsRes?.code == 429) {
+                    sawRateLimit = true
+                } else if (tagsRes?.isSuccessful == true && !tagsRes.body.isNullOrBlank()) {
                     val tagBest = parseTagsJson(tagsRes.body)
                     if (tagBest != null) {
                         bestRelease = tagBest
@@ -574,9 +634,11 @@ object AppUpdateManager {
                 }
             }
 
-            if (bestRelease == null) {
+            if (bestRelease == null && !sawRateLimit) {
                 val contentsRes = fetchUrlResult(GITHUB_CONTENTS_API, accept = "application/vnd.github+json")
-                if (contentsRes?.isSuccessful == true && !contentsRes.body.isNullOrBlank()) {
+                if (contentsRes?.code == 403 || contentsRes?.code == 429) {
+                    sawRateLimit = true
+                } else if (contentsRes?.isSuccessful == true && !contentsRes.body.isNullOrBlank()) {
                     bestRelease = parseRepoContentsForApk(contentsRes.body)
                 }
             }
@@ -664,6 +726,111 @@ object AppUpdateManager {
         }
     }
 
+    internal sealed class DownloadOutcome {
+        data object Success : DownloadOutcome()
+        data class HttpError(val code: Int) : DownloadOutcome()
+        data object EmptyBody : DownloadOutcome()
+        data object ExceedsMaxSize : DownloadOutcome()
+    }
+
+    private class DownloadProgressTracker(
+        private val release: GitHubReleaseInfo,
+        initialTotalBytes: Long,
+        private val onEmit: (AppUpdateState.Downloading) -> Unit
+    ) {
+        private val downloadedBytes = AtomicLong(0L)
+        private val emitLock = Any()
+        @Volatile
+        private var totalBytes: Long = initialTotalBytes
+        private var lastEmitTimeMs: Long = 0L
+        private var lastSampleTimeMs: Long = System.currentTimeMillis()
+        private var lastSampleBytes: Long = 0L
+        private var smoothedBps: Double = 0.0
+
+        fun updateTotalBytes(total: Long) {
+            if (total > 0L) totalBytes = total
+        }
+
+        fun emitInitial() {
+            synchronized(emitLock) {
+                val now = System.currentTimeMillis()
+                lastEmitTimeMs = now
+                lastSampleTimeMs = now
+                val total = totalBytes
+                onEmit(
+                    AppUpdateState.Downloading(
+                        release = release,
+                        progress = if (total > 0L) 0f else -1f,
+                        bytesDownloaded = 0L,
+                        totalBytes = total,
+                        bytesPerSecond = 0L
+                    )
+                )
+            }
+        }
+
+        fun addBytesAndMaybeEmit(delta: Long, force: Boolean = false): Long {
+            val totalDownloaded = if (delta > 0L) downloadedBytes.addAndGet(delta) else downloadedBytes.get()
+            if (totalDownloaded > MAX_APK_DOWNLOAD_BYTES) {
+                throw SecurityException("Downloaded APK exceeds maximum permitted size")
+            }
+            val now = System.currentTimeMillis()
+            val total = totalBytes
+            val isComplete = total > 0L && totalDownloaded >= total
+            if (!force && !isComplete && now - lastEmitTimeMs < PROGRESS_EMIT_INTERVAL_MS) {
+                return totalDownloaded
+            }
+            synchronized(emitLock) {
+                val checkNow = System.currentTimeMillis()
+                val latestTotal = totalBytes
+                val completed = latestTotal > 0L && totalDownloaded >= latestTotal
+                if (!force && !completed && checkNow - lastEmitTimeMs < PROGRESS_EMIT_INTERVAL_MS) {
+                    return totalDownloaded
+                }
+                val dtMs = (checkNow - lastSampleTimeMs).coerceAtLeast(1L)
+                if (dtMs >= 150L) {
+                    val dBytes = (totalDownloaded - lastSampleBytes).coerceAtLeast(0L)
+                    val instantBps = (dBytes * 1000.0) / dtMs.toDouble()
+                    smoothedBps = if (smoothedBps <= 0.0) {
+                        instantBps
+                    } else {
+                        smoothedBps * 0.55 + instantBps * 0.45
+                    }
+                    lastSampleTimeMs = checkNow
+                    lastSampleBytes = totalDownloaded
+                }
+                lastEmitTimeMs = checkNow
+                val progress = if (latestTotal > 0L) {
+                    (totalDownloaded.toFloat() / latestTotal.toFloat()).coerceIn(0f, 1f)
+                } else {
+                    -1f
+                }
+                onEmit(
+                    AppUpdateState.Downloading(
+                        release = release,
+                        progress = progress,
+                        bytesDownloaded = totalDownloaded,
+                        totalBytes = latestTotal,
+                        bytesPerSecond = smoothedBps.toLong().coerceAtLeast(0L)
+                    )
+                )
+            }
+            return totalDownloaded
+        }
+
+        fun resetForFallback(newTotalBytes: Long) {
+            synchronized(emitLock) {
+                downloadedBytes.set(0L)
+                totalBytes = newTotalBytes
+                val now = System.currentTimeMillis()
+                lastEmitTimeMs = now
+                lastSampleTimeMs = now
+                lastSampleBytes = 0L
+                smoothedBps = 0.0
+            }
+        }
+    }
+
     suspend fun downloadUpdateInApp(
         context: Context,
         release: GitHubReleaseInfo
@@ -703,25 +870,27 @@ object AppUpdateManager {
             val partFile = File(updatesDir, "$safeName.part")
             val finalFile = File(updatesDir, safeName)
 
-            val request = Request.Builder()
-                .url(downloadUrl)
-                .header("Accept", "application/octet-stream")
-                .header("User-Agent", "Obsidian-Android/1.0")
-                .build()
+            val outcome = downloadVerifiedUrlToFile(
+                downloadUrl = downloadUrl,
+                partFile = partFile,
+                release = release,
+                urlValidator = ::isTrustedGitHubUrl,
+                onProgress = { state -> _state.value = state }
+            )
 
-            client.newCall(request).execute().use { response ->
-                val resolvedUrl = response.request.url.toString()
-                if (!response.isSuccessful || !isTrustedGitHubUrl(resolvedUrl)) {
+            when (outcome) {
+                is DownloadOutcome.HttpError -> {
+                    partFile.delete()
                     val err = AppUpdateState.Error(
-                        messageAr = "فشل تحميل التحديث من الخادم (HTTP ${response.code})",
+                        messageAr = "فشل تحميل التحديث من الخادم (HTTP ${outcome.code})",
                         fallbackUrl = safeFallbackUrl,
-                        messageEn = "Failed to download update from server (HTTP ${response.code})"
+                        messageEn = "Failed to download update from server (HTTP ${outcome.code})"
                     )
                     _state.value = err
                     return@withContext err
                 }
-
-                val body = response.body ?: run {
+                DownloadOutcome.EmptyBody -> {
+                    partFile.delete()
                     val err = AppUpdateState.Error(
                         messageAr = "ملف التحديث فارغ أو غير صالح",
                         fallbackUrl = safeFallbackUrl,
@@ -730,11 +899,8 @@ object AppUpdateManager {
                     _state.value = err
                     return@withContext err
                 }
-
-                val totalBytes = body.contentLength().let { len ->
-                    if (len > 0L) len else release.apkSizeBytes
-                }
-                if (totalBytes > MAX_APK_DOWNLOAD_BYTES) {
+                DownloadOutcome.ExceedsMaxSize -> {
+                    partFile.delete()
                     val err = AppUpdateState.Error(
                         messageAr = "حجم ملف التحديث يتجاوز الحد الأقصى المسموح به",
                         fallbackUrl = safeFallbackUrl,
@@ -743,49 +909,7 @@ object AppUpdateManager {
                     _state.value = err
                     return@withContext err
                 }
-
-                _state.value = AppUpdateState.Downloading(
-                    release = release,
-                    progress = if (totalBytes > 0L) 0f else -1f,
-                    bytesDownloaded = 0L,
-                    totalBytes = totalBytes
-                )
-
-                val buffer = ByteArray(16 * 1024)
-                var downloaded = 0L
-                var lastEmitTime = 0L
-
-                body.byteStream().use { input ->
-                    FileOutputStream(partFile).use { output ->
-                        while (true) {
-                            currentCoroutineContext().ensureActive()
-                            val read = input.read(buffer)
-                            if (read == -1) break
-                            downloaded += read
-                            if (downloaded > MAX_APK_DOWNLOAD_BYTES) {
-                                throw SecurityException("Downloaded APK exceeds maximum permitted size")
-                            }
-                            output.write(buffer, 0, read)
-
-                            val now = System.currentTimeMillis()
-                            if (now - lastEmitTime >= 80L || downloaded == totalBytes) {
-                                lastEmitTime = now
-                                val progress = if (totalBytes > 0L) {
-                                    (downloaded.toFloat() / totalBytes.toFloat()).coerceIn(0f, 1f)
-                                } else {
-                                    -1f
-                                }
-                                _state.value = AppUpdateState.Downloading(
-                                    release = release,
-                                    progress = progress,
-                                    bytesDownloaded = downloaded,
-                                    totalBytes = totalBytes
-                                )
-                            }
-                        }
-                        output.flush()
-                    }
-                }
+                DownloadOutcome.Success -> Unit
             }
 
             if (finalFile.exists()) finalFile.delete()
@@ -811,6 +935,275 @@ object AppUpdateManager {
         } finally {
             activeDownloadJob = null
         }
+    }
+
+    internal suspend fun downloadVerifiedUrlToFile(
+        downloadUrl: String,
+        partFile: File,
+        release: GitHubReleaseInfo,
+        urlValidator: (String) -> Boolean = ::isTrustedGitHubUrl,
+        onProgress: (AppUpdateState.Downloading) -> Unit
+    ): DownloadOutcome {
+        val tracker = DownloadProgressTracker(
+            release = release,
+            initialTotalBytes = release.apkSizeBytes,
+            onEmit = onProgress
+        )
+
+        // Probe with 1-byte Range request so we simultaneously resolve CDN redirects,
+        // verify Accept-Ranges / exact Content-Length, and avoid an extra round-trip
+        // if the server answers 200 OK directly.
+        val probeRequest = Request.Builder()
+            .url(downloadUrl)
+            .header("Range", "bytes=0-0")
+            .header("Accept", "application/octet-stream")
+            .header("Accept-Encoding", "identity")
+            .header("User-Agent", "Obsidian-Android/1.0")
+            .build()
+
+        downloadClient.newCall(probeRequest).execute().use { response ->
+            val resolvedUrl = response.request.url.toString()
+            if (!urlValidator(resolvedUrl)) {
+                return DownloadOutcome.HttpError(403)
+            }
+
+            if (response.code == 416) {
+                // Range unsupported or empty range; close probe and perform single full GET below.
+            } else if (!response.isSuccessful) {
+                return DownloadOutcome.HttpError(response.code)
+            } else if (response.code == 200) {
+                val body = response.body ?: return DownloadOutcome.EmptyBody
+                val totalBytes = body.contentLength().let { len ->
+                    if (len > 0L) len else release.apkSizeBytes
+                }
+                if (totalBytes > MAX_APK_DOWNLOAD_BYTES) return DownloadOutcome.ExceedsMaxSize
+                tracker.updateTotalBytes(totalBytes)
+                tracker.emitInitial()
+                streamResponseBodyToFile(body, partFile, tracker)
+                return DownloadOutcome.Success
+            } else if (response.code == 206) {
+                val body = response.body ?: return DownloadOutcome.EmptyBody
+                val contentRange = response.header("Content-Range").orEmpty()
+                val totalFromRange = CONTENT_RANGE_TOTAL_REGEX.find(contentRange)
+                    ?.groupValues?.getOrNull(1)?.toLongOrNull() ?: 0L
+                val totalBytes = if (totalFromRange > 0L) totalFromRange else release.apkSizeBytes
+                if (totalBytes > MAX_APK_DOWNLOAD_BYTES) return DownloadOutcome.ExceedsMaxSize
+
+                val probeBytes = body.bytes()
+                if (probeBytes.size.toLong() > MAX_APK_DOWNLOAD_BYTES) {
+                    return DownloadOutcome.ExceedsMaxSize
+                }
+
+                if (totalBytes >= MIN_PARALLEL_DOWNLOAD_BYTES && probeBytes.size == 1) {
+                    tracker.updateTotalBytes(totalBytes)
+                    tracker.emitInitial()
+                    val parallelSucceeded = try {
+                        downloadParallelSegments(
+                            resolvedUrl = resolvedUrl,
+                            partFile = partFile,
+                            firstByte = probeBytes[0],
+                            totalBytes = totalBytes,
+                            urlValidator = urlValidator,
+                            tracker = tracker
+                        )
+                        true
+                    } catch (ce: CancellationException) {
+                        throw ce
+                    } catch (e: Exception) {
+                        Log.w("AppUpdateManager", "Parallel range download fallback (${e.javaClass.simpleName})")
+                        partFile.delete()
+                        tracker.resetForFallback(totalBytes)
+                        false
+                    }
+                    if (parallelSucceeded) {
+                        return DownloadOutcome.Success
+                    }
+                } else if (totalBytes > 0L && probeBytes.size.toLong() == totalBytes) {
+                    tracker.updateTotalBytes(totalBytes)
+                    tracker.emitInitial()
+                    FileOutputStream(partFile).use { out -> out.write(probeBytes) }
+                    tracker.addBytesAndMaybeEmit(probeBytes.size.toLong(), force = true)
+                    return DownloadOutcome.Success
+                }
+            }
+        }
+
+        // Single-stream buffered fallback (for 416 or if parallel range fallback triggered)
+        return downloadSingleStream(
+            downloadUrl = downloadUrl,
+            partFile = partFile,
+            release = release,
+            urlValidator = urlValidator,
+            tracker = tracker
+        )
+    }
+
+    private suspend fun downloadParallelSegments(
+        resolvedUrl: String,
+        partFile: File,
+        firstByte: Byte,
+        totalBytes: Long,
+        urlValidator: (String) -> Boolean,
+        tracker: DownloadProgressTracker
+    ) {
+        RandomAccessFile(partFile, "rw").use { raf ->
+            raf.setLength(totalBytes)
+            raf.seek(0L)
+            raf.write(byteArrayOf(firstByte))
+        }
+        tracker.addBytesAndMaybeEmit(1L, force = false)
+
+        val remainingStart = 1L
+        val remainingBytes = totalBytes - remainingStart
+        val segmentSize = (remainingBytes + PARALLEL_SEGMENTS - 1L) / PARALLEL_SEGMENTS
+        val ranges = ArrayList<Pair<Long, Long>>(PARALLEL_SEGMENTS)
+        var cursor = remainingStart
+        while (cursor < totalBytes) {
+            val end = (cursor + segmentSize - 1L).coerceAtMost(totalBytes - 1L)
+            ranges.add(cursor to end)
+            cursor = end + 1L
+        }
+
+        coroutineScope {
+            ranges.map { (segStart, segEnd) ->
+                async(Dispatchers.IO) {
+                    downloadSingleRangeWithRetry(
+                        resolvedUrl = resolvedUrl,
+                        partFile = partFile,
+                        start = segStart,
+                        end = segEnd,
+                        urlValidator = urlValidator,
+                        tracker = tracker
+                    )
+                }
+            }.awaitAll()
+        }
+        tracker.addBytesAndMaybeEmit(0L, force = true)
+    }
+
+    private suspend fun downloadSingleRangeWithRetry(
+        resolvedUrl: String,
+        partFile: File,
+        start: Long,
+        end: Long,
+        urlValidator: (String) -> Boolean,
+        tracker: DownloadProgressTracker
+    ) {
+        var attemptStart = start
+        var lastError: Exception? = null
+        for (attempt in 0..2) {
+            coroutineContext.ensureActive()
+            if (attemptStart > end) return
+            try {
+                val request = Request.Builder()
+                    .url(resolvedUrl)
+                    .header("Range", "bytes=$attemptStart-$end")
+                    .header("Accept", "application/octet-stream")
+                    .header("Accept-Encoding", "identity")
+                    .header("User-Agent", "Obsidian-Android/1.0")
+                    .build()
+
+                downloadClient.newCall(request).execute().use { response ->
+                    val targetUrl = response.request.url.toString()
+                    if (!urlValidator(targetUrl)) {
+                        throw SecurityException("Untrusted redirect URL during segment download")
+                    }
+                    if (response.code != 206) {
+                        throw IllegalStateException("Expected 206 Partial Content but got ${response.code}")
+                    }
+                    val body = response.body ?: throw IllegalStateException("Empty range body")
+                    val buffer = ByteArray(DOWNLOAD_BUFFER_BYTES)
+                    var writeOffset = attemptStart
+                    val expectedEndExclusive = end + 1L
+
+                    body.byteStream().use { input ->
+                        RandomAccessFile(partFile, "rw").use { raf ->
+                            val channel = raf.channel
+                            while (writeOffset < expectedEndExclusive) {
+                                coroutineContext.ensureActive()
+                                val maxToRead = (expectedEndExclusive - writeOffset)
+                                    .coerceAtMost(buffer.size.toLong()).toInt()
+                                val read = input.read(buffer, 0, maxToRead)
+                                if (read == -1) break
+                                val byteBuf = ByteBuffer.wrap(buffer, 0, read)
+                                var writtenTotal = 0
+                                while (byteBuf.hasRemaining()) {
+                                    val w = channel.write(byteBuf, writeOffset + writtenTotal)
+                                    writtenTotal += w
+                                }
+                                writeOffset += read
+                                attemptStart = writeOffset
+                                tracker.addBytesAndMaybeEmit(read.toLong(), force = false)
+                            }
+                        }
+                    }
+
+                    if (writeOffset < expectedEndExclusive) {
+                        throw IllegalStateException("Truncated range segment ($writeOffset < $expectedEndExclusive)")
+                    }
+                }
+                return
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (e: Exception) {
+                lastError = e
+            }
+        }
+        throw lastError ?: IllegalStateException("Failed range segment $start-$end")
+    }
+
+    private suspend fun downloadSingleStream(
+        downloadUrl: String,
+        partFile: File,
+        release: GitHubReleaseInfo,
+        urlValidator: (String) -> Boolean,
+        tracker: DownloadProgressTracker
+    ): DownloadOutcome {
+        val request = Request.Builder()
+            .url(downloadUrl)
+            .header("Accept", "application/octet-stream")
+            .header("Accept-Encoding", "identity")
+            .header("User-Agent", "Obsidian-Android/1.0")
+            .build()
+
+        downloadClient.newCall(request).execute().use { response ->
+            val resolvedUrl = response.request.url.toString()
+            if (!response.isSuccessful || !urlValidator(resolvedUrl)) {
+                return DownloadOutcome.HttpError(if (!response.isSuccessful) response.code else 403)
+            }
+            val body = response.body ?: return DownloadOutcome.EmptyBody
+            val totalBytes = body.contentLength().let { len ->
+                if (len > 0L) len else release.apkSizeBytes
+            }
+            if (totalBytes > MAX_APK_DOWNLOAD_BYTES) {
+                return DownloadOutcome.ExceedsMaxSize
+            }
+            tracker.updateTotalBytes(totalBytes)
+            tracker.emitInitial()
+            streamResponseBodyToFile(body, partFile, tracker)
+        }
+        return DownloadOutcome.Success
+    }
+
+    private suspend fun streamResponseBodyToFile(
+        body: okhttp3.ResponseBody,
+        partFile: File,
+        tracker: DownloadProgressTracker
+    ) {
+        val buffer = ByteArray(DOWNLOAD_BUFFER_BYTES)
+        body.byteStream().use { input ->
+            BufferedOutputStream(FileOutputStream(partFile), FILE_WRITE_BUFFER_BYTES).use { output ->
+                while (true) {
+                    coroutineContext.ensureActive()
+                    val read = input.read(buffer)
+                    if (read == -1) break
+                    output.write(buffer, 0, read)
+                    tracker.addBytesAndMaybeEmit(read.toLong(), force = false)
+                }
+                output.flush()
+            }
+        }
+        tracker.addBytesAndMaybeEmit(0L, force = true)
     }
 
     /**
@@ -890,6 +1283,17 @@ object AppUpdateManager {
         }
     }
 
+    fun formatSpeed(bytesPerSecond: Long): String {
+        if (bytesPerSecond <= 0L) return ""
+        val kb = bytesPerSecond / 1024.0
+        val mb = kb / 1024.0
+        return if (mb >= 1.0) {
+            String.format(Locale.US, "%.1f MB/s", mb)
+        } else {
+            String.format(Locale.US, "%.0f KB/s", kb.coerceAtLeast(1.0))
+        }
+    }
+
     private fun fetchUrlResult(
         url: String,
         accept: String = "application/vnd.github+json"
@@ -901,7 +1305,7 @@ object AppUpdateManager {
                 .header("Accept", accept)
                 .header("User-Agent", "Obsidian-Android/1.0")
                 .build()
-            client.newCall(request).execute().use { response ->
+            metadataClient.newCall(request).execute().use { response ->
                 val resolvedUrl = response.request.url.toString()
                 if (!isTrustedGitHubUrl(resolvedUrl)) return null
                 val bodyString = if (response.isSuccessful) {
@@ -909,7 +1313,7 @@ object AppUpdateManager {
                     val contentLen = body?.contentLength() ?: -1L
                     if (contentLen > MAX_METADATA_BYTES) return null
                     body?.byteStream()?.use { stream ->
-                        val limited = ByteArray(4096)
+                        val limited = ByteArray(8192)
                         val out = java.io.ByteArrayOutputStream()
                         var total = 0L
                         while (true) {

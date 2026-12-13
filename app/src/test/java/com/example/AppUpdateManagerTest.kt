@@ -4,6 +4,10 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.SecurityPreferences
 import com.example.data.update.AppUpdateManager
+import com.example.data.update.AppUpdateState
+import com.example.data.update.GitHubReleaseInfo
+import com.sun.net.httpserver.HttpServer
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -13,6 +17,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.File
+import java.net.InetSocketAddress
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -292,5 +300,124 @@ class AppUpdateManagerTest {
         assertNotNull(parsed)
         assertEquals(AppUpdateManager.GITHUB_RELEASES_URL, parsed!!.htmlUrl)
         assertNull(parsed.apkDownloadUrl)
+    }
+
+    @Test
+    fun `formatSpeed formats KB and MB throughput cleanly`() {
+        assertEquals("", AppUpdateManager.formatSpeed(0L))
+        assertEquals("", AppUpdateManager.formatSpeed(-100L))
+        assertEquals("512 KB/s", AppUpdateManager.formatSpeed(512L * 1024L))
+        assertEquals("3.5 MB/s", AppUpdateManager.formatSpeed((3.5 * 1024.0 * 1024.0).toLong()))
+    }
+
+    @Test
+    fun `downloadVerifiedUrlToFile completes parallel 206 range download accurately`() {
+        kotlinx.coroutines.runBlocking {
+            val payloadSize = 2 * 1024 * 1024 + 137 // > 1.5 MB threshold for 4 parallel segments
+            val payload = ByteArray(payloadSize) { idx -> ((idx * 31 + 7) and 0xFF).toByte() }
+            val rangeRequests = AtomicInteger(0)
+
+            val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+            server.executor = Executors.newFixedThreadPool(6)
+            server.createContext("/update.apk") { exchange ->
+                val rangeHeader = exchange.requestHeaders.getFirst("Range")
+                if (rangeHeader != null && rangeHeader.startsWith("bytes=")) {
+                    rangeRequests.incrementAndGet()
+                    val spec = rangeHeader.removePrefix("bytes=").split("-")
+                    val start = spec[0].toInt()
+                    val end = spec[1].toInt().coerceAtMost(payload.lastIndex)
+                    val len = end - start + 1
+                    exchange.responseHeaders.add("Accept-Ranges", "bytes")
+                    exchange.responseHeaders.add("Content-Range", "bytes $start-$end/${payload.size}")
+                    exchange.sendResponseHeaders(206, len.toLong())
+                    exchange.responseBody.use { out ->
+                        out.write(payload, start, len)
+                    }
+                } else {
+                    exchange.sendResponseHeaders(200, payload.size.toLong())
+                    exchange.responseBody.use { out -> out.write(payload) }
+                }
+            }
+            server.start()
+
+            val outFile = File.createTempFile("parallel_update_test", ".apk.part")
+            try {
+                val url = "http://127.0.0.1:${server.address.port}/update.apk"
+                val release = GitHubReleaseInfo(
+                    tagName = "v3.0.0",
+                    versionName = "3.0.0",
+                    releaseName = "v3.0.0",
+                    releaseNotes = "",
+                    htmlUrl = AppUpdateManager.GITHUB_RELEASES_URL,
+                    apkDownloadUrl = url,
+                    apkFileName = "update.apk",
+                    apkSizeBytes = payload.size.toLong()
+                )
+                val progressEvents = mutableListOf<AppUpdateState.Downloading>()
+                val outcome = AppUpdateManager.downloadVerifiedUrlToFile(
+                    downloadUrl = url,
+                    partFile = outFile,
+                    release = release,
+                    urlValidator = { it.startsWith("http://127.0.0.1:") },
+                    onProgress = { progressEvents.add(it) }
+                )
+
+                assertEquals(AppUpdateManager.DownloadOutcome.Success, outcome)
+                assertTrue("Expected probe + 4 segment 206 requests", rangeRequests.get() >= 5)
+                assertArrayEquals(payload, outFile.readBytes())
+                assertTrue(progressEvents.isNotEmpty())
+                assertEquals(payload.size.toLong(), progressEvents.last().bytesDownloaded)
+                assertEquals(1f, progressEvents.last().progress, 0.0001f)
+            } finally {
+                outFile.delete()
+                server.stop(0)
+            }
+        }
+    }
+
+    @Test
+    fun `downloadVerifiedUrlToFile falls back cleanly to buffered 200 OK stream`() {
+        kotlinx.coroutines.runBlocking {
+            val payload = ByteArray(256 * 1024 + 19) { idx -> ((idx * 17 + 3) and 0xFF).toByte() }
+            val requestCount = AtomicInteger(0)
+
+            val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+            server.executor = Executors.newSingleThreadExecutor()
+            server.createContext("/single.apk") { exchange ->
+                requestCount.incrementAndGet()
+                exchange.sendResponseHeaders(200, payload.size.toLong())
+                exchange.responseBody.use { out -> out.write(payload) }
+            }
+            server.start()
+
+            val outFile = File.createTempFile("single_update_test", ".apk.part")
+            try {
+                val url = "http://127.0.0.1:${server.address.port}/single.apk"
+                val release = GitHubReleaseInfo(
+                    tagName = "v3.0.1",
+                    versionName = "3.0.1",
+                    releaseName = "v3.0.1",
+                    releaseNotes = "",
+                    htmlUrl = AppUpdateManager.GITHUB_RELEASES_URL,
+                    apkDownloadUrl = url,
+                    apkFileName = "single.apk",
+                    apkSizeBytes = payload.size.toLong()
+                )
+                val outcome = AppUpdateManager.downloadVerifiedUrlToFile(
+                    downloadUrl = url,
+                    partFile = outFile,
+                    release = release,
+                    urlValidator = { it.startsWith("http://127.0.0.1:") },
+                    onProgress = {}
+                )
+
+                assertEquals(AppUpdateManager.DownloadOutcome.Success, outcome)
+                assertEquals(1, requestCount.get())
+                assertArrayEquals(payload, outFile.readBytes())
+            } finally {
+                outFile.delete()
+                server.stop(0)
+            }
+        }
     }
 }

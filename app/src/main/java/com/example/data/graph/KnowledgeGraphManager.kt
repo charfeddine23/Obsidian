@@ -84,6 +84,19 @@ object KnowledgeGraphManager {
 
     fun isStrikerCategory(type: String): Boolean = !isReceiverCategoryG(type)
 
+    fun isSameCategory(typeA: String, typeB: String): Boolean {
+        val a = typeA.trim()
+        val b = typeB.trim()
+        return a.isNotEmpty() && a.equals(b, ignoreCase = true)
+    }
+
+    fun canLinkIndividuals(first: Individual, second: Individual): Boolean {
+        if (first.id <= 0L || second.id <= 0L || first.id == second.id) return false
+        val strikerToG = isStrikerCategory(first.type) && isReceiverCategoryG(second.type)
+        val sameCategory = isSameCategory(first.type, second.type)
+        return strikerToG || sameCategory
+    }
+
     private val stateLock = Any()
     @Volatile
     private var initialized = false
@@ -132,8 +145,10 @@ object KnowledgeGraphManager {
     }
 
     /**
-     * Links a striker (any category other than "G") to a receiver (category "G").
-     * Returns null if category constraints are violated or IDs match.
+     * Links either:
+     * 1) A striker (non-G category) to a receiver (category "G"), OR
+     * 2) Two distinct individuals from the SAME category (e.g. G <-> G, M <-> M, TS <-> TS, FG <-> FG).
+     * Returns null if constraints are violated or IDs match.
      */
     fun addOrUpdateLink(
         context: Context,
@@ -142,8 +157,10 @@ object KnowledgeGraphManager {
         label: String = "",
         strikeWeight: Int = 1
     ): GraphPersonLink? {
-        if (striker.id <= 0L || receiver.id <= 0L || striker.id == receiver.id) return null
-        if (!isStrikerCategory(striker.type) || !isReceiverCategoryG(receiver.type)) return null
+        if (!canLinkIndividuals(striker, receiver)) return null
+        val sameCat = isSameCategory(striker.type, receiver.type)
+        val storedFirstId = if (sameCat) minOf(striker.id, receiver.id) else striker.id
+        val storedSecondId = if (sameCat) maxOf(striker.id, receiver.id) else receiver.id
 
         ensureInitialized(context)
         synchronized(stateLock) {
@@ -151,18 +168,21 @@ object KnowledgeGraphManager {
             val cleanWeight = strikeWeight.coerceIn(1, 999)
             val cleanLabel = label.trim()
             val existingIndex = current.links.indexOfFirst {
-                it.strikerId == striker.id && it.receiverId == receiver.id
+                (it.strikerId == storedFirstId && it.receiverId == storedSecondId) ||
+                    (sameCat && it.strikerId == storedSecondId && it.receiverId == storedFirstId)
             }
             val resultingLink = if (existingIndex >= 0) {
                 current.links[existingIndex].copy(
+                    strikerId = storedFirstId,
+                    receiverId = storedSecondId,
                     label = cleanLabel,
                     strikeWeight = cleanWeight
                 )
             } else {
                 GraphPersonLink(
                     id = UUID.randomUUID().toString(),
-                    strikerId = striker.id,
-                    receiverId = receiver.id,
+                    strikerId = storedFirstId,
+                    receiverId = storedSecondId,
                     label = cleanLabel,
                     strikeWeight = cleanWeight,
                     createdAtMillis = System.currentTimeMillis()

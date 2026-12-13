@@ -1015,14 +1015,12 @@ class IndividualViewModel(
         label: String = "",
         strikeWeight: Int = 1
     ): Boolean {
-        if (!KnowledgeGraphManager.isStrikerCategory(striker.type) ||
-            !KnowledgeGraphManager.isReceiverCategoryG(receiver.type)
-        ) {
+        if (!KnowledgeGraphManager.canLinkIndividuals(striker, receiver)) {
             viewModelScope.launch {
                 val msg = when (currentLanguage.value) {
-                    "ar" -> "المستقبل للضربات يجب أن يكون من فئة G والضارب من باقي الفئات"
-                    "fr" -> "Le receveur doit être de catégorie G et le frappeur d'une autre catégorie"
-                    else -> "Receiver must be category G and striker from another category"
+                    "ar" -> "يمكن ربط ضارب بفئة G أو ربط شخصين مختلفين من نفس الصنف"
+                    "fr" -> "Liez un frappeur à G ou deux personnes de la même catégorie"
+                    else -> "Link a striker to G or two people from the same category"
                 }
                 emitMessage(msg)
             }
@@ -1036,11 +1034,20 @@ class IndividualViewModel(
             strikeWeight = strikeWeight
         ) ?: return false
         scheduleSubsystemsCloudSync()
+        val sameCat = KnowledgeGraphManager.isSameCategory(striker.type, receiver.type)
         viewModelScope.launch {
-            val msg = when (currentLanguage.value) {
-                "ar" -> "تم ربط ${striker.fullName} ← ${receiver.fullName} (×${link.strikeWeight})"
-                "fr" -> "${striker.fullName} lié à ${receiver.fullName} (×${link.strikeWeight})"
-                else -> "Linked ${striker.fullName} → ${receiver.fullName} (×${link.strikeWeight})"
+            val msg = if (sameCat) {
+                when (currentLanguage.value) {
+                    "ar" -> "تم ربط ${striker.fullName} ↔ ${receiver.fullName} (${striker.type}) ×${link.strikeWeight}"
+                    "fr" -> "${striker.fullName} ↔ ${receiver.fullName} (${striker.type}) ×${link.strikeWeight}"
+                    else -> "Linked ${striker.fullName} ↔ ${receiver.fullName} (${striker.type}) ×${link.strikeWeight}"
+                }
+            } else {
+                when (currentLanguage.value) {
+                    "ar" -> "تم ربط ${striker.fullName} ← ${receiver.fullName} (×${link.strikeWeight})"
+                    "fr" -> "${striker.fullName} lié à ${receiver.fullName} (×${link.strikeWeight})"
+                    else -> "Linked ${striker.fullName} → ${receiver.fullName} (×${link.strikeWeight})"
+                }
             }
             emitMessage(msg)
         }

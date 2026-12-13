@@ -25,6 +25,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -52,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.data.graph.DoubleStrikeLink
 import com.example.data.graph.KnowledgeGraphManager
 import com.example.data.model.Individual
 import com.example.ui.theme.PlayfairDisplay
@@ -66,6 +68,8 @@ fun DoubleStrikeLinkDialog(
     initialTargetGId: Long?,
     currentLang: String,
     isDarkTheme: Boolean,
+    existingDoubleStrikes: List<DoubleStrikeLink> = emptyList(),
+    onRemoveDoubleStrike: (String) -> Unit = {},
     onDismiss: () -> Unit,
     onConfirmDoubleStrike: (
         strikerA: Individual,
@@ -136,8 +140,7 @@ fun DoubleStrikeLinkDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 660.dp)
-                    .verticalScroll(rememberScrollState())
+                    .heightIn(max = 680.dp)
                     .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -203,6 +206,13 @@ fun DoubleStrikeLinkDialog(
                     }
                 }
 
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                 if (strikers.size < 2) {
                     Text(
                         text = when {
@@ -493,6 +503,67 @@ fun DoubleStrikeLinkDialog(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
+                }
+
+                if (existingDoubleStrikes.isNotEmpty()) {
+                    Text(
+                        text = if (isAr) "الضربات المزدوجة الحالية (${existingDoubleStrikes.size})" else "Active 2× Strikes (${existingDoubleStrikes.size})",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = PlusJakartaSans,
+                        color = inkMuted
+                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(softBg)
+                            .border(1.dp, borderCol, RoundedCornerShape(14.dp))
+                            .padding(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        existingDoubleStrikes.forEach { ds ->
+                            val a = individuals.find { it.id == ds.strikerAId }
+                            val b = individuals.find { it.id == ds.strikerBId }
+                            val target = ds.targetGId?.let { id -> individuals.find { it.id == id }?.fullName } ?: sourceGDisplayName
+                            if (a != null && b != null) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(cardBg)
+                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "⚡ ${a.fullName} + ${b.fullName} → $target (2×${ds.strikeCount})",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontFamily = PlusJakartaSans,
+                                        color = doubleCoral,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    IconButton(
+                                        onClick = { onRemoveDoubleStrike(ds.id) },
+                                        modifier = Modifier
+                                            .size(32.dp)
+                                            .testTag("kg_remove_ds_${ds.id}")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.LinkOff,
+                                            contentDescription = if (isAr) "حذف" else "Remove",
+                                            tint = doubleCoral,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 }
 
                 Row(

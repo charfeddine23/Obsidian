@@ -2,8 +2,8 @@ package com.example
 
 import android.content.Context
 import android.os.Looper
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -12,6 +12,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pinch
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.flame.FlameManager
 import com.example.data.graph.KnowledgeGraphManager
@@ -82,19 +84,31 @@ class KnowledgeGraphTest {
     )
 
     @Test
-    fun manager_enforcesStrikerNonG_to_GReceiverConstraint_andPersistsSourceG() {
+    fun manager_enforcesStrikerToG_andSameCategoryLinks_andPersistsSourceG() {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val strikerM = testPerson(1L, "Striker One", "M")
         val strikerTS = testPerson(2L, "Striker Two", "TS")
         val receiverG = testPerson(3L, "Receiver G1", "G")
         val receiverG2 = testPerson(4L, "Receiver G2", "G")
+        val strikerM2 = testPerson(5L, "Striker Three", "M")
 
         // Valid: non-G -> G
         val validLink = KnowledgeGraphManager.addOrUpdateLink(ctx, strikerM, receiverG, label = "Combo", strikeWeight = 3)
         assertNotNull(validLink)
 
-        // Invalid: G -> G, M -> M, G -> M, self-link
-        assertNull(KnowledgeGraphManager.addOrUpdateLink(ctx, receiverG, receiverG2))
+        // Valid: Same category links (G <-> G and M <-> M)
+        val sameGLink = KnowledgeGraphManager.addOrUpdateLink(ctx, receiverG, receiverG2, label = "Same G", strikeWeight = 2)
+        assertNotNull(sameGLink)
+        val sameMLink = KnowledgeGraphManager.addOrUpdateLink(ctx, strikerM, strikerM2, label = "Same M", strikeWeight = 4)
+        assertNotNull(sameMLink)
+        // Updating symmetric same-category link in reverse order updates rather than duplicating
+        val sameMLinkUpdated = KnowledgeGraphManager.addOrUpdateLink(ctx, strikerM2, strikerM, label = "Same M Updated", strikeWeight = 5)
+        assertNotNull(sameMLinkUpdated)
+        assertEquals(sameMLink!!.id, sameMLinkUpdated!!.id)
+        assertEquals(1L, sameMLinkUpdated.strikerId)
+        assertEquals(5L, sameMLinkUpdated.receiverId)
+
+        // Invalid: cross-category non-G (M -> TS), G -> non-G (G -> M), self-link
         assertNull(KnowledgeGraphManager.addOrUpdateLink(ctx, strikerM, strikerTS))
         assertNull(KnowledgeGraphManager.addOrUpdateLink(ctx, receiverG, strikerM))
         assertNull(KnowledgeGraphManager.addOrUpdateLink(ctx, receiverG, receiverG))
@@ -142,10 +156,10 @@ class KnowledgeGraphTest {
         val restored = KnowledgeGraphManager.state.value
         assertEquals("Origin G", restored.sourceG.name)
         assertEquals("Central hub target", restored.sourceG.notes)
-        assertEquals(1, restored.links.size)
-        assertEquals(1L, restored.links.first().strikerId)
-        assertEquals(3L, restored.links.first().receiverId)
-        assertEquals(3, restored.links.first().strikeWeight)
+        assertEquals(3, restored.links.size)
+        assertTrue(restored.links.any { it.strikerId == 1L && it.receiverId == 3L && it.strikeWeight == 3 })
+        assertTrue(restored.links.any { it.strikerId == 3L && it.receiverId == 4L && it.strikeWeight == 2 })
+        assertTrue(restored.links.any { it.strikerId == 1L && it.receiverId == 5L && it.strikeWeight == 5 })
         assertEquals(1, restored.doubleStrikes.size)
         assertEquals(1L, restored.doubleStrikes.first().strikerAId)
         assertEquals(2L, restored.doubleStrikes.first().strikerBId)
@@ -154,12 +168,12 @@ class KnowledgeGraphTest {
     }
 
     @Test
-    fun homeNavigation_opensKnowledgeGraph_editsSourceG_andLinksStrikerToG() {
+    fun homeNavigation_opensFullScreenKnowledgeGraph_editsSourceG_linksSameCategory_andDoubleStrike() {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val db = AppDatabase.getDatabase(ctx)
         val repo = IndividualRepository(db.individualDao(), db.strikeEventDao())
 
-        val (strikerId, striker2Id, gId) = runBlocking(Dispatchers.IO) {
+        val (strikerId, striker2Id, striker3Id, gId) = runBlocking(Dispatchers.IO) {
             val sId = repo.save(
                 Individual(
                     fullName = "Karim Striker",
@@ -188,6 +202,20 @@ class KnowledgeGraphTest {
                     strikeCount = 2
                 )
             )
+            val s3Id = repo.save(
+                Individual(
+                    fullName = "Sami Peer",
+                    type = "M",
+                    length = 9.0,
+                    width = 5.0,
+                    size = 45.0,
+                    sScore = 16.0,
+                    fScore = 19.0,
+                    cScore = 11.0,
+                    boost = 46.45,
+                    strikeCount = 2
+                )
+            )
             val rId = repo.save(
                 Individual(
                     fullName = "Nadia Target",
@@ -202,7 +230,7 @@ class KnowledgeGraphTest {
                     strikeCount = 1
                 )
             )
-            Triple(sId, s2Id, rId)
+            listOf(sId, s2Id, s3Id, rId)
         }
 
         Shadows.shadowOf(Looper.getMainLooper()).idle()
@@ -218,15 +246,26 @@ class KnowledgeGraphTest {
         composeRule.onNodeWithTag("home_knowledge_graph_btn").performClick()
         composeRule.waitForIdle()
 
-        // Verify Knowledge Graph UI is visible with Source G & Category G filter (NOT Girl)
+        // Verify full-screen Knowledge Graph container with ONLY Link & x2 buttons + Source G node
         composeRule.onNodeWithTag("knowledge_graph_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("kg_graph_canvas").assertIsDisplayed()
         composeRule.onNodeWithTag("kg_node_source_g").assertIsDisplayed()
-        composeRule.onNodeWithTag("kg_filter_g").assertIsDisplayed()
-        composeRule.onNodeWithTag("kg_filter_g").assertTextContains("G (1)")
+        composeRule.onNodeWithTag("kg_open_link_dialog_btn").assertIsDisplayed()
+        composeRule.onNodeWithTag("kg_open_double_strike_btn").assertIsDisplayed()
+
+        // Verify removed surrounding chrome does NOT exist
+        assertTrue(composeRule.onAllNodesWithTag("kg_search_input").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodesWithTag("kg_filter_all").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodesWithTag("kg_filter_g").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodesWithTag("kg_filter_double").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodesWithTag("kg_quick_nodes_row").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodesWithTag("kg_reset_view_btn").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodesWithTag("kg_open_source_g_btn").fetchSemanticsNodes().isEmpty())
+        assertTrue(composeRule.onAllNodesWithTag("kg_close_btn").fetchSemanticsNodes().isEmpty())
         assertTrue(composeRule.onAllNodesWithText("Girl", substring = true, ignoreCase = true).fetchSemanticsNodes().isEmpty())
 
-        // Open Source G editor and save info
-        composeRule.onNodeWithTag("kg_open_source_g_btn").performClick()
+        // Tap Source G node directly to edit its profile
+        composeRule.onNodeWithTag("kg_node_source_g").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("kg_source_g_dialog").assertIsDisplayed()
         composeRule.onNodeWithTag("kg_source_g_name_input").performTextReplacement("Central Hub G")
@@ -237,7 +276,7 @@ class KnowledgeGraphTest {
         assertEquals("Central Hub G", KnowledgeGraphManager.state.value.sourceG.name)
         assertEquals("Struck by all members", KnowledgeGraphManager.state.value.sourceG.notes)
 
-        // Open Link Striker -> G dialog and create link
+        // Open Link dialog and create Striker -> G link
         composeRule.onNodeWithTag("kg_open_link_dialog_btn").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("kg_link_dialog").assertIsDisplayed()
@@ -246,12 +285,35 @@ class KnowledgeGraphTest {
         composeRule.onNodeWithTag("kg_link_confirm_btn").performClick()
         composeRule.waitForIdle()
 
-        val links = KnowledgeGraphManager.state.value.links
-        assertEquals(1, links.size)
-        assertEquals(strikerId, links.first().strikerId)
-        assertEquals(gId, links.first().receiverId)
+        assertEquals(1, KnowledgeGraphManager.state.value.links.size)
+        assertTrue(
+            KnowledgeGraphManager.state.value.links.any {
+                it.strikerId == strikerId && it.receiverId == gId
+            }
+        )
 
-        // Open Double Strike dialog and pair the two strikers hitting G together
+        // Open Link dialog again and link two individuals from the SAME category (M <-> M)
+        composeRule.onNodeWithTag("kg_open_link_dialog_btn").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("kg_link_mode_same_category").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("kg_same_cat_pill_M").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("kg_same_pick_a_$striker2Id").performClick()
+        composeRule.onNodeWithTag("kg_same_pick_b_$striker3Id").performClick()
+        composeRule.onNodeWithTag("kg_link_confirm_btn").performClick()
+        composeRule.waitForIdle()
+
+        val linksAfterSame = KnowledgeGraphManager.state.value.links
+        assertEquals(2, linksAfterSame.size)
+        assertTrue(
+            linksAfterSame.any {
+                it.strikerId == minOf(striker2Id, striker3Id) &&
+                    it.receiverId == maxOf(striker2Id, striker3Id)
+            }
+        )
+
+        // Open Double Strike (x2) dialog and pair two strikers hitting G together
         composeRule.onNodeWithTag("kg_open_double_strike_btn").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("kg_double_strike_dialog").assertIsDisplayed()
@@ -266,10 +328,24 @@ class KnowledgeGraphTest {
         assertEquals(minOf(strikerId, striker2Id), doubleStrikes.first().strikerAId)
         assertEquals(maxOf(strikerId, striker2Id), doubleStrikes.first().strikerBId)
         assertEquals(gId, doubleStrikes.first().targetGId)
-        composeRule.onNodeWithTag("kg_filter_double").assertTextContains("1", substring = true)
 
-        // Close Knowledge Graph back to Home
-        composeRule.onNodeWithTag("kg_close_btn").performClick()
+        // Pinch zoom out toward 10% on full-screen canvas and verify controls remain usable
+        composeRule.onNodeWithTag("knowledge_graph_screen").performTouchInput {
+            pinch(
+                start0 = Offset(centerX - 180f, centerY),
+                end0 = Offset(centerX - 18f, centerY),
+                start1 = Offset(centerX + 180f, centerY),
+                end1 = Offset(centerX + 18f, centerY)
+            )
+        }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("kg_open_link_dialog_btn").assertIsDisplayed()
+        composeRule.onNodeWithTag("kg_open_double_strike_btn").assertIsDisplayed()
+
+        // Navigate back via system Back button
+        composeRule.runOnUiThread {
+            composeRule.activity.onBackPressedDispatcher.onBackPressed()
+        }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("home_screen").assertIsDisplayed()
     }

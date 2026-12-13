@@ -573,9 +573,7 @@ fun LiquidGlassApp(
     var showShieldDropdown by remember { mutableStateOf(false) }
     var showStartDateDialog by remember { mutableStateOf(false) }
     var showRecordsDashboardDialog by remember { mutableStateOf(false) }
-    var startedUpdateFromModal by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
-    val appUpdateState by viewModel.appUpdateState.collectAsStateWithLifecycle()
     val liquidGlassConfig by viewModel.liquidGlassConfig.collectAsStateWithLifecycle()
     val allIndividuals by viewModel.allIndividuals.collectAsStateWithLifecycle()
     val isDataEntryOpen by viewModel.isDataEntryOpen.collectAsStateWithLifecycle()
@@ -878,7 +876,13 @@ fun LiquidGlassApp(
             snackbarHost = {
                 SnackbarHost(
                     hostState = snackbarHostState,
-                    modifier = Modifier.padding(bottom = 8.dp)
+                    modifier = if (currentScreen == AppScreen.KNOWLEDGE_GRAPH) {
+                        Modifier
+                            .windowInsetsPadding(WindowInsets.navigationBars)
+                            .padding(bottom = 96.dp)
+                    } else {
+                        Modifier.padding(bottom = 8.dp)
+                    }
                 )
             }
         ) { innerPadding ->
@@ -1301,7 +1305,24 @@ fun LiquidGlassApp(
         )
     }
 
-    // Optional In-App Update Card Dialog (auto-triggered on app entry when a newer version is found)
+    UpdateModalHost(
+        viewModel = viewModel,
+        currentLang = currentLang,
+        showSettingsDialog = showSettingsDialog,
+        onCloseSettings = { showSettingsDialog = false }
+    )
+}
+
+@Composable
+private fun UpdateModalHost(
+    viewModel: IndividualViewModel,
+    currentLang: String,
+    showSettingsDialog: Boolean,
+    onCloseSettings: () -> Unit
+) {
+    var startedUpdateFromModal by remember { mutableStateOf(false) }
+    val appUpdateState by viewModel.appUpdateState.collectAsStateWithLifecycle()
+
     val shouldShowUpdateModal = when (appUpdateState) {
         is AppUpdateState.UpdateAvailable,
         is AppUpdateState.Downloading,
@@ -1312,7 +1333,7 @@ fun LiquidGlassApp(
 
     LaunchedEffect(shouldShowUpdateModal) {
         if (shouldShowUpdateModal && showSettingsDialog) {
-            showSettingsDialog = false
+            onCloseSettings()
         }
     }
 

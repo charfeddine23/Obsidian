@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddLink
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Hub
+import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -55,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.data.graph.GraphPersonLink
 import com.example.data.graph.KnowledgeGraphManager
 import com.example.data.graph.SourceGProfile
 import com.example.data.model.Individual
@@ -431,6 +433,8 @@ fun LinkPersonToGDialog(
     initialReceiverId: Long?,
     currentLang: String,
     isDarkTheme: Boolean,
+    existingLinks: List<GraphPersonLink> = emptyList(),
+    onRemoveLink: (String) -> Unit = {},
     onDismiss: () -> Unit,
     onConfirmLink: (striker: Individual, receiver: Individual, label: String, weight: Int) -> Unit
 ) {
@@ -442,6 +446,21 @@ fun LinkPersonToGDialog(
     }
     val gReceivers = remember(individuals) {
         individuals.filter { KnowledgeGraphManager.isReceiverCategoryG(it.type) }
+    }
+    val availableCategories = remember(individuals) {
+        individuals.map { it.type.trim().uppercase() }.filter { it.isNotEmpty() }.distinct()
+    }
+    val defaultSameCategory = remember(individuals, availableCategories) {
+        availableCategories.firstOrNull { cat ->
+            individuals.count { it.type.trim().equals(cat, ignoreCase = true) } >= 2
+        } ?: availableCategories.firstOrNull().orEmpty()
+    }
+
+    var isSameCategoryMode by remember { mutableStateOf(false) }
+    var selectedCategory by remember(defaultSameCategory) { mutableStateOf(defaultSameCategory) }
+
+    val sameCatCandidates = remember(individuals, selectedCategory) {
+        individuals.filter { it.type.trim().equals(selectedCategory, ignoreCase = true) }
     }
 
     var selectedStrikerId by remember(strikers, initialStrikerId) {
@@ -456,6 +475,14 @@ fun LinkPersonToGDialog(
                 ?: gReceivers.firstOrNull()?.id
         )
     }
+
+    var samePersonAId by remember(sameCatCandidates) {
+        mutableStateOf(sameCatCandidates.firstOrNull()?.id)
+    }
+    var samePersonBId by remember(sameCatCandidates, samePersonAId) {
+        mutableStateOf(sameCatCandidates.firstOrNull { it.id != samePersonAId }?.id)
+    }
+
     var weight by remember { mutableIntStateOf(1) }
     var noteLabel by remember { mutableStateOf("") }
 
@@ -467,10 +494,16 @@ fun LinkPersonToGDialog(
     val amberAccent = if (isDarkTheme) Color(0xFFF6BA59) else Color(0xFFC68B2C)
     val emeraldAccent = if (isDarkTheme) Color(0xFF22C58A) else Color(0xFF0E9B75)
     val lavenderAccent = if (isDarkTheme) Color(0xFF9B8AFB) else Color(0xFF6D5BD0)
+    val sameCatAccent = if (isDarkTheme) Color(0xFF38BDF8) else Color(0xFF0284C7)
 
     val selectedStriker = strikers.find { it.id == selectedStrikerId }
     val selectedReceiver = gReceivers.find { it.id == selectedReceiverId }
-    val canConfirm = selectedStriker != null && selectedReceiver != null
+    val selectedSameA = sameCatCandidates.find { it.id == samePersonAId }
+    val selectedSameB = sameCatCandidates.find { it.id == samePersonBId && it.id != samePersonAId }
+
+    val firstToConfirm = if (isSameCategoryMode) selectedSameA else selectedStriker
+    val secondToConfirm = if (isSameCategoryMode) selectedSameB else selectedReceiver
+    val canConfirm = firstToConfirm != null && secondToConfirm != null
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -488,8 +521,7 @@ fun LinkPersonToGDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 640.dp)
-                    .verticalScroll(rememberScrollState())
+                    .heightIn(max = 680.dp)
                     .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -506,14 +538,14 @@ fun LinkPersonToGDialog(
                             modifier = Modifier
                                 .size(42.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(lavenderAccent.copy(alpha = 0.16f))
-                                .border(1.dp, lavenderAccent.copy(alpha = 0.45f), RoundedCornerShape(12.dp)),
+                                .background((if (isSameCategoryMode) sameCatAccent else lavenderAccent).copy(alpha = 0.16f))
+                                .border(1.dp, (if (isSameCategoryMode) sameCatAccent else lavenderAccent).copy(alpha = 0.45f), RoundedCornerShape(12.dp)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.AddLink,
                                 contentDescription = null,
-                                tint = lavenderAccent,
+                                tint = if (isSameCategoryMode) sameCatAccent else lavenderAccent,
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -521,6 +553,9 @@ fun LinkPersonToGDialog(
                         Column {
                             Text(
                                 text = when {
+                                    isSameCategoryMode && isAr -> "ربط شخصين من نفس الصنف"
+                                    isSameCategoryMode && isFr -> "Lier la même catégorie"
+                                    isSameCategoryMode -> "Link Same Category"
                                     isAr -> "ربط ضارب ← مستقبل G"
                                     isFr -> "Lier Frappeur → Receveur G"
                                     else -> "Link Striker → G Receiver"
@@ -532,6 +567,8 @@ fun LinkPersonToGDialog(
                             )
                             Text(
                                 text = when {
+                                    isSameCategoryMode && isAr -> "ربط أي شخصين ينتميان إلى نفس الفئة"
+                                    isSameCategoryMode -> "Connect any two people sharing the same category"
                                     isAr -> "المستقبلون فئة G فقط والضاربون باقي الفئات"
                                     isFr -> "Receveurs : catégorie G • Frappeurs : autres catégories"
                                     else -> "Receivers: G category • Strikers: M, TS, FG"
@@ -555,129 +592,352 @@ fun LinkPersonToGDialog(
                     }
                 }
 
-                // Striker selector (non-G categories)
-                Text(
-                    text = when {
-                        isAr -> "1. الضارب (M / TS / FG)"
-                        isFr -> "1. Frappeur (M / TS / FG)"
-                        else -> "1. Striker (M / TS / FG)"
-                    },
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = PlusJakartaSans,
-                    color = amberAccent
-                )
-                if (strikers.isEmpty()) {
-                    Text(
-                        text = when {
-                            isAr -> "لا يوجد أشخاص من فئات M أو TS أو FG في السجل بعد."
-                            else -> "No M, TS, or FG strikers found in records yet."
-                        },
-                        fontSize = 12.sp,
-                        fontFamily = PlusJakartaSans,
-                        color = inkMuted,
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                // Mode Switch: Striker -> G  vs  Same Category <->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(softBg)
+                        .border(1.dp, borderCol, RoundedCornerShape(14.dp))
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(softBg)
-                            .padding(12.dp)
-                    )
-                } else {
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                            .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (!isSameCategoryMode) lavenderAccent.copy(alpha = 0.22f) else Color.Transparent)
+                            .border(
+                                1.dp,
+                                if (!isSameCategoryMode) lavenderAccent else Color.Transparent,
+                                RoundedCornerShape(10.dp)
+                            )
+                            .clickable { isSameCategoryMode = false }
+                            .padding(vertical = 9.dp)
+                            .testTag("kg_link_mode_striker_to_g"),
+                        contentAlignment = Alignment.Center
                     ) {
-                        strikers.forEach { person ->
-                            val selected = person.id == selectedStrikerId
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .background(
-                                        if (selected) amberAccent.copy(alpha = 0.22f) else softBg
-                                    )
-                                    .border(
-                                        1.dp,
-                                        if (selected) amberAccent else borderCol,
-                                        RoundedCornerShape(50)
-                                    )
-                                    .clickable { selectedStrikerId = person.id }
-                                    .padding(horizontal = 12.dp, vertical = 8.dp)
-                                    .testTag("kg_pick_striker_${person.id}")
-                            ) {
-                                Text(
-                                    text = "${person.fullName} (${person.type})",
-                                    fontSize = 12.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    fontFamily = PlusJakartaSans,
-                                    color = if (selected) amberAccent else inkPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
+                        Text(
+                            text = if (isAr) "ضارب ← G" else "Striker → G",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = PlusJakartaSans,
+                            color = if (!isSameCategoryMode) lavenderAccent else inkMuted,
+                            maxLines = 1
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(if (isSameCategoryMode) sameCatAccent.copy(alpha = 0.22f) else Color.Transparent)
+                            .border(
+                                1.dp,
+                                if (isSameCategoryMode) sameCatAccent else Color.Transparent,
+                                RoundedCornerShape(10.dp)
+                            )
+                            .clickable { isSameCategoryMode = true }
+                            .padding(vertical = 9.dp)
+                            .testTag("kg_link_mode_same_category"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (isAr) "نفس الصنف ↔" else "Same Category",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = PlusJakartaSans,
+                            color = if (isSameCategoryMode) sameCatAccent else inkMuted,
+                            maxLines = 1
+                        )
                     }
                 }
 
-                // Receiver selector (G category ONLY)
-                Text(
-                    text = when {
-                        isAr -> "2. المستقبل للضربات (فئة G)"
-                        isFr -> "2. Receveur des strikes (Catégorie G)"
-                        else -> "2. Strike Receiver (Category G)"
-                    },
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = PlusJakartaSans,
-                    color = emeraldAccent
-                )
-                if (gReceivers.isEmpty()) {
+                if (isSameCategoryMode) {
+                    Text(
+                        text = if (isAr) "اختر الصنف" else "Select Category",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = PlusJakartaSans,
+                        color = sameCatAccent
+                    )
+                    if (availableCategories.isEmpty()) {
+                        Text(
+                            text = if (isAr) "لا يوجد أشخاص في السجل بعد." else "No individuals in records yet.",
+                            fontSize = 12.sp,
+                            color = inkMuted,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(softBg)
+                                .padding(12.dp)
+                        )
+                    } else {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            availableCategories.forEach { cat ->
+                                val count = individuals.count { it.type.trim().equals(cat, ignoreCase = true) }
+                                val selected = selectedCategory.equals(cat, ignoreCase = true)
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(if (selected) sameCatAccent.copy(alpha = 0.22f) else softBg)
+                                        .border(
+                                            1.dp,
+                                            if (selected) sameCatAccent else borderCol,
+                                            RoundedCornerShape(50)
+                                        )
+                                        .clickable { selectedCategory = cat }
+                                        .padding(horizontal = 12.dp, vertical = 7.dp)
+                                        .testTag("kg_same_cat_pill_$cat")
+                                ) {
+                                    Text(
+                                        text = "$cat ($count)",
+                                        fontSize = 12.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        fontFamily = PlusJakartaSans,
+                                        color = if (selected) sameCatAccent else inkPrimary
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    if (sameCatCandidates.size < 2) {
+                        Text(
+                            text = if (isAr) {
+                                "يلزم شخصان على الأقل من صنف $selectedCategory للربط بينهما."
+                            } else {
+                                "At least 2 people in category $selectedCategory are required to link."
+                            },
+                            fontSize = 12.sp,
+                            color = inkMuted,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(softBg)
+                                .padding(12.dp)
+                        )
+                    } else {
+                        Text(
+                            text = if (isAr) "1. الشخص الأول ($selectedCategory)" else "1. First Person ($selectedCategory)",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = PlusJakartaSans,
+                            color = sameCatAccent
+                        )
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            sameCatCandidates.forEach { person ->
+                                val selected = person.id == samePersonAId
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(if (selected) sameCatAccent.copy(alpha = 0.22f) else softBg)
+                                        .border(
+                                            1.dp,
+                                            if (selected) sameCatAccent else borderCol,
+                                            RoundedCornerShape(50)
+                                        )
+                                        .clickable {
+                                            samePersonAId = person.id
+                                            if (samePersonBId == person.id) {
+                                                samePersonBId = sameCatCandidates.firstOrNull { it.id != person.id }?.id
+                                            }
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                                        .testTag("kg_same_pick_a_${person.id}")
+                                ) {
+                                    Text(
+                                        text = "${person.fullName} (${person.type})",
+                                        fontSize = 12.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        fontFamily = PlusJakartaSans,
+                                        color = if (selected) sameCatAccent else inkPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+
+                        Text(
+                            text = if (isAr) "2. الشخص الثاني ($selectedCategory)" else "2. Second Person ($selectedCategory)",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = PlusJakartaSans,
+                            color = emeraldAccent
+                        )
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            sameCatCandidates.filter { it.id != samePersonAId }.forEach { person ->
+                                val selected = person.id == samePersonBId
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(if (selected) emeraldAccent.copy(alpha = 0.22f) else softBg)
+                                        .border(
+                                            1.dp,
+                                            if (selected) emeraldAccent else borderCol,
+                                            RoundedCornerShape(50)
+                                        )
+                                        .clickable { samePersonBId = person.id }
+                                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                                        .testTag("kg_same_pick_b_${person.id}")
+                                ) {
+                                    Text(
+                                        text = "${person.fullName} (${person.type})",
+                                        fontSize = 12.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        fontFamily = PlusJakartaSans,
+                                        color = if (selected) emeraldAccent else inkPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    // Striker selector (non-G categories)
                     Text(
                         text = when {
-                            isAr -> "لا يوجد أشخاص من فئة G في السجل بعد. أضف شخصاً بفئة G أولاً."
-                            else -> "No G category individuals found yet. Add a G record first."
+                            isAr -> "1. الضارب (M / TS / FG)"
+                            isFr -> "1. Frappeur (M / TS / FG)"
+                            else -> "1. Striker (M / TS / FG)"
                         },
-                        fontSize = 12.sp,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Bold,
                         fontFamily = PlusJakartaSans,
-                        color = inkMuted,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(softBg)
-                            .padding(12.dp)
+                        color = amberAccent
                     )
-                } else {
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        gReceivers.forEach { person ->
-                            val selected = person.id == selectedReceiverId
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .background(
-                                        if (selected) emeraldAccent.copy(alpha = 0.22f) else softBg
+                    if (strikers.isEmpty()) {
+                        Text(
+                            text = when {
+                                isAr -> "لا يوجد أشخاص من فئات M أو TS أو FG في السجل بعد."
+                                else -> "No M, TS, or FG strikers found in records yet."
+                            },
+                            fontSize = 12.sp,
+                            fontFamily = PlusJakartaSans,
+                            color = inkMuted,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(softBg)
+                                .padding(12.dp)
+                        )
+                    } else {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            strikers.forEach { person ->
+                                val selected = person.id == selectedStrikerId
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(
+                                            if (selected) amberAccent.copy(alpha = 0.22f) else softBg
+                                        )
+                                        .border(
+                                            1.dp,
+                                            if (selected) amberAccent else borderCol,
+                                            RoundedCornerShape(50)
+                                        )
+                                        .clickable { selectedStrikerId = person.id }
+                                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                                        .testTag("kg_pick_striker_${person.id}")
+                                ) {
+                                    Text(
+                                        text = "${person.fullName} (${person.type})",
+                                        fontSize = 12.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        fontFamily = PlusJakartaSans,
+                                        color = if (selected) amberAccent else inkPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
-                                    .border(
-                                        1.dp,
-                                        if (selected) emeraldAccent else borderCol,
-                                        RoundedCornerShape(50)
+                                }
+                            }
+                        }
+                    }
+
+                    // Receiver selector (G category ONLY)
+                    Text(
+                        text = when {
+                            isAr -> "2. المستقبل للضربات (فئة G)"
+                            isFr -> "2. Receveur des strikes (Catégorie G)"
+                            else -> "2. Strike Receiver (Category G)"
+                        },
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = PlusJakartaSans,
+                        color = emeraldAccent
+                    )
+                    if (gReceivers.isEmpty()) {
+                        Text(
+                            text = when {
+                                isAr -> "لا يوجد أشخاص من فئة G في السجل بعد. أضف شخصاً بفئة G أولاً."
+                                else -> "No G category individuals found yet. Add a G record first."
+                            },
+                            fontSize = 12.sp,
+                            fontFamily = PlusJakartaSans,
+                            color = inkMuted,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(softBg)
+                                .padding(12.dp)
+                        )
+                    } else {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            gReceivers.forEach { person ->
+                                val selected = person.id == selectedReceiverId
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(
+                                            if (selected) emeraldAccent.copy(alpha = 0.22f) else softBg
+                                        )
+                                        .border(
+                                            1.dp,
+                                            if (selected) emeraldAccent else borderCol,
+                                            RoundedCornerShape(50)
+                                        )
+                                        .clickable { selectedReceiverId = person.id }
+                                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                                        .testTag("kg_pick_receiver_${person.id}")
+                                ) {
+                                    Text(
+                                        text = "${person.fullName} (G)",
+                                        fontSize = 12.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        fontFamily = PlusJakartaSans,
+                                        color = if (selected) emeraldAccent else inkPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
-                                    .clickable { selectedReceiverId = person.id }
-                                    .padding(horizontal = 12.dp, vertical = 8.dp)
-                                    .testTag("kg_pick_receiver_${person.id}")
-                            ) {
-                                Text(
-                                    text = "${person.fullName} (G)",
-                                    fontSize = 12.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    fontFamily = PlusJakartaSans,
-                                    color = if (selected) emeraldAccent else inkPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                }
                             }
                         }
                     }
@@ -695,7 +955,7 @@ fun LinkPersonToGDialog(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = if (isAr) "عدد / قوة الضربات" else "Link Strike Weight",
+                        text = if (isAr) "قوة / وزن الرابط" else "Link Weight",
                         fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         fontFamily = PlusJakartaSans,
@@ -721,7 +981,7 @@ fun LinkPersonToGDialog(
                             fontSize = 15.sp,
                             fontWeight = FontWeight.Bold,
                             fontFamily = PlusJakartaSans,
-                            color = lavenderAccent,
+                            color = if (isSameCategoryMode) sameCatAccent else lavenderAccent,
                             modifier = Modifier.padding(horizontal = 12.dp)
                         )
                         IconButton(
@@ -747,9 +1007,9 @@ fun LinkPersonToGDialog(
                     label = { Text(if (isAr) "وصف الرابط (اختياري)" else "Link Note (Optional)") },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = lavenderAccent,
+                        focusedBorderColor = if (isSameCategoryMode) sameCatAccent else lavenderAccent,
                         unfocusedBorderColor = borderCol,
-                        focusedLabelColor = lavenderAccent,
+                        focusedLabelColor = if (isSameCategoryMode) sameCatAccent else lavenderAccent,
                         unfocusedLabelColor = inkMuted,
                         focusedTextColor = inkPrimary,
                         unfocusedTextColor = inkPrimary
@@ -758,35 +1018,45 @@ fun LinkPersonToGDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                if (selectedStriker != null && selectedReceiver != null) {
+                if (firstToConfirm != null && secondToConfirm != null) {
+                    val previewAccent = if (isSameCategoryMode) sameCatAccent else lavenderAccent
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .background(lavenderAccent.copy(alpha = 0.12f))
-                            .border(1.dp, lavenderAccent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                            .background(previewAccent.copy(alpha = 0.12f))
+                            .border(1.dp, previewAccent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
                         Text(
-                            text = "${selectedStriker.fullName} (${selectedStriker.type})",
+                            text = "${firstToConfirm.fullName} (${firstToConfirm.type})",
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = amberAccent,
+                            color = if (isSameCategoryMode) sameCatAccent else amberAccent,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                            contentDescription = null,
-                            tint = lavenderAccent,
-                            modifier = Modifier.size(14.dp)
-                        )
+                        if (isSameCategoryMode) {
+                            Text(
+                                text = "↔",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = sameCatAccent
+                            )
+                        } else {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                contentDescription = null,
+                                tint = lavenderAccent,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "${selectedReceiver.fullName} (G)",
+                            text = "${secondToConfirm.fullName} (${secondToConfirm.type})",
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = emeraldAccent,
@@ -794,6 +1064,67 @@ fun LinkPersonToGDialog(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
+                }
+
+                if (existingLinks.isNotEmpty()) {
+                    Text(
+                        text = if (isAr) "الروابط الحالية (${existingLinks.size})" else "Active Links (${existingLinks.size})",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = PlusJakartaSans,
+                        color = inkMuted
+                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(softBg)
+                            .border(1.dp, borderCol, RoundedCornerShape(14.dp))
+                            .padding(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        existingLinks.forEach { link ->
+                            val p1 = individuals.find { it.id == link.strikerId }
+                            val p2 = individuals.find { it.id == link.receiverId }
+                            if (p1 != null && p2 != null) {
+                                val same = KnowledgeGraphManager.isSameCategory(p1.type, p2.type)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(cardBg)
+                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "${p1.fullName} (${p1.type}) ${if (same) "↔" else "→"} ${p2.fullName} (${p2.type}) ×${link.strikeWeight}",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontFamily = PlusJakartaSans,
+                                        color = if (same) sameCatAccent else inkPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    IconButton(
+                                        onClick = { onRemoveLink(link.id) },
+                                        modifier = Modifier
+                                            .size(32.dp)
+                                            .testTag("kg_remove_link_${link.id}")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.LinkOff,
+                                            contentDescription = if (isAr) "حذف الرابط" else "Remove Link",
+                                            tint = Color(0xFFF05252),
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 }
 
                 Row(
@@ -822,14 +1153,14 @@ fun LinkPersonToGDialog(
 
                     Button(
                         onClick = {
-                            if (selectedStriker != null && selectedReceiver != null) {
-                                onConfirmLink(selectedStriker, selectedReceiver, noteLabel.trim(), weight)
+                            if (firstToConfirm != null && secondToConfirm != null) {
+                                onConfirmLink(firstToConfirm, secondToConfirm, noteLabel.trim(), weight)
                             }
                         },
                         enabled = canConfirm,
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = amberAccent,
+                            containerColor = if (isSameCategoryMode) sameCatAccent else amberAccent,
                             contentColor = Color(0xFF14110B),
                             disabledContainerColor = borderCol,
                             disabledContentColor = inkMuted
