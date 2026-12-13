@@ -107,19 +107,39 @@ fun LiquidGlassBackground(
                 val canvasW = size.width
                 val canvasH = size.height
                 val rTop = canvasW * 0.95f
-                if (canvasW < 2f || canvasH < 2f || rTop < 1f) {
+                val rAccent = canvasW * 0.72f
+                val rBottom = canvasW * 0.85f
+                if (canvasW < 2f || canvasH < 2f || rTop < 1f || rAccent < 1f || rBottom < 1f) {
                     return@drawWithCache onDrawBehind {}
                 }
                 val topWash = Brush.radialGradient(
                     colors = listOf(
-                        palette.sageHeroTop.copy(alpha = if (darkTheme) 0.24f else 0.42f),
+                        palette.sageHeroTop.copy(alpha = if (darkTheme) 0.30f else 0.50f),
                         Color.Transparent
                     ),
-                    center = Offset(canvasW * 0.5f, canvasH * 0.04f),
+                    center = Offset(canvasW * 0.45f, canvasH * 0.03f),
                     radius = rTop
+                )
+                val champagneWash = Brush.radialGradient(
+                    colors = listOf(
+                        palette.amberAccent.copy(alpha = if (darkTheme) 0.075f else 0.065f),
+                        Color.Transparent
+                    ),
+                    center = Offset(canvasW * 0.92f, canvasH * 0.18f),
+                    radius = rAccent
+                )
+                val bottomJadeWash = Brush.radialGradient(
+                    colors = listOf(
+                        palette.verifiedEmerald.copy(alpha = if (darkTheme) 0.055f else 0.045f),
+                        Color.Transparent
+                    ),
+                    center = Offset(canvasW * 0.12f, canvasH * 0.92f),
+                    radius = rBottom
                 )
                 onDrawBehind {
                     drawRect(brush = topWash)
+                    drawRect(brush = champagneWash)
+                    drawRect(brush = bottomJadeWash)
                 }
             }
     ) {
@@ -127,16 +147,10 @@ fun LiquidGlassBackground(
     }
 }
 
-/**
- * Liquid Glass v5 Card Component
- * Implements refined multi-layer frosted depth:
- * - When Custom Liquid Glass Mode is active, drives full AGSL ShaderBrush refraction,
- *   corner radius, specular rim, chromatic dispersion, and tint scrim from [LocalLiquidGlassConfig].
- */
 @Composable
 fun LiquidGlassCard(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(22.dp),
+    shape: Shape = RoundedCornerShape(24.dp),
     borderWidth: Dp = 1.dp,
     darkTheme: Boolean = LocalAppDarkTheme.current,
     onClick: (() -> Unit)? = null,
@@ -145,22 +159,50 @@ fun LiquidGlassCard(
 ) {
     val palette = rememberEditorialProfilePalette(darkTheme)
     val resolvedShape = shape
+    val rimBrush = com.example.ui.theme.rememberEditorialSpecularRimBrush(palette, darkTheme)
+    val fillBrush = remember(palette, darkTheme) {
+        Brush.verticalGradient(
+            colors = if (darkTheme) {
+                listOf(Color(0xFF171D23), palette.cardBackground)
+            } else {
+                listOf(Color(0xFFFFFFFF), Color(0xFFFCFBF9))
+            }
+        )
+    }
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (onClick != null && isPressed) 0.982f else 1f,
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = 540f),
+        label = "liquid_card_press"
+    )
 
     val baseModifier = modifier
         .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
+        .then(
+            if (pressScale != 1f) {
+                Modifier.scale(pressScale)
+            } else {
+                Modifier
+            }
+        )
         .shadow(
-            elevation = 6.dp,
+            elevation = if (darkTheme) 6.dp else 10.dp,
             shape = resolvedShape,
             clip = false,
-            ambientColor = Color(0x14000000),
-            spotColor = Color(0x18000000)
+            ambientColor = Color(if (darkTheme) 0x30000000 else 0x10181D1A),
+            spotColor = Color(if (darkTheme) 0x38000000 else 0x14181D1A)
         )
         .clip(resolvedShape)
-        .background(palette.cardBackground)
-        .border(borderWidth, palette.cardBorder, resolvedShape)
+        .background(fillBrush)
+        .border(borderWidth, rimBrush, resolvedShape)
 
     val finalModifier = if (onClick != null) {
-        baseModifier.clickable(onClick = onClick)
+        baseModifier.clickable(
+            interactionSource = interactionSource,
+            indication = androidx.compose.material3.ripple(),
+            onClick = onClick
+        )
     } else {
         baseModifier
     }
@@ -614,18 +656,18 @@ fun BoxScope.TopFrostedLiquidGlassVeil(
     val veilBrush = remember(isDarkTheme) {
         if (isDarkTheme) {
             Brush.verticalGradient(
-                0.00f to Color(0xCC0D1114),
-                0.45f to Color(0xA60D1114),
-                0.76f to Color(0x5E0D1114),
-                0.91f to Color(0x220D1114),
+                0.00f to Color(0xD40A0D10),
+                0.45f to Color(0xAA0A0D10),
+                0.76f to Color(0x5E0A0D10),
+                0.91f to Color(0x220A0D10),
                 1.00f to Color.Transparent
             )
         } else {
             Brush.verticalGradient(
-                0.00f to Color(0xCCF3F5F4),
-                0.45f to Color(0xA6F3F5F4),
-                0.76f to Color(0x5CF3F5F4),
-                0.91f to Color(0x22F3F5F4),
+                0.00f to Color(0xD4F6F5F1),
+                0.45f to Color(0xAAF6F5F1),
+                0.76f to Color(0x5CF6F5F1),
+                0.91f to Color(0x22F6F5F1),
                 1.00f to Color.Transparent
             )
         }
@@ -651,18 +693,18 @@ fun BoxScope.TopBottomEdgeFadeBlurOverlay(
     val topFrostBrush = remember(isDarkTheme) {
         if (isDarkTheme) {
             Brush.verticalGradient(
-                0.00f to Color(0xBA0D1114),
-                0.32f to Color(0x880D1114),
-                0.64f to Color(0x420D1114),
-                0.86f to Color(0x160D1114),
+                0.00f to Color(0xC20A0D10),
+                0.32f to Color(0x8A0A0D10),
+                0.64f to Color(0x420A0D10),
+                0.86f to Color(0x160A0D10),
                 1.00f to Color.Transparent
             )
         } else {
             Brush.verticalGradient(
-                0.00f to Color(0xC2F3F5F4),
-                0.35f to Color(0x8AF3F5F4),
-                0.68f to Color(0x42F3F5F4),
-                0.88f to Color(0x16F3F5F4),
+                0.00f to Color(0xC8F6F5F1),
+                0.35f to Color(0x8EF6F5F1),
+                0.68f to Color(0x42F6F5F1),
+                0.88f to Color(0x16F6F5F1),
                 1.00f to Color.Transparent
             )
         }
@@ -672,18 +714,18 @@ fun BoxScope.TopBottomEdgeFadeBlurOverlay(
         if (isDarkTheme) {
             Brush.verticalGradient(
                 0.00f to Color.Transparent,
-                0.14f to Color(0x160D1114),
-                0.36f to Color(0x420D1114),
-                0.68f to Color(0x880D1114),
-                1.00f to Color(0xC40D1114)
+                0.14f to Color(0x160A0D10),
+                0.36f to Color(0x420A0D10),
+                0.68f to Color(0x8A0A0D10),
+                1.00f to Color(0xCC0A0D10)
             )
         } else {
             Brush.verticalGradient(
                 0.00f to Color.Transparent,
-                0.12f to Color(0x16F3F5F4),
-                0.32f to Color(0x42F3F5F4),
-                0.65f to Color(0x8AF3F5F4),
-                1.00f to Color(0xCCF3F5F4)
+                0.12f to Color(0x16F6F5F1),
+                0.32f to Color(0x42F6F5F1),
+                0.65f to Color(0x8EF6F5F1),
+                1.00f to Color(0xD4F6F5F1)
             )
         }
     }

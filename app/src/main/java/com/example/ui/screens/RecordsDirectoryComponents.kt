@@ -1,11 +1,15 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,6 +46,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -59,6 +64,7 @@ import com.example.ui.components.StrikerStatus
 import com.example.ui.theme.PlayfairDisplay
 import com.example.ui.theme.PlusJakartaSans
 import com.example.ui.theme.rememberEditorialProfilePalette
+import com.example.ui.theme.rememberEditorialSpecularRimBrush
 import com.example.util.HapticHelper
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -127,7 +133,16 @@ internal fun EditorialContactRowCard(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val currentOnEdit by rememberUpdatedState(onEdit)
-    val cardShape = RoundedCornerShape(20.dp)
+    val cardShape = RoundedCornerShape(22.dp)
+    val dossierPalette = rememberEditorialProfilePalette(isDarkTheme)
+    val rimBrush = rememberEditorialSpecularRimBrush(dossierPalette, isDarkTheme)
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.985f else 1f,
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = 540f),
+        label = "record_row_press"
+    )
 
     val pillLabel = remember(individual.dType, individual.type) {
         individual.dType.ifBlank { "Class ${individual.type}" }
@@ -161,15 +176,21 @@ internal fun EditorialContactRowCard(
     Row(
         modifier = modifier
             .fillMaxWidth()
+            .graphicsLayer {
+                if (pressScale != 1f) {
+                    scaleX = pressScale
+                    scaleY = pressScale
+                }
+            }
             .shadow(
-                elevation = if (isDarkTheme) 2.dp else 3.dp,
+                elevation = if (isDarkTheme) 4.dp else 7.dp,
                 shape = cardShape,
-                ambientColor = Color(0x0D000000),
-                spotColor = Color(0x12000000)
+                ambientColor = Color(if (isDarkTheme) 0x2A000000 else 0x0E181D1A),
+                spotColor = Color(if (isDarkTheme) 0x32000000 else 0x12181D1A)
             )
             .clip(cardShape)
             .background(palette.cardBackground)
-            .border(1.dp, palette.cardBorder, cardShape)
+            .border(1.dp, rimBrush, cardShape)
             .testTag("record_card_${individual.id}")
             .pointerInput(individual.id) {
                 val touchSlop = viewConfiguration.touchSlop
@@ -209,7 +230,11 @@ internal fun EditorialContactRowCard(
                     }
                 }
             }
-            .clickable(onClick = onOpenProfile)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(),
+                onClick = onOpenProfile
+            )
             .padding(start = 14.dp, end = 6.dp, top = 11.dp, bottom = 11.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -307,23 +332,42 @@ internal fun EditorialContactGridCard(
     modifier: Modifier = Modifier
 ) {
     val cardShape = RoundedCornerShape(22.dp)
+    val dossierPalette = rememberEditorialProfilePalette(isDarkTheme)
+    val rimBrush = rememberEditorialSpecularRimBrush(dossierPalette, isDarkTheme)
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.978f else 1f,
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = 540f),
+        label = "record_grid_press"
+    )
     val pillLabel = remember(individual.dType, individual.type) {
         individual.dType.ifBlank { "Class ${individual.type}" }
     }
 
     Column(
         modifier = modifier
+            .graphicsLayer {
+                if (pressScale != 1f) {
+                    scaleX = pressScale
+                    scaleY = pressScale
+                }
+            }
             .shadow(
-                elevation = if (isDarkTheme) 2.dp else 3.dp,
+                elevation = if (isDarkTheme) 4.dp else 7.dp,
                 shape = cardShape,
-                ambientColor = Color(0x0D000000),
-                spotColor = Color(0x12000000)
+                ambientColor = Color(if (isDarkTheme) 0x2A000000 else 0x0E181D1A),
+                spotColor = Color(if (isDarkTheme) 0x32000000 else 0x12181D1A)
             )
             .clip(cardShape)
             .background(palette.cardBackground)
-            .border(1.dp, palette.cardBorder, cardShape)
+            .border(1.dp, rimBrush, cardShape)
             .testTag("record_card_${individual.id}")
-            .clickable(onClick = onOpenProfile)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(),
+                onClick = onOpenProfile
+            )
             .padding(12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)

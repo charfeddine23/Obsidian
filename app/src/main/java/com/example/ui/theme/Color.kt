@@ -4,69 +4,69 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
 // ==========================================
-// Editorial Studio - Obsidian Dark Palette
+// Atelier Luxe - Velvet Obsidian Dark Palette
 // ==========================================
-val CosmicDarkBg = Color(0xFF0D1114)
-val CosmicDarkSurface = Color(0xFF151B20)
-val CosmicDarkSurfaceElevated = Color(0xFF1B2228)
-val CosmicDarkSheet = Color(0xFF151B20)
-val GlassDarkPanel = Color(0xFF151B20)
-val GlassDarkBorder = Color(0xFF263038)
-val GlassDarkHighlight = Color(0x14FFFFFF)
+val CosmicDarkBg = Color(0xFF0A0D10)
+val CosmicDarkSurface = Color(0xFF13181D)
+val CosmicDarkSurfaceElevated = Color(0xFF192027)
+val CosmicDarkSheet = Color(0xFF13181D)
+val GlassDarkPanel = Color(0xFF13181D)
+val GlassDarkBorder = Color(0xFF242D35)
+val GlassDarkHighlight = Color(0x1CFFFFFF)
 
 // ==========================================
-// Editorial Studio - Ivory & Sage Light Palette
+// Atelier Luxe - Silk Alabaster & Sage Light Palette
 // ==========================================
-val DayGlassBg = Color(0xFFF3F5F4)
+val DayGlassBg = Color(0xFFF6F5F1)
 val DayGlassSurface = Color(0xFFFFFFFF)
-val DayGlassSurfaceElevated = Color(0xFFF6F8F7)
+val DayGlassSurfaceElevated = Color(0xFFF8F7F3)
 val DayGlassSheet = Color(0xFFFFFFFF)
 val DayGlassPanel = Color(0xFFFFFFFF)
-val DayGlassPanelSubtle = Color(0xFFE3EAE5)
-val DayGlassBorder = Color(0xFFE4EAE6)
-val DayGlassHighlight = Color(0xCCFFFFFF)
+val DayGlassPanelSubtle = Color(0xFFE4ECE7)
+val DayGlassBorder = Color(0xFFE5E3DB)
+val DayGlassHighlight = Color(0xE6FFFFFF)
 
-// Editorial Studio Typography Inks
-val DayTextPrimary = Color(0xFF181A1C)
-val DayTextSecondary = Color(0xFF555E59)
-val DayTextTertiary = Color(0xFF7D8680)
-val DayTextHandwritten = Color(0xFF3A463F)
+// Atelier Luxe Typography Inks
+val DayTextPrimary = Color(0xFF161819)
+val DayTextSecondary = Color(0xFF535C56)
+val DayTextTertiary = Color(0xFF7D857F)
+val DayTextHandwritten = Color(0xFF314038)
 
 // Editorial & Semantic Accents (readable in daylight & dark studio)
-val DayCyan = Color(0xFF3A463F)               // Studio deep sage-slate primary accent
-val DayCyanGlow = Color(0xFF4F5E55)
-val DayCyanContainer = Color(0xFFE3EAE5)
+val DayCyan = Color(0xFF314038)               // Studio deep sage-slate primary accent
+val DayCyanGlow = Color(0xFF475A50)
+val DayCyanContainer = Color(0xFFE4ECE7)
 
-val DayOrange = Color(0xFFD97706)             // Warm editorial amber highlight
-val DayOrangeGlow = Color(0xFFF59E0B)
-val DayOrangeContainer = Color(0x20D97706)
+val DayOrange = Color(0xFFC68B2C)             // Burnished champagne gold highlight
+val DayOrangeGlow = Color(0xFFE8B86B)
+val DayOrangeContainer = Color(0x20C68B2C)
 
-val DayPurple = Color(0xFF52525B)             // Refined editorial graphite-plum
-val DayPurpleGlow = Color(0xFF71717A)
-val DayPurpleContainer = Color(0x1A52525B)
+val DayPurple = Color(0xFF4B4958)             // Refined editorial graphite-plum
+val DayPurpleGlow = Color(0xFF6B687C)
+val DayPurpleContainer = Color(0x1A4B4958)
 
-val DayEmerald = Color(0xFF059669)            // Verified emerald seal
-val DayEmeraldGlow = Color(0xFF10B981)
-val DayEmeraldContainer = Color(0x1F10B981)
+val DayEmerald = Color(0xFF0E9B75)            // Verified silk emerald seal
+val DayEmeraldGlow = Color(0xFF14B88A)
+val DayEmeraldContainer = Color(0x1F0E9B75)
 
-val DayRose = Color(0xFFDC2626)               // Editorial crimson for delete/alert
-val DayRoseContainer = Color(0x1ADC2626)
+val DayRose = Color(0xFFD63B3B)               // Editorial crimson for delete/alert
+val DayRoseContainer = Color(0x1AD63B3B)
 
-// Navigation Bar Tokens (Harmonized with Studio Ivory / Obsidian + Sage Dock)
-val DarkNavBg = Color(0xEE151B20)
-val DarkNavBorder = Color(0xFF263038)
-val LightNavBg = Color(0xF5FFFFFF)
-val LightNavBorder = Color(0xFFE4EAE6)
+// Navigation Bar Tokens (Harmonized with Silk Alabaster / Velvet Obsidian + Sage Dock)
+val DarkNavBg = Color(0xF213181D)
+val DarkNavBorder = Color(0xFF242D35)
+val LightNavBg = Color(0xF8FFFFFF)
+val LightNavBorder = Color(0xFFE5E3DB)
 
 // ==========================================
-// Restrained Studio Accents (Dark Mode & Charts)
+// Restrained Luxe Accents (Dark Mode & Charts)
 // ==========================================
-val NeonCyan = Color(0xFFC8D7CE)              // Soft sage-mint highlight on dark studio cards
+val NeonCyan = Color(0xFFCEDCD4)              // Soft sage-mint highlight on dark studio cards
 val NeonViolet = Color(0xFF94A3B8)            // Cool muted pewter slate
-val NeonEmerald = Color(0xFF10B981)           // Signature emerald seal
-val NeonAmber = Color(0xFFF59E0B)             // Warm amber alert
-val NeonRose = Color(0xFFEF4444)              // Clean crimson alert
-val NeonSky = Color(0xFFA3B8AD)               // Sage-mist silver
+val NeonEmerald = Color(0xFF14B88A)           // Signature jade seal
+val NeonAmber = Color(0xFFE8B86B)             // Burnished champagne gold
+val NeonRose = Color(0xFFF05252)              // Clean crimson alert
+val NeonSky = Color(0xFFA8BEB2)               // Sage-mist silver
 val NeonIndigo = Color(0xFF64748B)            // Studio steel
 
 // ==========================================

@@ -3,11 +3,14 @@ package com.example.ui.screens
 import android.view.SoundEffectConstants
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,6 +54,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -88,6 +92,7 @@ import com.example.ui.theme.LocalScaffoldContentPadding
 import com.example.ui.theme.PlayfairDisplay
 import com.example.ui.theme.PlusJakartaSans
 import com.example.ui.theme.rememberEditorialProfilePalette
+import com.example.ui.theme.rememberEditorialSpecularRimBrush
 import com.example.ui.viewmodel.IndividualViewModel
 import com.example.util.HapticHelper
 import kotlinx.coroutines.delay
@@ -493,8 +498,14 @@ fun HomeScreen(
 
             // 5. PRIMARY ADD STRIKE CONSOLE CTA
             item(key = "add_strike_console") {
-                val strikeBg = remember(palette) {
-                    Brush.horizontalGradient(listOf(palette.ctaBackground, palette.ctaBackground))
+                val strikeBg = remember(palette, isDarkTheme) {
+                    Brush.verticalGradient(
+                        if (isDarkTheme) {
+                            listOf(Color(0xFFFAF9F5), Color(0xFFE9E7DF))
+                        } else {
+                            listOf(Color(0xFF232628), Color(0xFF121416))
+                        }
+                    )
                 }
 
                 HomeWideActionCard(
@@ -535,10 +546,12 @@ private fun FlameHeroTile(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val isDarkTheme = LocalAppDarkTheme.current
+    val rimBrush = rememberEditorialSpecularRimBrush(palette, isDarkTheme)
     var isHolding by remember { mutableStateOf(false) }
     val pressScale by animateFloatAsState(
-        targetValue = if (isHolding) 0.96f else 1f,
-        animationSpec = tween(durationMillis = 120),
+        targetValue = if (isHolding) 0.968f else 1f,
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = 540f),
         label = "flame_tile_scale"
     )
 
@@ -548,7 +561,7 @@ private fun FlameHeroTile(
     val bgBrush = remember(palette) {
         Brush.verticalGradient(
             listOf(
-                palette.sageHeroTop.copy(alpha = 0.42f),
+                palette.sageHeroTop.copy(alpha = 0.48f),
                 palette.cardBackground
             )
         )
@@ -560,12 +573,20 @@ private fun FlameHeroTile(
             .height(144.dp)
             .minimumInteractiveComponentSize()
             .graphicsLayer {
-                scaleX = pressScale
-                scaleY = pressScale
+                if (pressScale != 1f) {
+                    scaleX = pressScale
+                    scaleY = pressScale
+                }
             }
+            .shadow(
+                elevation = if (isDarkTheme) 6.dp else 10.dp,
+                shape = shape,
+                ambientColor = Color(if (isDarkTheme) 0x30000000 else 0x10181D1A),
+                spotColor = Color(if (isDarkTheme) 0x38000000 else 0x14181D1A)
+            )
             .clip(shape)
             .background(bgBrush)
-            .border(1.dp, palette.cardBorder, shape)
+            .border(1.dp, rimBrush, shape)
             .semantics {
                 role = Role.Button
                 contentDescription = "Flame System"
@@ -665,6 +686,15 @@ private fun DnaHeroTile(
 ) {
     val context = LocalContext.current
     val view = LocalView.current
+    val isDarkTheme = LocalAppDarkTheme.current
+    val rimBrush = rememberEditorialSpecularRimBrush(palette, isDarkTheme)
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.975f else 1f,
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = 540f),
+        label = "dna_tile_press"
+    )
 
     val bgBrush = remember(palette) {
         Brush.verticalGradient(listOf(palette.cardBackground, palette.softSurface))
@@ -675,18 +705,34 @@ private fun DnaHeroTile(
         modifier = modifier
             .height(144.dp)
             .minimumInteractiveComponentSize()
+            .graphicsLayer {
+                if (pressScale != 1f) {
+                    scaleX = pressScale
+                    scaleY = pressScale
+                }
+            }
+            .shadow(
+                elevation = if (isDarkTheme) 6.dp else 10.dp,
+                shape = shape,
+                ambientColor = Color(if (isDarkTheme) 0x30000000 else 0x10181D1A),
+                spotColor = Color(if (isDarkTheme) 0x38000000 else 0x14181D1A)
+            )
             .clip(shape)
             .background(bgBrush)
-            .border(1.dp, palette.cardBorder, shape)
+            .border(1.dp, rimBrush, shape)
             .semantics {
                 role = Role.Button
                 contentDescription = "DNA Track & Deviations"
             }
-            .clickable {
-                HapticHelper.triggerActionHaptic(context, isHapticEnabled)
-                view.playSoundEffect(SoundEffectConstants.CLICK)
-                onOpenDeviations()
-            }
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(),
+                onClick = {
+                    HapticHelper.triggerActionHaptic(context, isHapticEnabled)
+                    view.playSoundEffect(SoundEffectConstants.CLICK)
+                    onOpenDeviations()
+                }
+            )
             .testTag("dna_header_icon")
     ) {
         Column(
@@ -765,14 +811,39 @@ private fun HomeCommandSurface(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
+    val isDarkTheme = LocalAppDarkTheme.current
     val shape = RoundedCornerShape(24.dp)
+    val rimBrush = rememberEditorialSpecularRimBrush(palette, isDarkTheme)
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.978f else 1f,
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = 540f),
+        label = "home_command_press"
+    )
     Box(
         modifier = modifier
             .minimumInteractiveComponentSize()
+            .graphicsLayer {
+                if (pressScale != 1f) {
+                    scaleX = pressScale
+                    scaleY = pressScale
+                }
+            }
+            .shadow(
+                elevation = if (isDarkTheme) 6.dp else 10.dp,
+                shape = shape,
+                ambientColor = Color(if (isDarkTheme) 0x30000000 else 0x10181D1A),
+                spotColor = Color(if (isDarkTheme) 0x38000000 else 0x14181D1A)
+            )
             .clip(shape)
             .background(standardBackground)
-            .border(1.dp, palette.cardBorder, shape)
-            .clickable(onClick = onClick)
+            .border(1.dp, rimBrush, shape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(),
+                onClick = onClick
+            )
     ) {
         content()
     }

@@ -1,9 +1,13 @@
 package com.example.ui.theme
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,7 +15,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -25,14 +28,17 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
@@ -45,12 +51,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Shared Editorial Studio Visual Identity Tokens
- * Extracted directly from the Striker Dossier design system:
- * - Light: Studio Ivory canvas (#F3F5F4), crisp white surfaces (#FFFFFF), hairline sage borders (#E4EAE6),
- *   soft sage-mist gradients (#DDE4DF -> #CDD6CF), charcoal capsule CTAs (#1E1F21), emerald seals (#10B981).
- * - Dark: Obsidian Studio canvas (#0D1114), deep slate-obsidian cards (#151B20), subtle borders (#263038),
- *   muted forest sage washes (#232E28 -> #1A221E), ivory capsule CTAs (#F3F5F4).
+ * Shared Atelier Luxe Visual Identity Tokens
+ * Modern, tactile, high-craft evolution of the Striker Dossier design language:
+ * - Light (Silk Alabaster & Champagne Sage): Warm alabaster canvas (#F6F5F1), porcelain surfaces (#FFFFFF),
+ *   chamfered champagne-sage hairline rims (#E5E3DB), celadon-mist washes (#DCE5DF -> #C9D6CE),
+ *   sculpted onyx capsule CTAs (#161819), burnished gold (#C68B2C), and silk emerald (#0E9B75).
+ * - Dark (Velvet Obsidian & Burnished Jade): Deep velvet obsidian (#0A0D10), smoked onyx cards (#13181D),
+ *   luminous top-edge specular rims, forest-jade washes (#1E2A24 -> #141D19), pearl-ivory CTAs (#F5F4EF),
+ *   and burnished champagne gold (#E8B86B).
  */
 @Immutable
 data class EditorialProfilePalette(
@@ -80,46 +88,67 @@ fun rememberEditorialProfilePalette(
     remember(isDarkTheme) {
         if (isDarkTheme) {
             EditorialProfilePalette(
-                pageBackground = Color(0xFF0D1114),
-                cardBackground = Color(0xFF151B20),
-                cardBorder = Color(0xFF263038),
-                sageHeroTop = Color(0xFF232E28),
-                sageHeroBottom = Color(0xFF1A221E),
-                sagePillBg = Color(0xFF25322C),
-                sagePillText = Color(0xFFC8D7CE),
-                dividerColor = Color(0xFF263038),
-                inkPrimary = Color(0xFFF5F7F6),
+                pageBackground = Color(0xFF0A0D10),
+                cardBackground = Color(0xFF13181D),
+                cardBorder = Color(0xFF242D35),
+                sageHeroTop = Color(0xFF1E2A24),
+                sageHeroBottom = Color(0xFF141D19),
+                sagePillBg = Color(0xFF1E2B25),
+                sagePillText = Color(0xFFCEDCD4),
+                dividerColor = Color(0xFF212A32),
+                inkPrimary = Color(0xFFF6F5F1),
                 inkSecondary = Color(0xFFC2CBC5),
-                inkMuted = Color(0xFF8C9690),
-                ctaBackground = Color(0xFFF3F5F4),
-                ctaContent = Color(0xFF15181A),
-                verifiedEmerald = Color(0xFF10B981),
-                softSurface = Color(0xFF1B2228),
-                amberAccent = Color(0xFFF59E0B),
-                crimsonAccent = Color(0xFFEF4444)
+                inkMuted = Color(0xFF8B9590),
+                ctaBackground = Color(0xFFF5F4EF),
+                ctaContent = Color(0xFF141719),
+                verifiedEmerald = Color(0xFF14B88A),
+                softSurface = Color(0xFF192027),
+                amberAccent = Color(0xFFE8B86B),
+                crimsonAccent = Color(0xFFF05252)
             )
         } else {
             EditorialProfilePalette(
-                pageBackground = Color(0xFFF3F5F4),
+                pageBackground = Color(0xFFF6F5F1),
                 cardBackground = Color(0xFFFFFFFF),
-                cardBorder = Color(0xFFE4EAE6),
-                sageHeroTop = Color(0xFFDDE4DF),
-                sageHeroBottom = Color(0xFFCDD6CF),
-                sagePillBg = Color(0xFFE3EAE5),
-                sagePillText = Color(0xFF3A463F),
-                dividerColor = Color(0xFFEDF1EE),
-                inkPrimary = Color(0xFF181A1C),
-                inkSecondary = Color(0xFF555E59),
-                inkMuted = Color(0xFF7D8680),
-                ctaBackground = Color(0xFF1E1F21),
+                cardBorder = Color(0xFFE5E3DB),
+                sageHeroTop = Color(0xFFDCE5DF),
+                sageHeroBottom = Color(0xFFC9D6CE),
+                sagePillBg = Color(0xFFE4ECE7),
+                sagePillText = Color(0xFF314038),
+                dividerColor = Color(0xFFECEAE3),
+                inkPrimary = Color(0xFF161819),
+                inkSecondary = Color(0xFF535C56),
+                inkMuted = Color(0xFF7D857F),
+                ctaBackground = Color(0xFF161819),
                 ctaContent = Color(0xFFFFFFFF),
-                verifiedEmerald = Color(0xFF10B981),
-                softSurface = Color(0xFFF6F8F7),
-                amberAccent = Color(0xFFD97706),
-                crimsonAccent = Color(0xFFDC2626)
+                verifiedEmerald = Color(0xFF0E9B75),
+                softSurface = Color(0xFFF8F7F3),
+                amberAccent = Color(0xFFC68B2C),
+                crimsonAccent = Color(0xFFD63B3B)
             )
         }
     }
+
+@Composable
+fun rememberEditorialSpecularRimBrush(
+    palette: EditorialProfilePalette,
+    isDarkTheme: Boolean = LocalAppDarkTheme.current,
+    baseBorderColor: Color = palette.cardBorder
+): Brush = remember(palette, isDarkTheme, baseBorderColor) {
+    if (isDarkTheme) {
+        Brush.verticalGradient(
+            0.0f to Color.White.copy(alpha = 0.13f),
+            0.35f to baseBorderColor.copy(alpha = 0.92f),
+            1.0f to baseBorderColor.copy(alpha = 0.65f)
+        )
+    } else {
+        Brush.verticalGradient(
+            0.0f to Color.White.copy(alpha = 0.95f),
+            0.30f to baseBorderColor.copy(alpha = 0.85f),
+            1.0f to baseBorderColor
+        )
+    }
+}
 
 @Composable
 fun EditorialSectionCard(
@@ -132,19 +161,59 @@ fun EditorialSectionCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val isDarkTheme = LocalAppDarkTheme.current
     val shape = RoundedCornerShape(cornerRadius)
+    val rimBrush = rememberEditorialSpecularRimBrush(palette, isDarkTheme, borderColor)
+    val surfaceBrush = remember(backgroundColor, palette, isDarkTheme) {
+        if (backgroundColor == palette.cardBackground) {
+            Brush.verticalGradient(
+                colors = if (isDarkTheme) {
+                    listOf(Color(0xFF171D23), backgroundColor)
+                } else {
+                    listOf(Color(0xFFFFFFFF), Color(0xFFFCFBF9))
+                }
+            )
+        } else {
+            Brush.verticalGradient(listOf(backgroundColor, backgroundColor))
+        }
+    }
+
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (onClick != null && isPressed) 0.982f else 1f,
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = 540f),
+        label = "editorial_card_press"
+    )
+
     Column(
         modifier = modifier
+            .graphicsLayer {
+                if (pressScale != 1f) {
+                    scaleX = pressScale
+                    scaleY = pressScale
+                }
+            }
             .shadow(
-                elevation = 6.dp,
+                elevation = if (isDarkTheme) 6.dp else 10.dp,
                 shape = shape,
-                ambientColor = Color(0x14000000),
-                spotColor = Color(0x18000000)
+                ambientColor = Color(if (isDarkTheme) 0x30000000 else 0x10181D1A),
+                spotColor = Color(if (isDarkTheme) 0x38000000 else 0x14181D1A)
             )
             .clip(shape)
-            .background(backgroundColor)
-            .border(1.dp, borderColor, shape)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .background(surfaceBrush)
+            .border(1.dp, rimBrush, shape)
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable(
+                        interactionSource = interactionSource,
+                        indication = androidx.compose.material3.ripple(),
+                        onClick = onClick
+                    )
+                } else {
+                    Modifier
+                }
+            )
             .padding(contentPadding),
         content = content
     )
@@ -165,7 +234,7 @@ fun EditorialInnerPanel(
         modifier = modifier
             .clip(shape)
             .background(backgroundColor)
-            .border(1.dp, borderColor, shape)
+            .border(1.dp, borderColor.copy(alpha = 0.85f), shape)
             .padding(contentPadding),
         content = content
     )
@@ -181,14 +250,40 @@ fun EditorialActionIconButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    val isDarkTheme = LocalAppDarkTheme.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed) 0.92f else 1f,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = 550f),
+        label = "editorial_icon_btn_press"
+    )
+    val rimBrush = rememberEditorialSpecularRimBrush(palette, isDarkTheme)
+
     Box(
         modifier = modifier
             .minimumInteractiveComponentSize()
             .size(48.dp)
+            .graphicsLayer {
+                if (pressScale != 1f) {
+                    scaleX = pressScale
+                    scaleY = pressScale
+                }
+            }
+            .shadow(
+                elevation = if (isDarkTheme) 2.dp else 4.dp,
+                shape = CircleShape,
+                ambientColor = Color(0x10000000),
+                spotColor = Color(0x14000000)
+            )
             .clip(CircleShape)
             .background(palette.softSurface)
-            .border(1.dp, palette.cardBorder, CircleShape)
-            .clickable(onClick = onClick)
+            .border(1.dp, rimBrush, CircleShape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(bounded = true),
+                onClick = onClick
+            )
             .testTag(testTag),
         contentAlignment = Alignment.Center
     ) {
@@ -252,16 +347,60 @@ fun EditorialCapsuleButton(
     contentColor: Color = palette.ctaContent,
     testTag: String? = null
 ) {
+    val isDarkTheme = LocalAppDarkTheme.current
     val layoutDirection = LocalLayoutDirection.current
     val resolvedBg = if (enabled) containerColor else containerColor.copy(alpha = 0.45f)
     val resolvedFg = if (enabled) contentColor else contentColor.copy(alpha = 0.65f)
+    val fillBrush = remember(resolvedBg, containerColor, palette, enabled, isDarkTheme) {
+        if (enabled && containerColor == palette.ctaBackground) {
+            if (isDarkTheme) {
+                Brush.verticalGradient(listOf(Color(0xFFFAF9F5), Color(0xFFEAE8E0)))
+            } else {
+                Brush.verticalGradient(listOf(Color(0xFF232628), Color(0xFF131517)))
+            }
+        } else {
+            Brush.verticalGradient(listOf(resolvedBg, resolvedBg))
+        }
+    }
+    val rimColor = if (isDarkTheme) {
+        Color.White.copy(alpha = 0.22f)
+    } else {
+        Color.White.copy(alpha = 0.16f)
+    }
+
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (enabled && isPressed) 0.968f else 1f,
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = 560f),
+        label = "editorial_capsule_press"
+    )
+
     Box(
         modifier = modifier
             .minimumInteractiveComponentSize()
             .heightIn(min = 48.dp)
+            .graphicsLayer {
+                if (pressScale != 1f) {
+                    scaleX = pressScale
+                    scaleY = pressScale
+                }
+            }
+            .shadow(
+                elevation = if (enabled) (if (isDarkTheme) 4.dp else 8.dp) else 0.dp,
+                shape = RoundedCornerShape(50),
+                ambientColor = Color(0x18000000),
+                spotColor = Color(0x22000000)
+            )
             .clip(RoundedCornerShape(50))
-            .background(resolvedBg)
-            .clickable(enabled = enabled, onClick = onClick)
+            .background(fillBrush)
+            .border(0.8.dp, rimColor, RoundedCornerShape(50))
+            .clickable(
+                enabled = enabled,
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(),
+                onClick = onClick
+            )
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
             .padding(horizontal = 20.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center
@@ -310,15 +449,37 @@ fun EditorialOutlinedCapsuleButton(
     containerColor: Color = palette.softSurface,
     testTag: String? = null
 ) {
+    val isDarkTheme = LocalAppDarkTheme.current
     val resolvedFg = if (enabled) contentColor else contentColor.copy(alpha = 0.45f)
+    val rimBrush = rememberEditorialSpecularRimBrush(palette, isDarkTheme, borderColor)
+
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (enabled && isPressed) 0.968f else 1f,
+        animationSpec = spring(dampingRatio = 0.68f, stiffness = 560f),
+        label = "editorial_outlined_press"
+    )
+
     Box(
         modifier = modifier
             .minimumInteractiveComponentSize()
             .heightIn(min = 48.dp)
+            .graphicsLayer {
+                if (pressScale != 1f) {
+                    scaleX = pressScale
+                    scaleY = pressScale
+                }
+            }
             .clip(RoundedCornerShape(50))
             .background(containerColor)
-            .border(1.dp, borderColor, RoundedCornerShape(50))
-            .clickable(enabled = enabled, onClick = onClick)
+            .border(1.dp, rimBrush, RoundedCornerShape(50))
+            .clickable(
+                enabled = enabled,
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(),
+                onClick = onClick
+            )
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
             .padding(horizontal = 18.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center
@@ -363,7 +524,7 @@ fun EditorialPillBadge(
         modifier = modifier
             .clip(RoundedCornerShape(50))
             .background(backgroundColor)
-            .border(1.dp, borderColor, RoundedCornerShape(50))
+            .border(0.9.dp, borderColor.copy(alpha = 0.9f), RoundedCornerShape(50))
             .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -407,6 +568,9 @@ fun EditorialScreenHeader(
     onBackClick: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null
 ) {
+    val isDarkTheme = LocalAppDarkTheme.current
+    val rimBrush = rememberEditorialSpecularRimBrush(palette, isDarkTheme)
+
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -422,9 +586,15 @@ fun EditorialScreenHeader(
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
                         .size(48.dp)
+                        .shadow(
+                            elevation = if (isDarkTheme) 3.dp else 6.dp,
+                            shape = CircleShape,
+                            ambientColor = Color(0x10000000),
+                            spotColor = Color(0x14000000)
+                        )
                         .clip(CircleShape)
                         .background(palette.cardBackground)
-                        .border(1.dp, palette.cardBorder, CircleShape)
+                        .border(1.dp, rimBrush, CircleShape)
                         .clickable(onClick = onBackClick)
                         .then(if (backTestTag != null) Modifier.testTag(backTestTag) else Modifier),
                     contentAlignment = Alignment.Center
@@ -440,8 +610,8 @@ fun EditorialScreenHeader(
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = title,
-                    fontSize = 24.sp,
-                    lineHeight = 28.sp,
+                    fontSize = 25.sp,
+                    lineHeight = 29.sp,
                     fontFamily = PlayfairDisplay,
                     fontWeight = FontWeight.Bold,
                     color = palette.inkPrimary,
@@ -452,7 +622,7 @@ fun EditorialScreenHeader(
                     Text(
                         text = subtitle,
                         fontSize = 10.5.sp,
-                        letterSpacing = 1.4.sp,
+                        letterSpacing = 1.5.sp,
                         fontFamily = PlusJakartaSans,
                         fontWeight = FontWeight.SemiBold,
                         color = palette.inkMuted,

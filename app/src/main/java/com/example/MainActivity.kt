@@ -23,14 +23,17 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
@@ -102,6 +105,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -947,16 +951,20 @@ fun LiquidGlassApp(
                                 .clipToBounds(),
                 transitionSpec = {
                     val dir = (if (targetState.ordinal >= initialState.ordinal) 1 else -1) * rtlSign
+                    val silkEase = CubicBezierEasing(0.22f, 1.0f, 0.36f, 1.0f)
                     val exitAnim = fadeOut(
-                        animationSpec = tween(durationMillis = 65, easing = FastOutLinearInEasing)
+                        animationSpec = tween(durationMillis = 120, easing = FastOutLinearInEasing)
                     ) + slideOutHorizontally(
-                        animationSpec = tween(durationMillis = 70, easing = FastOutLinearInEasing)
+                        animationSpec = tween(durationMillis = 150, easing = FastOutLinearInEasing)
                     ) { fullWidth -> -dir * (fullWidth / 16) }
                     val enterAnim = fadeIn(
-                        animationSpec = tween(durationMillis = 165, delayMillis = 65, easing = FastOutSlowInEasing)
+                        animationSpec = tween(durationMillis = 220, delayMillis = 30, easing = silkEase)
                     ) + slideInHorizontally(
-                        animationSpec = tween(durationMillis = 180, delayMillis = 65, easing = FastOutSlowInEasing)
-                    ) { fullWidth -> dir * (fullWidth / 12) }
+                        animationSpec = tween(durationMillis = 230, delayMillis = 30, easing = silkEase)
+                    ) { fullWidth -> dir * (fullWidth / 12) } + scaleIn(
+                        initialScale = 0.985f,
+                        animationSpec = tween(durationMillis = 230, delayMillis = 30, easing = silkEase)
+                    )
                     enterAnim.togetherWith(exitAnim).using(SizeTransform(clip = true))
                 },
                 label = "screen_transition"
@@ -1361,8 +1369,17 @@ fun LiquidGlassTopBar(
     val equippedAvatar by com.example.data.profile.ProfileManager.equippedAvatar.collectAsStateWithLifecycle()
     val equippedTitle by com.example.data.profile.ProfileManager.equippedTitle.collectAsStateWithLifecycle()
 
-    val topBarShape = RoundedCornerShape(24.dp)
-    val topGlassFill = palette.cardBackground.copy(alpha = 0.96f)
+    val topBarShape = RoundedCornerShape(26.dp)
+    val topBarRimBrush = com.example.ui.theme.rememberEditorialSpecularRimBrush(palette, isDarkTheme)
+    val topGlassBrush = remember(palette, isDarkTheme) {
+        Brush.verticalGradient(
+            colors = if (isDarkTheme) {
+                listOf(Color(0xF5181F26), Color(0xF012171C))
+            } else {
+                listOf(Color(0xFCFFFFFF), Color(0xF5FAF8F4))
+            }
+        )
+    }
 
     var topBarCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val latestPullDelta by rememberUpdatedState(onPullDownHeatmapDelta)
@@ -1380,9 +1397,15 @@ fun LiquidGlassTopBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .onGloballyPositioned { topBarCoords = it }
+                .shadow(
+                    elevation = if (isDarkTheme) 6.dp else 10.dp,
+                    shape = topBarShape,
+                    ambientColor = Color(if (isDarkTheme) 0x2E000000 else 0x10181D1A),
+                    spotColor = Color(if (isDarkTheme) 0x36000000 else 0x14181D1A)
+                )
                 .clip(topBarShape)
-                .background(topGlassFill)
-                .border(1.dp, palette.cardBorder, topBarShape)
+                .background(topGlassBrush)
+                .border(1.dp, topBarRimBrush, topBarShape)
                 .pointerInput(Unit) {
                     val slop = viewConfiguration.touchSlop
                     awaitEachGesture {
@@ -1681,8 +1704,17 @@ fun LiquidGlassBottomBar(
     onScreenSelected: (AppScreen) -> Unit
 ) {
     val palette = com.example.ui.theme.rememberEditorialProfilePalette(isDarkTheme)
-    val dockShape = RoundedCornerShape(28.dp)
-    val navGlassFill = palette.cardBackground.copy(alpha = 0.96f)
+    val dockShape = RoundedCornerShape(30.dp)
+    val dockRimBrush = com.example.ui.theme.rememberEditorialSpecularRimBrush(palette, isDarkTheme)
+    val navDockBrush = remember(palette, isDarkTheme) {
+        Brush.verticalGradient(
+            colors = if (isDarkTheme) {
+                listOf(Color(0xF6181F26), Color(0xF212171C))
+            } else {
+                listOf(Color(0xFCFFFFFF), Color(0xF5F8F6F1))
+            }
+        )
+    }
     val dockAccent = palette.sagePillText
 
     val glassConfig = LocalLiquidGlassConfig.current
@@ -1713,9 +1745,15 @@ fun LiquidGlassBottomBar(
                         )
                     } else {
                         Modifier
+                            .shadow(
+                                elevation = if (isDarkTheme) 10.dp else 14.dp,
+                                shape = dockShape,
+                                ambientColor = Color(if (isDarkTheme) 0x3A000000 else 0x16181D1A),
+                                spotColor = Color(if (isDarkTheme) 0x44000000 else 0x1C181D1A)
+                            )
                             .clip(dockShape)
-                            .background(navGlassFill)
-                            .border(1.dp, palette.cardBorder, dockShape)
+                            .background(navDockBrush)
+                            .border(1.dp, dockRimBrush, dockShape)
                     }
                 )
                 .padding(horizontal = 6.dp, vertical = 6.dp),
@@ -1786,24 +1824,29 @@ private fun BottomNavItem(
         animationSpec = tween(160),
         label = "nav_bg"
     )
+    val iconScale by animateFloatAsState(
+        targetValue = if (isSelected) 1.08f else 1f,
+        animationSpec = spring(dampingRatio = 0.65f, stiffness = 480f),
+        label = "nav_icon_scale"
+    )
     val contentTint by animateColorAsState(
         targetValue = if (isSelected) {
             if (glassConfig.customGlassEnabled) {
-                if (isDarkTheme) palette.inkPrimary else palette.inkPrimary
+                palette.inkPrimary
             } else {
                 palette.ctaContent
             }
         } else {
             palette.inkSecondary
         },
-        animationSpec = tween(160),
+        animationSpec = tween(180),
         label = "nav_tint"
     )
 
     val navItemCorner = if (glassConfig.customGlassEnabled) {
         (glassConfig.cornerRadiusDp * 0.68f).coerceIn(8f, 22f).dp
     } else {
-        22.dp
+        24.dp
     }
     Box(
         modifier = modifier
@@ -1839,11 +1882,18 @@ private fun BottomNavItem(
                 imageVector = icon,
                 contentDescription = label,
                 tint = contentTint,
-                modifier = Modifier.size(20.dp)
+                modifier = Modifier
+                    .size(20.dp)
+                    .graphicsLayer {
+                        scaleX = iconScale
+                        scaleY = iconScale
+                    }
             )
             AnimatedVisibility(
                 visible = isSelected,
-                enter = fadeIn(tween(150)) + expandHorizontally(tween(170)),
+                enter = fadeIn(tween(180)) + expandHorizontally(
+                    spring(dampingRatio = 0.8f, stiffness = 460f)
+                ),
                 exit = fadeOut(tween(110)) + shrinkHorizontally(tween(140))
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
