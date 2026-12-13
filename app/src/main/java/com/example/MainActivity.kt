@@ -1356,45 +1356,13 @@ fun LiquidGlassTopBar(
         }
     }
 
-    val cyanColor = if (isDarkTheme) NeonCyan else com.example.ui.theme.DayCyan
+    val palette = com.example.ui.theme.rememberEditorialProfilePalette(isDarkTheme)
 
     val equippedAvatar by com.example.data.profile.ProfileManager.equippedAvatar.collectAsStateWithLifecycle()
     val equippedTitle by com.example.data.profile.ProfileManager.equippedTitle.collectAsStateWithLifecycle()
 
-    val topGlassFill = if (isDarkTheme) {
-        Brush.verticalGradient(
-            colors = listOf(
-                Color(0xAE0D1424),
-                Color(0x9C070C17),
-                Color(0xAD040811)
-            )
-        )
-    } else {
-        Brush.verticalGradient(
-            colors = listOf(
-                Color(0xE8FFFFFF),
-                Color(0xD2F1F6FC)
-            )
-        )
-    }
-
-    val topGlassBorder = if (isDarkTheme) {
-        Brush.verticalGradient(
-            colors = listOf(
-                Color(0x62FFFFFF),
-                Color(0x22FFFFFF),
-                Color(0x3238BDF8)
-            )
-        )
-    } else {
-        Brush.verticalGradient(
-            colors = listOf(
-                Color(0xFFFFFFFF),
-                Color(0x520284C7),
-                Color(0x66CBD5E1)
-            )
-        )
-    }
+    val topBarShape = RoundedCornerShape(24.dp)
+    val topGlassFill = palette.cardBackground.copy(alpha = 0.96f)
 
     var topBarCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val latestPullDelta by rememberUpdatedState(onPullDownHeatmapDelta)
@@ -1412,9 +1380,9 @@ fun LiquidGlassTopBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .onGloballyPositioned { topBarCoords = it }
-                .clip(RoundedCornerShape(24.dp))
+                .clip(topBarShape)
                 .background(topGlassFill)
-                .border(0.9.dp, topGlassBorder, RoundedCornerShape(24.dp))
+                .border(1.dp, palette.cardBorder, topBarShape)
                 .pointerInput(Unit) {
                     val slop = viewConfiguration.touchSlop
                     awaitEachGesture {
@@ -1467,7 +1435,6 @@ fun LiquidGlassTopBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            // Profile Avatar replaces the old Bolt app icon next to App Name & Screen Title
             Row(
                 modifier = Modifier
                     .weight(1f, fill = false)
@@ -1482,14 +1449,14 @@ fun LiquidGlassTopBar(
                     size = 40.dp
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Column {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontFamily = com.example.ui.theme.PlusJakartaSans,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        letterSpacing = 0.5.sp,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = com.example.ui.theme.PlayfairDisplay,
+                        color = palette.inkPrimary,
+                        letterSpacing = 0.2.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -1503,18 +1470,18 @@ fun LiquidGlassTopBar(
                     ) { animatedTitle ->
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(cyanColor.copy(alpha = if (isDarkTheme) 0.14f else 0.10f))
-                                .border(0.75.dp, cyanColor.copy(alpha = 0.35f), RoundedCornerShape(8.dp))
-                                .padding(horizontal = 7.dp, vertical = 2.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(palette.sagePillBg)
+                                .border(0.8.dp, palette.cardBorder, RoundedCornerShape(50))
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
                         ) {
                             Text(
                                 text = animatedTitle,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = cyanColor,
+                                color = palette.sagePillText,
                                 fontFamily = com.example.ui.theme.PlusJakartaSans,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 10.sp,
+                                letterSpacing = 0.5.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -1523,7 +1490,6 @@ fun LiquidGlassTopBar(
                 }
             }
 
-            // Right/End Cluster: Borderless Shield + Luxury 3-Line Settings Button
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -1532,7 +1498,6 @@ fun LiquidGlassTopBar(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                // Dynamic Streak Shield Element + Strictly Read-Only Monitoring Dropdown
                 Box {
                     DynamicStreakShieldHeaderButton(
                         isShieldActive = isStreakShieldActive,
@@ -1540,16 +1505,15 @@ fun LiquidGlassTopBar(
                         isDarkTheme = isDarkTheme
                     )
 
-                val dropdownBg = if (isDarkTheme) Color(0xF20B1221) else Color(0xFAFFFFFF)
-                val dropdownSurfaceInner = if (isDarkTheme) Color(0x201E293B) else Color(0xFFF1F5F9)
-                val emeraldTone = if (isDarkTheme) NeonEmerald else DayEmerald
-                val amberTone = if (isDarkTheme) NeonAmber else DayOrange
-                val cyanTone = if (isDarkTheme) NeonCyan else DayCyan
-                val goldTone = if (isDarkTheme) Color(0xFFFFD700) else Color(0xFFB45309)
-                val secondaryTextTone = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
+                val dropdownBg = palette.cardBackground
+                val dropdownSurfaceInner = palette.softSurface
+                val emeraldTone = palette.verifiedEmerald
+                val amberTone = palette.amberAccent
+                val sageTone = palette.sagePillText
+                val goldTone = if (isDarkTheme) Color(0xFFF59E0B) else Color(0xFFB45309)
+                val secondaryTextTone = palette.inkSecondary
 
-                val dropdownShape = RoundedCornerShape(14.dp)
-                val dropdownAccent = if (isStreakShieldActive) emeraldTone else amberTone
+                val dropdownShape = RoundedCornerShape(18.dp)
 
                 DropdownMenu(
                     expanded = showShieldDropdown,
@@ -1558,16 +1522,12 @@ fun LiquidGlassTopBar(
                     shape = dropdownShape,
                     containerColor = dropdownBg,
                     tonalElevation = 0.dp,
-                    shadowElevation = 4.dp,
+                    shadowElevation = 6.dp,
                     modifier = Modifier
-                        .width(250.dp)
+                        .width(254.dp)
                         .clip(dropdownShape)
                         .background(dropdownBg)
-                        .border(
-                            1.2.dp,
-                            dropdownAccent.copy(alpha = if (isStreakShieldActive) 0.7f else 0.6f),
-                            dropdownShape
-                        )
+                        .border(1.dp, palette.cardBorder, dropdownShape)
                         .testTag("top_bar_shield_readonly_dropdown")
                 ) {
                     Column(
@@ -1576,7 +1536,6 @@ fun LiquidGlassTopBar(
                             .padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        // Active Shield & Remaining Countdown (Strictly Read-Only)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -1597,7 +1556,8 @@ fun LiquidGlassTopBar(
                                         if (currentLang == "ar") "لا يوجد درع نشط" else "No Active Shield"
                                     },
                                     fontSize = 12.sp,
-                                    fontWeight = FontWeight.ExtraBold,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = com.example.ui.theme.PlusJakartaSans,
                                     color = if (isStreakShieldActive) emeraldTone else amberTone
                                 )
                             }
@@ -1606,9 +1566,10 @@ fun LiquidGlassTopBar(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(10.dp))
                                 .background(dropdownSurfaceInner)
-                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                                .border(0.8.dp, palette.cardBorder, RoundedCornerShape(10.dp))
+                                .padding(horizontal = 10.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
@@ -1616,7 +1577,7 @@ fun LiquidGlassTopBar(
                                 Icon(
                                     imageVector = Icons.Default.Timer,
                                     contentDescription = null,
-                                    tint = cyanTone,
+                                    tint = sageTone,
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Spacer(modifier = Modifier.width(5.dp))
@@ -1633,20 +1594,17 @@ fun LiquidGlassTopBar(
                                     "0s"
                                 },
                                 fontSize = 12.sp,
-                                fontWeight = FontWeight.Black,
-                                color = if (isStreakShieldActive) cyanTone else secondaryTextTone
+                                fontWeight = FontWeight.Bold,
+                                color = if (isStreakShieldActive) emeraldTone else secondaryTextTone
                             )
                         }
 
-                        HorizontalDivider(
-                            color = if (isDarkTheme) Color(0x2A38BDF8) else Color(0xFFCBD5E1)
-                        )
+                        HorizontalDivider(color = palette.dividerColor)
 
-                        // Read-only Available Inventory Counts for Each Shield Type
                         ShieldReadOnlyCountRow(
                             label = if (currentLang == "ar") "درع الـ 24 ساعة" else "24h Shield",
                             valueText = "$available24hShields",
-                            accent = cyanTone,
+                            accent = palette.inkPrimary,
                             isDarkTheme = isDarkTheme
                         )
                         ShieldReadOnlyCountRow(
@@ -1676,7 +1634,6 @@ fun LiquidGlassTopBar(
             }
         }
 
-                // Luxury 3-stacked-lines Settings Menu Button at the outer right edge
                 LuxurySettingsMenuButton(
                     onClick = onOpenSettings,
                     isDarkTheme = isDarkTheme,
@@ -1695,6 +1652,7 @@ private fun ShieldReadOnlyCountRow(
     accent: Color,
     isDarkTheme: Boolean = LocalAppDarkTheme.current
 ) {
+    val palette = com.example.ui.theme.rememberEditorialProfilePalette(isDarkTheme)
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -1703,13 +1661,13 @@ private fun ShieldReadOnlyCountRow(
         Text(
             text = label,
             fontSize = 11.sp,
-            color = if (isDarkTheme) Color(0xFFE2E8F0) else DayTextPrimary,
+            color = palette.inkPrimary,
             fontWeight = FontWeight.Medium
         )
         Text(
             text = valueText,
             fontSize = 12.sp,
-            fontWeight = FontWeight.ExtraBold,
+            fontWeight = FontWeight.Bold,
             color = accent
         )
     }
@@ -1722,45 +1680,10 @@ fun LiquidGlassBottomBar(
     backdropRedrawTick: Long = 0L,
     onScreenSelected: (AppScreen) -> Unit
 ) {
-    val dashColor = if (isDarkTheme) NeonCyan else DayCyan
-    val invColor = if (isDarkTheme) NeonEmerald else DayEmerald
-    val tasksColor = if (isDarkTheme) NeonAqua else DayCyan
-    val roadmapColor = if (isDarkTheme) NeonAmber else DayOrange
-
-    val navGlassFill = if (isDarkTheme) {
-        Brush.verticalGradient(
-            colors = listOf(
-                Color(0xB20D1526),
-                Color(0xA6080E1B),
-                Color(0xBC040811)
-            )
-        )
-    } else {
-        Brush.verticalGradient(
-            colors = listOf(
-                Color(0xEBFFFFFF),
-                Color(0xD6F1F6FC)
-            )
-        )
-    }
-
-    val navGlassBorder = if (isDarkTheme) {
-        Brush.verticalGradient(
-            colors = listOf(
-                Color(0x68FFFFFF),
-                Color(0x22FFFFFF),
-                Color(0x3C38BDF8)
-            )
-        )
-    } else {
-        Brush.verticalGradient(
-            colors = listOf(
-                Color(0xFFFFFFFF),
-                Color(0x4D0284C7),
-                Color(0x6ECBD5E1)
-            )
-        )
-    }
+    val palette = com.example.ui.theme.rememberEditorialProfilePalette(isDarkTheme)
+    val dockShape = RoundedCornerShape(28.dp)
+    val navGlassFill = palette.cardBackground.copy(alpha = 0.96f)
+    val dockAccent = palette.sagePillText
 
     val glassConfig = LocalLiquidGlassConfig.current
     val backdropCapture = LocalAppBackdropCapture.current
@@ -1784,15 +1707,15 @@ fun LiquidGlassBottomBar(
                             backdropReadyProvider = backdropCapture?.isReady,
                             cornerRadiusDp = glassConfig.cornerRadiusDp.dp,
                             config = glassConfig,
-                            accentColor = dashColor,
+                            accentColor = dockAccent,
                             isDarkTheme = isDarkTheme,
                             redrawTickProvider = { backdropRedrawTick to currentScreen }
                         )
                     } else {
                         Modifier
-                            .clip(RoundedCornerShape(26.dp))
+                            .clip(dockShape)
                             .background(navGlassFill)
-                            .border(0.95.dp, navGlassBorder, RoundedCornerShape(26.dp))
+                            .border(1.dp, palette.cardBorder, dockShape)
                     }
                 )
                 .padding(horizontal = 6.dp, vertical = 6.dp),
@@ -1803,7 +1726,7 @@ fun LiquidGlassBottomBar(
                 icon = Icons.Default.Home,
                 label = stringResource(R.string.nav_home),
                 isSelected = currentScreen == AppScreen.HOME,
-                activeColor = dashColor,
+                palette = palette,
                 isDarkTheme = isDarkTheme,
                 testTag = "nav_tab_home",
                 onClick = { onScreenSelected(AppScreen.HOME) },
@@ -1814,7 +1737,7 @@ fun LiquidGlassBottomBar(
                 icon = Icons.Default.Inventory2,
                 label = stringResource(R.string.nav_inventory),
                 isSelected = currentScreen == AppScreen.INVENTORY,
-                activeColor = invColor,
+                palette = palette,
                 isDarkTheme = isDarkTheme,
                 testTag = "nav_tab_inventory",
                 onClick = { onScreenSelected(AppScreen.INVENTORY) },
@@ -1825,7 +1748,7 @@ fun LiquidGlassBottomBar(
                 icon = Icons.Default.TaskAlt,
                 label = stringResource(R.string.nav_tasks),
                 isSelected = currentScreen == AppScreen.TASKS,
-                activeColor = tasksColor,
+                palette = palette,
                 isDarkTheme = isDarkTheme,
                 testTag = "nav_tab_tasks",
                 onClick = { onScreenSelected(AppScreen.TASKS) },
@@ -1836,7 +1759,7 @@ fun LiquidGlassBottomBar(
                 icon = Icons.Default.Timeline,
                 label = stringResource(R.string.roadmap_nav_title),
                 isSelected = currentScreen == AppScreen.ROADMAP,
-                activeColor = roadmapColor,
+                palette = palette,
                 isDarkTheme = isDarkTheme,
                 testTag = "nav_tab_roadmap",
                 onClick = { onScreenSelected(AppScreen.ROADMAP) },
@@ -1851,47 +1774,36 @@ private fun BottomNavItem(
     icon: ImageVector,
     label: String,
     isSelected: Boolean,
-    activeColor: Color,
+    palette: com.example.ui.theme.EditorialProfilePalette,
     isDarkTheme: Boolean = LocalAppDarkTheme.current,
     testTag: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val glassConfig = LocalLiquidGlassConfig.current
     val bgColor by animateColorAsState(
-        targetValue = if (isSelected) {
-            activeColor.copy(alpha = if (isDarkTheme) 0.20f else 0.16f)
-        } else {
-            Color.Transparent
-        },
+        targetValue = if (isSelected) palette.ctaBackground else Color.Transparent,
         animationSpec = tween(160),
         label = "nav_bg"
     )
-    val borderColor by animateColorAsState(
+    val contentTint by animateColorAsState(
         targetValue = if (isSelected) {
-            activeColor.copy(alpha = if (isDarkTheme) 0.72f else 0.65f)
+            if (glassConfig.customGlassEnabled) {
+                if (isDarkTheme) palette.inkPrimary else palette.inkPrimary
+            } else {
+                palette.ctaContent
+            }
         } else {
-            Color.Transparent
-        },
-        animationSpec = tween(160),
-        label = "nav_border"
-    )
-    val iconTint by animateColorAsState(
-        targetValue = if (isSelected) {
-            activeColor
-        } else if (isDarkTheme) {
-            Color(0xFFB6C2D4)
-        } else {
-            Color(0xFF475569)
+            palette.inkSecondary
         },
         animationSpec = tween(160),
         label = "nav_tint"
     )
 
-    val glassConfig = LocalLiquidGlassConfig.current
     val navItemCorner = if (glassConfig.customGlassEnabled) {
-        (glassConfig.cornerRadiusDp * 0.68f).coerceIn(8f, 20f).dp
+        (glassConfig.cornerRadiusDp * 0.68f).coerceIn(8f, 22f).dp
     } else {
-        18.dp
+        22.dp
     }
     Box(
         modifier = modifier
@@ -1900,7 +1812,7 @@ private fun BottomNavItem(
             .then(
                 if (glassConfig.customGlassEnabled && isSelected) {
                     Modifier.liquidGlassSurface(
-                        accentColor = activeColor,
+                        accentColor = palette.verifiedEmerald,
                         isDarkTheme = isDarkTheme,
                         isButton = true,
                         selected = true,
@@ -1910,7 +1822,6 @@ private fun BottomNavItem(
                     Modifier
                         .clip(RoundedCornerShape(navItemCorner))
                         .background(bgColor)
-                        .border(0.9.dp, borderColor, RoundedCornerShape(navItemCorner))
                 }
             )
             .clickable(onClick = onClick)
@@ -1927,8 +1838,8 @@ private fun BottomNavItem(
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = iconTint,
-                modifier = Modifier.size(21.dp)
+                tint = contentTint,
+                modifier = Modifier.size(20.dp)
             )
             AnimatedVisibility(
                 visible = isSelected,
@@ -1936,13 +1847,13 @@ private fun BottomNavItem(
                 exit = fadeOut(tween(110)) + shrinkHorizontally(tween(140))
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Spacer(modifier = Modifier.width(4.dp))
+                    Spacer(modifier = Modifier.width(5.dp))
                     Text(
                         text = label,
-                        color = iconTint,
+                        color = contentTint,
                         fontFamily = com.example.ui.theme.PlusJakartaSans,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 10.sp,
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis

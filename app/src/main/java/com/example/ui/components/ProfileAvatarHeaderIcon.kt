@@ -176,53 +176,39 @@ fun ProfileAvatarHeaderIcon(
             modifier = Modifier.size(size),
             contentAlignment = Alignment.Center
         ) {
-        // Multi-ring fluid halo Canvas
         Canvas(modifier = Modifier.size(size)) {
             if (this.size.minDimension < 4f) return@Canvas
             val center = this.center
             val radius = size.toPx() / 2f - 2f
             if (radius < 2f) return@Canvas
 
-            // Outer glow ambient circle
             drawCircle(
-                color = glowColor.copy(alpha = if (rarity.borderComplexity >= 3) 0.45f else 0.25f),
-                radius = (radius + (pulseScale - 1f) * 12f).coerceAtLeast(1f)
+                color = glowColor.copy(alpha = if (rarity.borderComplexity >= 3) 0.22f else 0.12f),
+                radius = (radius + (pulseScale - 1f) * 8f).coerceAtLeast(1f)
             )
 
-            // Inner complexity rings
             if (rarity.borderComplexity >= 2) {
                 drawCircle(
                     brush = Brush.sweepGradient(
-                        colors = listOf(haloColor1, haloColor2, Color.Transparent, haloColor1),
+                        colors = listOf(haloColor1.copy(alpha = 0.75f), haloColor2.copy(alpha = 0.55f), Color.Transparent, haloColor1.copy(alpha = 0.75f)),
                         center = center
                     ),
                     radius = (radius - 1.5f).coerceAtLeast(1f),
-                    style = Stroke(width = if (rarity.borderComplexity >= 3) 2.5f else 1.8f)
+                    style = Stroke(width = if (rarity.borderComplexity >= 3) 2f else 1.4f)
                 )
             }
 
-            // Orbital particle sparks for Legendary / Ultimate / Milestone Peak
             if (rarity.borderComplexity >= 4) {
                 val rad = Math.toRadians(rotationAngle.toDouble())
-                val sparkX = center.x + (radius + 2f) * cos(rad).toFloat()
-                val sparkY = center.y + (radius + 2f) * sin(rad).toFloat()
-                drawCircle(
-                    color = Color.White,
-                    radius = 2.5f,
-                    center = androidx.compose.ui.geometry.Offset(sparkX, sparkY)
-                )
-
-                val oppRad = rad + Math.PI
-                val oppX = center.x + (radius + 2f) * cos(oppRad).toFloat()
-                val oppY = center.y + (radius + 2f) * sin(oppRad).toFloat()
+                val sparkX = center.x + (radius + 1.5f) * cos(rad).toFloat()
+                val sparkY = center.y + (radius + 1.5f) * sin(rad).toFloat()
                 drawCircle(
                     color = haloColor1,
-                    radius = 2f,
-                    center = androidx.compose.ui.geometry.Offset(oppX, oppY)
+                    radius = 2.2f,
+                    center = androidx.compose.ui.geometry.Offset(sparkX, sparkY)
                 )
             }
 
-            // 5-second hard task reset hold progress ring
             if (holdProgress > 0.01f) {
                 drawArc(
                     color = NeonRose,
@@ -234,34 +220,22 @@ fun ProfileAvatarHeaderIcon(
             }
         }
 
-        // Inner Avatar Container
+        val palette = com.example.ui.theme.rememberEditorialProfilePalette(isDarkTheme)
         Box(
             modifier = Modifier
                 .size(size - 6.dp)
-                .then(
-                    if (glassConfig.customGlassEnabled) {
-                        Modifier.liquidGlassSurface(
-                            shape = CircleShape,
-                            accentColor = if (isHolding) NeonRose else haloColor1,
-                            isDarkTheme = isDarkTheme,
-                            isButton = true
-                        )
-                    } else {
-                        Modifier
-                            .clip(CircleShape)
-                            .background(if (isDarkTheme) Color(0xFF0F172A) else Color(0xFFF1F5F9))
-                            .border(1.dp, if (isHolding) NeonRose else haloColor1.copy(alpha = 0.7f), CircleShape)
-                    }
-                ),
+                .clip(CircleShape)
+                .background(palette.sagePillBg)
+                .border(1.dp, if (isHolding) palette.crimsonAccent else palette.cardBorder, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             val icon = getAvatarVector(avatar.badgeIconName)
             Icon(
                 imageVector = icon,
                 contentDescription = avatar.nameAr,
-                tint = if (isHolding) NeonRose else haloColor1,
+                tint = if (isHolding) NeonRose else palette.sagePillText,
                 modifier = Modifier
-                    .size(size * 0.52f)
+                    .size(size * 0.50f)
                     .scale(pulseScale)
             )
         }

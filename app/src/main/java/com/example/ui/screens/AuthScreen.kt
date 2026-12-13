@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -33,10 +34,10 @@ import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.Whatshot
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -65,20 +66,13 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.remote.GoogleAuthManager
 import com.example.data.remote.GoogleAuthOutcome
-import com.example.ui.components.GlassButton
-import com.example.ui.components.LiquidGlassBackground
-import com.example.ui.components.LiquidGlassCard
 import com.example.ui.map.isRobolectricRuntime
-import com.example.ui.theme.DayCyan
-import com.example.ui.theme.DayEmerald
-import com.example.ui.theme.DayTextPrimary
-import com.example.ui.theme.DayTextSecondary
+import com.example.ui.theme.EditorialProfilePalette
+import com.example.ui.theme.EditorialSectionCard
 import com.example.ui.theme.LocalAppDarkTheme
-import com.example.ui.theme.NeonCyan
-import com.example.ui.theme.NeonEmerald
-import com.example.ui.theme.NeonRose
-import com.example.ui.theme.NeonViolet
+import com.example.ui.theme.PlayfairDisplay
 import com.example.ui.theme.PlusJakartaSans
+import com.example.ui.theme.rememberEditorialProfilePalette
 import com.google.firebase.auth.FirebaseUser
 import kotlinx.coroutines.launch
 
@@ -99,15 +93,11 @@ fun ObsidianAuthScreen(
     val context = LocalContext.current
     val activity = remember(context) { context.findActivityOrNull() }
     val coroutineScope = rememberCoroutineScope()
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
 
     var isSigningIn by remember { mutableStateOf(false) }
     var hasStartedManualSignIn by remember { mutableStateOf(false) }
     var authError by remember { mutableStateOf<String?>(null) }
-
-    val cyanTone = if (isDarkTheme) NeonCyan else DayCyan
-    val emeraldTone = if (isDarkTheme) NeonEmerald else DayEmerald
-    val titleColor = if (isDarkTheme) Color(0xFFF8FAFC) else DayTextPrimary
-    val descColor = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
 
     // Attempt silent Credential Manager auto sign-in for returning users (suppressed right after explicit sign-out)
     LaunchedEffect(activity, allowAutoSignIn) {
@@ -120,254 +110,251 @@ fun ObsidianAuthScreen(
         }
     }
 
-    LiquidGlassBackground(darkTheme = isDarkTheme) {
-        Box(
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(palette.pageBackground)
+            .windowInsetsPadding(WindowInsets.statusBars)
+            .windowInsetsPadding(WindowInsets.navigationBars)
+            .padding(horizontal = 20.dp, vertical = 16.dp)
+            .testTag("obsidian_auth_screen"),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
             modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.statusBars)
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(horizontal = 20.dp, vertical = 16.dp)
-                .testTag("obsidian_auth_screen"),
-            contentAlignment = Alignment.Center
+                .fillMaxWidth()
+                .widthIn(max = 520.dp)
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = 520.dp)
-                    .verticalScroll(rememberScrollState()),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(18.dp)
+            // Language Selector Capsule Row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                // Language Selector Row
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    listOf("ar" to "العربية", "fr" to "FR", "en" to "EN").forEach { (code, label) ->
-                        val selected = currentLang == code
-                        Box(
-                            modifier = Modifier
-                                .padding(start = 6.dp)
-                                .minimumInteractiveComponentSize()
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(
-                                    if (selected) cyanTone.copy(alpha = if (isDarkTheme) 0.22f else 0.14f)
-                                    else Color.Transparent
-                                )
-                                .border(
-                                    width = if (selected) 1.2.dp else 0.8.dp,
-                                    color = if (selected) cyanTone else descColor.copy(alpha = 0.35f),
-                                    shape = RoundedCornerShape(10.dp)
-                                )
-                                .clickable { onSelectLanguage(code) }
-                                .padding(horizontal = 12.dp, vertical = 8.dp)
-                                .testTag("auth_lang_$code"),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = label,
-                                fontSize = 12.sp,
-                                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
-                                color = if (selected) cyanTone else descColor
-                            )
-                        }
-                    }
-                }
-
-                // Emblem Hero
-                Box(
-                    modifier = Modifier
-                        .size(96.dp)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.radialGradient(
-                                colors = listOf(
-                                    cyanTone.copy(alpha = 0.26f),
-                                    NeonViolet.copy(alpha = 0.14f),
-                                    Color.Transparent
-                                )
-                            )
-                        )
-                        .border(
-                            1.5.dp,
-                            Brush.linearGradient(listOf(cyanTone, NeonViolet)),
-                            CircleShape
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Whatshot,
-                        contentDescription = stringResource(R.string.app_name),
-                        tint = cyanTone,
-                        modifier = Modifier.size(46.dp)
-                    )
-                }
-
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        fontSize = 30.sp,
-                        fontWeight = FontWeight.Black,
-                        fontFamily = PlusJakartaSans,
-                        color = titleColor
-                    )
-                    Text(
-                        text = stringResource(R.string.auth_welcome_title),
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = cyanTone,
-                        textAlign = TextAlign.Center
-                    )
-                    Text(
-                        text = stringResource(R.string.auth_welcome_subtitle),
-                        fontSize = 13.sp,
-                        color = descColor,
-                        textAlign = TextAlign.Center,
-                        lineHeight = 19.sp
-                    )
-                }
-
-                // Highlights Card
-                LiquidGlassCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(22.dp),
-                    darkTheme = isDarkTheme
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        AuthHighlightRow(
-                            icon = Icons.Default.CloudSync,
-                            text = stringResource(R.string.auth_cloud_sync_feature),
-                            accentColor = cyanTone,
-                            textColor = titleColor
-                        )
-                        AuthHighlightRow(
-                            icon = Icons.Default.VerifiedUser,
-                            text = stringResource(R.string.auth_privacy_feature),
-                            accentColor = emeraldTone,
-                            textColor = titleColor
-                        )
-                    }
-                }
-
-                // Error Banner if any
-                if (!authError.isNullOrBlank()) {
+                listOf("ar" to "العربية", "fr" to "FR", "en" to "EN").forEach { (code, label) ->
+                    val selected = currentLang == code
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(NeonRose.copy(alpha = if (isDarkTheme) 0.16f else 0.10f))
-                            .border(1.dp, NeonRose.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
-                            .padding(12.dp)
-                            .testTag("auth_error_banner")
+                            .padding(start = 6.dp)
+                            .minimumInteractiveComponentSize()
+                            .heightIn(min = 48.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(if (selected) palette.ctaBackground else palette.cardBackground)
+                            .border(
+                                width = 1.dp,
+                                color = if (selected) palette.ctaBackground else palette.cardBorder,
+                                shape = RoundedCornerShape(50)
+                            )
+                            .clickable { onSelectLanguage(code) }
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                            .testTag("auth_lang_$code"),
+                        contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = authError.orEmpty(),
+                            text = label,
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = NeonRose,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth()
+                            fontFamily = PlusJakartaSans,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (selected) palette.ctaContent else palette.inkSecondary
                         )
                     }
                 }
+            }
 
-                // Primary Google Sign-In CTA
-                GlassButton(
-                    onClick = {
-                        if (isSigningIn) return@GlassButton
-                        if (activity == null) {
-                            authError = "Activity context unavailable."
-                            return@GlassButton
-                        }
-                        hasStartedManualSignIn = true
-                        authError = null
-                        isSigningIn = true
-                        coroutineScope.launch {
-                            try {
-                                when (val outcome = GoogleAuthManager.signInWithGoogle(activity, currentLang)) {
-                                    is GoogleAuthOutcome.Success -> {
-                                        onAuthenticated(outcome.user)
-                                    }
-                                    is GoogleAuthOutcome.Cancelled -> {
-                                        authError = GoogleAuthManager.cancelledBannerMessage(
-                                            lang = currentLang,
-                                            detail = outcome.detail
-                                        )
-                                    }
-                                    is GoogleAuthOutcome.NoSavedCredential -> {
-                                        authError = GoogleAuthManager.cancelledBannerMessage(
-                                            lang = currentLang,
-                                            detail = null
-                                        )
-                                    }
-                                    is GoogleAuthOutcome.Error -> {
-                                        authError = outcome.message
-                                    }
-                                }
-                            } finally {
-                                isSigningIn = false
-                            }
-                        }
-                    },
-                    enabled = !isSigningIn,
+            // Editorial Sage Emblem Medallion
+            Box(
+                modifier = Modifier
+                    .size(96.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(palette.sageHeroTop, palette.sageHeroBottom)
+                        )
+                    )
+                    .border(1.dp, palette.cardBorder, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Whatshot,
+                    contentDescription = stringResource(R.string.app_name),
+                    tint = palette.sagePillText,
+                    modifier = Modifier.size(44.dp)
+                )
+            }
+
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.app_name),
+                    fontSize = 32.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = PlayfairDisplay,
+                    color = palette.inkPrimary
+                )
+                Text(
+                    text = stringResource(R.string.auth_welcome_title),
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = PlayfairDisplay,
+                    color = palette.inkPrimary,
+                    textAlign = TextAlign.Center
+                )
+                Text(
+                    text = stringResource(R.string.auth_welcome_subtitle),
+                    fontSize = 13.sp,
+                    fontFamily = PlusJakartaSans,
+                    color = palette.inkSecondary,
+                    textAlign = TextAlign.Center,
+                    lineHeight = 19.sp
+                )
+            }
+
+            // Editorial Highlights Card
+            EditorialSectionCard(
+                palette = palette,
+                cornerRadius = 24.dp,
+                contentPadding = 18.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    AuthHighlightRow(
+                        icon = Icons.Default.CloudSync,
+                        text = stringResource(R.string.auth_cloud_sync_feature),
+                        palette = palette,
+                        iconTint = palette.sagePillText
+                    )
+                    AuthHighlightRow(
+                        icon = Icons.Default.VerifiedUser,
+                        text = stringResource(R.string.auth_privacy_feature),
+                        palette = palette,
+                        iconTint = palette.verifiedEmerald
+                    )
+                }
+            }
+
+            // Error Banner if any
+            if (!authError.isNullOrBlank()) {
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(54.dp)
-                        .testTag("google_sign_in_button"),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isDarkTheme) Color(0xFFF8FAFC) else Color(0xFF0F172A),
-                        contentColor = if (isDarkTheme) Color(0xFF0F172A) else Color.White
-                    )
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(palette.crimsonAccent.copy(alpha = if (isDarkTheme) 0.16f else 0.08f))
+                        .border(1.dp, palette.crimsonAccent.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+                        .padding(12.dp)
+                        .testTag("auth_error_banner")
                 ) {
-                    if (isSigningIn) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            strokeWidth = 2.2.dp,
-                            color = if (isDarkTheme) Color(0xFF0F172A) else Color.White
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = stringResource(R.string.google_signing_in),
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    } else {
-                        GoogleGLogoIcon(modifier = Modifier.size(20.dp))
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = stringResource(R.string.google_sign_in_cta),
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                    }
-                }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Lock,
-                        contentDescription = null,
-                        tint = descColor,
-                        modifier = Modifier.size(13.dp)
-                    )
                     Text(
-                        text = stringResource(R.string.auth_footer_note),
-                        fontSize = 11.sp,
-                        color = descColor
+                        text = authError.orEmpty(),
+                        fontSize = 12.sp,
+                        fontFamily = PlusJakartaSans,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.crimsonAccent,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
+            }
+
+            // Primary Google Sign-In Capsule CTA
+            Button(
+                onClick = {
+                    if (isSigningIn) return@Button
+                    if (activity == null) {
+                        authError = "Activity context unavailable."
+                        return@Button
+                    }
+                    hasStartedManualSignIn = true
+                    authError = null
+                    isSigningIn = true
+                    coroutineScope.launch {
+                        try {
+                            when (val outcome = GoogleAuthManager.signInWithGoogle(activity, currentLang)) {
+                                is GoogleAuthOutcome.Success -> {
+                                    onAuthenticated(outcome.user)
+                                }
+                                is GoogleAuthOutcome.Cancelled -> {
+                                    authError = GoogleAuthManager.cancelledBannerMessage(
+                                        lang = currentLang,
+                                        detail = outcome.detail
+                                    )
+                                }
+                                is GoogleAuthOutcome.NoSavedCredential -> {
+                                    authError = GoogleAuthManager.cancelledBannerMessage(
+                                        lang = currentLang,
+                                        detail = null
+                                    )
+                                }
+                                is GoogleAuthOutcome.Error -> {
+                                    authError = outcome.message
+                                }
+                            }
+                        } finally {
+                            isSigningIn = false
+                        }
+                    }
+                },
+                enabled = !isSigningIn,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp)
+                    .testTag("google_sign_in_button"),
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = palette.ctaBackground,
+                    contentColor = palette.ctaContent,
+                    disabledContainerColor = palette.ctaBackground.copy(alpha = 0.6f),
+                    disabledContentColor = palette.ctaContent
+                )
+            ) {
+                if (isSigningIn) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.2.dp,
+                        color = palette.ctaContent
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = stringResource(R.string.google_signing_in),
+                        fontSize = 14.sp,
+                        fontFamily = PlusJakartaSans,
+                        fontWeight = FontWeight.Bold
+                    )
+                } else {
+                    GoogleGLogoIcon(modifier = Modifier.size(20.dp))
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = stringResource(R.string.google_sign_in_cta),
+                        fontSize = 15.sp,
+                        fontFamily = PlusJakartaSans,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Lock,
+                    contentDescription = null,
+                    tint = palette.inkMuted,
+                    modifier = Modifier.size(13.dp)
+                )
+                Text(
+                    text = stringResource(R.string.auth_footer_note),
+                    fontSize = 11.sp,
+                    fontFamily = PlusJakartaSans,
+                    color = palette.inkMuted
+                )
             }
         }
     }
@@ -377,8 +364,8 @@ fun ObsidianAuthScreen(
 private fun AuthHighlightRow(
     icon: ImageVector,
     text: String,
-    accentColor: Color,
-    textColor: Color
+    palette: EditorialProfilePalette,
+    iconTint: Color
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -387,30 +374,31 @@ private fun AuthHighlightRow(
     ) {
         Box(
             modifier = Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(accentColor.copy(alpha = 0.16f))
-                .border(1.dp, accentColor.copy(alpha = 0.45f), RoundedCornerShape(10.dp)),
+                .size(38.dp)
+                .clip(CircleShape)
+                .background(palette.sagePillBg)
+                .border(1.dp, palette.cardBorder, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = accentColor,
+                tint = iconTint,
                 modifier = Modifier.size(18.dp)
             )
         }
         Text(
             text = text,
             fontSize = 13.sp,
+            fontFamily = PlusJakartaSans,
             fontWeight = FontWeight.SemiBold,
-            color = textColor,
+            color = palette.inkPrimary,
             modifier = Modifier.weight(1f)
         )
         Icon(
             imageVector = Icons.Default.CloudDone,
             contentDescription = null,
-            tint = accentColor.copy(alpha = 0.7f),
+            tint = palette.verifiedEmerald,
             modifier = Modifier.size(16.dp)
         )
     }

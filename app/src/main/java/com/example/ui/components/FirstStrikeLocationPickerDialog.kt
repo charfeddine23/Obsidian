@@ -113,16 +113,13 @@ import com.example.ui.map.MapStyleHelper
 import com.example.ui.map.MapVisualTheme
 import com.example.ui.map.MappedStrikePoint
 import com.example.ui.map.isRobolectricRuntime
-import com.example.ui.theme.DayCyan
-import com.example.ui.theme.DayTextPrimary
+import com.example.ui.theme.EditorialProfilePalette
 import com.example.ui.theme.LocalAppDarkTheme
-import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.NeonAmber
-import com.example.ui.theme.NeonCyan
-import com.example.ui.theme.NeonEmerald
 import com.example.ui.theme.NeonRose
-import com.example.ui.theme.NeonViolet
+import com.example.ui.theme.PlayfairDisplay
 import com.example.ui.theme.PlusJakartaSans
+import com.example.ui.theme.rememberEditorialProfilePalette
 import com.google.android.gms.location.LocationServices
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -251,19 +248,21 @@ fun FirstStrikeLocationPickerDialog(
 
     BackHandler { onDismiss() }
 
-    val bgColor = if (isDarkTheme) Color(0xFF060A13) else Color(0xFFF8FAFC)
-    val panelBg = if (isDarkTheme) Color(0xEC0B1324) else Color(0xF5FFFFFF)
-    val accentCyan = if (isDarkTheme) NeonCyan else DayCyan
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
+    val bgColor = palette.cardBackground
+    val panelBg = palette.softSurface
+    val accentCyan = palette.inkPrimary
+    val accentEmerald = palette.verifiedEmerald
     val routineMagenta = Color(0xFFD946EF)
-    val activeAccent = if (allowCategorySelection && !isFirstStrikeSelected) routineMagenta else accentCyan
-    val borderColor = activeAccent.copy(alpha = 0.48f)
-    val textPrimary = if (isDarkTheme) Color(0xFFF8FAFC) else DayTextPrimary
-    val textSecondary = if (isDarkTheme) Color(0xFF94A3B8) else Color(0xFF475569)
+    val activeAccent = if (allowCategorySelection && !isFirstStrikeSelected) routineMagenta else palette.inkPrimary
+    val borderColor = palette.cardBorder
+    val textPrimary = palette.inkPrimary
+    val textSecondary = palette.inkSecondary
 
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xB803060E))
+            .background(Color.Black.copy(alpha = if (isDarkTheme) 0.72f else 0.48f))
             .clipToBounds()
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .padding(horizontal = 12.dp, vertical = 12.dp),
@@ -287,9 +286,9 @@ fun FirstStrikeLocationPickerDialog(
                     fallbackBg = bgColor,
                     fallbackBorder = borderColor,
                     fallbackCornerDp = 24.dp,
-                    fallbackBorderWidth = 1.2.dp
+                    fallbackBorderWidth = 1.dp
                 )
-                .padding(12.dp)
+                .padding(14.dp)
                 .testTag("first_strike_picker_dialog"),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
@@ -391,12 +390,14 @@ fun FirstStrikeLocationPickerDialog(
                             }
                         },
                         singleLine = true,
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(50),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = accentCyan,
+                            focusedBorderColor = palette.inkPrimary,
                             unfocusedBorderColor = borderColor,
                             focusedContainerColor = panelBg,
-                            unfocusedContainerColor = panelBg
+                            unfocusedContainerColor = panelBg,
+                            focusedTextColor = textPrimary,
+                            unfocusedTextColor = textPrimary
                         )
                     )
 
@@ -418,10 +419,10 @@ fun FirstStrikeLocationPickerDialog(
                             .size(48.dp)
                             .pickerGlassOrStandardSurface(
                                 shape = CircleShape,
-                                accentColor = NeonEmerald,
+                                accentColor = accentEmerald,
                                 isDarkTheme = isDarkTheme,
-                                fallbackBg = panelBg,
-                                fallbackBorder = borderColor,
+                                fallbackBg = palette.sagePillBg,
+                                fallbackBorder = accentEmerald.copy(alpha = 0.45f),
                                 isButton = true,
                                 cornerRadiusOverrideDp = 24.dp
                             )
@@ -434,7 +435,7 @@ fun FirstStrikeLocationPickerDialog(
                                 isFr -> "Ma position"
                                 else -> "My Location"
                             },
-                            tint = NeonEmerald
+                            tint = accentEmerald
                         )
                     }
                 }
@@ -963,10 +964,10 @@ fun FirstStrikeLocationPickerDialog(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(chipColor.copy(alpha = 0.16f))
-                                        .border(0.9.dp, chipColor.copy(alpha = 0.58f), RoundedCornerShape(10.dp))
-                                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                                        .clip(RoundedCornerShape(50))
+                                        .background(palette.cardBackground)
+                                        .border(1.dp, chipColor.copy(alpha = 0.55f), RoundedCornerShape(50))
+                                        .padding(horizontal = 10.dp, vertical = 6.dp)
                                 ) {
                                     Box(
                                         modifier = Modifier
@@ -976,8 +977,9 @@ fun FirstStrikeLocationPickerDialog(
                                     )
                                     Text(
                                         text = if (pt.date.isNotBlank()) "$placeText • ${pt.date}" else placeText,
-                                        fontSize = 10.sp,
+                                        fontSize = 10.5.sp,
                                         fontWeight = FontWeight.SemiBold,
+                                        fontFamily = PlusJakartaSans,
                                         color = textPrimary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -999,7 +1001,7 @@ fun FirstStrikeLocationPickerDialog(
                                 fallbackBg = panelBg,
                                 fallbackBorder = borderColor,
                                 fallbackCornerDp = 18.dp,
-                                fallbackBorderWidth = 1.1.dp
+                                fallbackBorderWidth = 1.dp
                             )
                             .padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -1010,17 +1012,17 @@ fun FirstStrikeLocationPickerDialog(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 val firstSelected = isFirstStrikeSelected
-                                val firstBg = if (firstSelected) NeonAmber.copy(alpha = 0.22f) else Color.Transparent
-                                val firstBorder = if (firstSelected) NeonAmber else borderColor.copy(alpha = 0.4f)
+                                val firstBg = if (firstSelected) palette.amberAccent.copy(alpha = 0.16f) else palette.cardBackground
+                                val firstBorder = if (firstSelected) palette.amberAccent else borderColor
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
                                         .heightIn(min = 48.dp)
-                                        .clip(RoundedCornerShape(12.dp))
+                                        .clip(RoundedCornerShape(50))
                                         .background(firstBg)
-                                        .border(1.2.dp, firstBorder, RoundedCornerShape(12.dp))
+                                        .border(if (firstSelected) 1.3.dp else 1.dp, firstBorder, RoundedCornerShape(50))
                                         .clickable { isFirstStrikeSelected = true }
-                                        .padding(horizontal = 10.dp, vertical = 10.dp)
+                                        .padding(horizontal = 12.dp, vertical = 10.dp)
                                         .testTag("picker_category_first_strike"),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -1031,25 +1033,26 @@ fun FirstStrikeLocationPickerDialog(
                                             else -> "First Strike"
                                         },
                                         fontSize = 11.5.sp,
-                                        fontWeight = if (firstSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                        color = if (firstSelected) NeonAmber else textSecondary,
+                                        fontWeight = if (firstSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                        fontFamily = PlusJakartaSans,
+                                        color = if (firstSelected) palette.amberAccent else textSecondary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
 
                                 val routineSelected = !isFirstStrikeSelected
-                                val routineBg = if (routineSelected) routineMagenta.copy(alpha = 0.22f) else Color.Transparent
-                                val routineBorder = if (routineSelected) routineMagenta else borderColor.copy(alpha = 0.4f)
+                                val routineBg = if (routineSelected) routineMagenta.copy(alpha = 0.16f) else palette.cardBackground
+                                val routineBorder = if (routineSelected) routineMagenta else borderColor
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
                                         .heightIn(min = 48.dp)
-                                        .clip(RoundedCornerShape(12.dp))
+                                        .clip(RoundedCornerShape(50))
                                         .background(routineBg)
-                                        .border(1.2.dp, routineBorder, RoundedCornerShape(12.dp))
+                                        .border(if (routineSelected) 1.3.dp else 1.dp, routineBorder, RoundedCornerShape(50))
                                         .clickable { isFirstStrikeSelected = false }
-                                        .padding(horizontal = 10.dp, vertical = 10.dp)
+                                        .padding(horizontal = 12.dp, vertical = 10.dp)
                                         .testTag("picker_category_routine_strike"),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -1060,7 +1063,8 @@ fun FirstStrikeLocationPickerDialog(
                                             else -> "Routine Strike"
                                         },
                                         fontSize = 11.5.sp,
-                                        fontWeight = if (routineSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                        fontWeight = if (routineSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                        fontFamily = PlusJakartaSans,
                                         color = if (routineSelected) routineMagenta else textSecondary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -1116,8 +1120,8 @@ fun FirstStrikeLocationPickerDialog(
                                     selectedPlaceName
                                 },
                                 fontSize = 14.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontFamily = PlusJakartaSans,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = PlayfairDisplay,
                                 color = textPrimary,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
@@ -1137,8 +1141,8 @@ fun FirstStrikeLocationPickerDialog(
                         isDarkTheme = isDarkTheme,
                         fallbackBg = panelBg,
                         fallbackBorder = borderColor,
-                        fallbackCornerDp = 18.dp,
-                        fallbackBorderWidth = 1.1.dp
+                        fallbackCornerDp = 20.dp,
+                        fallbackBorderWidth = 1.dp
                     )
                     .padding(horizontal = 12.dp, vertical = 10.dp)
             ) {
@@ -1150,7 +1154,7 @@ fun FirstStrikeLocationPickerDialog(
                     if (initialLat != null && initialLng != null) {
                         GlassOutlinedButton(
                             onClick = onClear,
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(50),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
@@ -1160,7 +1164,7 @@ fun FirstStrikeLocationPickerDialog(
                             Icon(
                                 imageVector = Icons.Default.DeleteOutline,
                                 contentDescription = if (isAr) "مسح" else "Clear",
-                                tint = NeonRose,
+                                tint = palette.crimsonAccent,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -1175,11 +1179,11 @@ fun FirstStrikeLocationPickerDialog(
                                 onConfirm(selectedLat, selectedLng, cleanPlace)
                             }
                         },
-                        shape = RoundedCornerShape(14.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+                        shape = RoundedCornerShape(50),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = activeAccent,
-                            contentColor = if (allowCategorySelection && !isFirstStrikeSelected) Color.White else Color(0xFF031521)
+                            containerColor = palette.ctaBackground,
+                            contentColor = palette.ctaContent
                         ),
                         modifier = Modifier
                             .weight(1f)
@@ -1204,7 +1208,7 @@ fun FirstStrikeLocationPickerDialog(
                                 isFr -> "Confirmer le lieu"
                                 else -> "Confirm First-Strike Location"
                             },
-                            fontWeight = FontWeight.Black,
+                            fontWeight = FontWeight.Bold,
                             fontFamily = PlusJakartaSans,
                             fontSize = 13.5.sp,
                             maxLines = 1,
@@ -1252,6 +1256,7 @@ internal fun resolveBestLocation(
     }
 }
 
+@Suppress("UNUSED_PARAMETER")
 @Composable
 private fun Modifier.pickerGlassOrStandardSurface(
     shape: Shape? = null,
@@ -1264,17 +1269,6 @@ private fun Modifier.pickerGlassOrStandardSurface(
     fallbackCornerDp: Dp = 18.dp,
     fallbackBorderWidth: Dp = 1.dp
 ): Modifier {
-    val glassConfig = LocalLiquidGlassConfig.current
-    if (glassConfig.customGlassEnabled) {
-        return this.liquidGlassSurface(
-            shape = shape,
-            accentColor = accentColor,
-            isDarkTheme = isDarkTheme,
-            isButton = isButton,
-            configOverride = glassConfig,
-            cornerRadiusOverrideDp = cornerRadiusOverrideDp
-        )
-    }
     val stdShape = shape ?: RoundedCornerShape(cornerRadiusOverrideDp ?: fallbackCornerDp)
     return this
         .clip(stdShape)

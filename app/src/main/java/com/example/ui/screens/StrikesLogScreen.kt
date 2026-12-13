@@ -65,21 +65,13 @@ import com.example.ui.components.GlassTypeBadge
 import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.LiquidGlassInnerPanel
 import com.example.ui.components.StrikeEventLocationDialogHost
-import com.example.ui.components.liquidGlassSurface
-import com.example.ui.theme.DayCyan
-import com.example.ui.theme.DayEmerald
-import com.example.ui.theme.DayOrange
-import com.example.ui.theme.DayRose
-import com.example.ui.theme.DayPurple
+import com.example.ui.theme.EditorialPillBadge
+import com.example.ui.theme.EditorialProfilePalette
 import com.example.ui.theme.LocalAppDarkTheme
-import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.LocalScaffoldContentPadding
-import com.example.ui.theme.NeonAmber
-import com.example.ui.theme.NeonCyan
-import com.example.ui.theme.NeonEmerald
-import com.example.ui.theme.NeonRose
-import com.example.ui.theme.NeonViolet
+import com.example.ui.theme.PlayfairDisplay
 import com.example.ui.theme.PlusJakartaSans
+import com.example.ui.theme.rememberEditorialProfilePalette
 import com.example.ui.viewmodel.IndividualViewModel
 import com.example.util.HapticHelper
 import java.util.Locale
@@ -115,13 +107,13 @@ fun StrikesLogScreen(
     val context = LocalContext.current
     val scaffoldPadding = LocalScaffoldContentPadding.current
 
-    val accentCyan = if (isDarkTheme) NeonCyan else DayCyan
-    val accentEmerald = if (isDarkTheme) NeonEmerald else DayEmerald
-    val accentAmber = if (isDarkTheme) NeonAmber else DayOrange
-    val accentViolet = if (isDarkTheme) NeonViolet else DayPurple
-    val accentRose = if (isDarkTheme) NeonRose else DayRose
-    val routineMagenta = if (isDarkTheme) Color(0xFFD946EF) else Color(0xFFA21CAF)
-    val glassConfig = LocalLiquidGlassConfig.current
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
+    val accentCyan = palette.sagePillText
+    val accentEmerald = palette.verifiedEmerald
+    val accentAmber = palette.amberAccent
+    val accentViolet = palette.inkSecondary
+    val accentRose = palette.crimsonAccent
+    val routineMagenta = palette.inkPrimary
 
     val individual = remember(allList, individualId) {
         allList.firstOrNull { it.id == individualId }
@@ -190,23 +182,10 @@ fun StrikesLogScreen(
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
                             .heightIn(min = 48.dp)
-                            .then(
-                                if (glassConfig.customGlassEnabled) {
-                                    Modifier.liquidGlassSurface(
-                                        accentColor = accentCyan,
-                                        isDarkTheme = isDarkTheme,
-                                        isButton = true,
-                                        cornerRadiusOverrideDp = 14.dp
-                                    )
-                                } else {
-                                    Modifier
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(accentCyan.copy(alpha = 0.18f))
-                                        .border(1.dp, accentCyan.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
-                                }
-                            )
+                            .clip(RoundedCornerShape(50))
+                            .background(palette.ctaBackground)
                             .clickable(onClick = onNavigateBack)
-                            .padding(horizontal = 18.dp, vertical = 10.dp)
+                            .padding(horizontal = 20.dp, vertical = 10.dp)
                             .testTag("strikes_log_back_btn"),
                         contentAlignment = Alignment.Center
                     ) {
@@ -217,7 +196,7 @@ fun StrikesLogScreen(
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = null,
-                                tint = accentCyan,
+                                tint = palette.ctaContent,
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
@@ -227,7 +206,8 @@ fun StrikesLogScreen(
                                     else -> "Back"
                                 },
                                 fontWeight = FontWeight.Bold,
-                                color = accentCyan
+                                fontFamily = PlusJakartaSans,
+                                color = palette.ctaContent
                             )
                         }
                     }
@@ -288,7 +268,7 @@ fun StrikesLogScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // 1. Dedicated Top Navigation Strip (Back + Location Coverage Pill — NO Add Strikes button)
+            // 1. Dedicated Top Navigation Strip
             item(key = "header_nav") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -299,26 +279,14 @@ fun StrikesLogScreen(
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
                             .heightIn(min = 48.dp)
-                            .then(
-                                if (glassConfig.customGlassEnabled) {
-                                    Modifier.liquidGlassSurface(
-                                        accentColor = accentCyan,
-                                        isDarkTheme = isDarkTheme,
-                                        isButton = true,
-                                        cornerRadiusOverrideDp = 14.dp
-                                    )
-                                } else {
-                                    Modifier
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(if (isDarkTheme) Color(0x281E293B) else Color(0xECFFFFFF))
-                                        .border(1.dp, accentCyan.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
-                                }
-                            )
+                            .clip(RoundedCornerShape(50))
+                            .background(palette.cardBackground)
+                            .border(1.dp, palette.cardBorder, RoundedCornerShape(50))
                             .clickable {
                                 HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
                                 onNavigateBack()
                             }
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                            .padding(horizontal = 14.dp, vertical = 8.dp)
                             .testTag("strikes_log_back_btn"),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -330,7 +298,7 @@ fun StrikesLogScreen(
                                 isFr -> "Retour"
                                 else -> "Back"
                             },
-                            tint = accentCyan,
+                            tint = palette.inkPrimary,
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
@@ -339,52 +307,22 @@ fun StrikesLogScreen(
                                 isFr -> "Profil"
                                 else -> "Profile"
                             },
-                            fontSize = 12.sp,
+                            fontSize = 12.5.sp,
                             fontWeight = FontWeight.Bold,
                             fontFamily = PlusJakartaSans,
-                            color = accentCyan
+                            color = palette.inkPrimary
                         )
                     }
 
-                    Row(
-                        modifier = Modifier
-                            .then(
-                                if (glassConfig.customGlassEnabled) {
-                                    Modifier.liquidGlassSurface(
-                                        accentColor = accentEmerald,
-                                        isDarkTheme = isDarkTheme,
-                                        isInnerPanel = true,
-                                        cornerRadiusOverrideDp = 12.dp
-                                    )
-                                } else {
-                                    Modifier
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(accentEmerald.copy(alpha = if (isDarkTheme) 0.16f else 0.11f))
-                                        .border(1.dp, accentEmerald.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
-                                }
-                            )
-                            .padding(horizontal = 10.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.EditLocationAlt,
-                            contentDescription = null,
-                            tint = accentEmerald,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Text(
-                            text = when {
-                                isAr -> "محددة الموقع: $pinnedEventsCount / ${personStrikeEvents.size}"
-                                isFr -> "Localisés : $pinnedEventsCount / ${personStrikeEvents.size}"
-                                else -> "Pinned: $pinnedEventsCount / ${personStrikeEvents.size}"
-                            },
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = PlusJakartaSans,
-                            color = accentEmerald
-                        )
-                    }
+                    EditorialPillBadge(
+                        text = when {
+                            isAr -> "محددة الموقع: $pinnedEventsCount / ${personStrikeEvents.size}"
+                            isFr -> "Localisés : $pinnedEventsCount / ${personStrikeEvents.size}"
+                            else -> "Pinned: $pinnedEventsCount / ${personStrikeEvents.size}"
+                        },
+                        palette = palette,
+                        dotColor = accentEmerald
+                    )
                 }
             }
 
@@ -394,7 +332,7 @@ fun StrikesLogScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("strikes_log_summary_card_${individual.id}"),
-                    shape = RoundedCornerShape(22.dp),
+                    shape = RoundedCornerShape(24.dp),
                     darkTheme = isDarkTheme
                 ) {
                     Column(
@@ -404,21 +342,14 @@ fun StrikesLogScreen(
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(42.dp)
-                                    .clip(RoundedCornerShape(13.dp))
-                                    .background(
-                                        Brush.linearGradient(
-                                            listOf(
-                                                accentAmber.copy(alpha = 0.24f),
-                                                accentCyan.copy(alpha = 0.18f)
-                                            )
-                                        )
-                                    )
-                                    .border(1.dp, accentAmber.copy(alpha = 0.55f), RoundedCornerShape(13.dp)),
+                                    .size(44.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.softSurface)
+                                    .border(1.dp, palette.cardBorder, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
@@ -438,10 +369,10 @@ fun StrikesLogScreen(
                                         isFr -> "Journal des strikes & activités"
                                         else -> "Strikes Log & Events"
                                     },
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Black,
-                                    fontFamily = PlusJakartaSans,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = PlayfairDisplay,
+                                    color = palette.inkPrimary
                                 )
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -450,8 +381,9 @@ fun StrikesLogScreen(
                                     Text(
                                         text = individual.fullName,
                                         fontSize = 12.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = accentCyan,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontFamily = PlusJakartaSans,
+                                        color = palette.inkSecondary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         modifier = Modifier.weight(1f, fill = false)
@@ -582,42 +514,29 @@ fun StrikesLogScreen(
                                     .minimumInteractiveComponentSize()
                                     .heightIn(min = 48.dp)
                                     .testTag("strikes_log_filter_${flt.name.lowercase()}")
-                                    .then(
-                                        if (glassConfig.customGlassEnabled) {
-                                            Modifier.liquidGlassSurface(
-                                                accentColor = chipColor,
-                                                isDarkTheme = isDarkTheme,
-                                                isButton = true,
-                                                selected = selected,
-                                                cornerRadiusOverrideDp = 10.dp
-                                            )
-                                        } else {
-                                            Modifier
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .background(
-                                                    if (selected) chipColor.copy(alpha = if (isDarkTheme) 0.22f else 0.14f)
-                                                    else if (isDarkTheme) Color(0x201E293B) else Color(0xFFE2E8F0)
-                                                )
-                                                .border(
-                                                    1.dp,
-                                                    if (selected) chipColor.copy(alpha = 0.8f) else Color.Transparent,
-                                                    RoundedCornerShape(10.dp)
-                                                )
-                                        }
+                                    .clip(RoundedCornerShape(50))
+                                    .background(
+                                        if (selected) palette.ctaBackground
+                                        else palette.cardBackground
+                                    )
+                                    .border(
+                                        1.dp,
+                                        if (selected) palette.ctaBackground else palette.cardBorder,
+                                        RoundedCornerShape(50)
                                     )
                                     .clickable {
                                         HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
                                         selectedFilter = flt
                                     }
-                                    .padding(horizontal = 11.dp, vertical = 7.dp),
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = label,
-                                    fontSize = 11.sp,
-                                    fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
                                     fontFamily = PlusJakartaSans,
-                                    color = if (selected) chipColor else MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = if (selected) palette.ctaContent else palette.inkSecondary
                                 )
                             }
                         }
@@ -734,44 +653,32 @@ private fun StrikesLogKpiTile(
     isDarkTheme: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val glassConfig = LocalLiquidGlassConfig.current
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     Column(
         modifier = modifier
-            .then(
-                if (glassConfig.customGlassEnabled) {
-                    Modifier.liquidGlassSurface(
-                        accentColor = accent,
-                        isDarkTheme = isDarkTheme,
-                        isInnerPanel = true,
-                        cornerRadiusOverrideDp = 13.dp
-                    )
-                } else {
-                    Modifier
-                        .clip(RoundedCornerShape(13.dp))
-                        .background(accent.copy(alpha = if (isDarkTheme) 0.14f else 0.09f))
-                        .border(0.9.dp, accent.copy(alpha = 0.4f), RoundedCornerShape(13.dp))
-                }
-            )
-            .padding(horizontal = 8.dp, vertical = 8.dp),
+            .clip(RoundedCornerShape(16.dp))
+            .background(palette.softSurface)
+            .border(1.dp, palette.cardBorder, RoundedCornerShape(16.dp))
+            .padding(horizontal = 8.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Text(
-            text = label,
-            fontSize = 9.5.sp,
-            fontWeight = FontWeight.Bold,
-            fontFamily = PlusJakartaSans,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        Text(
             text = value,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Black,
+            fontSize = 15.5.sp,
+            fontWeight = FontWeight.ExtraBold,
             fontFamily = PlusJakartaSans,
             color = accent,
             maxLines = 1
+        )
+        Text(
+            text = label,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold,
+            fontFamily = PlusJakartaSans,
+            color = palette.inkMuted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -790,12 +697,12 @@ private fun StrikesLogEventCard(
     onEditLocation: () -> Unit,
     onDeleteEvent: () -> Unit
 ) {
-    val glassConfig = LocalLiquidGlassConfig.current
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     val isHistorical = IndividualRepository.isHistoricalStrikeType(event.strikeType)
     val catColor = when {
         event.isFirstStrike -> accentAmber
         isHistorical -> accentEmerald
-        else -> routineMagenta
+        else -> palette.sagePillText
     }
     val catLabel = when {
         event.isFirstStrike -> "First Strike"
@@ -824,12 +731,12 @@ private fun StrikesLogEventCard(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("person_strike_event_row_${event.id}"),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(22.dp),
         darkTheme = isDarkTheme
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(9.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -838,30 +745,20 @@ private fun StrikesLogEventCard(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(7.dp))
-                            .background(catColor.copy(alpha = 0.2f))
-                            .border(0.8.dp, catColor.copy(alpha = 0.45f), RoundedCornerShape(7.dp))
-                            .padding(horizontal = 8.dp, vertical = 3.dp)
-                    ) {
-                        Text(
-                            text = catLabel,
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontFamily = PlusJakartaSans,
-                            color = catColor
-                        )
-                    }
+                    EditorialPillBadge(
+                        text = catLabel,
+                        palette = palette,
+                        dotColor = catColor
+                    )
                     Text(
                         text = "+${event.count}",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Black,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.ExtraBold,
                         fontFamily = PlusJakartaSans,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = palette.inkPrimary
                     )
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -870,14 +767,15 @@ private fun StrikesLogEventCard(
                         Icon(
                             imageVector = Icons.Default.CalendarToday,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = palette.inkMuted,
                             modifier = Modifier.size(12.dp)
                         )
                         Text(
                             text = if (event.time.isNotBlank()) "${event.date} • ${event.time}" else event.date,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontFamily = PlusJakartaSans,
+                            color = palette.inkSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -905,26 +803,15 @@ private fun StrikesLogEventCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .then(
-                            if (glassConfig.customGlassEnabled) {
-                                Modifier.liquidGlassSurface(
-                                    accentColor = catColor,
-                                    isDarkTheme = isDarkTheme,
-                                    isInnerPanel = true,
-                                    cornerRadiusOverrideDp = 10.dp
-                                )
-                            } else {
-                                Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(if (isDarkTheme) Color(0x181E293B) else Color(0xFFF1F5F9))
-                            }
-                        )
-                        .padding(horizontal = 9.dp, vertical = 7.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(palette.softSurface)
+                        .border(1.dp, palette.cardBorder, RoundedCornerShape(12.dp))
+                        .padding(horizontal = 10.dp, vertical = 8.dp)
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.Notes,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = palette.inkMuted,
                         modifier = Modifier
                             .padding(top = 2.dp)
                             .size(14.dp)
@@ -932,7 +819,8 @@ private fun StrikesLogEventCard(
                     Text(
                         text = event.notes,
                         fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontFamily = PlusJakartaSans,
+                        color = palette.inkSecondary,
                         lineHeight = 16.sp
                     )
                 }
@@ -944,7 +832,7 @@ private fun StrikesLogEventCard(
                     fontSize = 10.5.sp,
                     fontWeight = FontWeight.Medium,
                     fontFamily = PlusJakartaSans,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = palette.inkMuted
                 )
             }
 
@@ -955,76 +843,44 @@ private fun StrikesLogEventCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .then(
-                            if (glassConfig.customGlassEnabled) {
-                                Modifier.liquidGlassSurface(
-                                    accentColor = catColor,
-                                    isDarkTheme = isDarkTheme,
-                                    isInnerPanel = true,
-                                    cornerRadiusOverrideDp = 8.dp
-                                )
-                            } else {
-                                Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(if (isDarkTheme) Color(0x1CFFFFFF) else Color(0xFFE2E8F0))
-                            }
-                        )
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(palette.softSurface)
+                        .border(1.dp, palette.cardBorder, RoundedCornerShape(50))
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
                 ) {
                     Text(
                         text = "BOOST: ${event.performanceValue}",
                         fontSize = 10.5.sp,
                         fontWeight = FontWeight.Bold,
                         fontFamily = PlusJakartaSans,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = palette.inkSecondary
                     )
                 }
 
-                val pinAccent = if (event.hasLocation) catColor else accentCyan
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
-                        .then(
-                            if (glassConfig.customGlassEnabled) {
-                                Modifier.liquidGlassSurface(
-                                    accentColor = pinAccent,
-                                    isDarkTheme = isDarkTheme,
-                                    isButton = true,
-                                    isInnerPanel = true,
-                                    cornerRadiusOverrideDp = 11.dp
-                                )
-                            } else {
-                                Modifier
-                                    .clip(RoundedCornerShape(11.dp))
-                                    .background(
-                                        if (event.hasLocation) catColor.copy(alpha = if (isDarkTheme) 0.16f else 0.11f)
-                                        else accentCyan.copy(alpha = if (isDarkTheme) 0.16f else 0.11f)
-                                    )
-                                    .border(
-                                        1.dp,
-                                        pinAccent.copy(alpha = 0.55f),
-                                        RoundedCornerShape(11.dp)
-                                    )
-                            }
-                        )
+                        .clip(RoundedCornerShape(50))
+                        .background(palette.sagePillBg)
+                        .border(1.dp, palette.cardBorder, RoundedCornerShape(50))
                         .clickable(onClick = onEditLocation)
-                        .padding(horizontal = 11.dp, vertical = 7.dp)
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
                         .testTag("btn_edit_person_strike_loc_${event.id}")
                 ) {
                     Icon(
                         imageVector = if (event.hasLocation) Icons.Default.LocationOn else Icons.Default.AddLocationAlt,
                         contentDescription = null,
-                        tint = if (event.hasLocation) catColor else accentCyan,
+                        tint = if (event.hasLocation) catColor else palette.sagePillText,
                         modifier = Modifier.size(15.dp)
                     )
                     Text(
                         text = locText,
                         fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontWeight = FontWeight.SemiBold,
                         fontFamily = PlusJakartaSans,
-                        color = if (event.hasLocation) MaterialTheme.colorScheme.onSurface else accentCyan,
+                        color = palette.sagePillText,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.widthIn(max = 175.dp)

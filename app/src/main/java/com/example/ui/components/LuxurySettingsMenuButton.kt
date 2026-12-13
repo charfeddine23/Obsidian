@@ -88,32 +88,8 @@ fun LuxurySettingsMenuButton(
     val dirY = sin(rad).toFloat()
     val pulseFactor = (sin(glowPulse) + 1f) * 0.5f
 
-    val borderBrush = Brush.linearGradient(
-        colors = if (isDarkTheme) {
-            listOf(
-                NeonCyan,
-                NeonViolet.copy(alpha = 0.85f),
-                NeonAmber.copy(alpha = 0.8f),
-                NeonCyan
-            )
-        } else {
-            listOf(
-                Color(0xFF0284C7),
-                Color(0xFF6366F1),
-                Color(0xFF0EA5E9),
-                Color(0xFF0284C7)
-            )
-        },
-        start = Offset(42f * (1f - dirX), 42f * (1f - dirY)),
-        end = Offset(42f * (1f + dirX), 42f * (1f + dirY))
-    )
-
-    val glassConfig = LocalLiquidGlassConfig.current
-    val containerBg = if (isDarkTheme) Color(0x1CFFFFFF) else Color(0x4DFFFFFF)
-    val shape = RoundedCornerShape(
-        if (glassConfig.customGlassEnabled) (glassConfig.cornerRadiusDp * 0.60f).coerceIn(8f, 18f).dp
-        else 13.dp
-    )
+    val palette = com.example.ui.theme.rememberEditorialProfilePalette(isDarkTheme)
+    val shape = RoundedCornerShape(50)
 
     Box(
         modifier = modifier
@@ -133,102 +109,51 @@ fun LuxurySettingsMenuButton(
         Box(
             modifier = Modifier
                 .size(38.dp)
-                .drawBehind {
-                    val radius = size.maxDimension * (0.68f + pulseFactor * 0.1f)
-                    if (size.minDimension >= 2f && radius >= 1f) {
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    NeonCyan.copy(alpha = if (isDarkTheme) 0.24f + pulseFactor * 0.12f else 0.16f),
-                                    NeonViolet.copy(alpha = if (isDarkTheme) 0.10f else 0.06f),
-                                    Color.Transparent
-                                ),
-                                center = center,
-                                radius = radius
-                            ),
-                            radius = radius
-                        )
-                    }
-                }
-                .then(
-                    if (glassConfig.customGlassEnabled) {
-                        Modifier.liquidGlassSurface(
-                            shape = shape,
-                            accentColor = if (isDarkTheme) NeonCyan else DayCyan,
-                            isDarkTheme = isDarkTheme,
-                            isButton = true,
-                            cornerRadiusOverrideDp = (glassConfig.cornerRadiusDp * 0.60f).coerceIn(8f, 18f).dp
-                        )
-                    } else {
-                        Modifier
-                            .clip(shape)
-                            .background(containerBg)
-                            .border(1.3.dp, borderBrush, shape)
-                    }
-                ),
+                .clip(shape)
+                .background(palette.softSurface)
+                .border(1.dp, palette.cardBorder, shape),
             contentAlignment = Alignment.Center
         ) {
-        Canvas(modifier = Modifier.size(20.dp)) {
-            val w = size.width
-            val h = size.height
-            val barHeight = 2.4.dp.toPx()
-            val cornerRadius = CornerRadius(barHeight / 2f, barHeight / 2f)
+            Canvas(modifier = Modifier.size(18.dp)) {
+                val w = size.width
+                val h = size.height
+                val barHeight = 2.dp.toPx()
+                val cornerRadius = CornerRadius(barHeight / 2f, barHeight / 2f)
 
-            val topY = h * 0.18f - barHeight / 2f
-            val midY = h * 0.50f - barHeight / 2f
-            val botY = h * 0.82f - barHeight / 2f
+                val topY = h * 0.22f - barHeight / 2f
+                val midY = h * 0.50f - barHeight / 2f
+                val botY = h * 0.78f - barHeight / 2f
 
-            // Top line: executive full-width glowing bar + subtle gold highlight dot
-            val topWidth = w * 0.80f
-            drawRoundRect(
-                brush = Brush.horizontalGradient(
-                    colors = if (isDarkTheme) {
-                        listOf(NeonCyan, Color(0xFFA5F3FC))
-                    } else {
-                        listOf(Color(0xFF0369A1), Color(0xFF0EA5E9))
-                    }
-                ),
-                topLeft = Offset(0f, topY),
-                size = Size(topWidth, barHeight),
-                cornerRadius = cornerRadius
-            )
-            drawCircle(
-                color = if (isDarkTheme) NeonAmber else Color(0xFFF59E0B),
-                radius = barHeight * 0.62f,
-                center = Offset(w - barHeight * 0.7f, topY + barHeight / 2f)
-            )
+                val topWidth = w * 0.74f
+                drawRoundRect(
+                    color = palette.inkPrimary,
+                    topLeft = Offset(0f, topY),
+                    size = Size(topWidth, barHeight),
+                    cornerRadius = cornerRadius
+                )
+                drawCircle(
+                    color = palette.verifiedEmerald,
+                    radius = barHeight * 0.65f,
+                    center = Offset(w - barHeight * 0.65f, topY + barHeight / 2f)
+                )
 
-            // Middle line: sleekly indented/offset cyber-violet accent bar
-            val midWidth = w * 0.76f
-            val midStartX = w - midWidth
-            drawRoundRect(
-                brush = Brush.horizontalGradient(
-                    colors = if (isDarkTheme) {
-                        listOf(Color(0xFF818CF8), NeonCyan)
-                    } else {
-                        listOf(Color(0xFF4F46E5), Color(0xFF0284C7))
-                    }
-                ),
-                topLeft = Offset(midStartX, midY),
-                size = Size(midWidth, barHeight),
-                cornerRadius = cornerRadius
-            )
+                val midWidth = w * 0.80f
+                val midStartX = w - midWidth
+                drawRoundRect(
+                    color = palette.inkSecondary,
+                    topLeft = Offset(midStartX, midY),
+                    size = Size(midWidth, barHeight),
+                    cornerRadius = cornerRadius
+                )
 
-            // Bottom line: strong anchor bar with luminous tip
-            val botWidth = w * 0.90f
-            drawRoundRect(
-                brush = Brush.horizontalGradient(
-                    colors = if (isDarkTheme) {
-                        listOf(Color(0xFF34D399), NeonCyan)
-                    } else {
-                        listOf(Color(0xFF0F766E), Color(0xFF0EA5E9))
-                    }
-                ),
-                topLeft = Offset(0f, botY),
-                size = Size(botWidth, barHeight),
-                cornerRadius = cornerRadius
-            )
-        }
+                val botWidth = w * 0.90f
+                drawRoundRect(
+                    color = palette.inkPrimary,
+                    topLeft = Offset(0f, botY),
+                    size = Size(botWidth, barHeight),
+                    cornerRadius = cornerRadius
+                )
+            }
         }
     }
 }

@@ -124,7 +124,10 @@ import com.example.ui.components.QuickDimensionsEditSheet
 import com.example.ui.components.QuickPhoneEditSheet
 import com.example.ui.components.ScoreCategorySelectorPopup
 import com.example.ui.components.StrikerStatusBadge
-import com.example.ui.components.liquidGlassSurface
+import com.example.ui.theme.EditorialActionIconButton
+import com.example.ui.theme.EditorialInnerPanel
+import com.example.ui.theme.EditorialSectionCard
+import com.example.ui.theme.rememberEditorialProfilePalette
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import com.example.ui.map.HeatmapDisplayMode
@@ -2202,9 +2205,9 @@ private fun ReadOnlyPersonLocationsMap(
     var projectionTick by remember { mutableIntStateOf(0) }
     var mapSizePx by remember { mutableStateOf(IntSize.Zero) }
 
-    val panelBg = if (isDarkTheme) Color(0xD80B1324) else Color(0xEEFFFFFF)
-    val textPrimary = if (isDarkTheme) Color(0xFFF8FAFC) else DayTextPrimary
-    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
+    val editorialPalette = rememberEditorialProfilePalette(isDarkTheme)
+    val panelBg = editorialPalette.cardBackground.copy(alpha = 0.94f)
+    val textPrimary = editorialPalette.inkPrimary
     val firstStrikeDotColor = if (isDarkTheme) NeonAmber else DayOrange
 
     // Luxury multi-stage arrival flash repeating every 2 seconds on the selected pin
@@ -2240,7 +2243,7 @@ private fun ReadOnlyPersonLocationsMap(
             .height(mapHeight)
             .onSizeChanged { mapSizePx = it }
             .clip(RoundedCornerShape(18.dp))
-            .border(1.1.dp, accentCyan.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
+            .border(1.dp, editorialPalette.cardBorder, RoundedCornerShape(18.dp))
             .clipToBounds()
             .testTag("geospatial_readonly_map_$individualId")
     ) {
@@ -2611,21 +2614,9 @@ private fun ReadOnlyPersonLocationsMap(
                     .padding(10.dp)
                     .minimumInteractiveComponentSize()
                     .heightIn(min = 48.dp)
-                    .then(
-                        if (customGlassEnabled) {
-                            Modifier.liquidGlassSurface(
-                                shape = CircleShape,
-                                accentColor = accentCyan,
-                                isDarkTheme = isDarkTheme,
-                                isButton = true
-                            )
-                        } else {
-                            Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(panelBg)
-                                .border(1.dp, accentCyan.copy(alpha = 0.5f), RoundedCornerShape(50))
-                        }
-                    )
+                    .clip(RoundedCornerShape(50))
+                    .background(panelBg)
+                    .border(1.dp, editorialPalette.cardBorder, RoundedCornerShape(50))
                     .clickable {
                         mapLibreRef?.let { map ->
                             MapStyleHelper.fitCameraToPoints(
@@ -2637,7 +2628,7 @@ private fun ReadOnlyPersonLocationsMap(
                             )
                         }
                     }
-                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
                     .testTag("geospatial_fit_all_btn"),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -2655,6 +2646,7 @@ private fun ReadOnlyPersonLocationsMap(
                         else -> "${points.size} Pins • Fit All"
                     },
                     fontSize = 10.sp,
+                    fontFamily = PlusJakartaSans,
                     fontWeight = FontWeight.ExtraBold,
                     color = textPrimary,
                     maxLines = 1
@@ -2666,29 +2658,17 @@ private fun ReadOnlyPersonLocationsMap(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(10.dp)
-                .then(
-                    if (customGlassEnabled) {
-                        Modifier.liquidGlassSurface(
-                            shape = CircleShape,
-                            accentColor = accentViolet,
-                            isDarkTheme = isDarkTheme,
-                            isInnerPanel = true
-                        )
-                    } else {
-                        Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(panelBg)
-                            .border(1.dp, accentViolet.copy(alpha = 0.5f), RoundedCornerShape(50))
-                    }
-                )
-                .padding(horizontal = 9.dp, vertical = 5.dp),
+                .clip(RoundedCornerShape(50))
+                .background(editorialPalette.sagePillBg.copy(alpha = 0.94f))
+                .border(1.dp, editorialPalette.cardBorder, RoundedCornerShape(50))
+                .padding(horizontal = 10.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             Icon(
                 imageVector = Icons.Default.Visibility,
                 contentDescription = null,
-                tint = accentViolet,
+                tint = editorialPalette.sagePillText,
                 modifier = Modifier.size(12.dp)
             )
             Text(
@@ -2698,8 +2678,9 @@ private fun ReadOnlyPersonLocationsMap(
                     else -> "Read-Only Map"
                 },
                 fontSize = 9.5.sp,
+                fontFamily = PlusJakartaSans,
                 fontWeight = FontWeight.Bold,
-                color = accentViolet
+                color = editorialPalette.sagePillText
             )
         }
 
@@ -2708,22 +2689,10 @@ private fun ReadOnlyPersonLocationsMap(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .padding(10.dp)
-                .then(
-                    if (customGlassEnabled) {
-                        Modifier.liquidGlassSurface(
-                            shape = CircleShape,
-                            accentColor = accentCyan,
-                            isDarkTheme = isDarkTheme,
-                            isInnerPanel = true
-                        )
-                    } else {
-                        Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(panelBg)
-                            .border(1.dp, accentCyan.copy(alpha = 0.45f), RoundedCornerShape(50))
-                    }
-                )
-                .padding(horizontal = 9.dp, vertical = 5.dp)
+                .clip(RoundedCornerShape(50))
+                .background(panelBg)
+                .border(1.dp, editorialPalette.cardBorder, RoundedCornerShape(50))
+                .padding(horizontal = 10.dp, vertical = 5.dp)
                 .testTag("geospatial_zoom_badge_$individualId"),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -2731,7 +2700,7 @@ private fun ReadOnlyPersonLocationsMap(
             Icon(
                 imageVector = Icons.Default.SwapVert,
                 contentDescription = null,
-                tint = accentCyan,
+                tint = editorialPalette.inkSecondary,
                 modifier = Modifier.size(13.dp)
             )
             val zoomLabel = String.format(Locale.US, "%.1fx", zoomLevel)
@@ -2742,6 +2711,7 @@ private fun ReadOnlyPersonLocationsMap(
                     else -> "$zoomLabel • Drag ↑↓ zoom"
                 },
                 fontSize = 9.5.sp,
+                fontFamily = PlusJakartaSans,
                 fontWeight = FontWeight.Bold,
                 color = textPrimary,
                 maxLines = 1

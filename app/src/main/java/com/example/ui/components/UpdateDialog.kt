@@ -61,10 +61,10 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.data.update.AppUpdateManager
 import com.example.data.update.AppUpdateState
 import com.example.data.update.GitHubReleaseInfo
-import com.example.ui.theme.DayRose
-import com.example.ui.theme.DayTextPrimary
-import com.example.ui.theme.DayTextSecondary
 import com.example.ui.theme.LocalAppDarkTheme
+import com.example.ui.theme.PlayfairDisplay
+import com.example.ui.theme.PlusJakartaSans
+import com.example.ui.theme.rememberEditorialProfilePalette
 import java.io.File
 
 /**
@@ -84,17 +84,18 @@ fun AppUpdateCardDialog(
 ) {
     val context = LocalContext.current
     val isDarkTheme = LocalAppDarkTheme.current
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     val isAr = currentLang == "ar"
     val isFr = currentLang == "fr"
-    val primaryRed = if (isDarkTheme) Color(0xFFD80D15) else DayRose
-    val subtitleRed = if (isDarkTheme) Color(0xFFE11D25) else DayRose
-    val cardBg = if (isDarkTheme) Color(0xFF12131C) else Color(0xFFFFFFFF)
-    val cardBorderColor = lerp(cardBg, primaryRed, if (isDarkTheme) 0.45f else 0.35f)
-    val closeBtnBg = if (isDarkTheme) Color(0xFF212433) else Color(0xFFE2E8F0)
-    val closeBtnBorder = if (isDarkTheme) Color(0xFF34384D) else Color(0xFFCBD5E1)
-    val titleTextColor = if (isDarkTheme) Color.White else DayTextPrimary
-    val mutedText = if (isDarkTheme) Color(0xFF9CA3AF) else DayTextSecondary
-    val outlinedBorderColor = lerp(cardBg, primaryRed, if (isDarkTheme) 0.42f else 0.38f)
+    val primaryRed = palette.crimsonAccent
+    val subtitleRed = palette.crimsonAccent
+    val cardBg = palette.cardBackground
+    val cardBorderColor = palette.cardBorder
+    val closeBtnBg = palette.softSurface
+    val closeBtnBorder = palette.cardBorder
+    val titleTextColor = palette.inkPrimary
+    val mutedText = palette.inkSecondary
+    val outlinedBorderColor = palette.cardBorder
     val cardCorner = RoundedCornerShape(24.dp)
     val isDownloading = state is AppUpdateState.Downloading
 
@@ -124,24 +125,14 @@ fun AppUpdateCardDialog(
                 .fillMaxWidth(0.90f)
                 .widthIn(max = 380.dp)
                 .shadow(
-                    elevation = 24.dp,
+                    elevation = 16.dp,
                     shape = cardCorner,
-                    ambientColor = primaryRed.copy(alpha = 0.25f),
-                    spotColor = primaryRed.copy(alpha = 0.25f)
+                    ambientColor = Color(0x14000000),
+                    spotColor = Color(0x18000000)
                 )
                 .clip(cardCorner)
                 .background(cardBg)
-                .drawBehind {
-                    drawRect(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                lerp(cardBg, primaryRed, if (isDarkTheme) 0.08f else 0.04f),
-                                cardBg
-                            )
-                        )
-                    )
-                }
-                .border(1.2.dp, cardBorderColor, cardCorner)
+                .border(1.dp, cardBorderColor, cardCorner)
                 .padding(horizontal = 24.dp, vertical = 28.dp)
                 .testTag(if (isMandatory) "mandatory_update_dialog" else "optional_update_dialog")
         ) {
@@ -155,7 +146,7 @@ fun AppUpdateCardDialog(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(36.dp)
+                            .size(38.dp)
                             .clip(CircleShape)
                             .background(closeBtnBg)
                             .border(1.dp, closeBtnBorder, CircleShape),
@@ -164,7 +155,7 @@ fun AppUpdateCardDialog(
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = laterLabel,
-                            tint = mutedText,
+                            tint = titleTextColor,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -210,46 +201,60 @@ fun AppUpdateCardDialog(
                         }
                     },
                     fontSize = 22.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontFamily = PlayfairDisplay,
+                    fontWeight = FontWeight.Bold,
                     color = titleTextColor,
                     textAlign = TextAlign.Center
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // Red Accent Subtitle
-                Text(
-                    text = when (state) {
-                        is AppUpdateState.UpdateAvailable -> when {
-                            isAr -> "إصدار جديد • v${state.release.versionName}"
-                            isFr -> "Nouvelle version • v${state.release.versionName}"
-                            else -> "New Version • v${state.release.versionName}"
-                        }
-                        is AppUpdateState.Downloading -> when {
-                            isAr -> "تحديث جديد • v${state.release.versionName}"
-                            isFr -> "Téléchargement • v${state.release.versionName}"
-                            else -> "Downloading • v${state.release.versionName}"
-                        }
-                        is AppUpdateState.ReadyToInstall -> "v${state.release.versionName}"
-                        is AppUpdateState.Error -> when {
-                            isMandatory && isAr -> "تحديث إجباري"
-                            isMandatory && isFr -> "Mise à jour obligatoire"
-                            isMandatory -> "Mandatory Update"
-                            isAr -> "تعذر تنزيل التحديث"
-                            isFr -> "Erreur de mise à jour"
-                            else -> "Update Error"
-                        }
-                        else -> when {
-                            isAr -> "تحديث جديد"
-                            isFr -> "Nouvelle mise à jour"
-                            else -> "New Update"
-                        }
-                    },
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = subtitleRed,
-                    textAlign = TextAlign.Center
-                )
+                // Version Accent Pill
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(if (isMandatory) primaryRed.copy(alpha = 0.12f) else palette.sagePillBg)
+                        .border(
+                            1.dp,
+                            if (isMandatory) primaryRed.copy(alpha = 0.35f) else palette.cardBorder,
+                            RoundedCornerShape(50)
+                        )
+                        .padding(horizontal = 12.dp, vertical = 5.dp)
+                ) {
+                    Text(
+                        text = when (state) {
+                            is AppUpdateState.UpdateAvailable -> when {
+                                isAr -> "إصدار جديد • v${state.release.versionName}"
+                                isFr -> "Nouvelle version • v${state.release.versionName}"
+                                else -> "New Version • v${state.release.versionName}"
+                            }
+                            is AppUpdateState.Downloading -> when {
+                                isAr -> "تحديث جديد • v${state.release.versionName}"
+                                isFr -> "Téléchargement • v${state.release.versionName}"
+                                else -> "Downloading • v${state.release.versionName}"
+                            }
+                            is AppUpdateState.ReadyToInstall -> "v${state.release.versionName}"
+                            is AppUpdateState.Error -> when {
+                                isMandatory && isAr -> "تحديث إجباري"
+                                isMandatory && isFr -> "Mise à jour obligatoire"
+                                isMandatory -> "Mandatory Update"
+                                isAr -> "تعذر تنزيل التحديث"
+                                isFr -> "Erreur de mise à jour"
+                                else -> "Update Error"
+                            }
+                            else -> when {
+                                isAr -> "تحديث جديد"
+                                isFr -> "Nouvelle mise à jour"
+                                else -> "New Update"
+                            }
+                        },
+                        fontSize = 12.5.sp,
+                        fontFamily = PlusJakartaSans,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isMandatory || state is AppUpdateState.Error) subtitleRed else palette.sagePillText,
+                        textAlign = TextAlign.Center
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(14.dp))
 
@@ -361,14 +366,14 @@ fun AppUpdateCardDialog(
 
                 Spacer(modifier = Modifier.height(26.dp))
 
-                // Full-width Solid Crimson Pill CTA Button + Optional Later Button (100% opaque)
+                // Full-width Editorial Capsule CTA Button + Optional Later Button
                 when (state) {
                     is AppUpdateState.UpdateAvailable -> {
                         Button(
                             onClick = { onUpdateClick(state.release) },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = primaryRed,
-                                contentColor = Color.White
+                                containerColor = palette.ctaBackground,
+                                contentColor = palette.ctaContent
                             ),
                             shape = RoundedCornerShape(50),
                             contentPadding = PaddingValues(vertical = 12.dp),
@@ -383,8 +388,9 @@ fun AppUpdateCardDialog(
                                     isFr -> "Mettre à jour"
                                     else -> "Update Now"
                                 },
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.ExtraBold
+                                fontFamily = PlusJakartaSans,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold
                             )
                         }
 
@@ -400,6 +406,7 @@ fun AppUpdateCardDialog(
                             ) {
                                 Text(
                                     text = laterLabel,
+                                    fontFamily = PlusJakartaSans,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = mutedText
@@ -413,8 +420,8 @@ fun AppUpdateCardDialog(
                             onClick = {},
                             enabled = false,
                             colors = ButtonDefaults.buttonColors(
-                                disabledContainerColor = lerp(cardBg, primaryRed, 0.45f),
-                                disabledContentColor = Color.White
+                                disabledContainerColor = palette.ctaBackground.copy(alpha = 0.45f),
+                                disabledContentColor = palette.ctaContent
                             ),
                             shape = RoundedCornerShape(50),
                             modifier = Modifier
@@ -427,6 +434,7 @@ fun AppUpdateCardDialog(
                                     isFr -> "Téléchargement..."
                                     else -> "Downloading..."
                                 },
+                                fontFamily = PlusJakartaSans,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold
                             )
@@ -440,7 +448,8 @@ fun AppUpdateCardDialog(
                                 shape = RoundedCornerShape(50),
                                 border = BorderStroke(1.dp, outlinedBorderColor),
                                 colors = ButtonDefaults.outlinedButtonColors(
-                                    containerColor = if (isDarkTheme) Color(0xFF1A1C29) else Color(0xFFF8FAFC)
+                                    containerColor = palette.softSurface,
+                                    contentColor = titleTextColor
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -453,9 +462,10 @@ fun AppUpdateCardDialog(
                                         isFr -> "Annuler le téléchargement"
                                         else -> "Cancel Download"
                                     },
+                                    fontFamily = PlusJakartaSans,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = mutedText
+                                    color = titleTextColor
                                 )
                             }
                         }
@@ -465,8 +475,8 @@ fun AppUpdateCardDialog(
                         Button(
                             onClick = { onInstallClick(state.apkFile) },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = primaryRed,
-                                contentColor = Color.White
+                                containerColor = palette.ctaBackground,
+                                contentColor = palette.ctaContent
                             ),
                             shape = RoundedCornerShape(50),
                             modifier = Modifier
@@ -480,8 +490,9 @@ fun AppUpdateCardDialog(
                                     isFr -> "Installer maintenant"
                                     else -> "Install Update Now"
                                 },
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.ExtraBold
+                                fontFamily = PlusJakartaSans,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold
                             )
                         }
 
@@ -497,6 +508,7 @@ fun AppUpdateCardDialog(
                             ) {
                                 Text(
                                     text = laterLabel,
+                                    fontFamily = PlusJakartaSans,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = mutedText
@@ -509,8 +521,8 @@ fun AppUpdateCardDialog(
                         Button(
                             onClick = onRetryClick,
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = primaryRed,
-                                contentColor = Color.White
+                                containerColor = palette.ctaBackground,
+                                contentColor = palette.ctaContent
                             ),
                             shape = RoundedCornerShape(50),
                             modifier = Modifier
@@ -523,8 +535,9 @@ fun AppUpdateCardDialog(
                                     isFr -> "Réessayer"
                                     else -> "Retry"
                                 },
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.ExtraBold
+                                fontFamily = PlusJakartaSans,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold
                             )
                         }
 
@@ -540,6 +553,7 @@ fun AppUpdateCardDialog(
                                     isFr -> "Ouvrir le lien sur GitHub"
                                     else -> "Open GitHub Download Link"
                                 },
+                                fontFamily = PlusJakartaSans,
                                 fontSize = 12.sp,
                                 color = mutedText
                             )
@@ -555,6 +569,7 @@ fun AppUpdateCardDialog(
                             ) {
                                 Text(
                                     text = laterLabel,
+                                    fontFamily = PlusJakartaSans,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = mutedText

@@ -82,17 +82,11 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.flame.DateRangeConfig
-import com.example.ui.theme.DayCyan
-import com.example.ui.theme.DayEmerald
-import com.example.ui.theme.DayOrange
-import com.example.ui.theme.DayRose
+import com.example.ui.theme.EditorialProfilePalette
 import com.example.ui.theme.LocalAppDarkTheme
-import com.example.ui.theme.LocalLiquidGlassConfig
-import com.example.ui.theme.NeonAmber
-import com.example.ui.theme.NeonCyan
-import com.example.ui.theme.NeonEmerald
-import com.example.ui.theme.NeonRose
+import com.example.ui.theme.PlayfairDisplay
 import com.example.ui.theme.PlusJakartaSans
+import com.example.ui.theme.rememberEditorialProfilePalette
 import com.example.ui.viewmodel.IndividualViewModel
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -203,52 +197,42 @@ fun StreakStartDateDialog(
         )
     }
 
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     val effectiveLayoutDirection = if (isAr) LayoutDirection.Rtl else LayoutDirection.Ltr
-    val accentCyan = if (isDarkTheme) NeonCyan else DayCyan
-    val accentEmerald = if (isDarkTheme) NeonEmerald else DayEmerald
-    val accentAmber = if (isDarkTheme) NeonAmber else DayOrange
-    val accentRose = if (isDarkTheme) NeonRose else DayRose
-    val girlAccent = if (isDarkTheme) Color(0xFFFB7185) else DayRose
-    val deflameAccent = accentCyan
+    val accentCyan = palette.inkPrimary
+    val accentEmerald = palette.verifiedEmerald
+    val accentAmber = palette.amberAccent
+    val accentRose = palette.crimsonAccent
+    val girlAccent = palette.crimsonAccent
+    val deflameAccent = palette.sagePillText
 
-    val dialogBg = if (isDarkTheme) Color(0xFF0B1426) else Color(0xFFF8FAFC)
-    val mainTextColor = if (isDarkTheme) Color.White else Color(0xFF0F172A)
-    val secondaryTextColor = if (isDarkTheme) Color(0xFFE2E8F0) else Color(0xFF334155)
-    val mutedTextColor = if (isDarkTheme) Color(0xFF94A3B8) else Color(0xFF64748B)
-    val sectionBgColor = if (isDarkTheme) Color(0x2B16233B) else Color(0xFFFFFFFF)
-    val previewCardBg = if (isDarkTheme) Color(0x221E293B) else Color(0xFFFFFFFF)
+    val dialogBg = palette.cardBackground
+    val mainTextColor = palette.inkPrimary
+    val secondaryTextColor = palette.inkSecondary
+    val mutedTextColor = palette.inkMuted
+    val sectionBgColor = palette.softSurface
+    val previewCardBg = palette.softSurface
 
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
         CompositionLocalProvider(LocalLayoutDirection provides effectiveLayoutDirection) {
             GlassSurface(
                 modifier = Modifier
                     .fillMaxWidth(0.94f)
                     .heightIn(max = 760.dp)
-                    .then(
-                        if (useCustomGlass) Modifier
-                        else Modifier
-                            .clip(RoundedCornerShape(24.dp))
-                            .border(
-                                width = 1.dp,
-                                brush = Brush.verticalGradient(
-                                    listOf(
-                                        accentCyan.copy(alpha = 0.75f),
-                                        accentAmber.copy(alpha = 0.45f),
-                                        accentCyan.copy(alpha = 0.25f)
-                                    )
-                                ),
-                                shape = RoundedCornerShape(24.dp)
-                            )
+                    .clip(RoundedCornerShape(24.dp))
+                    .border(
+                        width = 1.dp,
+                        color = palette.cardBorder,
+                        shape = RoundedCornerShape(24.dp)
                     )
                     .testTag("streak_start_date_dialog"),
                 shape = RoundedCornerShape(24.dp),
                 color = dialogBg,
-                tonalElevation = if (useCustomGlass) 0.dp else 8.dp,
-                shadowElevation = if (useCustomGlass) 0.dp else 10.dp
+                tonalElevation = 0.dp,
+                shadowElevation = 10.dp
             ) {
                 Column(
                     modifier = Modifier
@@ -269,17 +253,17 @@ fun StreakStartDateDialog(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(42.dp)
+                                    .size(44.dp)
                                     .clip(CircleShape)
-                                    .background(accentAmber.copy(alpha = 0.18f))
-                                    .border(1.dp, accentAmber.copy(alpha = 0.65f), CircleShape),
+                                    .background(palette.sagePillBg)
+                                    .border(1.dp, palette.cardBorder, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.LocalFireDepartment,
                                     contentDescription = null,
                                     tint = accentAmber,
-                                    modifier = Modifier.size(24.dp)
+                                    modifier = Modifier.size(22.dp)
                                 )
                             }
                             Spacer(modifier = Modifier.width(12.dp))
@@ -290,10 +274,10 @@ fun StreakStartDateDialog(
                                         isFr -> "Période de calcul"
                                         else -> "Streak Date Range"
                                     },
-                                    fontSize = 17.sp,
-                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 19.sp,
+                                    fontWeight = FontWeight.Bold,
                                     color = mainTextColor,
-                                    fontFamily = PlusJakartaSans
+                                    fontFamily = PlayfairDisplay
                                 )
                                 Text(
                                     text = when {
@@ -301,9 +285,10 @@ fun StreakStartDateDialog(
                                         isFr -> "Sélection par calendrier & par élément"
                                         else -> "Calendar-only & per-element ranges"
                                     },
-                                    fontSize = 11.sp,
-                                    color = accentCyan,
-                                    fontWeight = FontWeight.SemiBold
+                                    fontSize = 11.5.sp,
+                                    color = secondaryTextColor,
+                                    fontFamily = PlusJakartaSans,
+                                    fontWeight = FontWeight.Medium
                                 )
                             }
                         }
@@ -316,22 +301,10 @@ fun StreakStartDateDialog(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(32.dp)
-                                    .then(
-                                        if (useCustomGlass) {
-                                            Modifier.liquidGlassSurface(
-                                                shape = CircleShape,
-                                                accentColor = accentCyan,
-                                                isDarkTheme = isDarkTheme,
-                                                isButton = true,
-                                                isInnerPanel = true
-                                            )
-                                        } else {
-                                            Modifier
-                                                .clip(CircleShape)
-                                                .background(if (isDarkTheme) Color(0x22FFFFFF) else Color(0xFFE2E8F0))
-                                        }
-                                    ),
+                                    .size(38.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.softSurface)
+                                    .border(1.dp, palette.cardBorder, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
@@ -341,7 +314,7 @@ fun StreakStartDateDialog(
                                         isFr -> "Fermer"
                                         else -> "Close"
                                     },
-                                    tint = mainTextColor.copy(alpha = 0.75f),
+                                    tint = mainTextColor,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -356,8 +329,9 @@ fun StreakStartDateDialog(
                             isFr -> "La date de début principale est fixée (1998-01-01) ; choisissez la date de fin ou personnalisez chaque élément."
                             else -> "Main Start Date is fixed to 1998-01-01; pick the End Date or customize per-element dates from the calendar."
                         },
-                        fontSize = 11.5.sp,
-                        color = secondaryTextColor.copy(alpha = 0.82f),
+                        fontSize = 12.sp,
+                        color = secondaryTextColor,
+                        fontFamily = PlusJakartaSans,
                         lineHeight = 17.sp
                     )
 
@@ -370,22 +344,10 @@ fun StreakStartDateDialog(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .then(
-                                if (useCustomGlass) {
-                                    Modifier.liquidGlassSurface(
-                                        accentColor = accentCyan,
-                                        isDarkTheme = isDarkTheme,
-                                        isInnerPanel = true,
-                                        cornerRadiusOverrideDp = 16.dp
-                                    )
-                                } else {
-                                    Modifier
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .background(sectionBgColor)
-                                        .border(1.dp, accentCyan.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
-                                }
-                            )
-                            .padding(12.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(sectionBgColor)
+                            .border(1.dp, palette.cardBorder, RoundedCornerShape(18.dp))
+                            .padding(14.dp)
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(
@@ -418,9 +380,10 @@ fun StreakStartDateDialog(
 
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(accentCyan.copy(alpha = 0.14f))
-                                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                                        .clip(RoundedCornerShape(50))
+                                        .background(palette.sagePillBg)
+                                        .border(1.dp, palette.cardBorder, RoundedCornerShape(50))
+                                        .padding(horizontal = 10.dp, vertical = 4.dp)
                                 ) {
                                     Text(
                                         text = when {
@@ -429,8 +392,9 @@ fun StreakStartDateDialog(
                                             else -> "$globalDaysCount days"
                                         },
                                         fontSize = 11.sp,
-                                        fontWeight = FontWeight.Black,
-                                        color = accentCyan
+                                        fontWeight = FontWeight.Bold,
+                                        fontFamily = PlusJakartaSans,
+                                        color = palette.sagePillText
                                     )
                                 }
                             }
@@ -664,13 +628,13 @@ fun StreakStartDateDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("girl_per_month_input"),
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(14.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = girlAccent,
-                                    unfocusedBorderColor = girlAccent.copy(alpha = 0.35f),
-                                    focusedContainerColor = if (isDarkTheme) Color(0x1A1E293B) else Color(0xFFF1F5F9),
-                                    unfocusedContainerColor = if (isDarkTheme) Color(0x1A1E293B) else Color(0xFFF1F5F9),
-                                    cursorColor = girlAccent
+                                    focusedBorderColor = palette.inkPrimary,
+                                    unfocusedBorderColor = palette.cardBorder,
+                                    focusedContainerColor = palette.cardBackground,
+                                    unfocusedContainerColor = palette.cardBackground,
+                                    cursorColor = palette.inkPrimary
                                 ),
                                 keyboardOptions = KeyboardOptions(
                                     keyboardType = KeyboardType.Number,
@@ -750,13 +714,13 @@ fun StreakStartDateDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .testTag("deflame_per_month_input"),
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(14.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = deflameAccent,
-                                    unfocusedBorderColor = deflameAccent.copy(alpha = 0.35f),
-                                    focusedContainerColor = if (isDarkTheme) Color(0x1A1E293B) else Color(0xFFF1F5F9),
-                                    unfocusedContainerColor = if (isDarkTheme) Color(0x1A1E293B) else Color(0xFFF1F5F9),
-                                    cursorColor = deflameAccent
+                                    focusedBorderColor = palette.inkPrimary,
+                                    unfocusedBorderColor = palette.cardBorder,
+                                    focusedContainerColor = palette.cardBackground,
+                                    unfocusedContainerColor = palette.cardBackground,
+                                    cursorColor = palette.inkPrimary
                                 ),
                                 keyboardOptions = KeyboardOptions(
                                     keyboardType = KeyboardType.Number,
@@ -775,21 +739,9 @@ fun StreakStartDateDialog(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .then(
-                                if (useCustomGlass) {
-                                    Modifier.liquidGlassSurface(
-                                        accentColor = accentCyan,
-                                        isDarkTheme = isDarkTheme,
-                                        isInnerPanel = true,
-                                        cornerRadiusOverrideDp = 16.dp
-                                    )
-                                } else {
-                                    Modifier
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .background(previewCardBg)
-                                        .border(1.dp, accentCyan.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
-                                }
-                            )
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(previewCardBg)
+                            .border(1.dp, palette.cardBorder, RoundedCornerShape(18.dp))
                             .padding(14.dp)
                             .testTag("preview_calculation_card")
                     ) {
@@ -805,16 +757,17 @@ fun StreakStartDateDialog(
                                         isFr -> "Aperçu du calcul"
                                         else -> "Calculation Preview"
                                     },
-                                    fontSize = 13.sp,
+                                    fontSize = 15.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = accentCyan,
-                                    fontFamily = PlusJakartaSans
+                                    color = mainTextColor,
+                                    fontFamily = PlayfairDisplay
                                 )
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(accentEmerald.copy(alpha = 0.16f))
-                                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                                        .clip(RoundedCornerShape(50))
+                                        .background(palette.sagePillBg)
+                                        .border(1.dp, palette.cardBorder, RoundedCornerShape(50))
+                                        .padding(horizontal = 10.dp, vertical = 3.dp)
                                 ) {
                                     Text(
                                         text = when {
@@ -824,6 +777,7 @@ fun StreakStartDateDialog(
                                         },
                                         fontSize = 10.sp,
                                         color = accentEmerald,
+                                        fontFamily = PlusJakartaSans,
                                         fontWeight = FontWeight.Bold
                                     )
                                 }
@@ -886,7 +840,7 @@ fun StreakStartDateDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(1.dp)
-                                    .background(if (isDarkTheme) Color(0x33FFFFFF) else Color(0xFFE2E8F0))
+                                    .background(palette.dividerColor)
                             )
 
                             Row(
@@ -926,13 +880,13 @@ fun StreakStartDateDialog(
                                     },
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = accentCyan
+                                    color = secondaryTextColor
                                 )
                                 Text(
                                     text = "-${String.format(Locale.US, "%.1f", previewResult.totalExtinguishedPoints)} " + if (isAr) "نقطة" else "PTS",
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = accentCyan,
+                                    color = secondaryTextColor,
                                     fontFamily = PlusJakartaSans
                                 )
                             }
@@ -948,8 +902,9 @@ fun StreakStartDateDialog(
                                         isFr -> "Score final :"
                                         else -> "Resulting Flame Score:"
                                     },
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 13.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = PlusJakartaSans,
                                     color = mainTextColor
                                 )
                                 Text(
@@ -958,10 +913,10 @@ fun StreakStartDateDialog(
                                     } else {
                                         "${String.format(Locale.US, "%.1f", previewResult.resultingScore)} PTS"
                                     },
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Black,
-                                    color = if (previewResult.resultingScore > 2000.0) accentCyan else accentAmber,
-                                    fontFamily = PlusJakartaSans
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = mainTextColor,
+                                    fontFamily = PlayfairDisplay
                                 )
                             }
                         }
@@ -980,8 +935,12 @@ fun StreakStartDateDialog(
                                 .weight(1f)
                                 .height(48.dp)
                                 .testTag("btn_cancel_start_date"),
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, accentCyan.copy(alpha = 0.45f))
+                            shape = RoundedCornerShape(50),
+                            border = BorderStroke(1.dp, palette.cardBorder),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = palette.softSurface,
+                                contentColor = palette.inkPrimary
+                            )
                         ) {
                             Text(
                                 text = when {
@@ -989,7 +948,9 @@ fun StreakStartDateDialog(
                                     isFr -> "Annuler"
                                     else -> "Cancel"
                                 },
-                                color = secondaryTextColor,
+                                color = palette.inkPrimary,
+                                fontWeight = FontWeight.SemiBold,
+                                fontFamily = PlusJakartaSans,
                                 fontSize = 13.sp
                             )
                         }
@@ -1013,18 +974,17 @@ fun StreakStartDateDialog(
                                 .weight(1.4f)
                                 .height(48.dp)
                                 .testTag("btn_apply_start_date"),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(50),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = accentCyan,
-                                contentColor = Color(0xFF021B26),
-                                disabledContainerColor = if (isDarkTheme) Color(0x331E293B) else Color(0xFFE2E8F0)
+                                containerColor = palette.ctaBackground,
+                                contentColor = palette.ctaContent,
+                                disabledContainerColor = palette.ctaBackground.copy(alpha = 0.45f)
                             )
                         ) {
-                            val applyTint = if (useCustomGlass) LocalContentColor.current else Color(0xFF021B26)
                             Icon(
                                 imageVector = Icons.Default.CheckCircle,
                                 contentDescription = null,
-                                tint = applyTint,
+                                tint = palette.ctaContent,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
@@ -1034,8 +994,8 @@ fun StreakStartDateDialog(
                                     isFr -> "Appliquer et recalculer"
                                     else -> "Apply & Recalculate"
                                 },
-                                color = applyTint,
-                                fontWeight = FontWeight.ExtraBold,
+                                color = palette.ctaContent,
+                                fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
                                 fontFamily = PlusJakartaSans
                             )
@@ -1151,26 +1111,26 @@ fun StreakStartDateDialog(
                 }
             },
             colors = DatePickerDefaults.colors(
-                containerColor = if (isDarkTheme) Color(0xFF0E172A) else Color(0xFFFFFFFF)
+                containerColor = palette.cardBackground
             )
         ) {
             DatePicker(
                 state = datePickerState,
                 showModeToggle = false,
                 colors = DatePickerDefaults.colors(
-                    containerColor = if (isDarkTheme) Color(0xFF0E172A) else Color(0xFFFFFFFF),
-                    titleContentColor = accentCyan,
+                    containerColor = palette.cardBackground,
+                    titleContentColor = palette.inkSecondary,
                     headlineContentColor = mainTextColor,
                     weekdayContentColor = mutedTextColor,
                     subheadContentColor = secondaryTextColor,
                     yearContentColor = mainTextColor,
-                    currentYearContentColor = accentCyan,
-                    selectedYearContentColor = Color.White,
-                    selectedYearContainerColor = accentCyan,
+                    currentYearContentColor = mainTextColor,
+                    selectedYearContentColor = palette.ctaContent,
+                    selectedYearContainerColor = palette.ctaBackground,
                     dayContentColor = mainTextColor,
-                    disabledDayContentColor = if (isDarkTheme) Color(0x33FFFFFF) else Color(0x4064748B),
-                    selectedDayContentColor = if (isDarkTheme) Color.Black else Color.White,
-                    selectedDayContainerColor = accentCyan,
+                    disabledDayContentColor = mutedTextColor.copy(alpha = 0.35f),
+                    selectedDayContentColor = palette.ctaContent,
+                    selectedDayContainerColor = palette.ctaBackground,
                     todayContentColor = accentAmber,
                     todayDateBorderColor = accentAmber
                 )
@@ -1191,32 +1151,19 @@ private fun CalendarDateButton(
     isLocked: Boolean = false,
     lockedBadgeText: String? = null
 ) {
-    val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
-    val effectiveAccent = if (isLocked) accentColor.copy(alpha = 0.68f) else accentColor
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
+    val effectiveAccent = if (isLocked) palette.inkMuted else accentColor
     Row(
         modifier = modifier
             .heightIn(min = 48.dp)
             .minimumInteractiveComponentSize()
             .semantics(mergeDescendants = true) {}
-            .then(
-                if (useCustomGlass) {
-                    Modifier.liquidGlassSurface(
-                        accentColor = effectiveAccent,
-                        isDarkTheme = isDarkTheme,
-                        isButton = !isLocked,
-                        isInnerPanel = true,
-                        cornerRadiusOverrideDp = 12.dp
-                    )
-                } else {
-                    Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(if (isDarkTheme) Color(0x330F172A) else Color(0xFFF1F5F9))
-                        .border(
-                            width = 1.dp,
-                            color = effectiveAccent.copy(alpha = if (isLocked) 0.30f else 0.5f),
-                            shape = RoundedCornerShape(12.dp)
-                        )
-                }
+            .clip(RoundedCornerShape(14.dp))
+            .background(palette.cardBackground)
+            .border(
+                width = 1.dp,
+                color = if (isLocked) palette.cardBorder else effectiveAccent.copy(alpha = 0.45f),
+                shape = RoundedCornerShape(14.dp)
             )
             .then(if (isLocked) Modifier else Modifier.clickable(onClick = onClick))
             .padding(horizontal = 10.dp, vertical = 9.dp)
@@ -1226,16 +1173,17 @@ private fun CalendarDateButton(
     ) {
         Box(
             modifier = Modifier
-                .size(28.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(effectiveAccent.copy(alpha = 0.16f)),
+                .size(30.dp)
+                .clip(CircleShape)
+                .background(if (isLocked) palette.softSurface else palette.sagePillBg)
+                .border(1.dp, palette.cardBorder, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = if (isLocked) Icons.Default.Lock else Icons.Default.CalendarMonth,
                 contentDescription = label,
                 tint = effectiveAccent,
-                modifier = Modifier.size(16.dp)
+                modifier = Modifier.size(15.dp)
             )
         }
         Column(modifier = Modifier.weight(1f)) {
@@ -1246,7 +1194,8 @@ private fun CalendarDateButton(
                 Text(
                     text = label,
                     fontSize = 10.sp,
-                    color = effectiveAccent.copy(alpha = 0.9f),
+                    color = palette.inkMuted,
+                    fontFamily = PlusJakartaSans,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
@@ -1256,7 +1205,7 @@ private fun CalendarDateButton(
                         text = lockedBadgeText,
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,
-                        color = effectiveAccent,
+                        color = palette.sagePillText,
                         maxLines = 1
                     )
                 }
@@ -1264,9 +1213,9 @@ private fun CalendarDateButton(
             Text(
                 text = dateStr,
                 fontSize = 12.5.sp,
-                fontWeight = FontWeight.Black,
+                fontWeight = FontWeight.Bold,
                 fontFamily = PlusJakartaSans,
-                color = if (isDarkTheme) Color.White else Color(0xFF0F172A),
+                color = palette.inkPrimary,
                 maxLines = 1
             )
         }
@@ -1295,36 +1244,23 @@ private fun PerElementDateCard(
     startLockedBadgeText: String? = null,
     extraContent: (@Composable () -> Unit)? = null
 ) {
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     val activeStart = if (range.isCustom) range.startDate else globalStartDate
     val activeEnd = if (range.isCustom) range.endDate else globalEndDate
-    val cardBg = if (isDarkTheme) Color(0x22162238) else Color(0xFFFFFFFF)
-    val defaultBorder = if (isDarkTheme) Color(0x29FFFFFF) else Color(0xFFE2E8F0)
-    val titleColor = if (isDarkTheme) Color.White else Color(0xFF0F172A)
-    val mutedColor = if (isDarkTheme) Color(0xFF94A3B8) else Color(0xFF64748B)
-    val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
+    val cardBg = palette.softSurface
+    val defaultBorder = palette.cardBorder
+    val titleColor = palette.inkPrimary
+    val mutedColor = palette.inkMuted
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .then(
-                if (useCustomGlass) {
-                    Modifier.liquidGlassSurface(
-                        accentColor = accentColor,
-                        isDarkTheme = isDarkTheme,
-                        selected = range.isCustom,
-                        isInnerPanel = true,
-                        cornerRadiusOverrideDp = 15.dp
-                    )
-                } else {
-                    Modifier
-                        .clip(RoundedCornerShape(15.dp))
-                        .background(cardBg)
-                        .border(
-                            width = if (range.isCustom) 1.2.dp else 1.dp,
-                            color = if (range.isCustom) accentColor.copy(alpha = 0.7f) else defaultBorder,
-                            shape = RoundedCornerShape(15.dp)
-                        )
-                }
+            .clip(RoundedCornerShape(18.dp))
+            .background(cardBg)
+            .border(
+                width = 1.dp,
+                color = if (range.isCustom) accentColor.copy(alpha = 0.55f) else defaultBorder,
+                shape = RoundedCornerShape(18.dp)
             )
             .padding(12.dp)
     ) {
@@ -1341,9 +1277,10 @@ private fun PerElementDateCard(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(30.dp)
-                            .clip(RoundedCornerShape(9.dp))
-                            .background(accentColor.copy(alpha = 0.16f)),
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(palette.sagePillBg)
+                            .border(1.dp, palette.cardBorder, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -1356,8 +1293,9 @@ private fun PerElementDateCard(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = title,
-                            fontSize = 12.5.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
+                            fontFamily = PlusJakartaSans,
                             color = titleColor,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -1366,6 +1304,7 @@ private fun PerElementDateCard(
                             text = subtitle,
                             fontSize = 10.5.sp,
                             color = accentColor,
+                            fontFamily = PlusJakartaSans,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -1392,11 +1331,11 @@ private fun PerElementDateCard(
                         onCheckedChange = onToggleCustom,
                         modifier = Modifier.testTag(toggleTestTag),
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = if (isDarkTheme) Color.Black else Color.White,
-                            checkedTrackColor = accentColor,
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = palette.verifiedEmerald,
                             uncheckedThumbColor = mutedColor,
-                            uncheckedTrackColor = if (isDarkTheme) Color(0xFF1E293B) else Color(0xFFE2E8F0),
-                            uncheckedBorderColor = if (isDarkTheme) Color(0x44FFFFFF) else Color(0xFFCBD5E1)
+                            uncheckedTrackColor = palette.cardBackground,
+                            uncheckedBorderColor = palette.cardBorder
                         )
                     )
                 }

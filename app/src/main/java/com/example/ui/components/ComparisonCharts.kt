@@ -53,18 +53,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.Individual
-import com.example.ui.theme.DayCyan
-import com.example.ui.theme.DayEmerald
-import com.example.ui.theme.DayOrange
-import com.example.ui.theme.DayPurple
 import com.example.ui.theme.LocalAppDarkTheme
-import com.example.ui.theme.LocalLiquidGlassConfig
-import com.example.ui.theme.NeonAmber
-import com.example.ui.theme.NeonCyan
-import com.example.ui.theme.NeonEmerald
-import com.example.ui.theme.NeonSky
-import com.example.ui.theme.NeonViolet
+import com.example.ui.theme.PlayfairDisplay
 import com.example.ui.theme.PlusJakartaSans
+import com.example.ui.theme.rememberEditorialProfilePalette
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -89,41 +81,15 @@ fun AnimatedVsSwapButton(
         label = "vs_swap_rotation"
     )
 
-    val accentCyan = if (isDarkTheme) NeonCyan else DayCyan
-    val accentViolet = if (isDarkTheme) NeonViolet else DayPurple
-    val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
 
     Box(
         modifier = modifier
             .minimumInteractiveComponentSize()
             .size(50.dp)
-            .then(
-                if (useCustomGlass) {
-                    Modifier.liquidGlassSurface(
-                        shape = CircleShape,
-                        accentColor = accentCyan,
-                        secondaryColor = accentViolet,
-                        isDarkTheme = isDarkTheme,
-                        isButton = true
-                    )
-                } else {
-                    Modifier
-                        .clip(CircleShape)
-                        .background(
-                            Brush.linearGradient(
-                                listOf(
-                                    accentCyan.copy(alpha = if (isDarkTheme) 0.24f else 0.16f),
-                                    accentViolet.copy(alpha = if (isDarkTheme) 0.24f else 0.16f)
-                                )
-                            )
-                        )
-                        .border(
-                            1.4.dp,
-                            Brush.linearGradient(listOf(accentCyan, accentViolet)),
-                            CircleShape
-                        )
-                }
-            )
+            .clip(CircleShape)
+            .background(palette.cardBackground)
+            .border(1.dp, palette.cardBorder, CircleShape)
             .clickable(onClickLabel = contentDescription) {
                 rotationClicks += 1
                 onSwap()
@@ -138,15 +104,15 @@ fun AnimatedVsSwapButton(
             Text(
                 text = "VS",
                 fontSize = 10.sp,
-                fontWeight = FontWeight.Black,
+                fontWeight = FontWeight.ExtraBold,
                 fontFamily = PlusJakartaSans,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = palette.inkPrimary,
                 letterSpacing = 0.8.sp
             )
             Icon(
                 imageVector = Icons.Default.SwapHoriz,
                 contentDescription = contentDescription,
-                tint = accentCyan,
+                tint = palette.sagePillText,
                 modifier = Modifier
                     .size(16.dp)
                     .rotate(rotationAngle)
@@ -166,11 +132,12 @@ fun ComparisonRadarChart(
     isDarkTheme: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     val isAr = currentLang == "ar"
     val isFr = currentLang == "fr"
-    val accentCyan = if (isDarkTheme) NeonCyan else DayCyan
-    val accentViolet = if (isDarkTheme) NeonViolet else DayPurple
-    val gridColor = if (isDarkTheme) Color(0x3094A3B8) else Color(0xFFCBD5E1)
+    val accentCyan = palette.verifiedEmerald
+    val accentViolet = palette.amberAccent
+    val gridColor = palette.dividerColor
 
     val maxTotal = maxOf(personA.totalScore, personB.totalScore, 1.0)
     val maxBoost = maxOf(personA.boost, personB.boost, 1.0)
@@ -240,7 +207,7 @@ fun ComparisonRadarChart(
                     Icon(
                         imageVector = Icons.Default.Radar,
                         contentDescription = null,
-                        tint = accentCyan,
+                        tint = palette.inkPrimary,
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
@@ -249,10 +216,10 @@ fun ComparisonRadarChart(
                             isFr -> "Radar comparatif 6 axes"
                             else -> "6-Axis Performance Radar"
                         },
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontFamily = PlusJakartaSans,
-                        color = MaterialTheme.colorScheme.onSurface
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = PlayfairDisplay,
+                        color = palette.inkPrimary
                     )
                 }
             }
@@ -421,28 +388,15 @@ private fun RadarLegendPill(
     color: Color,
     modifier: Modifier = Modifier
 ) {
-    val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
-    val isDarkTheme = LocalAppDarkTheme.current
+    val palette = rememberEditorialProfilePalette()
     Row(
         modifier = modifier
-            .then(
-                if (useCustomGlass) {
-                    Modifier.liquidGlassSurface(
-                        accentColor = color,
-                        isDarkTheme = isDarkTheme,
-                        isInnerPanel = true,
-                        cornerRadiusOverrideDp = 10.dp
-                    )
-                } else {
-                    Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(color.copy(alpha = 0.12f))
-                        .border(0.9.dp, color.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
-                }
-            )
-            .padding(horizontal = 9.dp, vertical = 5.dp),
+            .clip(RoundedCornerShape(50))
+            .background(palette.softSurface)
+            .border(1.dp, palette.cardBorder, RoundedCornerShape(50))
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = Arrangement.spacedBy(7.dp)
     ) {
         Box(
             modifier = Modifier
@@ -452,9 +406,10 @@ private fun RadarLegendPill(
         )
         Text(
             text = name,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurface,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            fontFamily = PlusJakartaSans,
+            color = palette.inkPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -473,11 +428,12 @@ fun SharedVsUniqueTagsMatrix(
     isDarkTheme: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     val isAr = currentLang == "ar"
     val isFr = currentLang == "fr"
-    val accentCyan = if (isDarkTheme) NeonCyan else DayCyan
-    val accentViolet = if (isDarkTheme) NeonViolet else DayPurple
-    val accentEmerald = if (isDarkTheme) NeonEmerald else DayEmerald
+    val accentCyan = palette.verifiedEmerald
+    val accentViolet = palette.amberAccent
+    val accentEmerald = palette.sagePillText
 
     val aTags = remember(personA) {
         (Individual.parseScoreTags(personA.sTags, Individual.S_SCORE_BUTTONS).map { "S:$it" } +
@@ -500,12 +456,12 @@ fun SharedVsUniqueTagsMatrix(
         modifier = modifier
             .fillMaxWidth()
             .testTag("comparison_tags_matrix_card"),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         darkTheme = isDarkTheme
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -514,7 +470,7 @@ fun SharedVsUniqueTagsMatrix(
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.CompareArrows,
                     contentDescription = null,
-                    tint = accentEmerald,
+                    tint = palette.inkPrimary,
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
@@ -523,10 +479,10 @@ fun SharedVsUniqueTagsMatrix(
                         isFr -> "Matrice des critères communs & uniques"
                         else -> "Shared vs. Unique Criteria Matrix"
                     },
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontFamily = PlusJakartaSans,
-                    color = MaterialTheme.colorScheme.onSurface
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = PlayfairDisplay,
+                    color = palette.inkPrimary
                 )
             }
 
@@ -580,42 +536,31 @@ private fun TagGroupSection(
     accent: Color,
     isDarkTheme: Boolean
 ) {
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
             text = title,
             fontSize = 11.5.sp,
             fontWeight = FontWeight.Bold,
+            fontFamily = PlusJakartaSans,
             color = accent
         )
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
             tags.forEach { tag ->
                 Box(
                     modifier = Modifier
-                        .then(
-                            if (useCustomGlass) {
-                                Modifier.liquidGlassSurface(
-                                    accentColor = accent,
-                                    isDarkTheme = isDarkTheme,
-                                    isInnerPanel = true,
-                                    cornerRadiusOverrideDp = 8.dp
-                                )
-                            } else {
-                                Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(accent.copy(alpha = if (isDarkTheme) 0.16f else 0.10f))
-                                    .border(0.8.dp, accent.copy(alpha = 0.48f), RoundedCornerShape(8.dp))
-                            }
-                        )
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(palette.softSurface)
+                        .border(1.dp, palette.cardBorder, RoundedCornerShape(50))
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
                 ) {
                     Text(
                         text = tag,
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Bold,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
                         fontFamily = PlusJakartaSans,
                         color = accent
                     )

@@ -76,6 +76,8 @@ import com.example.ui.map.isRobolectricRuntime
 import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.DayOrange
 import com.example.ui.theme.NeonAmber
+import com.example.ui.theme.PlayfairDisplay
+import com.example.ui.theme.PlusJakartaSans
 import com.example.ui.viewmodel.IndividualViewModel
 import com.example.util.BiometricAvailability
 import com.example.util.CallNotificationHelper
@@ -135,27 +137,14 @@ internal fun SettingsMainSubPage(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // 1. Dedicated Appearance Hub Entry (Theme Mode + Custom Liquid Glass + AGSL Lab)
+    // 1. Dedicated Appearance Hub Entry (Theme Mode + Bottom Bar Liquid Glass + AGSL Lab)
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .minimumInteractiveComponentSize()
-            .then(
-                if (customGlassEnabled) {
-                    Modifier.liquidGlassSurface(
-                        accentColor = palette.activeViolet,
-                        secondaryColor = palette.activeCyan,
-                        isDarkTheme = palette.isDarkTheme,
-                        isButton = true,
-                        cornerRadiusOverrideDp = 16.dp
-                    )
-                } else {
-                    Modifier
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(palette.cardBg)
-                        .border(1.2.dp, palette.activeViolet.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
-                }
-            )
+            .clip(RoundedCornerShape(18.dp))
+            .background(palette.cardBg)
+            .border(1.dp, palette.cardBorder, RoundedCornerShape(18.dp))
             .clickable {
                 onDismiss()
                 onOpenAppearance()
@@ -171,20 +160,20 @@ internal fun SettingsMainSubPage(
         ) {
             Box(
                 modifier = Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(palette.activeViolet.copy(alpha = 0.16f))
-                    .border(1.dp, palette.activeViolet.copy(alpha = 0.5f), RoundedCornerShape(12.dp)),
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(palette.sagePillBg)
+                    .border(1.dp, palette.cardBorder, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.Palette,
                     contentDescription = null,
-                    tint = palette.activeViolet,
-                    modifier = Modifier.size(20.dp)
+                    tint = palette.sagePillText,
+                    modifier = Modifier.size(19.dp)
                 )
             }
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -192,8 +181,9 @@ internal fun SettingsMainSubPage(
                 ) {
                     Text(
                         text = stringResource(R.string.settings_appearance_btn),
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 14.5.sp,
+                        fontFamily = PlayfairDisplay,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
                         color = palette.titleColor
                     )
                     Icon(
@@ -203,13 +193,14 @@ internal fun SettingsMainSubPage(
                             AppThemeMode.SYSTEM -> Icons.Default.BrightnessAuto
                         },
                         contentDescription = null,
-                        tint = palette.activeCyan,
+                        tint = palette.activeTurquoise,
                         modifier = Modifier.size(14.dp)
                     )
                 }
                 Text(
                     text = stringResource(R.string.settings_appearance_desc),
                     fontSize = 11.sp,
+                    fontFamily = PlusJakartaSans,
                     color = palette.descColor
                 )
             }
@@ -217,7 +208,7 @@ internal fun SettingsMainSubPage(
         Icon(
             imageVector = Icons.AutoMirrored.Filled.ArrowForward,
             contentDescription = null,
-            tint = palette.activeViolet,
+            tint = palette.mutedColor,
             modifier = Modifier.size(18.dp)
         )
     }
@@ -360,14 +351,15 @@ internal fun SettingsMainSubPage(
         Icon(
             imageVector = Icons.Default.Info,
             contentDescription = null,
-            tint = Color(0x6094A3B8),
+            tint = palette.mutedColor,
             modifier = Modifier.size(14.dp)
         )
         Spacer(modifier = Modifier.width(6.dp))
         Text(
             text = "Obsidian v${BuildConfig.VERSION_NAME} • Developed by Charfeddine Kahlessenane",
             fontSize = 10.sp,
-            color = Color(0x8094A3B8)
+            fontFamily = PlusJakartaSans,
+            color = palette.mutedColor
         )
     }
 }
@@ -518,8 +510,8 @@ internal fun SettingsCloudSyncSubPage(
             onCheckedChange = { viewModel.setAutoCloudSyncEnabled(it) },
             modifier = Modifier.testTag("settings_auto_cloud_sync_switch"),
             colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
-                checkedTrackColor = palette.activeCyan
+                checkedThumbColor = palette.cardBg,
+                checkedTrackColor = palette.activeTurquoise
             )
         )
     }
@@ -536,21 +528,25 @@ internal fun SettingsCloudSyncSubPage(
                 .weight(1f)
                 .height(48.dp)
                 .testTag("settings_cloud_upload_btn"),
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = palette.primaryActionTeal)
+            shape = RoundedCornerShape(50),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = palette.primaryActionTeal,
+                contentColor = palette.primaryActionContent
+            )
         ) {
             Icon(
                 imageVector = Icons.Default.CloudUpload,
                 contentDescription = null,
                 modifier = Modifier.size(16.dp),
-                tint = Color.White
+                tint = palette.primaryActionContent
             )
             Spacer(modifier = Modifier.width(5.dp))
             Text(
                 text = stringResource(R.string.cloud_sync_upload_now),
                 fontSize = 11.sp,
+                fontFamily = PlusJakartaSans,
                 fontWeight = FontWeight.Bold,
-                color = Color.White
+                color = palette.primaryActionContent
             )
         }
 
@@ -561,19 +557,20 @@ internal fun SettingsCloudSyncSubPage(
                 .weight(1f)
                 .height(48.dp)
                 .testTag("settings_cloud_restore_btn"),
-            shape = RoundedCornerShape(12.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, palette.activeCyan)
+            shape = RoundedCornerShape(50),
+            border = androidx.compose.foundation.BorderStroke(1.dp, palette.cardBorder)
         ) {
             Icon(
                 imageVector = Icons.Default.CloudDownload,
                 contentDescription = null,
                 modifier = Modifier.size(16.dp),
-                tint = palette.activeCyan
+                tint = palette.titleColor
             )
             Spacer(modifier = Modifier.width(5.dp))
             Text(
                 text = stringResource(R.string.cloud_sync_restore_now),
                 fontSize = 11.sp,
+                fontFamily = PlusJakartaSans,
                 fontWeight = FontWeight.Bold,
                 color = palette.titleColor
             )
@@ -587,7 +584,7 @@ internal fun SettingsCloudSyncSubPage(
             .fillMaxWidth()
             .height(48.dp)
             .testTag("settings_sign_out_btn"),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(50),
         colors = ButtonDefaults.buttonColors(
             containerColor = palette.sensitiveRed,
             contentColor = Color.White
@@ -603,6 +600,7 @@ internal fun SettingsCloudSyncSubPage(
         Text(
             text = stringResource(R.string.sign_out_btn),
             fontSize = 12.sp,
+            fontFamily = PlusJakartaSans,
             fontWeight = FontWeight.Bold,
             color = Color.White
         )
@@ -730,14 +728,15 @@ internal fun SettingsCallDetectionSubPage(
             if (callPermissionsGranted) {
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0x2210B981))
-                        .border(1.dp, Color(0xFF10B981), RoundedCornerShape(8.dp))
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(palette.sagePillBg)
+                        .border(1.dp, palette.cardBorder, RoundedCornerShape(50))
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
                     Text(
                         text = stringResource(R.string.call_permissions_active),
-                        color = Color(0xFF10B981),
+                        color = palette.activeTurquoise,
+                        fontFamily = PlusJakartaSans,
                         fontWeight = FontWeight.Bold,
                         fontSize = 10.sp
                     )
@@ -760,14 +759,18 @@ internal fun SettingsCallDetectionSubPage(
                         .weight(1f)
                         .height(48.dp)
                         .testTag("grant_call_permissions_btn"),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = palette.primaryActionTeal)
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = palette.primaryActionTeal,
+                        contentColor = palette.primaryActionContent
+                    )
                 ) {
                     Text(
                         text = stringResource(R.string.call_permissions_grant),
                         fontSize = 12.sp,
+                        fontFamily = PlusJakartaSans,
                         fontWeight = FontWeight.Bold,
-                        color = Color.White
+                        color = palette.primaryActionContent
                     )
                 }
             }
@@ -780,14 +783,15 @@ internal fun SettingsCallDetectionSubPage(
                     .weight(1f)
                     .height(48.dp)
                     .testTag("test_call_alert_btn"),
-                shape = RoundedCornerShape(10.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, palette.activeCyan)
+                shape = RoundedCornerShape(50),
+                border = androidx.compose.foundation.BorderStroke(1.dp, palette.cardBorder)
             ) {
                 Text(
                     text = stringResource(R.string.test_call_alert),
                     fontSize = 11.sp,
+                    fontFamily = PlusJakartaSans,
                     fontWeight = FontWeight.Bold,
-                    color = palette.activeCyan
+                    color = palette.titleColor
                 )
             }
         }
@@ -907,8 +911,8 @@ internal fun SettingsSecurityPrivacySubPage(
                     }
                 },
                 colors = SwitchDefaults.colors(
-                    checkedThumbColor = palette.activeCyan,
-                    checkedTrackColor = palette.activeCyan.copy(alpha = 0.4f)
+                    checkedThumbColor = palette.cardBg,
+                    checkedTrackColor = palette.activeTurquoise
                 ),
                 modifier = Modifier.testTag("fingerprint_lock_switch")
             )
@@ -922,21 +926,22 @@ internal fun SettingsSecurityPrivacySubPage(
                     .fillMaxWidth()
                     .height(48.dp)
                     .testTag("fingerprint_settings_enroll_btn"),
-                shape = RoundedCornerShape(10.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, palette.activeCyan.copy(alpha = 0.55f))
+                shape = RoundedCornerShape(50),
+                border = androidx.compose.foundation.BorderStroke(1.dp, palette.cardBorder)
             ) {
                 Icon(
                     imageVector = Icons.Default.Fingerprint,
                     contentDescription = null,
-                    tint = palette.activeCyan,
+                    tint = palette.titleColor,
                     modifier = Modifier.size(16.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
                     text = stringResource(R.string.fingerprint_open_settings),
                     fontSize = 12.sp,
+                    fontFamily = PlusJakartaSans,
                     fontWeight = FontWeight.SemiBold,
-                    color = palette.activeCyan
+                    color = palette.titleColor
                 )
             }
         }
@@ -952,8 +957,11 @@ internal fun SettingsSecurityPrivacySubPage(
                     .fillMaxWidth()
                     .height(48.dp)
                     .testTag("lock_app_now_btn"),
-                shape = RoundedCornerShape(10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = palette.sensitiveRed)
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = palette.sensitiveRed,
+                    contentColor = Color.White
+                )
             ) {
                 Icon(
                     imageVector = Icons.Default.Lock,
@@ -965,6 +973,7 @@ internal fun SettingsSecurityPrivacySubPage(
                 Text(
                     text = stringResource(R.string.lock_now),
                     fontSize = 13.sp,
+                    fontFamily = PlusJakartaSans,
                     fontWeight = FontWeight.Bold,
                     color = Color.White
                 )
@@ -1016,8 +1025,8 @@ internal fun SettingsSecurityPrivacySubPage(
                     viewModel.setScreenshotBlockingEnabled(enabled)
                 },
                 colors = SwitchDefaults.colors(
-                    checkedThumbColor = palette.activeCyan,
-                    checkedTrackColor = palette.activeCyan.copy(alpha = 0.4f)
+                    checkedThumbColor = palette.cardBg,
+                    checkedTrackColor = palette.activeTurquoise
                 ),
                 modifier = Modifier.testTag("screenshot_blocking_switch")
             )

@@ -4,117 +4,113 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
 // ==========================================
-// Liquid Glass v5 - Cosmic Dark Palette
+// Editorial Studio - Obsidian Dark Palette
 // ==========================================
-val CosmicDarkBg = Color(0xFF060A13)
-val CosmicDarkSurface = Color(0xFF0F172A)
-val CosmicDarkSurfaceElevated = Color(0xFF1E293B)
-val CosmicDarkSheet = Color(0xFA0B1324)
-val GlassDarkPanel = Color(0xA60F172A)
-val GlassDarkBorder = Color(0x4538BDF8)
-val GlassDarkHighlight = Color(0x1EFFFFFF)
+val CosmicDarkBg = Color(0xFF0D1114)
+val CosmicDarkSurface = Color(0xFF151B20)
+val CosmicDarkSurfaceElevated = Color(0xFF1B2228)
+val CosmicDarkSheet = Color(0xFF151B20)
+val GlassDarkPanel = Color(0xFF151B20)
+val GlassDarkBorder = Color(0xFF263038)
+val GlassDarkHighlight = Color(0x14FFFFFF)
 
 // ==========================================
-// Liquid Glass v5 - Day Mode (Light Theme) Palette
-// Optimized for glare-free daylight comfort & crisp contrast
+// Editorial Studio - Ivory & Sage Light Palette
 // ==========================================
-val DayGlassBg = Color(0xFFEEF4FA)
-val DayGlassSurface = Color(0xFAFFFFFF)
-val DayGlassSurfaceElevated = Color(0xFFE3ECF5)
-val DayGlassSheet = Color(0xFAF8FAFC)
-val DayGlassPanel = Color(0xF5FFFFFF)
-val DayGlassPanelSubtle = Color(0xCCE6EFF8)
-val DayGlassBorder = Color(0x660284C7)
+val DayGlassBg = Color(0xFFF3F5F4)
+val DayGlassSurface = Color(0xFFFFFFFF)
+val DayGlassSurfaceElevated = Color(0xFFF6F8F7)
+val DayGlassSheet = Color(0xFFFFFFFF)
+val DayGlassPanel = Color(0xFFFFFFFF)
+val DayGlassPanelSubtle = Color(0xFFE3EAE5)
+val DayGlassBorder = Color(0xFFE4EAE6)
 val DayGlassHighlight = Color(0xCCFFFFFF)
 
-// High-contrast Day Mode Typography (WCAG AAA daylight compliant)
-val DayTextPrimary = Color(0xFF0B132B)        // Midnight obsidian (> 14:1 contrast ratio)
-val DayTextSecondary = Color(0xFF334155)      // Deep slate for secondary labels (> 8:1 contrast)
-val DayTextTertiary = Color(0xFF475569)       // Muted slate for captions & tags
-val DayTextHandwritten = Color(0xFF1E293B)    // Rich indigo-slate for handwritten secondary text
+// Editorial Studio Typography Inks
+val DayTextPrimary = Color(0xFF181A1C)
+val DayTextSecondary = Color(0xFF555E59)
+val DayTextTertiary = Color(0xFF7D8680)
+val DayTextHandwritten = Color(0xFF3A463F)
 
-// Day Mode Harmonized Accents (vibrant yet deep enough for pure readability on light cards)
-val DayCyan = Color(0xFF0284C7)               // Crisp sky-cyan accent (high daylight contrast)
-val DayCyanGlow = Color(0xFF00B4D8)           // Cyan glowing border highlight
-val DayCyanContainer = Color(0x220284C7)      // Translucent cyan glass fill
+// Editorial & Semantic Accents (readable in daylight & dark studio)
+val DayCyan = Color(0xFF3A463F)               // Studio deep sage-slate primary accent
+val DayCyanGlow = Color(0xFF4F5E55)
+val DayCyanContainer = Color(0xFFE3EAE5)
 
-val DayOrange = Color(0xFFC25E00)             // Deep soft orange / amber highlight (> 4.5:1)
-val DayOrangeGlow = Color(0xFFF59E0B)         // Radiant amber glow
-val DayOrangeContainer = Color(0x24F59E0B)    // Translucent orange glass fill
+val DayOrange = Color(0xFFD97706)             // Warm editorial amber highlight
+val DayOrangeGlow = Color(0xFFF59E0B)
+val DayOrangeContainer = Color(0x20D97706)
 
-val DayPurple = Color(0xFF6D28D9)             // Deep royal purple for badges (> 6.8:1)
-val DayPurpleGlow = Color(0xFF8B5CF6)         // Soft purple glow
-val DayPurpleContainer = Color(0x228B5CF6)    // Translucent purple glass fill
+val DayPurple = Color(0xFF52525B)             // Refined editorial graphite-plum
+val DayPurpleGlow = Color(0xFF71717A)
+val DayPurpleContainer = Color(0x1A52525B)
 
-val DayEmerald = Color(0xFF047857)            // Deep forest emerald (> 5.5:1)
-val DayEmeraldGlow = Color(0xFF10B981)        // Emerald glow
-val DayEmeraldContainer = Color(0x2210B981)   // Translucent emerald glass fill
+val DayEmerald = Color(0xFF059669)            // Verified emerald seal
+val DayEmeraldGlow = Color(0xFF10B981)
+val DayEmeraldContainer = Color(0x1F10B981)
 
-val DayRose = Color(0xFFBE123C)               // Crimson rose for delete/warning
-val DayRoseContainer = Color(0x20F43F5E)
+val DayRose = Color(0xFFDC2626)               // Editorial crimson for delete/alert
+val DayRoseContainer = Color(0x1ADC2626)
 
-// Navigation Bar Tokens (Transparent iOS Liquid Glass for Night vs Day)
-val DarkNavBg = Color(0x240B1220)
-val DarkNavBorder = Color(0x45FFFFFF)
-val LightNavBg = Color(0xCCFFFFFF)
-val LightNavBorder = Color(0x70FFFFFF)
-
-// ==========================================
-// Vivid Neon Accents for Liquid Glass (Dark Mode)
-// ==========================================
-val NeonCyan = Color(0xFF00E5FF)
-val NeonViolet = Color(0xFFA855F7)
-val NeonEmerald = Color(0xFF10B981)
-val NeonAmber = Color(0xFFF59E0B)
-val NeonRose = Color(0xFFF43F5E)
-val NeonSky = Color(0xFF38BDF8)
-val NeonIndigo = Color(0xFF6366F1)
+// Navigation Bar Tokens (Harmonized with Studio Ivory / Obsidian + Sage Dock)
+val DarkNavBg = Color(0xEE151B20)
+val DarkNavBorder = Color(0xFF263038)
+val LightNavBg = Color(0xF5FFFFFF)
+val LightNavBorder = Color(0xFFE4EAE6)
 
 // ==========================================
-// Liquid Glass v5 Gradient Brushes
+// Restrained Studio Accents (Dark Mode & Charts)
+// ==========================================
+val NeonCyan = Color(0xFFC8D7CE)              // Soft sage-mint highlight on dark studio cards
+val NeonViolet = Color(0xFF94A3B8)            // Cool muted pewter slate
+val NeonEmerald = Color(0xFF10B981)           // Signature emerald seal
+val NeonAmber = Color(0xFFF59E0B)             // Warm amber alert
+val NeonRose = Color(0xFFEF4444)              // Clean crimson alert
+val NeonSky = Color(0xFFA3B8AD)               // Sage-mist silver
+val NeonIndigo = Color(0xFF64748B)            // Studio steel
+
+// ==========================================
+// Editorial Studio Surface & Border Brushes
 // ==========================================
 val CosmicGlowBrush = Brush.linearGradient(
-    colors = listOf(NeonCyan, NeonViolet)
+    colors = listOf(Color(0xFF3A463F), Color(0xFF10B981))
 )
 
 val StrikeFireBrush = Brush.linearGradient(
-    colors = listOf(Color(0xFFFF007A), Color(0xFFFF7A00))
+    colors = listOf(Color(0xFF1E1F21), Color(0xFF3A463F))
 )
 
 val BoostEmeraldBrush = Brush.linearGradient(
-    colors = listOf(NeonEmerald, NeonCyan)
+    colors = listOf(Color(0xFF10B981), Color(0xFF3A463F))
 )
 
 val GlassBorderBrushDark = Brush.linearGradient(
     colors = listOf(
-        Color(0x8838BDF8),
-        Color(0x2CA855F7),
-        Color(0x6600E5FF)
+        Color(0xFF263038),
+        Color(0xFF2F3C35),
+        Color(0xFF263038)
     )
 )
 
-// Liquid Glass v5 Ultra-thin Glowing Border (Light Theme)
-// Crisp daylight refraction border so cards read distinctly from pearl background
 val GlassBorderBrushLight = Brush.linearGradient(
     colors = listOf(
-        Color(0xFFFFFFFF),    // Specular top highlight
-        Color(0x800284C7),    // Crisp sky-cyan edge
-        Color(0x4D7C3AED),    // Soft amethyst accent
-        Color(0xB3CBD5E1)     // Defined cool slate rim
+        Color(0xFFE4EAE6),
+        Color(0xFFD5DFD9),
+        Color(0xFFE4EAE6)
     )
 )
 
 val GlassCardSurfaceLight = Brush.verticalGradient(
     colors = listOf(
-        Color(0xFAFFFFFF),    // Top crystalline sheen
-        Color(0xF0EDF4FB)     // Bottom subtle cool pearl tint
+        Color(0xFFFFFFFF),
+        Color(0xFFFFFFFF)
     )
 )
 
 val SpecularHighlightBrush = Brush.horizontalGradient(
     colors = listOf(
         Color(0x00FFFFFF),
-        Color(0x80FFFFFF),
+        Color(0x55FFFFFF),
         Color(0x00FFFFFF)
     )
 )

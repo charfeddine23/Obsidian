@@ -86,23 +86,12 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.ui.theme.AppThemeMode
-import com.example.ui.theme.CosmicDarkBg
-import com.example.ui.theme.DayCyan
-import com.example.ui.theme.DayEmerald
-import com.example.ui.theme.DayGlassBg
-import com.example.ui.theme.DayOrange
-import com.example.ui.theme.DayPurple
-import com.example.ui.theme.DayRose
-import com.example.ui.theme.DayTextPrimary
-import com.example.ui.theme.DayTextSecondary
+import com.example.ui.theme.EditorialProfilePalette
 import com.example.ui.theme.LiquidGlassConfigDefaults
 import com.example.ui.theme.LocalAppDarkTheme
-import com.example.ui.theme.NeonAmber
-import com.example.ui.theme.NeonCyan
-import com.example.ui.theme.NeonEmerald
-import com.example.ui.theme.NeonRose
-import com.example.ui.theme.NeonViolet
+import com.example.ui.theme.PlayfairDisplay
 import com.example.ui.theme.PlusJakartaSans
+import com.example.ui.theme.rememberEditorialProfilePalette
 import com.example.ui.viewmodel.IndividualViewModel
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -126,34 +115,29 @@ fun AppearanceSettingsSheet(
     val glassConfig by viewModel.liquidGlassConfig.collectAsStateWithLifecycle()
     val currentLang by viewModel.currentLanguage.collectAsStateWithLifecycle()
 
-    val activeCyan = if (isDarkTheme) NeonCyan else DayCyan
-    val activeViolet = if (isDarkTheme) NeonViolet else DayPurple
-    val activeEmerald = if (isDarkTheme) NeonEmerald else DayEmerald
-    val titleColor = if (isDarkTheme) Color(0xFFF8FAFC) else DayTextPrimary
-    val descColor = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
-    val cardBg = if (isDarkTheme) Color(0xCC0D182E) else Color(0xEBFFFFFF)
-    val cardBorder = if (isDarkTheme) Color(0x4538BDF8) else Color(0xFFCBD5E1)
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
+    val activeCyan = palette.inkPrimary
+    val activeViolet = palette.sagePillText
+    val activeEmerald = palette.verifiedEmerald
+    val titleColor = palette.inkPrimary
+    val descColor = palette.inkSecondary
+    val cardBg = palette.cardBackground
+    val cardBorder = palette.cardBorder
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                if (isDarkTheme) {
-                    CosmicDarkBg.copy(alpha = 0.96f)
-                } else {
-                    DayGlassBg.copy(alpha = 0.97f)
-                }
-            )
+            .background(palette.pageBackground)
             .pointerInput(Unit) { detectTapGestures { } }
             .testTag("appearance_settings_sheet")
     ) {
-        // Subtle ambient orbs behind appearance sheet
+        // Subtle editorial sage ambient orbs
         Canvas(modifier = Modifier.fillMaxSize()) {
             if (size.minDimension < 4f) return@Canvas
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        activeCyan.copy(alpha = if (isDarkTheme) 0.16f else 0.12f),
+                        palette.sageHeroTop.copy(alpha = if (isDarkTheme) 0.35f else 0.50f),
                         Color.Transparent
                     ),
                     center = Offset(size.width * 0.85f, size.height * 0.14f),
@@ -165,7 +149,7 @@ fun AppearanceSettingsSheet(
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        activeViolet.copy(alpha = if (isDarkTheme) 0.14f else 0.10f),
+                        palette.sageHeroBottom.copy(alpha = if (isDarkTheme) 0.25f else 0.38f),
                         Color.Transparent
                     ),
                     center = Offset(size.width * 0.15f, size.height * 0.78f),
@@ -203,14 +187,14 @@ fun AppearanceSettingsSheet(
                         modifier = Modifier
                             .size(44.dp)
                             .clip(CircleShape)
-                            .background(activeCyan.copy(alpha = 0.14f))
-                            .border(1.dp, activeCyan.copy(alpha = 0.45f), CircleShape),
+                            .background(palette.softSurface)
+                            .border(1.dp, cardBorder, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(R.string.cancel),
-                            tint = activeCyan,
+                            tint = titleColor,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -219,52 +203,54 @@ fun AppearanceSettingsSheet(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = stringResource(R.string.appearance_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        fontFamily = PlusJakartaSans,
-                        fontWeight = FontWeight.Black,
+                        fontSize = 24.sp,
+                        lineHeight = 28.sp,
+                        fontFamily = PlayfairDisplay,
+                        fontWeight = FontWeight.Bold,
                         color = titleColor
                     )
                     Text(
                         text = stringResource(R.string.appearance_subtitle),
                         fontSize = 12.sp,
+                        fontFamily = PlusJakartaSans,
                         color = descColor
                     )
                 }
 
                 Box(
                     modifier = Modifier
-                        .size(42.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(activeViolet.copy(alpha = 0.16f))
-                        .border(1.dp, activeViolet.copy(alpha = 0.45f), RoundedCornerShape(14.dp)),
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(palette.sagePillBg)
+                        .border(1.dp, cardBorder, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.Palette,
                         contentDescription = null,
-                        tint = activeViolet,
-                        modifier = Modifier.size(22.dp)
+                        tint = palette.sagePillText,
+                        modifier = Modifier.size(21.dp)
                     )
                 }
             }
 
-            // 1. Theme Mode Selector Card (Moved from Settings Drawer)
+            // 1. Theme Mode Selector Card
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
+                    .clip(RoundedCornerShape(22.dp))
                     .background(cardBg)
-                    .border(1.1.dp, cardBorder, RoundedCornerShape(20.dp))
+                    .border(1.dp, cardBorder, RoundedCornerShape(22.dp))
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(activeCyan.copy(alpha = 0.15f))
-                            .border(1.dp, activeCyan.copy(alpha = 0.45f), RoundedCornerShape(12.dp)),
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(palette.sagePillBg)
+                            .border(1.dp, cardBorder, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -274,7 +260,7 @@ fun AppearanceSettingsSheet(
                                 AppThemeMode.SYSTEM -> Icons.Default.BrightnessAuto
                             },
                             contentDescription = null,
-                            tint = activeCyan,
+                            tint = titleColor,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -282,14 +268,15 @@ fun AppearanceSettingsSheet(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = stringResource(R.string.theme_mode_title),
-                            fontFamily = PlusJakartaSans,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 15.sp,
+                            fontFamily = PlayfairDisplay,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 17.sp,
                             color = titleColor
                         )
                         Text(
                             text = stringResource(R.string.theme_mode_desc),
                             fontSize = 11.5.sp,
+                            fontFamily = PlusJakartaSans,
                             color = descColor
                         )
                     }
@@ -320,24 +307,19 @@ fun AppearanceSettingsSheet(
                     themeOptions.forEach { (mode, label, iconAndTag) ->
                         val (modeIcon, tag) = iconAndTag
                         val isSelected = themeMode == mode
-                        val accent = when (mode) {
-                            AppThemeMode.LIGHT -> if (isDarkTheme) NeonAmber else DayOrange
-                            AppThemeMode.DARK -> if (isDarkTheme) NeonViolet else DayPurple
-                            AppThemeMode.SYSTEM -> activeCyan
-                        }
                         Row(
                             modifier = Modifier
                                 .weight(1f)
                                 .minimumInteractiveComponentSize()
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(50))
                                 .background(
-                                    if (isSelected) accent.copy(alpha = if (isDarkTheme) 0.22f else 0.14f)
-                                    else if (isDarkTheme) Color(0x18FFFFFF) else Color(0xFFF1F5F9)
+                                    if (isSelected) palette.ctaBackground
+                                    else palette.softSurface
                                 )
                                 .border(
-                                    width = if (isSelected) 1.4.dp else 1.dp,
-                                    color = if (isSelected) accent else cardBorder,
-                                    shape = RoundedCornerShape(12.dp)
+                                    width = 1.dp,
+                                    color = if (isSelected) palette.ctaBackground else cardBorder,
+                                    shape = RoundedCornerShape(50)
                                 )
                                 .clickable { viewModel.setThemeMode(mode) }
                                 .padding(horizontal = 8.dp, vertical = 12.dp)
@@ -348,15 +330,16 @@ fun AppearanceSettingsSheet(
                             Icon(
                                 imageVector = modeIcon,
                                 contentDescription = label,
-                                tint = if (isSelected) accent else descColor,
+                                tint = if (isSelected) palette.ctaContent else descColor,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(modifier = Modifier.width(5.dp))
                             Text(
                                 text = label,
                                 fontSize = 12.sp,
-                                fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium,
-                                color = if (isSelected) accent else descColor,
+                                fontFamily = PlusJakartaSans,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) palette.ctaContent else descColor,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -369,9 +352,9 @@ fun AppearanceSettingsSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
+                    .clip(RoundedCornerShape(22.dp))
                     .background(cardBg)
-                    .border(1.1.dp, cardBorder, RoundedCornerShape(20.dp))
+                    .border(1.dp, cardBorder, RoundedCornerShape(22.dp))
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -387,37 +370,31 @@ fun AppearanceSettingsSheet(
                         Box(
                             modifier = Modifier
                                 .size(40.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(
-                                    (if (glassConfig.customGlassEnabled) activeEmerald else activeCyan)
-                                        .copy(alpha = 0.16f)
-                                )
-                                .border(
-                                    1.dp,
-                                    if (glassConfig.customGlassEnabled) activeEmerald else activeCyan.copy(alpha = 0.45f),
-                                    RoundedCornerShape(12.dp)
-                                ),
+                                .clip(CircleShape)
+                                .background(palette.sagePillBg)
+                                .border(1.dp, cardBorder, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.AutoAwesome,
                                 contentDescription = null,
-                                tint = if (glassConfig.customGlassEnabled) activeEmerald else activeCyan,
-                                modifier = Modifier.size(21.dp)
+                                tint = if (glassConfig.customGlassEnabled) activeEmerald else titleColor,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 text = stringResource(R.string.custom_glass_toggle_title),
-                                fontFamily = PlusJakartaSans,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 14.5.sp,
+                                fontFamily = PlayfairDisplay,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp,
                                 color = titleColor
                             )
                             Text(
                                 text = stringResource(R.string.custom_glass_toggle_desc),
                                 fontSize = 11.5.sp,
+                                fontFamily = PlusJakartaSans,
                                 lineHeight = 15.sp,
                                 color = descColor
                             )
@@ -431,8 +408,8 @@ fun AppearanceSettingsSheet(
                             viewModel.setCustomGlassEnabled(enabled)
                         },
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = activeEmerald,
-                            checkedTrackColor = activeEmerald.copy(alpha = 0.42f)
+                            checkedThumbColor = cardBg,
+                            checkedTrackColor = activeEmerald
                         ),
                         modifier = Modifier.testTag("custom_glass_enabled_switch")
                     )
@@ -450,7 +427,8 @@ fun AppearanceSettingsSheet(
                             else -> "Falloff"
                         },
                         value = "${(glassConfig.edgeFalloff * 100f).roundToInt()}%",
-                        accent = activeCyan,
+                        palette = palette,
+                        valueColor = palette.inkPrimary,
                         modifier = Modifier.weight(1f)
                     )
                     OpticsMiniChip(
@@ -460,7 +438,8 @@ fun AppearanceSettingsSheet(
                             else -> "Lens"
                         },
                         value = String.format(Locale.US, "%.2fx", glassConfig.lensZoom),
-                        accent = activeViolet,
+                        palette = palette,
+                        valueColor = palette.inkPrimary,
                         modifier = Modifier.weight(1f)
                     )
                     OpticsMiniChip(
@@ -470,7 +449,8 @@ fun AppearanceSettingsSheet(
                             else -> "Curve"
                         },
                         value = String.format(Locale.US, "%.1f", glassConfig.refractionCurve),
-                        accent = activeEmerald,
+                        palette = palette,
+                        valueColor = activeEmerald,
                         modifier = Modifier.weight(1f)
                     )
                     OpticsMiniChip(
@@ -480,7 +460,8 @@ fun AppearanceSettingsSheet(
                             else -> "RGB"
                         },
                         value = "${(glassConfig.dispersion * 100f).roundToInt()}%",
-                        accent = if (isDarkTheme) NeonRose else DayRose,
+                        palette = palette,
+                        valueColor = palette.crimsonAccent,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -491,17 +472,13 @@ fun AppearanceSettingsSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .minimumInteractiveComponentSize()
-                    .clip(RoundedCornerShape(20.dp))
+                    .clip(RoundedCornerShape(22.dp))
                     .background(
                         Brush.linearGradient(
-                            colors = if (isDarkTheme) {
-                                listOf(Color(0xE00F1B33), Color(0xE0161C38))
-                            } else {
-                                listOf(Color(0xF5FFFFFF), Color(0xF0F1F5FF))
-                            }
+                            colors = listOf(palette.sageHeroTop, palette.sageHeroBottom)
                         )
                     )
-                    .border(1.2.dp, activeCyan.copy(alpha = 0.55f), RoundedCornerShape(20.dp))
+                    .border(1.dp, cardBorder, RoundedCornerShape(22.dp))
                     .clickable(onClick = onOpenLiquidGlassLab)
                     .padding(horizontal = 18.dp, vertical = 18.dp)
                     .testTag("open_liquid_glass_lab_btn")
@@ -518,37 +495,31 @@ fun AppearanceSettingsSheet(
                         Box(
                             modifier = Modifier
                                 .size(48.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(
-                                            activeCyan.copy(alpha = 0.28f),
-                                            activeViolet.copy(alpha = 0.28f)
-                                        )
-                                    )
-                                )
-                                .border(1.2.dp, activeCyan.copy(alpha = 0.78f), RoundedCornerShape(14.dp)),
+                                .clip(CircleShape)
+                                .background(palette.cardBackground)
+                                .border(1.dp, cardBorder, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Tune,
                                 contentDescription = stringResource(R.string.liquid_glass_lab_title),
-                                tint = activeCyan,
-                                modifier = Modifier.size(24.dp)
+                                tint = titleColor,
+                                modifier = Modifier.size(22.dp)
                             )
                         }
                         Spacer(modifier = Modifier.width(14.dp))
                         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             Text(
                                 text = stringResource(R.string.liquid_glass_lab_title),
-                                fontFamily = PlusJakartaSans,
-                                fontWeight = FontWeight.Black,
-                                fontSize = 16.sp,
+                                fontFamily = PlayfairDisplay,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 18.sp,
                                 color = titleColor
                             )
                             Text(
                                 text = stringResource(R.string.liquid_glass_lab_desc),
                                 fontSize = 12.sp,
+                                fontFamily = PlusJakartaSans,
                                 lineHeight = 16.sp,
                                 color = descColor
                             )
@@ -558,16 +529,15 @@ fun AppearanceSettingsSheet(
                     Spacer(modifier = Modifier.width(10.dp))
                     Box(
                         modifier = Modifier
-                            .size(36.dp)
+                            .size(40.dp)
                             .clip(CircleShape)
-                            .background(activeCyan.copy(alpha = 0.18f))
-                            .border(1.dp, activeCyan.copy(alpha = 0.65f), CircleShape),
+                            .background(palette.ctaBackground),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                             contentDescription = null,
-                            tint = activeCyan,
+                            tint = palette.ctaContent,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -581,30 +551,32 @@ fun AppearanceSettingsSheet(
 private fun OpticsMiniChip(
     label: String,
     value: String,
-    accent: Color,
+    palette: EditorialProfilePalette,
+    valueColor: Color,
     modifier: Modifier = Modifier
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(accent.copy(alpha = 0.12f))
-            .border(0.9.dp, accent.copy(alpha = 0.38f), RoundedCornerShape(12.dp))
-            .padding(horizontal = 6.dp, vertical = 6.dp),
+            .clip(RoundedCornerShape(14.dp))
+            .background(palette.softSurface)
+            .border(1.dp, palette.cardBorder, RoundedCornerShape(14.dp))
+            .padding(horizontal = 6.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(
             text = label,
             fontSize = 10.sp,
-            color = accent.copy(alpha = 0.9f),
+            fontFamily = PlusJakartaSans,
+            color = palette.inkMuted,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
         Text(
             text = value,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.ExtraBold,
-            fontFamily = PlusJakartaSans,
-            color = accent,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = PlayfairDisplay,
+            color = valueColor,
             maxLines = 1
         )
     }
@@ -629,13 +601,14 @@ fun LiquidGlassLabSheet(
     val glassConfig by viewModel.liquidGlassConfig.collectAsStateWithLifecycle()
     val currentLang by viewModel.currentLanguage.collectAsStateWithLifecycle()
 
-    val activeCyan = if (isDarkTheme) NeonCyan else DayCyan
-    val activeViolet = if (isDarkTheme) NeonViolet else DayPurple
-    val activeEmerald = if (isDarkTheme) NeonEmerald else DayEmerald
-    val activeAmber = if (isDarkTheme) NeonAmber else DayOrange
-    val activeRose = if (isDarkTheme) NeonRose else DayRose
-    val titleColor = if (isDarkTheme) Color(0xFFF8FAFC) else DayTextPrimary
-    val descColor = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
+    val activeCyan = palette.inkPrimary
+    val activeViolet = palette.sagePillText
+    val activeEmerald = palette.verifiedEmerald
+    val activeAmber = palette.amberAccent
+    val activeRose = palette.crimsonAccent
+    val titleColor = palette.inkPrimary
+    val descColor = palette.inkSecondary
 
     var stageScrollActive by remember { mutableStateOf(!isRobolectricTestRuntime()) }
     var scrollPhasePx by remember { mutableFloatStateOf(0f) }
@@ -674,13 +647,7 @@ fun LiquidGlassLabSheet(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                if (isDarkTheme) {
-                    CosmicDarkBg.copy(alpha = 0.98f)
-                } else {
-                    DayGlassBg.copy(alpha = 0.98f)
-                }
-            )
+            .background(palette.pageBackground)
             .pointerInput(Unit) { detectTapGestures { } }
             .testTag("liquid_glass_lab_sheet")
     ) {
@@ -710,14 +677,14 @@ fun LiquidGlassLabSheet(
                         modifier = Modifier
                             .size(44.dp)
                             .clip(CircleShape)
-                            .background(activeCyan.copy(alpha = 0.14f))
-                            .border(1.dp, activeCyan.copy(alpha = 0.48f), CircleShape),
+                            .background(palette.softSurface)
+                            .border(1.dp, palette.cardBorder, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(R.string.cancel),
-                            tint = activeCyan,
+                            tint = titleColor,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -726,9 +693,10 @@ fun LiquidGlassLabSheet(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = stringResource(R.string.liquid_glass_lab_title),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontFamily = PlusJakartaSans,
-                        fontWeight = FontWeight.Black,
+                        fontSize = 21.sp,
+                        lineHeight = 25.sp,
+                        fontFamily = PlayfairDisplay,
+                        fontWeight = FontWeight.Bold,
                         color = titleColor
                     )
                     Text(
@@ -738,6 +706,7 @@ fun LiquidGlassLabSheet(
                             else -> "Drag glass lens over scrolling cards • 60–90 FPS AGSL"
                         },
                         fontSize = 11.sp,
+                        fontFamily = PlusJakartaSans,
                         color = descColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -748,8 +717,8 @@ fun LiquidGlassLabSheet(
                     checked = glassConfig.customGlassEnabled,
                     onCheckedChange = { viewModel.setCustomGlassEnabled(it) },
                     colors = SwitchDefaults.colors(
-                        checkedThumbColor = activeEmerald,
-                        checkedTrackColor = activeEmerald.copy(alpha = 0.42f)
+                        checkedThumbColor = palette.cardBackground,
+                        checkedTrackColor = activeEmerald
                     ),
                     modifier = Modifier.testTag("lab_enable_custom_glass_switch")
                 )
@@ -765,8 +734,8 @@ fun LiquidGlassLabSheet(
                     .height(220.dp)
                     .clip(RoundedCornerShape(24.dp))
                     .border(
-                        1.2.dp,
-                        activeCyan.copy(alpha = 0.42f),
+                        1.dp,
+                        palette.cardBorder,
                         RoundedCornerShape(24.dp)
                     )
                     .clipToBounds()
@@ -935,10 +904,8 @@ fun LiquidGlassLabSheet(
                 ) {
                     Column(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(
-                                if (isDarkTheme) Color(0x66060D1C) else Color(0x88FFFFFF)
-                            )
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(palette.cardBackground.copy(alpha = 0.72f))
                             .padding(horizontal = 10.dp, vertical = 4.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -948,13 +915,13 @@ fun LiquidGlassLabSheet(
                             fontFamily = PlusJakartaSans,
                             fontWeight = FontWeight.Black,
                             fontSize = 12.sp,
-                            color = if (isDarkTheme) Color.White else DayTextPrimary
+                            color = palette.inkPrimary
                         )
                         Text(
                             text = "Zoom ${String.format(Locale.US, "%.2fx", glassConfig.lensZoom)} • Curve ${String.format(Locale.US, "%.1f", glassConfig.refractionCurve)} • Falloff ${(glassConfig.edgeFalloff * 100f).roundToInt()}% • RGB ${(glassConfig.dispersion * 100f).roundToInt()}%",
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
-                            color = activeCyan,
+                            color = palette.inkSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -972,18 +939,16 @@ fun LiquidGlassLabSheet(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(36.dp)
+                            .size(38.dp)
                             .clip(CircleShape)
-                            .background(
-                                if (isDarkTheme) Color(0xB8091224) else Color(0xD8FFFFFF)
-                            )
-                            .border(1.dp, activeCyan.copy(alpha = 0.6f), CircleShape),
+                            .background(palette.cardBackground.copy(alpha = 0.90f))
+                            .border(1.dp, palette.cardBorder, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = if (stageScrollActive) Icons.Default.Pause else Icons.Default.PlayArrow,
                             contentDescription = if (stageScrollActive) "Pause cards" else "Play cards",
-                            tint = activeCyan,
+                            tint = titleColor,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -991,16 +956,16 @@ fun LiquidGlassLabSheet(
             }
             }
 
-            // Optics & Shader Controls Bottom Sheet / Panel (independently scrollable below pinned preview)
-            val panelBg = if (isDarkTheme) Color(0xCC0D182E) else Color(0xF2FFFFFF)
-            val panelBorder = if (isDarkTheme) Color(0x4538BDF8) else Color(0xFFCBD5E1)
+            // Optics & Shader Controls Panel
+            val panelBg = palette.cardBackground
+            val panelBorder = palette.cardBorder
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .clip(RoundedCornerShape(22.dp))
+                    .clip(RoundedCornerShape(24.dp))
                     .background(panelBg)
-                    .border(1.1.dp, panelBorder, RoundedCornerShape(22.dp))
+                    .border(1.dp, panelBorder, RoundedCornerShape(24.dp))
                     .testTag("lab_optics_controls_panel")
             ) {
                 Column(
@@ -1018,16 +983,18 @@ fun LiquidGlassLabSheet(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = stringResource(R.string.optics_controls_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontFamily = PlusJakartaSans,
-                            fontWeight = FontWeight.Black,
+                            fontSize = 18.sp,
+                            lineHeight = 22.sp,
+                            fontFamily = PlayfairDisplay,
+                            fontWeight = FontWeight.Bold,
                             color = titleColor
                         )
                         Text(
                             text = "RuntimeShader • 10 Uniforms Live",
                             fontSize = 11.sp,
+                            fontFamily = PlusJakartaSans,
                             fontWeight = FontWeight.SemiBold,
-                            color = activeCyan
+                            color = palette.inkMuted
                         )
                     }
 
@@ -1036,30 +1003,35 @@ fun LiquidGlassLabSheet(
                             lensDragOffset = Offset.Zero
                             viewModel.resetLiquidGlassOptics()
                         },
-                        border = androidx.compose.foundation.BorderStroke(1.2.dp, activeCyan.copy(alpha = 0.6f)),
-                        shape = RoundedCornerShape(14.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, palette.cardBorder),
+                        colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
+                            containerColor = palette.softSurface,
+                            contentColor = titleColor
+                        ),
+                        shape = RoundedCornerShape(50),
                         modifier = Modifier
                             .height(48.dp)
                             .testTag("lab_reset_optics_btn"),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Refresh,
                             contentDescription = null,
-                            tint = activeCyan,
+                            tint = titleColor,
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = stringResource(R.string.optics_reset_btn),
                             fontSize = 12.sp,
+                            fontFamily = PlusJakartaSans,
                             fontWeight = FontWeight.Bold,
-                            color = activeCyan
+                            color = titleColor
                         )
                     }
                 }
 
-                HorizontalDivider(color = activeCyan.copy(alpha = 0.22f))
+                HorizontalDivider(color = palette.dividerColor)
 
                 // 6 Base Optical Controls
                 OpticsControlSliderRow(
@@ -1123,7 +1095,7 @@ fun LiquidGlassLabSheet(
                     testTag = "lab_slider_accent_glow"
                 )
 
-                HorizontalDivider(color = activeViolet.copy(alpha = 0.25f))
+                HorizontalDivider(color = palette.dividerColor)
 
                 // 4 Real-Time AGSL Optical Refraction Uniform Controls
                 OpticsControlSliderRow(
@@ -1183,9 +1155,9 @@ private fun OpticsControlSliderRow(
     onValueChange: (Float) -> Unit,
     testTag: String
 ) {
-    val isDarkTheme = LocalAppDarkTheme.current
-    val titleColor = if (isDarkTheme) Color(0xFFF1F5F9) else DayTextPrimary
-    val subColor = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
+    val palette = rememberEditorialProfilePalette()
+    val titleColor = palette.inkPrimary
+    val subColor = palette.inkMuted
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -1204,6 +1176,7 @@ private fun OpticsControlSliderRow(
                 Text(
                     text = title,
                     fontSize = 13.sp,
+                    fontFamily = PlusJakartaSans,
                     fontWeight = FontWeight.Bold,
                     color = titleColor,
                     maxLines = 1,
@@ -1212,21 +1185,22 @@ private fun OpticsControlSliderRow(
                 Text(
                     text = uniformTag,
                     fontSize = 10.sp,
+                    fontFamily = PlusJakartaSans,
                     fontWeight = FontWeight.Medium,
                     color = subColor
                 )
             }
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(accent.copy(alpha = 0.16f))
-                    .border(0.8.dp, accent.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
-                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(palette.softSurface)
+                    .border(1.dp, palette.cardBorder, RoundedCornerShape(50))
+                    .padding(horizontal = 10.dp, vertical = 3.dp)
             ) {
                 Text(
                     text = valueText,
                     fontSize = 11.5.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontWeight = FontWeight.Bold,
                     fontFamily = PlusJakartaSans,
                     color = accent
                 )
@@ -1240,7 +1214,7 @@ private fun OpticsControlSliderRow(
             colors = SliderDefaults.colors(
                 thumbColor = accent,
                 activeTrackColor = accent,
-                inactiveTrackColor = accent.copy(alpha = 0.22f)
+                inactiveTrackColor = palette.dividerColor
             ),
             modifier = Modifier
                 .fillMaxWidth()

@@ -73,15 +73,15 @@ import com.example.data.roadmap.RoadmapStation
 import com.example.data.roadmap.StationState
 import com.example.ui.theme.DayCyan
 import com.example.ui.theme.DayEmerald
-import com.example.ui.theme.DayGlassBg
-import com.example.ui.theme.DayGlassSurface
-import com.example.ui.theme.DayGlassSurfaceElevated
 import com.example.ui.theme.DayOrange
 import com.example.ui.theme.DayPurple
 import com.example.ui.theme.DayTextPrimary
-import com.example.ui.theme.DayTextSecondary
+import com.example.ui.theme.EditorialCapsuleButton
+import com.example.ui.theme.EditorialSectionCard
 import com.example.ui.theme.LocalAppDarkTheme
+import com.example.ui.theme.PlayfairDisplay
 import com.example.ui.theme.PlusJakartaSans
+import com.example.ui.theme.rememberEditorialProfilePalette
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -107,123 +107,33 @@ private data class GlowDotSpec(
 )
 
 /**
- * Ambient backdrop adapting cleanly to Night Mode (#0B0F19 -> #121826) and Day Mode
- * (crystal pearl glass gradient) with subtle floating orbs and zero color bleeding.
+ * Editorial Studio backdrop for screens referencing RoadmapAmbientBackground,
+ * matching Striker Dossier pageBackground with subtle top sage-mist wash.
  */
 @Composable
 fun RoadmapAmbientBackground(
     modifier: Modifier = Modifier,
     darkTheme: Boolean = LocalAppDarkTheme.current
 ) {
-    val infiniteTransition = rememberInfiniteTransition(label = "ambient_glow_dots")
-    val driftPhase by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2.0 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 12000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "drift_phase"
-    )
-
-    val dots = remember(darkTheme) {
-        val aqua = if (darkTheme) NeonAqua else DayCyan
-        val mint = if (darkTheme) ElectricMint else DayEmerald
-        val violet = if (darkTheme) Color(0xFF8B5CF6) else DayPurple
-        val orange = if (darkTheme) WarmFireOrange else DayOrange
-        val gold = if (darkTheme) MilestoneGold else DayOrange
-        listOf(
-            GlowDotSpec(0.12f, 0.08f, 3.5f, aqua, 0.2f, true),
-            GlowDotSpec(0.86f, 0.11f, 3.0f, mint, 1.1f, true),
-            GlowDotSpec(0.06f, 0.24f, 4.0f, violet, 2.3f, false),
-            GlowDotSpec(0.42f, 0.22f, 4.5f, orange, 0.8f, true),
-            GlowDotSpec(0.75f, 0.30f, 3.0f, aqua, 3.4f, false),
-            GlowDotSpec(0.18f, 0.42f, 5.0f, aqua, 1.7f, true),
-            GlowDotSpec(0.92f, 0.46f, 4.0f, mint, 2.9f, true),
-            GlowDotSpec(0.58f, 0.54f, 3.5f, orange, 4.1f, true),
-            GlowDotSpec(0.28f, 0.62f, 4.0f, violet, 0.5f, true),
-            GlowDotSpec(0.88f, 0.68f, 3.5f, mint, 3.8f, true),
-            GlowDotSpec(0.14f, 0.77f, 4.5f, aqua, 2.1f, true),
-            GlowDotSpec(0.52f, 0.80f, 3.5f, gold, 4.8f, true),
-            GlowDotSpec(0.66f, 0.89f, 5.5f, orange, 1.4f, true),
-            GlowDotSpec(0.95f, 0.86f, 4.0f, aqua, 5.2f, false),
-            GlowDotSpec(0.32f, 0.94f, 3.5f, mint, 2.7f, true),
-            GlowDotSpec(0.87f, 0.96f, 4.0f, mint, 0.9f, true)
-        )
-    }
-
-    val bgBrush = if (darkTheme) {
-        Brush.verticalGradient(colors = listOf(RoadmapBgDarkTop, RoadmapBgDarkMid, RoadmapBgDarkBottom))
-    } else {
-        Brush.verticalGradient(colors = listOf(Color(0xFFF6FAFF), DayGlassBg, DayGlassSurfaceElevated))
-    }
-
-    val cornerGlow1 = if (darkTheme) NeonAqua.copy(alpha = 0.08f) else DayCyan.copy(alpha = 0.06f)
-    val cornerGlow2 = if (darkTheme) ElectricMint.copy(alpha = 0.06f) else DayEmerald.copy(alpha = 0.05f)
-    val cornerGlow3 = if (darkTheme) WarmFireOrange.copy(alpha = 0.06f) else DayOrange.copy(alpha = 0.05f)
-    val dotAlphaScale = if (darkTheme) 1f else 0.52f
-
+    val palette = rememberEditorialProfilePalette(darkTheme)
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(bgBrush)
+            .background(palette.pageBackground)
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             if (size.minDimension >= 4f && size.width >= 4f) {
-                // Subtle atmospheric corner radial glows
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(cornerGlow1, Color.Transparent),
-                        center = Offset(size.width * 0.25f, size.height * 0.12f),
-                        radius = size.width * 0.65f
+                        colors = listOf(
+                            palette.sageHeroTop.copy(alpha = if (darkTheme) 0.24f else 0.42f),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.5f, size.height * 0.04f),
+                        radius = size.width * 0.95f
                     ),
-                    radius = size.width * 0.65f,
-                    center = Offset(size.width * 0.25f, size.height * 0.12f)
-                )
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(cornerGlow2, Color.Transparent),
-                        center = Offset(size.width * 0.80f, size.height * 0.55f),
-                        radius = size.width * 0.55f
-                    ),
-                    radius = size.width * 0.55f,
-                    center = Offset(size.width * 0.80f, size.height * 0.55f)
-                )
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(cornerGlow3, Color.Transparent),
-                        center = Offset(size.width * 0.20f, size.height * 0.82f),
-                        radius = size.width * 0.50f
-                    ),
-                    radius = size.width * 0.50f,
-                    center = Offset(size.width * 0.20f, size.height * 0.82f)
-                )
-            }
-
-            // Subtle ambient floating bokeh glow dots
-            dots.forEach { dot ->
-                val dx = sin(driftPhase + dot.phaseOffset) * 8.dp.toPx()
-                val dy = cos(driftPhase + dot.phaseOffset * 1.3f) * 10.dp.toPx()
-                val pulse = 0.62f + 0.38f * sin(driftPhase * 2f + dot.phaseOffset)
-                val center = Offset(size.width * dot.xFrac + dx, size.height * dot.yFrac + dy)
-                val r = dot.radiusDp.dp.toPx()
-
-                if (dot.hasHalo) {
-                    drawCircle(
-                        color = dot.color.copy(alpha = 0.08f * pulse * dotAlphaScale),
-                        radius = r * 3.4f,
-                        center = center
-                    )
-                    drawCircle(
-                        color = dot.color.copy(alpha = 0.16f * pulse * dotAlphaScale),
-                        radius = r * 2.0f,
-                        center = center
-                    )
-                }
-                drawCircle(
-                    color = dot.color.copy(alpha = 0.68f * pulse * dotAlphaScale),
-                    radius = r,
-                    center = center
+                    radius = size.width * 0.95f,
+                    center = Offset(size.width * 0.5f, size.height * 0.04f)
                 )
             }
         }
@@ -760,101 +670,27 @@ private fun StationGlassRewardCard(
     isDarkTheme: Boolean = LocalAppDarkTheme.current,
     onClaim: () -> Unit
 ) {
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     val isAr = currentLang == "ar"
     val biomeState = remember(station.id) { roadmapBiomeStateForStation(station.id.toFloat()) }
 
     val primaryBiomeTone = biomePrimaryAccent(biomeState, isDarkTheme)
-    val secondaryBiomeTone = biomeSecondaryAccent(biomeState, isDarkTheme)
-    val cyanTone = primaryBiomeTone
-    val mintTone = if (isDarkTheme) ElectricMint else DayEmerald
-    val goldTone = if (isDarkTheme) MilestoneGold else DayOrange
+    val mintTone = palette.verifiedEmerald
+    val goldTone = palette.amberAccent
 
-    val borderBrush = when {
-        isCurrentMilestone || (isMajorMilestone && station.state != StationState.LOCKED) -> Brush.verticalGradient(
-            listOf(Color.White.copy(alpha = if (isDarkTheme) 0.56f else 0.90f), secondaryBiomeTone, goldTone)
-        )
-        station.state == StationState.UNLOCKED -> Brush.verticalGradient(
-            listOf(Color.White.copy(alpha = if (isDarkTheme) 0.52f else 0.85f), primaryBiomeTone, mintTone)
-        )
-        station.state == StationState.CLAIMED -> Brush.verticalGradient(
-            listOf(Color.White.copy(alpha = if (isDarkTheme) 0.32f else 0.80f), mintTone.copy(alpha = 0.68f), primaryBiomeTone.copy(alpha = 0.42f))
-        )
-        else -> Brush.verticalGradient(
-            if (isDarkTheme) {
-                listOf(
-                    Color.White.copy(alpha = 0.24f),
-                    secondaryBiomeTone.copy(alpha = 0.28f),
-                    primaryBiomeTone.copy(alpha = 0.24f)
-                )
-            } else {
-                listOf(
-                    Color(0xFFFFFFFF),
-                    secondaryBiomeTone.copy(alpha = 0.38f),
-                    primaryBiomeTone.copy(alpha = 0.44f)
-                )
-            }
-        )
+    val cardBorderColor = when {
+        station.state == StationState.UNLOCKED -> mintTone.copy(alpha = 0.72f)
+        isCurrentMilestone || (isMajorMilestone && station.state != StationState.LOCKED) -> goldTone.copy(alpha = 0.6f)
+        else -> palette.cardBorder
     }
 
-    val cardFillBrush = if (isDarkTheme) {
-        val darkCardTop = blendBiomeColor(
-            Color(0xD60C2036),
-            Color(0xD6201A1D),
-            Color(0xD6092218),
-            Color(0xDA2E0B08),
-            biomeState
-        )
-        val darkCardBot = blendBiomeColor(
-            Color(0xDF06111F),
-            Color(0xDF131015),
-            Color(0xDF05140E),
-            Color(0xDF180504),
-            biomeState
-        )
-        when {
-            station.state == StationState.UNLOCKED -> Brush.verticalGradient(listOf(Color(0xE2112B46), darkCardBot))
-            station.state == StationState.CLAIMED -> Brush.verticalGradient(listOf(Color(0xDA0C2136), darkCardBot))
-            else -> Brush.verticalGradient(listOf(darkCardTop, darkCardBot))
-        }
-    } else {
-        val lightCardBot = blendBiomeColor(
-            Color(0xF5DDF2FE),
-            Color(0xF5F2E6D6),
-            Color(0xF5DCFCE7),
-            Color(0xF5FFE2D6),
-            biomeState
-        )
-        when {
-            station.state == StationState.UNLOCKED -> Brush.verticalGradient(listOf(Color(0xFAFFFFFF), lightCardBot))
-            station.state == StationState.CLAIMED -> Brush.verticalGradient(listOf(Color(0xFAFFFFFF), Color(0xF2ECFDF5)))
-            else -> Brush.verticalGradient(listOf(Color(0xFAFFFFFF), lightCardBot))
-        }
-    }
-
-    val borderWidth = if (isCurrentMilestone || station.state == StationState.UNLOCKED) {
-        1.25.dp
-    } else {
-        0.95.dp
-    }
-    val titleColor = if (isDarkTheme) {
-        blendBiomeColor(GlacialNightCrystal, Color(0xFFFDE68A), ForestNightMint, Color(0xFFFFEDD5), biomeState)
-    } else {
-        blendBiomeColor(GlacialDayText, RockyDayText, ForestDayText, VolcanicDayText, biomeState)
-    }
-    val descColor = if (isDarkTheme) {
-        secondaryBiomeTone.copy(alpha = 0.86f)
-    } else {
-        blendBiomeColor(Color(0xFF1E3A5F), RockyDaySlate, ForestDayLeaf, VolcanicDayText.copy(alpha = 0.8f), biomeState)
-    }
-    val mutedReqColor = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
-
-    Column(
+    EditorialSectionCard(
+        palette = palette,
+        cornerRadius = 20.dp,
+        contentPadding = 12.dp,
+        borderColor = cardBorderColor,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(cardFillBrush)
-            .border(borderWidth, borderBrush, RoundedCornerShape(16.dp))
-            .padding(horizontal = 12.dp, vertical = 10.dp)
             .testTag("station_${station.id}")
     ) {
         // Header: Reward Title + Reward Quantity Pill
@@ -866,9 +702,9 @@ private fun StationGlassRewardCard(
             Text(
                 text = station.reward.getLocalizedTitle(currentLang),
                 fontWeight = FontWeight.Bold,
-                fontFamily = PlusJakartaSans,
-                fontSize = 13.sp,
-                color = titleColor,
+                fontFamily = PlayfairDisplay,
+                fontSize = 14.sp,
+                color = palette.inkPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
@@ -883,13 +719,14 @@ private fun StationGlassRewardCard(
         Text(
             text = station.reward.getLocalizedDescription(currentLang),
             fontSize = 11.sp,
-            lineHeight = 14.sp,
-            color = descColor,
+            lineHeight = 14.5.sp,
+            fontFamily = PlusJakartaSans,
+            color = palette.inkSecondary,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
 
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(7.dp))
 
         // Live stage XP bar on the active next-to-unlock locked frontier station
         if (station.state == StationState.LOCKED && station.id == nextStationId) {
@@ -898,10 +735,11 @@ private fun StationGlassRewardCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 5.dp)
+                    .padding(bottom = 6.dp)
                     .height(5.dp)
                     .clip(RoundedCornerShape(50))
-                    .background(if (isDarkTheme) Color(0x401E293B) else Color(0xFFE2E8F0))
+                    .background(palette.softSurface)
+                    .border(0.5.dp, palette.cardBorder, RoundedCornerShape(50))
                     .testTag("station_progress_bar_${station.id}")
             ) {
                 Box(
@@ -909,9 +747,7 @@ private fun StationGlassRewardCard(
                         .fillMaxWidth(if (currentStageXp > 0L) stageFraction.coerceAtLeast(0.04f) else 0f)
                         .height(5.dp)
                         .clip(RoundedCornerShape(50))
-                        .background(
-                            Brush.horizontalGradient(listOf(primaryBiomeTone, secondaryBiomeTone))
-                        )
+                        .background(primaryBiomeTone)
                 )
             }
         }
@@ -924,36 +760,20 @@ private fun StationGlassRewardCard(
         ) {
             when (station.state) {
                 StationState.UNLOCKED -> {
-                    GlassButton(
+                    EditorialCapsuleButton(
+                        text = if (isAr) "جني المكافأة" else "Claim",
                         onClick = onClaim,
-                        colors = ButtonDefaults.buttonColors(containerColor = mintTone),
-                        shape = RoundedCornerShape(10.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .scale(pulseScale)
-                            .testTag("btn_claim_station_${station.id}")
-                    ) {
-                        val btnFg = if (isDarkTheme) Color(0xFF071318) else Color.White
-                        Icon(
-                            imageVector = Icons.Default.AutoAwesome,
-                            contentDescription = null,
-                            tint = btnFg,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = if (isAr) "جني المكافأة" else "Claim",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Black,
-                            color = btnFg
-                        )
-                    }
+                        palette = palette,
+                        icon = Icons.Default.AutoAwesome,
+                        testTag = "btn_claim_station_${station.id}",
+                        modifier = Modifier.scale(pulseScale)
+                    )
                     Text(
                         text = if (isAr) "الحد: ${station.requiredTotalXp} XP" else "Req: ${station.requiredTotalXp} XP",
                         fontSize = 10.sp,
+                        fontFamily = PlusJakartaSans,
                         fontWeight = FontWeight.Bold,
-                        color = cyanTone
+                        color = palette.inkSecondary
                     )
                 }
 
@@ -961,6 +781,7 @@ private fun StationGlassRewardCard(
                     Text(
                         text = if (isAr) "تم الاستلام ✓" else "Claimed ✓",
                         fontSize = 11.sp,
+                        fontFamily = PlusJakartaSans,
                         fontWeight = FontWeight.Bold,
                         color = mintTone
                     )
@@ -970,7 +791,8 @@ private fun StationGlassRewardCard(
                         Text(
                             text = if (isAr) "الحد: ${station.requiredTotalXp} XP" else "Req: ${station.requiredTotalXp} XP",
                             fontSize = 10.sp,
-                            color = mutedReqColor,
+                            fontFamily = PlusJakartaSans,
+                            color = palette.inkMuted,
                             fontWeight = FontWeight.Medium
                         )
                     }
@@ -982,7 +804,7 @@ private fun StationGlassRewardCard(
                         Icon(
                             imageVector = Icons.Default.Lock,
                             contentDescription = null,
-                            tint = goldTone.copy(alpha = 0.85f),
+                            tint = goldTone,
                             modifier = Modifier.size(11.dp)
                         )
                         Spacer(modifier = Modifier.width(4.dp))
@@ -993,7 +815,8 @@ private fun StationGlassRewardCard(
                                 "LVL ${station.id} • $stageEarnedForThis / ${station.requiredTotalXp} XP"
                             },
                             fontSize = 10.sp,
-                            color = descColor,
+                            fontFamily = PlusJakartaSans,
+                            color = palette.inkSecondary,
                             fontWeight = FontWeight.Medium
                         )
                     }
@@ -1011,7 +834,8 @@ private fun MajorBadgePill(
     isAr: Boolean,
     isDarkTheme: Boolean = LocalAppDarkTheme.current
 ) {
-    val goldTint = if (isDarkTheme) MilestoneGold else DayOrange
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
+    val goldTint = palette.amberAccent
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(2.dp)
@@ -1025,7 +849,8 @@ private fun MajorBadgePill(
         Text(
             text = if (isAr) "كبرى" else "MAJOR",
             fontSize = 10.sp,
-            fontWeight = FontWeight.Black,
+            fontFamily = PlusJakartaSans,
+            fontWeight = FontWeight.Bold,
             color = goldTint
         )
     }
@@ -1036,59 +861,49 @@ private fun RewardQuantityPill(
     station: RoadmapStation,
     isDarkTheme: Boolean = LocalAppDarkTheme.current
 ) {
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     val reward = station.reward
     val (icon, tint) = when (reward.type) {
         RewardType.SHIELD_24H, RewardType.SHIELD_48H, RewardType.SHIELD_72H ->
-            Icons.Default.Shield to (if (isDarkTheme) NeonAqua else DayCyan)
+            Icons.Default.Shield to palette.sagePillText
         RewardType.KEY_WOODEN ->
-            Icons.Default.VpnKey to (if (isDarkTheme) Color(0xFFD97706) else Color(0xFFB45309))
+            Icons.Default.VpnKey to palette.amberAccent
         RewardType.KEY_BRONZE ->
-            Icons.Default.VpnKey to (if (isDarkTheme) WarmFireOrange else DayOrange)
+            Icons.Default.VpnKey to palette.amberAccent
         RewardType.KEY_SILVER ->
-            Icons.Default.VpnKey to (if (isDarkTheme) Color(0xFFE2E8F0) else Color(0xFF475569))
+            Icons.Default.VpnKey to palette.inkPrimary
         RewardType.POTION_ETERNAL_REBIRTH ->
-            Icons.Default.LocalDrink to (if (isDarkTheme) MilestoneGold else DayOrange)
+            Icons.Default.LocalDrink to palette.amberAccent
         RewardType.POTION_PULSE_ELIXIR,
         RewardType.POTION_SHADOW_SERUM,
         RewardType.POTION_GABRIEL_DROPLET,
         RewardType.POTION_CRYO_INFUSION ->
-            Icons.Default.LocalDrink to (if (isDarkTheme) Color(0xFFA855F7) else DayPurple)
+            Icons.Default.LocalDrink to palette.inkPrimary
         RewardType.REWARD_AVATAR ->
-            Icons.Default.Person to (if (isDarkTheme) ElectricMint else DayEmerald)
+            Icons.Default.Person to palette.verifiedEmerald
         RewardType.REWARD_TITLE ->
-            Icons.Default.EmojiEvents to (if (isDarkTheme) MilestoneGold else DayOrange)
+            Icons.Default.EmojiEvents to palette.amberAccent
     }
 
     val isLocked = station.state == StationState.LOCKED
-    val borderColor = if (isLocked) {
-        if (isDarkTheme) Color(0x3364748B) else Color(0xFFCBD5E1)
-    } else {
-        tint.copy(alpha = 0.65f)
-    }
-    val bgColor = if (isLocked) {
-        if (isDarkTheme) Color(0x55161E31) else Color(0xFFF1F5F9)
-    } else {
-        tint.copy(alpha = if (isDarkTheme) 0.14f else 0.12f)
-    }
-    val labelTint = if (isLocked) {
-        if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
-    } else {
-        tint
-    }
+    val borderColor = palette.cardBorder
+    val bgColor = if (isLocked) palette.softSurface else palette.sagePillBg
+    val labelTint = if (isLocked) palette.inkSecondary else tint
 
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
             .background(bgColor)
             .border(1.dp, borderColor, RoundedCornerShape(50))
-            .padding(horizontal = 7.dp, vertical = 2.dp),
+            .padding(horizontal = 8.dp, vertical = 2.5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         Text(
             text = "+${reward.quantity}",
             fontSize = 10.sp,
-            fontWeight = FontWeight.Black,
+            fontFamily = PlusJakartaSans,
+            fontWeight = FontWeight.Bold,
             color = labelTint
         )
         Icon(

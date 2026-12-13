@@ -43,23 +43,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.shape.CircleShape
 import com.example.data.roadmap.TaskLedgerEntry
 import com.example.data.roadmap.TaskPeriod
 import com.example.data.roadmap.TaskPools
-import com.example.ui.theme.DayCyan
-import com.example.ui.theme.DayEmerald
-import com.example.ui.theme.DayGlassSurfaceElevated
-import com.example.ui.theme.DayOrange
-import com.example.ui.theme.DayPurple
-import com.example.ui.theme.DayTextPrimary
-import com.example.ui.theme.DayTextSecondary
+import com.example.ui.theme.EditorialCapsuleButton
+import com.example.ui.theme.EditorialInnerPanel
+import com.example.ui.theme.EditorialSectionCard
 import com.example.ui.theme.LocalAppDarkTheme
-import com.example.ui.theme.LocalLiquidGlassConfig
-import com.example.ui.theme.NeonAmber
-import com.example.ui.theme.NeonCyan
-import com.example.ui.theme.NeonEmerald
-import com.example.ui.theme.NeonViolet
+import com.example.ui.theme.PlayfairDisplay
 import com.example.ui.theme.PlusJakartaSans
+import com.example.ui.theme.rememberEditorialProfilePalette
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -76,18 +70,19 @@ fun LedgerTaskCard(
     onLongPressToggle: (() -> Unit)? = null,
     isDarkTheme: Boolean = LocalAppDarkTheme.current
 ) {
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     val isAr = currentLang == "ar"
     val isFr = currentLang == "fr"
     val task = entry.task
     val isLocked = task.isLocked(nowMillis)
     val percent = (task.progressFraction * 100f).toInt().coerceIn(0, 100)
 
-    val mintTone = if (isDarkTheme) ElectricMint else DayEmerald
-    val emeraldTone = if (isDarkTheme) NeonEmerald else DayEmerald
-    val cyanTone = if (isDarkTheme) NeonCyan else DayCyan
-    val violetTone = if (isDarkTheme) NeonViolet else DayPurple
-    val orangeTone = if (isDarkTheme) WarmFireOrange else DayOrange
-    val amberTone = if (isDarkTheme) NeonAmber else DayOrange
+    val mintTone = palette.verifiedEmerald
+    val emeraldTone = palette.verifiedEmerald
+    val cyanTone = palette.sagePillText
+    val violetTone = palette.inkPrimary
+    val orangeTone = palette.amberAccent
+    val amberTone = palette.amberAccent
 
     val (periodLabel, periodColor) = when (task.period) {
         TaskPeriod.DAILY -> (if (isAr) "يومية" else if (isFr) "Quotidienne" else "Daily") to cyanTone
@@ -100,22 +95,13 @@ fun LedgerTaskCard(
     var isHolding by remember(task.id) { mutableStateOf(false) }
     val latestOnToggle by rememberUpdatedState(onLongPressToggle)
     val holdHighlightColor = if (task.isCompleted) amberTone else mintTone
-    val titleColor = if (isDarkTheme) Color.White else DayTextPrimary
-    val descColor = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
-    val countColor = if (isDarkTheme) Color(0xFFE2E8F0) else DayTextPrimary
-    val mutedColor = if (isDarkTheme) Color(0xFF64748B) else DayTextSecondary
-    val glassConfig = LocalLiquidGlassConfig.current
-    val effectiveCorner = if (glassConfig.customGlassEnabled) glassConfig.cornerRadiusDp.dp else 12.dp
+    val titleColor = palette.inkPrimary
+    val descColor = palette.inkSecondary
+    val countColor = palette.inkPrimary
+    val mutedColor = palette.inkMuted
 
     val cardModifier = Modifier
         .fillMaxWidth()
-        .then(
-            if (isHolding && holdProgress > 0f) {
-                Modifier.border(1.6.dp, holdHighlightColor, RoundedCornerShape(effectiveCorner))
-            } else {
-                Modifier
-            }
-        )
         .then(
             if (onLongPressToggle != null) {
                 Modifier.pointerInput(task.id, task.isCompleted) {
@@ -166,12 +152,14 @@ fun LedgerTaskCard(
         )
         .testTag("ledger_card_${task.id}")
 
-    LiquidGlassCard(
-        modifier = cardModifier,
-        shape = RoundedCornerShape(effectiveCorner),
-        darkTheme = isDarkTheme
+    EditorialSectionCard(
+        palette = palette,
+        cornerRadius = 18.dp,
+        contentPadding = 12.dp,
+        borderColor = if (isHolding && holdProgress > 0f) holdHighlightColor else palette.cardBorder,
+        modifier = cardModifier
     ) {
-        Column(modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp)) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -184,50 +172,49 @@ fun LedgerTaskCard(
                     ) {
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(5.dp))
-                                .background(periodColor.copy(alpha = if (isDarkTheme) 0.16f else 0.12f))
-                                .border(0.8.dp, periodColor.copy(alpha = 0.55f), RoundedCornerShape(5.dp))
-                                .padding(horizontal = 5.dp, vertical = 1.5.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(palette.sagePillBg)
+                                .border(0.8.dp, palette.cardBorder, RoundedCornerShape(50))
+                                .padding(horizontal = 7.dp, vertical = 2.dp)
                         ) {
                             Text(
                                 text = periodLabel,
-                                fontSize = 8.5.sp,
+                                fontSize = 9.sp,
+                                fontFamily = PlusJakartaSans,
                                 fontWeight = FontWeight.Bold,
                                 color = periodColor
                             )
                         }
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(5.dp))
-                                .background(if (isDarkTheme) Color(0x331E293B) else DayGlassSurfaceElevated)
-                                .border(
-                                    0.8.dp,
-                                    if (isDarkTheme) Color(0x40FFFFFF) else Color(0xFFCBD5E1),
-                                    RoundedCornerShape(5.dp)
-                                )
-                                .padding(horizontal = 5.dp, vertical = 1.5.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(palette.softSurface)
+                                .border(0.8.dp, palette.cardBorder, RoundedCornerShape(50))
+                                .padding(horizontal = 7.dp, vertical = 2.dp)
                                 .testTag("ledger_task_id_badge_${task.id}")
                         ) {
                             Text(
                                 text = task.taskCode,
-                                fontSize = 8.5.sp,
-                                fontWeight = FontWeight.Black,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
                                 fontFamily = PlusJakartaSans,
-                                color = if (isDarkTheme) Color(0xFFE2E8F0) else DayTextPrimary
+                                color = palette.inkPrimary
                             )
                         }
                         if (task.isCompleted) {
                             Text(
                                 text = if (isAr) "منجزة ✓" else if (isFr) "Terminée ✓" else "Completed ✓",
                                 fontSize = 9.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontFamily = PlusJakartaSans,
+                                fontWeight = FontWeight.Bold,
                                 color = emeraldTone
                             )
                         } else if (task.isReadyToClaim) {
                             Text(
                                 text = if (isAr) "جاهزة للجمع ✨" else if (isFr) "Prête ✨" else "Ready ✨",
                                 fontSize = 9.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontFamily = PlusJakartaSans,
+                                fontWeight = FontWeight.Bold,
                                 color = mintTone
                             )
                         } else if (isLocked) {
@@ -235,26 +222,28 @@ fun LedgerTaskCard(
                             Text(
                                 text = if (isAr) "تفتح بعد $cd" else "Unlocks in $cd",
                                 fontSize = 9.5.sp,
+                                fontFamily = PlusJakartaSans,
                                 fontWeight = FontWeight.Bold,
                                 color = amberTone
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(3.dp))
+                    Spacer(modifier = Modifier.height(5.dp))
 
                     Text(
                         text = task.getLocalizedTitle(currentLang),
-                        fontSize = 12.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
-                        fontFamily = PlusJakartaSans,
+                        fontFamily = PlayfairDisplay,
                         color = titleColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = task.getLocalizedDescription(currentLang),
-                        fontSize = 10.sp,
+                        fontSize = 11.sp,
+                        fontFamily = PlusJakartaSans,
                         color = descColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -267,14 +256,15 @@ fun LedgerTaskCard(
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(emeraldTone.copy(alpha = if (isDarkTheme) 0.20f else 0.14f))
-                            .border(0.8.dp, emeraldTone, RoundedCornerShape(6.dp))
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(emeraldTone.copy(alpha = 0.12f))
+                            .border(0.8.dp, emeraldTone.copy(alpha = 0.45f), RoundedCornerShape(50))
+                            .padding(horizontal = 8.dp, vertical = 2.5.dp)
                     ) {
                         Text(
                             text = "+${task.xpBounty} XP",
-                            fontWeight = FontWeight.Black,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = PlusJakartaSans,
                             fontSize = 10.sp,
                             color = emeraldTone
                         )
@@ -282,13 +272,14 @@ fun LedgerTaskCard(
                     Text(
                         text = "$percent%",
                         fontSize = 10.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontFamily = PlusJakartaSans,
+                        fontWeight = FontWeight.Bold,
                         color = if (task.isCompleted || task.isReadyToClaim) mintTone else descColor
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             // Progress Bar + Count
             Row(
@@ -299,13 +290,15 @@ fun LedgerTaskCard(
                     modifier = Modifier
                         .weight(1f)
                         .height(5.dp)
-                        .clip(RoundedCornerShape(3.dp))
-                        .background(if (isDarkTheme) Color(0x331E293B) else DayGlassSurfaceElevated)
+                        .clip(CircleShape)
+                        .background(palette.softSurface)
+                        .border(0.5.dp, palette.cardBorder, CircleShape)
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth(task.progressFraction)
                             .height(5.dp)
+                            .clip(CircleShape)
                             .background(
                                 when {
                                     task.isCompleted -> emeraldTone
@@ -319,44 +312,28 @@ fun LedgerTaskCard(
                 Text(
                     text = "${task.currentCount} / ${task.targetCount}",
                     fontSize = 10.sp,
+                    fontFamily = PlusJakartaSans,
                     fontWeight = FontWeight.Bold,
                     color = countColor
                 )
             }
 
             if (task.isReadyToClaim) {
-                Spacer(modifier = Modifier.height(6.dp))
-                GlassButton(
+                Spacer(modifier = Modifier.height(8.dp))
+                EditorialCapsuleButton(
+                    text = if (isAr) "جمع المكافأة (+${task.xpBounty} XP)" else "Collect (+${task.xpBounty} XP)",
                     onClick = onClaimTask,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = mintTone,
-                        contentColor = if (isDarkTheme) Color(0xFF041418) else Color.White
-                    ),
-                    shape = RoundedCornerShape(8.dp),
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .minimumInteractiveComponentSize()
-                        .heightIn(min = 48.dp)
-                        .testTag("btn_ledger_claim_${task.id}")
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.AutoAwesome,
-                        contentDescription = null,
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text(
-                        text = if (isAr) "جمع المكافأة (+${task.xpBounty} XP)" else "Collect (+${task.xpBounty} XP)",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Black
-                    )
-                }
+                    palette = palette,
+                    icon = Icons.Default.AutoAwesome,
+                    showArrow = true,
+                    testTag = "btn_ledger_claim_${task.id}",
+                    modifier = Modifier.fillMaxWidth()
+                )
             } else if (task.isCompleted && entry.completedAtMillis != null) {
                 val formattedDate = remember(entry.completedAtMillis) {
                     SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(entry.completedAtMillis))
                 }
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -365,11 +342,12 @@ fun LedgerTaskCard(
                         imageVector = Icons.Default.CheckCircle,
                         contentDescription = null,
                         tint = emeraldTone,
-                        modifier = Modifier.size(11.dp)
+                        modifier = Modifier.size(12.dp)
                     )
                     Text(
                         text = if (isAr) "نُقلت إلى السجل في $formattedDate" else "Recorded in ledger at $formattedDate",
                         fontSize = 9.5.sp,
+                        fontFamily = PlusJakartaSans,
                         color = descColor
                     )
                 }
@@ -378,14 +356,14 @@ fun LedgerTaskCard(
             if (isHolding && holdProgress > 0f) {
                 val heldSeconds = (holdProgress * 10f).coerceIn(0f, 10f)
                 val formattedHeld = String.format(Locale.US, "%.1f", heldSeconds)
-                Spacer(modifier = Modifier.height(6.dp))
-                Column(
+                Spacer(modifier = Modifier.height(8.dp))
+                EditorialInnerPanel(
+                    palette = palette,
+                    cornerRadius = 12.dp,
+                    contentPadding = 8.dp,
+                    borderColor = holdHighlightColor.copy(alpha = 0.65f),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(holdHighlightColor.copy(alpha = 0.12f))
-                        .border(0.8.dp, holdHighlightColor.copy(alpha = 0.65f), RoundedCornerShape(8.dp))
-                        .padding(horizontal = 8.dp, vertical = 5.dp)
                         .testTag("ledger_hold_progress_${task.id}")
                 ) {
                     Row(
@@ -412,6 +390,7 @@ fun LedgerTaskCard(
                                 }
                             },
                             fontSize = 9.5.sp,
+                            fontFamily = PlusJakartaSans,
                             fontWeight = FontWeight.Bold,
                             color = holdHighlightColor,
                             maxLines = 1,
@@ -422,7 +401,7 @@ fun LedgerTaskCard(
                         Text(
                             text = "${formattedHeld}s / 10s",
                             fontSize = 9.5.sp,
-                            fontWeight = FontWeight.Black,
+                            fontWeight = FontWeight.Bold,
                             fontFamily = PlusJakartaSans,
                             color = holdHighlightColor
                         )
@@ -432,19 +411,20 @@ fun LedgerTaskCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(5.dp)
-                            .clip(RoundedCornerShape(3.dp))
-                            .background(if (isDarkTheme) Color(0x401E293B) else DayGlassSurfaceElevated)
+                            .clip(CircleShape)
+                            .background(palette.cardBackground)
                     ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth(holdProgress)
                                 .height(5.dp)
+                                .clip(CircleShape)
                                 .background(holdHighlightColor)
                         )
                     }
                 }
             } else if (onLongPressToggle != null) {
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(5.dp))
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -461,7 +441,8 @@ fun LedgerTaskCard(
                             isFr -> "Appui long 10s : basculer l'état (XP conservé)"
                             else -> "Hold 10s to toggle status (earned XP intact)"
                         },
-                        fontSize = 9.sp,
+                        fontSize = 9.5.sp,
+                        fontFamily = PlusJakartaSans,
                         color = mutedColor,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis

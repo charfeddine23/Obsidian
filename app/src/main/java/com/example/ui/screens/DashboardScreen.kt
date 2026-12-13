@@ -67,6 +67,7 @@ import com.example.R
 import com.example.ui.components.StrikerStatus
 import com.example.ui.theme.LocalAppDarkTheme
 import com.example.ui.theme.LocalScaffoldContentPadding
+import com.example.ui.theme.PlayfairDisplay
 import com.example.ui.theme.PlusJakartaSans
 import com.example.ui.viewmodel.IndividualViewModel
 import com.example.ui.viewmodel.RecordStatusFilter
@@ -221,12 +222,11 @@ fun DashboardScreen(
                             }
                         }
 
-                        // Center Crisp Directory Title ("Records")
                         Text(
                             text = stringResource(R.string.nav_dashboard),
-                            fontSize = 18.sp,
+                            fontSize = 24.sp,
                             fontWeight = FontWeight.Bold,
-                            fontFamily = PlusJakartaSans,
+                            fontFamily = PlayfairDisplay,
                             color = palette.inkPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -308,15 +308,15 @@ fun DashboardScreen(
                             }
                         },
                         singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(16.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = palette.cobaltAccent,
+                            focusedBorderColor = palette.inkPrimary,
                             unfocusedBorderColor = palette.cardBorder,
                             focusedContainerColor = palette.cardBackground,
                             unfocusedContainerColor = palette.cardBackground,
                             focusedTextColor = palette.inkPrimary,
                             unfocusedTextColor = palette.inkPrimary,
-                            cursorColor = palette.cobaltAccent
+                            cursorColor = palette.inkPrimary
                         )
                     )
 
@@ -405,9 +405,9 @@ fun DashboardScreen(
                         // Right: Segmented List | Grid Layout Switcher
                         Row(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(11.dp))
+                                .clip(RoundedCornerShape(50))
                                 .background(palette.cardBackground)
-                                .border(1.dp, palette.cardBorder, RoundedCornerShape(11.dp)),
+                                .border(1.dp, palette.cardBorder, RoundedCornerShape(50)),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
@@ -425,7 +425,7 @@ fun DashboardScreen(
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.FormatListBulleted,
                                     contentDescription = if (isAr) "عرض القائمة" else "List view",
-                                    tint = if (!isGridView) palette.cobaltAccent else palette.inkMuted,
+                                    tint = if (!isGridView) palette.inkPrimary else palette.inkMuted,
                                     modifier = Modifier.size(19.dp)
                                 )
                             }
@@ -450,7 +450,7 @@ fun DashboardScreen(
                                 Icon(
                                     imageVector = Icons.Default.GridView,
                                     contentDescription = if (isAr) "عرض الشبكة" else "Grid view",
-                                    tint = if (isGridView) palette.cobaltAccent else palette.inkMuted,
+                                    tint = if (isGridView) palette.inkPrimary else palette.inkMuted,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -483,21 +483,21 @@ fun DashboardScreen(
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
                                     .minimumInteractiveComponentSize()
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .clip(RoundedCornerShape(50))
                                     .background(
                                         if (isSelected) palette.cobaltAccent else palette.cardBackground
                                     )
                                     .border(
                                         1.dp,
                                         if (isSelected) palette.cobaltAccent else palette.cardBorder,
-                                        RoundedCornerShape(10.dp)
+                                        RoundedCornerShape(50)
                                     )
                                     .clickable {
                                         viewModel.setFilterType(
                                             if (isSelected && opt != "ALL") "ALL" else opt
                                         )
                                     }
-                                    .padding(horizontal = 13.dp, vertical = 9.dp)
+                                    .padding(horizontal = 14.dp, vertical = 9.dp)
                                     .testTag("filter_chip_$opt"),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -507,7 +507,7 @@ fun DashboardScreen(
                                 ) {
                                     Text(
                                         text = if (opt == "ALL") stringResource(R.string.filter_all) else opt,
-                                        color = if (isSelected) Color.White else palette.inkPrimary,
+                                        color = if (isSelected) palette.cobaltContent else palette.inkPrimary,
                                         fontFamily = PlusJakartaSans,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                         fontSize = 12.5.sp
@@ -516,7 +516,7 @@ fun DashboardScreen(
                                         modifier = Modifier
                                             .clip(CircleShape)
                                             .background(
-                                                if (isSelected) Color(0x33FFFFFF) else palette.pillBackground
+                                                if (isSelected) palette.cobaltContent.copy(alpha = 0.16f) else palette.pillBackground
                                             )
                                             .padding(horizontal = 6.dp, vertical = 1.dp)
                                     ) {
@@ -525,7 +525,7 @@ fun DashboardScreen(
                                             fontSize = 10.sp,
                                             fontFamily = PlusJakartaSans,
                                             fontWeight = FontWeight.Bold,
-                                            color = if (isSelected) Color.White else palette.inkSecondary
+                                            color = if (isSelected) palette.cobaltContent else palette.pillText
                                         )
                                     }
                                 }
@@ -543,8 +543,8 @@ fun DashboardScreen(
                         allList.count { !it.hasFirstStrikeLocation }
                     }
                     val statusOptions = listOf(
-                        Triple(RecordStatusFilter.ALL, if (isAr) "الكل (${allList.size})" else "All (${allList.size})", palette.cobaltAccent),
-                        Triple(RecordStatusFilter.ACTIVE, if (isAr) "نشط ($activeCount)" else "Active ($activeCount)", Color(0xFF16A34A)),
+                        Triple(RecordStatusFilter.ALL, if (isAr) "الكل (${allList.size})" else "All (${allList.size})", palette.emeraldAccent),
+                        Triple(RecordStatusFilter.ACTIVE, if (isAr) "نشط ($activeCount)" else "Active ($activeCount)", palette.emeraldAccent),
                         Triple(RecordStatusFilter.DORMANT, if (isAr) "خامل ($dormantCount)" else "Dormant ($dormantCount)", Color(0xFFD97706)),
                         Triple(RecordStatusFilter.UNPINNED, if (isAr) "بدون موقع ($unpinnedCount)" else "No Map ($unpinnedCount)", Color(0xFFDC2626))
                     )
@@ -558,14 +558,14 @@ fun DashboardScreen(
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
                                     .minimumInteractiveComponentSize()
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .clip(RoundedCornerShape(50))
                                     .background(
                                         if (isSelected) palette.cobaltTint else palette.cardBackground
                                     )
                                     .border(
                                         1.dp,
-                                        if (isSelected) palette.cobaltAccent else palette.cardBorder,
-                                        RoundedCornerShape(10.dp)
+                                        if (isSelected) palette.pillText.copy(alpha = 0.45f) else palette.cardBorder,
+                                        RoundedCornerShape(50)
                                     )
                                     .clickable {
                                         HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
@@ -573,7 +573,7 @@ fun DashboardScreen(
                                             if (isSelected && opt != RecordStatusFilter.ALL) RecordStatusFilter.ALL else opt
                                         )
                                     }
-                                    .padding(horizontal = 11.dp, vertical = 8.dp)
+                                    .padding(horizontal = 12.dp, vertical = 8.dp)
                                     .testTag("status_filter_${opt.name}"),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -589,7 +589,7 @@ fun DashboardScreen(
                                     )
                                     Text(
                                         text = label,
-                                        color = if (isSelected) palette.cobaltAccent else palette.inkSecondary,
+                                        color = if (isSelected) palette.inkPrimary else palette.inkSecondary,
                                         fontFamily = PlusJakartaSans,
                                         fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                                         fontSize = 11.5.sp
@@ -623,16 +623,16 @@ fun DashboardScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         EditorialEmptyDirectoryArtwork(
-                            cobaltColor = palette.cobaltAccent,
+                            cobaltColor = palette.sageCircle,
                             cardColor = palette.cardBackground,
                             borderColor = palette.cardBorder
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = stringResource(R.string.empty_records_title),
-                            fontSize = 17.sp,
+                            fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
-                            fontFamily = PlusJakartaSans,
+                            fontFamily = PlayfairDisplay,
                             color = palette.inkPrimary,
                             textAlign = TextAlign.Center
                         )
@@ -652,9 +652,9 @@ fun DashboardScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 20.dp)
-                            .clip(RoundedCornerShape(20.dp))
+                            .clip(RoundedCornerShape(24.dp))
                             .background(palette.cardBackground)
-                            .border(1.dp, palette.cardBorder, RoundedCornerShape(20.dp))
+                            .border(1.dp, palette.cardBorder, RoundedCornerShape(24.dp))
                             .padding(24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -662,14 +662,14 @@ fun DashboardScreen(
                         Icon(
                             imageVector = Icons.Default.Search,
                             contentDescription = null,
-                            tint = palette.cobaltAccent,
-                            modifier = Modifier.size(40.dp)
+                            tint = palette.pillText,
+                            modifier = Modifier.size(38.dp)
                         )
                         Text(
                             text = if (isAr) "لم يتم العثور على نتائج" else "No Individuals Found",
-                            fontSize = 16.sp,
+                            fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
-                            fontFamily = PlusJakartaSans,
+                            fontFamily = PlayfairDisplay,
                             color = palette.inkPrimary
                         )
                         Text(
@@ -687,17 +687,18 @@ fun DashboardScreen(
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
                                 .minimumInteractiveComponentSize()
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(50))
                                 .background(palette.cobaltAccent)
                                 .clickable { viewModel.resetFilters() }
-                                .padding(horizontal = 18.dp, vertical = 10.dp)
+                                .padding(horizontal = 20.dp, vertical = 10.dp)
                                 .testTag("reset_search_mismatch_btn"),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = if (isAr) "إعادة ضبط التصفية والبحث" else "Reset Filters & Search",
-                                color = Color.White,
+                                color = palette.cobaltContent,
                                 fontWeight = FontWeight.Bold,
+                                fontFamily = PlusJakartaSans,
                                 fontSize = 13.sp
                             )
                         }
@@ -763,7 +764,6 @@ fun DashboardScreen(
             }
         }
 
-        // Royal-Cobalt Circular FAB matching the reference accent color
         FloatingActionButton(
             onClick = { viewModel.openDataEntryForNew() },
             modifier = Modifier
@@ -776,7 +776,7 @@ fun DashboardScreen(
                 )
                 .testTag("add_record_fab"),
             containerColor = palette.cobaltAccent,
-            contentColor = Color.White,
+            contentColor = palette.cobaltContent,
             shape = CircleShape
         ) {
             Icon(

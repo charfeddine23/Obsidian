@@ -69,21 +69,23 @@ import com.example.R
 import com.example.data.flame.FlameLogEntry
 import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.LuxuryGlassConfirmDialog
-import com.example.ui.components.liquidGlassSurface
 import com.example.ui.theme.DayCyan
 import com.example.ui.theme.DayEmerald
 import com.example.ui.theme.DayOrange
 import com.example.ui.theme.DayPurple
 import com.example.ui.theme.DayRose
 import com.example.ui.theme.DayTextPrimary
+import com.example.ui.theme.EditorialPillBadge
+import com.example.ui.theme.EditorialSectionCard
 import com.example.ui.theme.LocalAppDarkTheme
-import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.LocalScaffoldContentPadding
 import com.example.ui.theme.NeonAmber
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonEmerald
 import com.example.ui.theme.NeonRose
+import com.example.ui.theme.PlayfairDisplay
 import com.example.ui.theme.PlusJakartaSans
+import com.example.ui.theme.rememberEditorialProfilePalette
 import com.example.ui.viewmodel.IndividualViewModel
 import com.example.util.HapticHelper
 import java.text.SimpleDateFormat
@@ -110,7 +112,7 @@ private fun FlameSubScreenBackButton(
 ) {
     val context = LocalContext.current
     val view = LocalView.current
-    val glassConfig = LocalLiquidGlassConfig.current
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     val isAr = currentLang == "ar"
     val isFr = currentLang == "fr"
 
@@ -118,30 +120,18 @@ private fun FlameSubScreenBackButton(
         modifier = Modifier
             .minimumInteractiveComponentSize()
             .heightIn(min = 48.dp)
-            .then(
-                if (glassConfig.customGlassEnabled) {
-                    Modifier.liquidGlassSurface(
-                        accentColor = accentColor,
-                        isDarkTheme = isDarkTheme,
-                        isButton = true,
-                        cornerRadiusOverrideDp = 14.dp
-                    )
-                } else {
-                    Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(if (isDarkTheme) Color(0x281E293B) else Color(0xECFFFFFF))
-                        .border(1.dp, accentColor.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
-                }
-            )
+            .clip(RoundedCornerShape(50))
+            .background(palette.cardBackground)
+            .border(1.dp, palette.cardBorder, RoundedCornerShape(50))
             .clickable {
                 HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                 view.playSoundEffect(SoundEffectConstants.CLICK)
                 onNavigateBack()
             }
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .padding(horizontal = 16.dp, vertical = 10.dp)
             .testTag(testTag),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Icon(
             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -150,7 +140,7 @@ private fun FlameSubScreenBackButton(
                 isFr -> "Retour"
                 else -> "Back"
             },
-            tint = accentColor,
+            tint = palette.inkPrimary,
             modifier = Modifier.size(18.dp)
         )
         Text(
@@ -159,10 +149,10 @@ private fun FlameSubScreenBackButton(
                 isFr -> "Flamme"
                 else -> "Flame"
             },
-            fontSize = 12.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
             fontFamily = PlusJakartaSans,
-            color = accentColor
+            color = palette.inkPrimary
         )
     }
 }
@@ -187,10 +177,12 @@ fun FlameRulesScreen(
     val isFr = currentLang == "fr"
     val scaffoldPadding = LocalScaffoldContentPadding.current
 
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
+
     val cyanAccent = if (isDarkTheme) NeonCyan else DayCyan
-    val emeraldAccent = if (isDarkTheme) NeonEmerald else DayEmerald
-    val amberAccent = if (isDarkTheme) NeonAmber else DayOrange
-    val roseAccent = if (isDarkTheme) NeonRose else DayRose
+    val emeraldAccent = palette.verifiedEmerald
+    val amberAccent = palette.amberAccent
+    val roseAccent = palette.crimsonAccent
     val purpleAccent = if (isDarkTheme) Color(0xFFA855F7) else DayPurple
 
     val rules = listOf(
@@ -268,33 +260,24 @@ fun FlameRulesScreen(
                         onNavigateBack = onNavigateBack
                     )
 
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(cyanAccent.copy(alpha = if (isDarkTheme) 0.16f else 0.12f))
-                            .border(1.dp, cyanAccent.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
-                    ) {
-                        Text(
-                            text = when {
-                                isAr -> "${rules.size} قواعد"
-                                isFr -> "${rules.size} règles"
-                                else -> "${rules.size} Rules"
-                            },
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontFamily = PlusJakartaSans,
-                            color = cyanAccent
-                        )
-                    }
+                    EditorialPillBadge(
+                        text = when {
+                            isAr -> "${rules.size} قواعد"
+                            isFr -> "${rules.size} règles"
+                            else -> "${rules.size} Rules"
+                        },
+                        palette = palette,
+                        dotColor = palette.verifiedEmerald
+                    )
                 }
             }
 
             item(key = "rules_hero_banner") {
-                LiquidGlassCard(
+                EditorialSectionCard(
+                    palette = palette,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    darkTheme = isDarkTheme
+                    cornerRadius = 24.dp,
+                    contentPadding = 18.dp
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -302,16 +285,16 @@ fun FlameRulesScreen(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(44.dp)
+                                .size(46.dp)
                                 .clip(CircleShape)
-                                .background(cyanAccent.copy(alpha = if (isDarkTheme) 0.20f else 0.14f))
-                                .border(1.dp, cyanAccent.copy(alpha = 0.55f), CircleShape),
+                                .background(palette.sagePillBg)
+                                .border(1.dp, palette.cardBorder, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Info,
                                 contentDescription = null,
-                                tint = cyanAccent,
+                                tint = palette.sagePillText,
                                 modifier = Modifier.size(22.dp)
                             )
                         }
@@ -319,20 +302,22 @@ fun FlameRulesScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = stringResource(R.string.flame_rules_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontFamily = PlusJakartaSans,
-                                color = MaterialTheme.colorScheme.onSurface
+                                fontSize = 20.sp,
+                                lineHeight = 24.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = PlayfairDisplay,
+                                color = palette.inkPrimary
                             )
-                            Spacer(modifier = Modifier.height(2.dp))
+                            Spacer(modifier = Modifier.height(3.dp))
                             Text(
                                 text = when {
                                     isAr -> "آلية احتساب نقاط الشعلة والزيادات والخصومات التلقائية"
                                     isFr -> "Mécanismes de gain et de déduction du score Flamme"
                                     else -> "How Flame points accrue, scale, and deduct automatically"
                                 },
-                                fontSize = 11.5.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                fontSize = 12.sp,
+                                fontFamily = PlusJakartaSans,
+                                color = palette.inkSecondary
                             )
                         }
                     }
@@ -344,10 +329,11 @@ fun FlameRulesScreen(
                 key = { (_, title, _) -> title }
             ) { (iconSpec, title, desc) ->
                 val (icon, accent) = iconSpec
-                LiquidGlassCard(
+                EditorialSectionCard(
+                    palette = palette,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
-                    darkTheme = isDarkTheme
+                    cornerRadius = 20.dp,
+                    contentPadding = 16.dp
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -355,10 +341,10 @@ fun FlameRulesScreen(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(38.dp)
+                                .size(40.dp)
                                 .clip(CircleShape)
-                                .background(accent.copy(alpha = if (isDarkTheme) 0.18f else 0.14f))
-                                .border(1.dp, accent.copy(alpha = 0.45f), CircleShape),
+                                .background(accent.copy(alpha = if (isDarkTheme) 0.16f else 0.12f))
+                                .border(1.dp, accent.copy(alpha = 0.35f), CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -372,17 +358,18 @@ fun FlameRulesScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = title,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontFamily = PlusJakartaSans,
-                                fontSize = 13.5.sp,
-                                color = MaterialTheme.colorScheme.onSurface
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = PlayfairDisplay,
+                                fontSize = 15.5.sp,
+                                color = palette.inkPrimary
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = desc,
-                                fontSize = 12.sp,
-                                lineHeight = 18.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                fontSize = 12.5.sp,
+                                lineHeight = 19.sp,
+                                fontFamily = PlusJakartaSans,
+                                color = palette.inkSecondary
                             )
                         }
                     }
@@ -414,10 +401,9 @@ fun FlameActivityLogScreen(
     val isAr = currentLang == "ar"
     val scaffoldPadding = LocalScaffoldContentPadding.current
 
-    val cyanAccent = if (isDarkTheme) NeonCyan else DayCyan
-    val amberAccent = if (isDarkTheme) NeonAmber else DayOrange
-    val roseAccent = if (isDarkTheme) NeonRose else DayRose
-    val logSectionGlass = LocalLiquidGlassConfig.current.customGlassEnabled
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
+    val amberAccent = palette.amberAccent
+    val roseAccent = palette.crimsonAccent
 
     var selectedFilter by remember { mutableStateOf(FlameLogFilter.ALL) }
     var showClearConfirmDialog by remember { mutableStateOf(false) }
@@ -503,55 +489,38 @@ fun FlameActivityLogScreen(
                     )
 
                     if (flameLogs.isNotEmpty()) {
-                        IconButton(
-                            onClick = {
-                                HapticHelper.triggerActionHaptic(context, isHapticEnabled)
-                                view.playSoundEffect(SoundEffectConstants.CLICK)
-                                showClearConfirmDialog = true
-                            },
+                        Box(
                             modifier = Modifier
+                                .minimumInteractiveComponentSize()
                                 .size(48.dp)
-                                .testTag("flame_clear_logs_btn")
+                                .clip(CircleShape)
+                                .background(palette.cardBackground)
+                                .border(1.dp, palette.cardBorder, CircleShape)
+                                .clickable {
+                                    HapticHelper.triggerActionHaptic(context, isHapticEnabled)
+                                    view.playSoundEffect(SoundEffectConstants.CLICK)
+                                    showClearConfirmDialog = true
+                                }
+                                .testTag("flame_clear_logs_btn"),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .then(
-                                        if (logSectionGlass) {
-                                            Modifier.liquidGlassSurface(
-                                                shape = CircleShape,
-                                                accentColor = roseAccent,
-                                                isDarkTheme = isDarkTheme,
-                                                isInnerPanel = true,
-                                                isButton = true,
-                                                cornerRadiusOverrideDp = 18.dp
-                                            )
-                                        } else {
-                                            Modifier
-                                                .clip(CircleShape)
-                                                .background(if (isDarkTheme) Color(0x15FFFFFF) else roseAccent.copy(alpha = 0.12f))
-                                                .border(1.dp, if (isDarkTheme) Color(0x33FFFFFF) else roseAccent.copy(alpha = 0.35f), CircleShape)
-                                        }
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.DeleteOutline,
-                                    contentDescription = stringResource(R.string.flame_clear_history),
-                                    tint = roseAccent,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
+                            Icon(
+                                imageVector = Icons.Default.DeleteOutline,
+                                contentDescription = stringResource(R.string.flame_clear_history),
+                                tint = roseAccent,
+                                modifier = Modifier.size(19.dp)
+                            )
                         }
                     }
                 }
             }
 
             item(key = "activity_summary_card") {
-                LiquidGlassCard(
+                EditorialSectionCard(
+                    palette = palette,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    darkTheme = isDarkTheme
+                    cornerRadius = 24.dp,
+                    contentPadding = 18.dp
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         Row(
@@ -560,26 +529,28 @@ fun FlameActivityLogScreen(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(40.dp)
+                                    .size(44.dp)
                                     .clip(CircleShape)
-                                    .background(amberAccent.copy(alpha = 0.2f)),
+                                    .background(palette.sagePillBg)
+                                    .border(1.dp, palette.cardBorder, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.History,
                                     contentDescription = null,
-                                    tint = amberAccent,
+                                    tint = palette.sagePillText,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
-                            Spacer(modifier = Modifier.width(10.dp))
+                            Spacer(modifier = Modifier.width(12.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = stringResource(R.string.flame_activity_log_title),
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontFamily = PlusJakartaSans,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontSize = 20.sp,
+                                    lineHeight = 24.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = PlayfairDisplay,
+                                    color = palette.inkPrimary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -589,19 +560,20 @@ fun FlameActivityLogScreen(
                                     } else {
                                         "${filteredLogs.size} of ${flameLogs.size} events"
                                     },
-                                    fontSize = 11.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    fontSize = 11.5.sp,
+                                    fontFamily = PlusJakartaSans,
+                                    color = palette.inkMuted
                                 )
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(14.dp))
 
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             FlameLogFilter.values().forEach { filter ->
                                 val isSelected = selectedFilter == filter
@@ -617,44 +589,28 @@ fun FlameActivityLogScreen(
                                     modifier = Modifier
                                         .heightIn(min = 48.dp)
                                         .minimumInteractiveComponentSize()
-                                        .then(
-                                            if (logSectionGlass) {
-                                                Modifier.liquidGlassSurface(
-                                                    accentColor = cyanAccent,
-                                                    isDarkTheme = isDarkTheme,
-                                                    selected = isSelected,
-                                                    isButton = true,
-                                                    isInnerPanel = true,
-                                                    cornerRadiusOverrideDp = 10.dp
-                                                )
-                                            } else {
-                                                Modifier
-                                                    .clip(RoundedCornerShape(8.dp))
-                                                    .background(
-                                                        if (isSelected) cyanAccent.copy(alpha = if (isDarkTheme) 0.25f else 0.16f)
-                                                        else if (isDarkTheme) Color(0x15FFFFFF) else Color(0xFFF1F5F9)
-                                                    )
-                                                    .border(
-                                                        1.dp,
-                                                        if (isSelected) cyanAccent else if (isDarkTheme) Color(0x25FFFFFF) else Color(0xFFCBD5E1),
-                                                        RoundedCornerShape(8.dp)
-                                                    )
-                                            }
+                                        .clip(RoundedCornerShape(50))
+                                        .background(if (isSelected) palette.ctaBackground else palette.softSurface)
+                                        .border(
+                                            1.dp,
+                                            if (isSelected) palette.ctaBackground else palette.cardBorder,
+                                            RoundedCornerShape(50)
                                         )
                                         .clickable {
                                             HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                                             view.playSoundEffect(SoundEffectConstants.CLICK)
                                             selectedFilter = filter
                                         }
-                                        .padding(horizontal = 12.dp, vertical = 10.dp)
+                                        .padding(horizontal = 14.dp, vertical = 10.dp)
                                         .testTag("flame_log_filter_${filter.name.lowercase()}"),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = label,
-                                        fontSize = 11.sp,
-                                        fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium,
-                                        color = if (isSelected) cyanAccent else MaterialTheme.colorScheme.onSurfaceVariant
+                                        fontSize = 12.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                        fontFamily = PlusJakartaSans,
+                                        color = if (isSelected) palette.ctaContent else palette.inkSecondary
                                     )
                                 }
                             }
@@ -665,21 +621,21 @@ fun FlameActivityLogScreen(
 
             if (filteredLogs.isEmpty()) {
                 item(key = "activity_empty") {
-                    LiquidGlassCard(
+                    EditorialSectionCard(
+                        palette = palette,
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(18.dp),
-                        darkTheme = isDarkTheme
+                        cornerRadius = 20.dp,
+                        contentPadding = 24.dp
                     ) {
                         Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 24.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = stringResource(R.string.flame_activity_empty),
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                fontSize = 13.sp,
+                                fontFamily = PlusJakartaSans,
+                                color = palette.inkMuted
                             )
                         }
                     }
@@ -786,35 +742,17 @@ internal fun FlameAuditLogItemCard(
         }
     }
 
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     val isPositive = entry.change > 0
     val isZero = entry.change == 0.0
     val deltaColor = if (isPositive) amberAccent else if (entry.change < 0) cyanAccent else purpleAccent
     val deltaSign = if (isPositive) "+" else ""
 
-    val itemUseCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(
-                if (itemUseCustomGlass) {
-                    Modifier.liquidGlassSurface(
-                        accentColor = iconColor,
-                        isDarkTheme = isDarkTheme,
-                        isInnerPanel = true,
-                        cornerRadiusOverrideDp = 14.dp
-                    )
-                } else {
-                    Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(if (isDarkTheme) Color(0x181E293B) else Color(0xF5FFFFFF))
-                        .border(
-                            1.dp,
-                            if (isDarkTheme) Color(0x2238BDF8) else Color(0x380284C7),
-                            RoundedCornerShape(14.dp)
-                        )
-                }
-            )
-            .padding(12.dp)
+    EditorialSectionCard(
+        palette = palette,
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = 20.dp,
+        contentPadding = 14.dp
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
@@ -828,10 +766,10 @@ internal fun FlameAuditLogItemCard(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(34.dp)
+                            .size(36.dp)
                             .clip(CircleShape)
                             .background(iconBgColor)
-                            .border(1.dp, iconColor.copy(alpha = 0.5f), CircleShape),
+                            .border(1.dp, iconColor.copy(alpha = 0.35f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -847,44 +785,35 @@ internal fun FlameAuditLogItemCard(
                     Column {
                         Text(
                             text = entry.title,
-                            fontSize = 13.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.Bold,
-                            fontFamily = PlusJakartaSans,
-                            color = MaterialTheme.colorScheme.onSurface
+                            fontFamily = PlayfairDisplay,
+                            color = palette.inkPrimary
                         )
                         Text(
                             text = timeStr,
-                            fontSize = 10.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            fontSize = 10.5.sp,
+                            fontFamily = PlusJakartaSans,
+                            color = palette.inkMuted
                         )
                     }
                 }
 
-                // Variation Badge
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(deltaColor.copy(alpha = 0.16f))
-                        .border(1.dp, deltaColor.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                ) {
-                    Text(
-                        text = if (isZero) {
-                            if (isAr) "0.0 محمي" else "0.0 PROTECTED"
-                        } else {
-                            if (isAr) "$deltaSign${String.format(Locale.US, "%.1f", entry.change)} نقطة"
-                            else "$deltaSign${String.format(Locale.US, "%.1f", entry.change)} PTS"
-                        },
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Black,
-                        fontFamily = PlusJakartaSans,
-                        color = deltaColor
-                    )
-                }
+                EditorialPillBadge(
+                    text = if (isZero) {
+                        if (isAr) "0.0 محمي" else "0.0 PROTECTED"
+                    } else {
+                        if (isAr) "$deltaSign${String.format(Locale.US, "%.1f", entry.change)} نقطة"
+                        else "$deltaSign${String.format(Locale.US, "%.1f", entry.change)} PTS"
+                    },
+                    palette = palette,
+                    backgroundColor = deltaColor.copy(alpha = if (isDarkTheme) 0.16f else 0.11f),
+                    textColor = deltaColor,
+                    borderColor = deltaColor.copy(alpha = 0.35f)
+                )
             }
 
-            // Secondary Row: Details + Resulting Score Pill
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(10.dp))
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -894,37 +823,23 @@ internal fun FlameAuditLogItemCard(
                 if (entry.details.isNotBlank()) {
                     Text(
                         text = entry.details,
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 11.5.sp,
+                        fontFamily = PlusJakartaSans,
+                        color = palette.inkSecondary,
                         modifier = Modifier.weight(1f, fill = false)
                     )
                 } else {
                     Spacer(modifier = Modifier.width(1.dp))
                 }
 
-                // Resulting Total Score badge
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(if (isDarkTheme) Color(0x221E293B) else Color(0xFFE2E8F0))
-                        .border(
-                            1.dp,
-                            if (isDarkTheme) Color(0x33FFFFFF) else Color(0xFFCBD5E1),
-                            RoundedCornerShape(6.dp)
-                        )
-                        .padding(horizontal = 7.dp, vertical = 2.dp)
-                ) {
-                    Text(
-                        text = if (isAr) {
-                            "الإجمالي: ${String.format(Locale.US, "%.1f", entry.resultingScore)} نقطة"
-                        } else {
-                            "Total: ${String.format(Locale.US, "%.1f", entry.resultingScore)} pts"
-                        },
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (isDarkTheme) Color(0xFFE2E8F0) else DayTextPrimary
-                    )
-                }
+                EditorialPillBadge(
+                    text = if (isAr) {
+                        "الإجمالي: ${String.format(Locale.US, "%.1f", entry.resultingScore)} نقطة"
+                    } else {
+                        "Total: ${String.format(Locale.US, "%.1f", entry.resultingScore)} pts"
+                    },
+                    palette = palette
+                )
             }
         }
     }

@@ -90,22 +90,11 @@ fun DynamicStreakShieldHeaderButton(
     val dirX = cos(rad).toFloat()
     val dirY = sin(rad).toFloat()
 
-    val scaleBreath = 1f + sin(pulse) * 0.035f
-    val glassConfig = LocalLiquidGlassConfig.current
+    val palette = com.example.ui.theme.rememberEditorialProfilePalette(isDarkTheme)
+    val scaleBreath = 1f + sin(pulse) * 0.025f
 
     if (isShieldActive) {
-        // 1. ACTIVE SHIELD: Luxurious glowing animated emerald shield
-        val emeraldBorderBrush = Brush.linearGradient(
-            colors = listOf(
-                NeonEmerald,
-                Color(0xFF34D399),
-                Color(0xFF059669),
-                NeonEmerald
-            ),
-            start = Offset(40f * (1f - dirX), 40f * (1f - dirY)),
-            end = Offset(40f * (1f + dirX), 40f * (1f + dirY))
-        )
-
+        val emerald = palette.verifiedEmerald
         Box(
             modifier = modifier
                 .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
@@ -122,62 +111,21 @@ fun DynamicStreakShieldHeaderButton(
                 modifier = Modifier
                     .size(38.dp)
                     .scale(scaleBreath)
-                    .drawBehind {
-                        val radius = size.width * (0.65f + sin(pulse) * 0.08f)
-                        if (size.minDimension >= 2f && radius >= 1f) {
-                            drawCircle(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(
-                                        NeonEmerald.copy(alpha = 0.35f),
-                                        Color(0x15059669),
-                                        Color.Transparent
-                                    ),
-                                    center = center,
-                                    radius = radius
-                                ),
-                                radius = radius
-                            )
-                        }
-                    }
-                    .then(
-                        if (glassConfig.customGlassEnabled) {
-                            Modifier.liquidGlassSurface(
-                                shape = CircleShape,
-                                accentColor = if (isDarkTheme) NeonEmerald else DayEmerald,
-                                isDarkTheme = isDarkTheme,
-                                isButton = true
-                            )
-                        } else {
-                            Modifier
-                                .clip(CircleShape)
-                                .background(if (isDarkTheme) Color(0xD9064E3B) else Color(0xFFF0FDF4))
-                                .border(1.5.dp, emeraldBorderBrush, CircleShape)
-                        }
-                    ),
+                    .clip(CircleShape)
+                    .background(palette.sagePillBg)
+                    .border(1.2.dp, emerald.copy(alpha = 0.65f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.Shield,
                     contentDescription = "Streak Shield Active (Protected)",
-                    tint = if (isDarkTheme) Color(0xFF6EE7B7) else DayEmerald,
-                    modifier = Modifier.size(20.dp)
+                    tint = emerald,
+                    modifier = Modifier.size(18.dp)
                 )
             }
         }
     } else {
-        // 2. UNPROTECTED STREAK: Glowing luxurious "+" icon indicating unprotected streak!
-        val warningPulse = (sin(pulse * 1.5f) + 1f) / 2f
-        val warningBorderBrush = Brush.linearGradient(
-            colors = listOf(
-                NeonAmber,
-                NeonRose.copy(alpha = 0.85f),
-                Color(0xFFF97316),
-                NeonAmber
-            ),
-            start = Offset(40f * (1f - dirX), 40f * (1f - dirY)),
-            end = Offset(40f * (1f + dirX), 40f * (1f + dirY))
-        )
-
+        val amber = palette.amberAccent
         Box(
             modifier = modifier
                 .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
@@ -194,46 +142,16 @@ fun DynamicStreakShieldHeaderButton(
                 modifier = Modifier
                     .size(38.dp)
                     .scale(scaleBreath)
-                    .drawBehind {
-                        val radius = size.width * (0.68f + warningPulse * 0.12f)
-                        if (size.minDimension >= 2f && radius >= 1f) {
-                            drawCircle(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(
-                                        NeonAmber.copy(alpha = 0.38f + warningPulse * 0.20f),
-                                        NeonRose.copy(alpha = 0.15f),
-                                        Color.Transparent
-                                    ),
-                                    center = center,
-                                    radius = radius
-                                ),
-                                radius = radius
-                            )
-                        }
-                    }
-                    .then(
-                        if (glassConfig.customGlassEnabled) {
-                            Modifier.liquidGlassSurface(
-                                shape = CircleShape,
-                                accentColor = if (isDarkTheme) NeonAmber else DayOrange,
-                                secondaryColor = NeonRose,
-                                isDarkTheme = isDarkTheme,
-                                isButton = true
-                            )
-                        } else {
-                            Modifier
-                                .clip(CircleShape)
-                                .background(if (isDarkTheme) Color(0xD91E1B18) else Color(0xFFFFFBEB))
-                                .border(1.5.dp, warningBorderBrush, CircleShape)
-                        }
-                    ),
+                    .clip(CircleShape)
+                    .background(palette.softSurface)
+                    .border(1.dp, amber.copy(alpha = 0.55f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.Add,
                     contentDescription = "Streak Unprotected - Tap + to Activate Shield",
-                    tint = if (isDarkTheme) Color(0xFFFDE047) else DayOrange,
-                    modifier = Modifier.size(22.dp)
+                    tint = amber,
+                    modifier = Modifier.size(19.dp)
                 )
             }
         }

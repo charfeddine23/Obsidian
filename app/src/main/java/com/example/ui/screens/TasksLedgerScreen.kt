@@ -54,33 +54,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.shape.CircleShape
 import com.example.data.roadmap.RoadmapManager
 import com.example.data.roadmap.TaskLedgerEntry
 import com.example.data.roadmap.TaskPeriod
 import com.example.ui.components.LedgerTaskCard
-import com.example.ui.components.LiquidGlassCard
-import com.example.ui.components.NeonAqua
-import com.example.ui.components.RoadmapAmbientBackground
 import com.example.ui.components.TopFrostedLiquidGlassVeil
-import com.example.ui.components.WarmFireOrange
 import com.example.ui.components.edgeFadeInBlur
-import com.example.ui.components.liquidGlassSurface
-import com.example.ui.theme.DayCyan
-import com.example.ui.theme.DayEmerald
-import com.example.ui.theme.DayGlassSurface
-import com.example.ui.theme.DayGlassSurfaceElevated
-import com.example.ui.theme.DayOrange
-import com.example.ui.theme.DayPurple
-import com.example.ui.theme.DayTextPrimary
-import com.example.ui.theme.DayTextSecondary
+import com.example.ui.theme.EditorialSectionCard
 import com.example.ui.theme.LocalAppDarkTheme
-import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.LocalScaffoldContentPadding
-import com.example.ui.theme.NeonAmber
-import com.example.ui.theme.NeonCyan
-import com.example.ui.theme.NeonEmerald
-import com.example.ui.theme.NeonViolet
+import com.example.ui.theme.PlayfairDisplay
 import com.example.ui.theme.PlusJakartaSans
+import com.example.ui.theme.rememberEditorialProfilePalette
 import com.example.ui.viewmodel.IndividualViewModel
 import com.example.util.HapticHelper
 import kotlinx.coroutines.delay
@@ -166,13 +152,14 @@ fun TasksLedgerContent(
         )
     }
 
-    val darkenedEmeraldTone = if (isDarkTheme) NeonEmerald else Color(0xFF34D399)
-    val darkenedCyanTone = if (isDarkTheme) NeonCyan else Color(0xFF38BDF8)
-    val darkenedVioletTone = if (isDarkTheme) NeonViolet else Color(0xFFC084FC)
-    val darkenedOrangeTone = if (isDarkTheme) WarmFireOrange else Color(0xFFFB923C)
-    val darkenedAmberTone = if (isDarkTheme) NeonAmber else Color(0xFFFBBF24)
-    val darkenedAquaTone = if (isDarkTheme) NeonAqua else Color(0xFF22D3EE)
-    val mutedColor = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
+    val darkenedEmeraldTone = palette.verifiedEmerald
+    val darkenedCyanTone = palette.sagePillText
+    val darkenedVioletTone = palette.inkPrimary
+    val darkenedOrangeTone = palette.amberAccent
+    val darkenedAmberTone = palette.amberAccent
+    val darkenedAquaTone = palette.sagePillText
+    val mutedColor = palette.inkSecondary
 
     val scaffoldPadding = LocalScaffoldContentPadding.current
     val density = LocalDensity.current
@@ -209,7 +196,10 @@ fun TasksLedgerContent(
                 )
         ) {
             if (filteredEntries.isEmpty()) {
-                LiquidGlassCard(
+                EditorialSectionCard(
+                    palette = palette,
+                    cornerRadius = 22.dp,
+                    contentPadding = 28.dp,
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.TopCenter)
@@ -217,14 +207,10 @@ fun TasksLedgerContent(
                             top = ledgerContentStartDp + 14.dp,
                             start = 14.dp,
                             end = 14.dp
-                        ),
-                    shape = RoundedCornerShape(16.dp),
-                    darkTheme = isDarkTheme
+                        )
                 ) {
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(28.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Icon(
@@ -240,9 +226,10 @@ fun TasksLedgerContent(
                                 isFr -> "Aucune mission ne correspond au filtre"
                                 else -> "No tasks match the active filter"
                             },
-                            fontSize = 13.sp,
+                            fontSize = 14.sp,
+                            fontFamily = PlayfairDisplay,
                             fontWeight = FontWeight.Bold,
-                            color = mutedColor,
+                            color = palette.inkPrimary,
                             textAlign = TextAlign.Center
                         )
                     }
@@ -446,40 +433,20 @@ private fun LedgerCountContainer(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val darkenedBase = Color(0xFF050B18)
-    val bgBrush = Brush.verticalGradient(
-        listOf(
-            accentColor.copy(alpha = if (selected) 0.28f else 0.14f).compositeOver(darkenedBase),
-            if (isDarkTheme) Color(0xF0030712) else Color(0xED081020)
-        )
-    )
-    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
+    val bgColor = if (selected) palette.ctaBackground else palette.cardBackground
+    val primaryText = if (selected) palette.ctaContent else palette.inkPrimary
+    val secondaryText = if (selected) palette.ctaContent.copy(alpha = 0.78f) else palette.inkSecondary
+    val borderColor = if (selected) palette.ctaBackground else palette.cardBorder
+
     Row(
         modifier = modifier
             .minimumInteractiveComponentSize()
-            .then(
-                if (customGlassEnabled) {
-                    Modifier.liquidGlassSurface(
-                        accentColor = accentColor,
-                        isDarkTheme = isDarkTheme,
-                        isButton = true,
-                        selected = selected,
-                        isDarkened = true,
-                        cornerRadiusOverrideDp = 14.dp
-                    )
-                } else {
-                    Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(bgBrush)
-                        .border(
-                            width = if (selected) 1.5.dp else 1.dp,
-                            color = if (selected) accentColor else accentColor.copy(alpha = 0.52f),
-                            shape = RoundedCornerShape(14.dp)
-                        )
-                }
-            )
+            .clip(RoundedCornerShape(20.dp))
+            .background(bgColor)
+            .border(1.dp, borderColor, RoundedCornerShape(20.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .padding(horizontal = 14.dp, vertical = 12.dp)
             .testTag(testTag),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
@@ -487,32 +454,38 @@ private fun LedgerCountContainer(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = "$count",
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Black,
-                fontFamily = PlusJakartaSans,
-                color = accentColor
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = PlayfairDisplay,
+                color = primaryText
             )
             Text(
                 text = label,
                 fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                color = if (isDarkTheme) Color(0xFFE2E8F0) else Color(0xFFF1F5F9),
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = PlusJakartaSans,
+                color = secondaryText,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
         Box(
             modifier = Modifier
-                .size(32.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(accentColor.copy(alpha = 0.20f)),
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(if (selected) palette.ctaContent.copy(alpha = 0.14f) else palette.softSurface)
+                .border(
+                    1.dp,
+                    if (selected) palette.ctaContent.copy(alpha = 0.25f) else palette.cardBorder,
+                    CircleShape
+                ),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = label,
-                tint = accentColor,
-                modifier = Modifier.size(18.dp)
+                tint = if (selected) palette.ctaContent else accentColor,
+                modifier = Modifier.size(17.dp)
             )
         }
     }
@@ -527,48 +500,29 @@ private fun LedgerPeriodChip(
     testTag: String,
     onClick: () -> Unit
 ) {
-    val darkenedBase = Color(0xFF050B18)
-    val unselectedBg = if (isDarkTheme) Color(0xD8050B18) else Color(0xE20A1324)
-    val selectedBg = accentColor.copy(alpha = 0.26f).compositeOver(darkenedBase)
-    val unselectedBorder = accentColor.copy(alpha = 0.34f)
-    val unselectedText = if (isDarkTheme) Color(0xFFCBD5E1) else Color(0xFFE2E8F0)
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
+    val bgColor = if (selected) palette.ctaBackground else palette.cardBackground
+    val borderColor = if (selected) palette.ctaBackground else palette.cardBorder
+    val textColor = if (selected) palette.ctaContent else palette.inkSecondary
 
-    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
     Box(
         modifier = Modifier
             .minimumInteractiveComponentSize()
             .heightIn(min = 48.dp)
-            .then(
-                if (customGlassEnabled) {
-                    Modifier.liquidGlassSurface(
-                        accentColor = accentColor,
-                        isDarkTheme = isDarkTheme,
-                        isButton = true,
-                        selected = selected,
-                        isDarkened = true,
-                        cornerRadiusOverrideDp = 10.dp
-                    )
-                } else {
-                    Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (selected) selectedBg else unselectedBg)
-                        .border(
-                            width = if (selected) 1.2.dp else 1.dp,
-                            color = if (selected) accentColor else unselectedBorder,
-                            shape = RoundedCornerShape(10.dp)
-                        )
-                }
-            )
+            .clip(RoundedCornerShape(50))
+            .background(bgColor)
+            .border(1.dp, borderColor, RoundedCornerShape(50))
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp)
+            .padding(horizontal = 14.dp, vertical = 8.dp)
             .testTag(testTag),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = label,
             fontSize = 11.sp,
-            fontWeight = if (selected) FontWeight.Black else FontWeight.Medium,
-            color = if (selected) accentColor else unselectedText,
+            fontFamily = PlusJakartaSans,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = textColor,
             maxLines = 1
         )
     }

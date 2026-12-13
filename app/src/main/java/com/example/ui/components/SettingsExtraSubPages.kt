@@ -63,8 +63,8 @@ import com.example.R
 import com.example.data.update.AppUpdateManager
 import com.example.data.update.AppUpdateState
 import com.example.ui.theme.CaveatHandwriting
-import com.example.ui.theme.DayEmerald
-import com.example.ui.theme.NeonEmerald
+import com.example.ui.theme.PlayfairDisplay
+import com.example.ui.theme.PlusJakartaSans
 import com.example.ui.viewmodel.IndividualViewModel
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -123,8 +123,8 @@ internal fun SettingsPreferencesSubPage(
                     viewModel.setHapticFeedbackEnabled(enabled)
                 },
                 colors = SwitchDefaults.colors(
-                    checkedThumbColor = palette.activeCyan,
-                    checkedTrackColor = palette.activeCyan.copy(alpha = 0.4f)
+                    checkedThumbColor = palette.cardBg,
+                    checkedTrackColor = palette.activeTurquoise
                 ),
                 modifier = Modifier.testTag("haptic_feedback_switch")
             )
@@ -142,12 +142,13 @@ internal fun SettingsPreferencesSubPage(
             Icon(
                 imageVector = Icons.Default.Language,
                 contentDescription = null,
-                tint = palette.activeCyan,
+                tint = palette.titleColor,
                 modifier = Modifier.size(20.dp)
             )
             Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = stringResource(R.string.language),
+                fontFamily = PlusJakartaSans,
                 fontWeight = FontWeight.Bold,
                 fontSize = 13.sp,
                 color = palette.titleColor
@@ -165,7 +166,12 @@ internal fun SettingsPreferencesSubPage(
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(50))
+                .background(palette.softSurface)
+                .border(1.dp, palette.cardBorder, RoundedCornerShape(50))
+                .padding(4.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             languages.forEach { (code, _, tag) ->
@@ -174,30 +180,10 @@ internal fun SettingsPreferencesSubPage(
                     modifier = Modifier
                         .weight(1f)
                         .minimumInteractiveComponentSize()
-                        .then(
-                            if (customGlassEnabled) {
-                                Modifier.liquidGlassSurface(
-                                    accentColor = palette.activeCyan,
-                                    isDarkTheme = palette.isDarkTheme,
-                                    isButton = true,
-                                    selected = isSelected,
-                                    isInnerPanel = true,
-                                    cornerRadiusOverrideDp = 10.dp
-                                )
-                            } else {
-                                Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(
-                                        if (isSelected) palette.activeCyan.copy(alpha = 0.15f)
-                                        else if (palette.isDarkTheme) Color(0x15FFFFFF)
-                                        else Color(0xFFF8FAFC)
-                                    )
-                                    .border(
-                                        1.dp,
-                                        if (isSelected) palette.activeCyan else palette.cardBorder,
-                                        RoundedCornerShape(10.dp)
-                                    )
-                            }
+                        .clip(RoundedCornerShape(50))
+                        .background(
+                            if (isSelected) palette.primaryActionTeal
+                            else Color.Transparent
                         )
                         .clickable { viewModel.setLanguage(code) }
                         .padding(vertical = 12.dp),
@@ -206,8 +192,9 @@ internal fun SettingsPreferencesSubPage(
                     Text(
                         text = tag,
                         fontSize = 12.sp,
-                        fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Normal,
-                        color = if (isSelected) palette.activeCyan else palette.descColor
+                        fontFamily = PlusJakartaSans,
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (isSelected) palette.primaryActionContent else palette.descColor
                     )
                 }
             }
@@ -215,6 +202,7 @@ internal fun SettingsPreferencesSubPage(
     }
 }
 
+@Suppress("UNUSED_PARAMETER")
 @Composable
 internal fun SettingsUpdatesSubPage(
     viewModel: IndividualViewModel,
@@ -226,15 +214,15 @@ internal fun SettingsUpdatesSubPage(
     val isAutoUpdateEnabled by viewModel.isAutoUpdateEnabled
     val appUpdateState by viewModel.appUpdateState.collectAsStateWithLifecycle()
 
-    val updateCardBg = if (palette.isDarkTheme) Color(0xFF0C1527) else Color(0xFFFFFFFF)
-    val updatePanelBase = if (palette.isDarkTheme) Color(0xFF13203A) else Color(0xFFF1F5F9)
+    val updateCardBg = palette.cardBg
+    val updatePanelBase = palette.softSurface
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(18.dp))
             .background(updateCardBg)
-            .border(1.dp, lerp(updateCardBg, palette.activeCyan, 0.42f), RoundedCornerShape(16.dp))
+            .border(1.dp, palette.cardBorder, RoundedCornerShape(18.dp))
             .padding(14.dp)
     ) {
         Row(
@@ -258,19 +246,19 @@ internal fun SettingsUpdatesSubPage(
                 )
             }
 
-            val versionBadgeColor = if (palette.isDarkTheme) palette.activeCyan else palette.primaryActionTeal
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(versionBadgeColor.copy(alpha = 0.14f))
-                    .border(1.dp, versionBadgeColor, RoundedCornerShape(8.dp))
-                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(palette.sagePillBg)
+                    .border(1.dp, palette.cardBorder, RoundedCornerShape(50))
+                    .padding(horizontal = 10.dp, vertical = 3.dp)
             ) {
                 Text(
                     text = "v${BuildConfig.VERSION_NAME}",
                     fontSize = 11.sp,
+                    fontFamily = PlusJakartaSans,
                     fontWeight = FontWeight.Bold,
-                    color = versionBadgeColor
+                    color = palette.sagePillText
                 )
             }
         }
@@ -363,8 +351,8 @@ internal fun SettingsUpdatesSubPage(
                     viewModel.setAutoUpdateEnabled(enabled)
                 },
                 colors = SwitchDefaults.colors(
-                    checkedThumbColor = palette.activeCyan,
-                    checkedTrackColor = palette.activeCyan.copy(alpha = 0.4f)
+                    checkedThumbColor = palette.cardBg,
+                    checkedTrackColor = palette.activeTurquoise
                 ),
                 modifier = Modifier.testTag("auto_update_switch")
             )
@@ -393,17 +381,17 @@ internal fun SettingsUpdatesSubPage(
                 .fillMaxWidth()
                 .height(48.dp)
                 .testTag("check_update_btn"),
-            shape = RoundedCornerShape(10.dp),
+            shape = RoundedCornerShape(50),
             colors = ButtonDefaults.outlinedButtonColors(
                 containerColor = updatePanelBase,
                 disabledContainerColor = updatePanelBase
             ),
-            border = androidx.compose.foundation.BorderStroke(1.dp, lerp(updateCardBg, palette.activeCyan, 0.65f))
+            border = androidx.compose.foundation.BorderStroke(1.dp, palette.cardBorder)
         ) {
             Icon(
                 imageVector = Icons.Default.Refresh,
                 contentDescription = null,
-                tint = palette.activeCyan,
+                tint = palette.titleColor,
                 modifier = Modifier.size(16.dp)
             )
             Spacer(modifier = Modifier.width(6.dp))
@@ -414,8 +402,9 @@ internal fun SettingsUpdatesSubPage(
                     else -> "Check for Updates Now"
                 },
                 fontSize = 12.sp,
+                fontFamily = PlusJakartaSans,
                 fontWeight = FontWeight.Bold,
-                color = palette.activeCyan
+                color = palette.titleColor
             )
         }
 
@@ -436,35 +425,24 @@ internal fun SettingsUpdatesSubPage(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .then(
-                    if (customGlassEnabled) {
-                        Modifier.liquidGlassSurface(
-                            accentColor = palette.activeCyan,
-                            isDarkTheme = palette.isDarkTheme,
-                            isInnerPanel = true,
-                            cornerRadiusOverrideDp = 10.dp
-                        )
-                    } else {
-                        Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (palette.isDarkTheme) Color(0x1838BDF8) else Color(0xFFF1F5F9))
-                            .border(1.dp, palette.cardBorder, RoundedCornerShape(10.dp))
-                    }
-                )
+                .clip(RoundedCornerShape(14.dp))
+                .background(palette.softSurface)
+                .border(1.dp, palette.cardBorder, RoundedCornerShape(14.dp))
                 .padding(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(30.dp)
+                    .size(32.dp)
                     .clip(CircleShape)
-                    .background(palette.activeCyan.copy(alpha = 0.15f)),
+                    .background(palette.sagePillBg)
+                    .border(1.dp, palette.cardBorder, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.Person,
                     contentDescription = null,
-                    tint = palette.activeCyan,
+                    tint = palette.sagePillText,
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -475,7 +453,7 @@ internal fun SettingsUpdatesSubPage(
                     fontFamily = CaveatHandwriting,
                     fontWeight = FontWeight.Bold,
                     fontSize = 17.sp,
-                    color = if (palette.isDarkTheme) palette.activeCyan else palette.primaryActionTeal
+                    color = palette.titleColor
                 )
             }
         }
@@ -527,13 +505,13 @@ private fun UpdateStatusCard(
         }
 
         is AppUpdateState.UpToDate -> {
-            val upToDateColor = if (palette.isDarkTheme) NeonEmerald else DayEmerald
+            val upToDateColor = palette.activeTurquoise
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(lerp(updatePanelBase, upToDateColor, 0.14f))
-                    .border(1.dp, lerp(updatePanelBase, upToDateColor, 0.55f), RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(palette.sagePillBg)
+                    .border(1.dp, palette.cardBorder, RoundedCornerShape(12.dp))
                     .padding(horizontal = 10.dp, vertical = 8.dp)
             ) {
                 Text(
@@ -543,6 +521,7 @@ private fun UpdateStatusCard(
                         else -> "Your app is up to date (v${state.currentVersion})"
                     },
                     fontSize = 11.sp,
+                    fontFamily = PlusJakartaSans,
                     fontWeight = FontWeight.Bold,
                     color = upToDateColor
                 )
@@ -554,10 +533,10 @@ private fun UpdateStatusCard(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(lerp(updatePanelBase, palette.activeCyan, 0.14f))
-                    .border(1.dp, lerp(updatePanelBase, palette.activeCyan, 0.55f), RoundedCornerShape(12.dp))
-                    .padding(10.dp),
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(updatePanelBase)
+                    .border(1.dp, palette.cardBorder, RoundedCornerShape(14.dp))
+                    .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Text(
@@ -566,9 +545,10 @@ private fun UpdateStatusCard(
                         "fr" -> "Nouvelle version disponible : v${state.release.versionName}"
                         else -> "New version available: v${state.release.versionName}"
                     },
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = palette.activeCyan
+                    fontSize = 14.sp,
+                    fontFamily = PlayfairDisplay,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.titleColor
                 )
                 if (state.release.apkSizeBytes > 0L) {
                     Text(
@@ -595,10 +575,10 @@ private fun UpdateStatusCard(
                         .fillMaxWidth()
                         .height(48.dp)
                         .testTag("settings_download_update_btn"),
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(50),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = palette.primaryActionTeal,
-                        contentColor = Color.White
+                        contentColor = palette.primaryActionContent
                     )
                 ) {
                     Icon(
@@ -614,6 +594,7 @@ private fun UpdateStatusCard(
                             else -> "Download Update In-App"
                         },
                         fontSize = 12.sp,
+                        fontFamily = PlusJakartaSans,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -697,14 +678,14 @@ private fun UpdateStatusCard(
         }
 
         is AppUpdateState.ReadyToInstall -> {
-            val readyColor = if (palette.isDarkTheme) NeonEmerald else DayEmerald
+            val readyColor = palette.activeTurquoise
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(lerp(updatePanelBase, readyColor, 0.14f))
-                    .border(1.dp, lerp(updatePanelBase, readyColor, 0.6f), RoundedCornerShape(12.dp))
-                    .padding(10.dp),
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(palette.sagePillBg)
+                    .border(1.dp, palette.cardBorder, RoundedCornerShape(14.dp))
+                    .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
@@ -714,6 +695,7 @@ private fun UpdateStatusCard(
                         else -> "Version v${state.release.versionName} downloaded successfully"
                     },
                     fontSize = 11.sp,
+                    fontFamily = PlusJakartaSans,
                     fontWeight = FontWeight.Bold,
                     color = readyColor
                 )
@@ -723,10 +705,10 @@ private fun UpdateStatusCard(
                         .fillMaxWidth()
                         .height(48.dp)
                         .testTag("settings_install_update_btn"),
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(50),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF059669),
-                        contentColor = Color.White
+                        containerColor = palette.primaryActionTeal,
+                        contentColor = palette.primaryActionContent
                     )
                 ) {
                     Icon(
@@ -742,6 +724,7 @@ private fun UpdateStatusCard(
                             else -> "Install Update Now"
                         },
                         fontSize = 12.sp,
+                        fontFamily = PlusJakartaSans,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -871,19 +854,19 @@ internal fun SettingsBackupRestoreSubPage(
                 )
             }
 
-            val driveBadgeColor = if (palette.isDarkTheme) palette.activeCyan else palette.primaryActionTeal
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(driveBadgeColor.copy(alpha = 0.14f))
-                    .border(1.dp, driveBadgeColor, RoundedCornerShape(8.dp))
-                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(palette.sagePillBg)
+                    .border(1.dp, palette.cardBorder, RoundedCornerShape(50))
+                    .padding(horizontal = 10.dp, vertical = 3.dp)
             ) {
                 Text(
                     text = "Drive",
                     fontSize = 11.sp,
+                    fontFamily = PlusJakartaSans,
                     fontWeight = FontWeight.Bold,
-                    color = driveBadgeColor
+                    color = palette.sagePillText
                 )
             }
         }
@@ -911,23 +894,25 @@ internal fun SettingsBackupRestoreSubPage(
                 modifier = Modifier
                     .weight(1f)
                     .height(48.dp),
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(50),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = palette.primaryActionTeal
+                    containerColor = palette.primaryActionTeal,
+                    contentColor = palette.primaryActionContent
                 )
             ) {
                 Icon(
                     imageVector = Icons.Default.CloudUpload,
                     contentDescription = null,
                     modifier = Modifier.size(16.dp),
-                    tint = Color.White
+                    tint = palette.primaryActionContent
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
                     text = stringResource(R.string.backup_to_drive),
                     fontSize = 11.sp,
+                    fontFamily = PlusJakartaSans,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White
+                    color = palette.primaryActionContent
                 )
             }
 
@@ -938,19 +923,20 @@ internal fun SettingsBackupRestoreSubPage(
                 modifier = Modifier
                     .weight(1f)
                     .height(48.dp),
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(50),
                 border = androidx.compose.foundation.BorderStroke(1.dp, palette.cardBorder)
             ) {
                 Icon(
                     imageVector = Icons.Default.CloudDownload,
                     contentDescription = null,
                     modifier = Modifier.size(16.dp),
-                    tint = palette.primaryActionTeal
+                    tint = palette.titleColor
                 )
                 Spacer(modifier = Modifier.width(4.dp))
                 Text(
                     text = stringResource(R.string.restore_from_drive),
                     fontSize = 11.sp,
+                    fontFamily = PlusJakartaSans,
                     fontWeight = FontWeight.SemiBold,
                     color = palette.titleColor
                 )
@@ -991,6 +977,7 @@ internal fun SettingsBackupRestoreSubPage(
     }
 }
 
+@Suppress("UNUSED_PARAMETER")
 @Composable
 internal fun SettingsResetLevelsSubPage(
     viewModel: IndividualViewModel,
@@ -1003,20 +990,9 @@ internal fun SettingsResetLevelsSubPage(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .then(
-                if (customGlassEnabled) {
-                    Modifier.liquidGlassSurface(
-                        accentColor = palette.sensitiveRed,
-                        isDarkTheme = palette.isDarkTheme,
-                        cornerRadiusOverrideDp = 16.dp
-                    )
-                } else {
-                    Modifier
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(palette.sensitiveRed.copy(alpha = if (palette.isDarkTheme) 0.12f else 0.06f))
-                        .border(1.dp, palette.sensitiveRed.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
-                }
-            )
+            .clip(RoundedCornerShape(18.dp))
+            .background(palette.sensitiveRed.copy(alpha = if (palette.isDarkTheme) 0.12f else 0.06f))
+            .border(1.dp, palette.sensitiveRed.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -1032,7 +1008,7 @@ internal fun SettingsResetLevelsSubPage(
                 .fillMaxWidth()
                 .height(48.dp)
                 .testTag("reset_all_levels_btn"),
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(50),
             colors = ButtonDefaults.buttonColors(
                 containerColor = palette.sensitiveRed,
                 contentColor = Color.White
@@ -1048,6 +1024,7 @@ internal fun SettingsResetLevelsSubPage(
             Text(
                 text = stringResource(R.string.reset_all_levels_btn),
                 fontSize = 12.sp,
+                fontFamily = PlusJakartaSans,
                 fontWeight = FontWeight.Bold,
                 color = Color.White
             )

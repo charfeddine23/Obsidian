@@ -56,11 +56,12 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.model.Individual
 import com.example.ui.components.StrikerStatus
+import com.example.ui.theme.PlayfairDisplay
 import com.example.ui.theme.PlusJakartaSans
+import com.example.ui.theme.rememberEditorialProfilePalette
 import com.example.util.HapticHelper
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.abs
 
 @Immutable
 internal data class RecordsDirectoryPalette(
@@ -74,42 +75,34 @@ internal data class RecordsDirectoryPalette(
     val inkSecondary: Color,
     val inkMuted: Color,
     val cobaltAccent: Color,
-    val cobaltTint: Color
+    val cobaltContent: Color,
+    val cobaltTint: Color,
+    val sageCircle: Color,
+    val emeraldAccent: Color
 )
 
 @Composable
-internal fun rememberRecordsDirectoryPalette(isDarkTheme: Boolean): RecordsDirectoryPalette =
-    remember(isDarkTheme) {
-        if (isDarkTheme) {
-            RecordsDirectoryPalette(
-                pageBackground = Color(0xFF0D1114),
-                cardBackground = Color(0xFF151B20),
-                cardBorder = Color(0xFF252E36),
-                surfaceSubtle = Color(0xFF1C242C),
-                pillBackground = Color(0xFF212B34),
-                pillText = Color(0xFFB3BCC8),
-                inkPrimary = Color(0xFFF5F7FA),
-                inkSecondary = Color(0xFFB3BCC8),
-                inkMuted = Color(0xFF7D8794),
-                cobaltAccent = Color(0xFF6E84FF),
-                cobaltTint = Color(0xFF1D2744)
-            )
-        } else {
-            RecordsDirectoryPalette(
-                pageBackground = Color(0xFFF7F8FB),
-                cardBackground = Color(0xFFFFFFFF),
-                cardBorder = Color(0xFFE9ECF2),
-                surfaceSubtle = Color(0xFFF1F4F9),
-                pillBackground = Color(0xFFF1F4F9),
-                pillText = Color(0xFF647082),
-                inkPrimary = Color(0xFF1A1E26),
-                inkSecondary = Color(0xFF6B7384),
-                inkMuted = Color(0xFF949CAD),
-                cobaltAccent = Color(0xFF4F66EB),
-                cobaltTint = Color(0xFFEEF1FD)
-            )
-        }
+internal fun rememberRecordsDirectoryPalette(isDarkTheme: Boolean): RecordsDirectoryPalette {
+    val dossier = rememberEditorialProfilePalette(isDarkTheme)
+    return remember(dossier) {
+        RecordsDirectoryPalette(
+            pageBackground = dossier.pageBackground,
+            cardBackground = dossier.cardBackground,
+            cardBorder = dossier.cardBorder,
+            surfaceSubtle = dossier.softSurface,
+            pillBackground = dossier.sagePillBg,
+            pillText = dossier.sagePillText,
+            inkPrimary = dossier.inkPrimary,
+            inkSecondary = dossier.inkSecondary,
+            inkMuted = dossier.inkMuted,
+            cobaltAccent = dossier.ctaBackground,
+            cobaltContent = dossier.ctaContent,
+            cobaltTint = dossier.sagePillBg,
+            sageCircle = dossier.sageHeroTop,
+            emeraldAccent = dossier.verifiedEmerald
+        )
     }
+}
 
 /**
  * Clean minimalist contact row card styled directly after the reference Contacts directory:
@@ -134,7 +127,7 @@ internal fun EditorialContactRowCard(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     val currentOnEdit by rememberUpdatedState(onEdit)
-    val cardShape = RoundedCornerShape(14.dp)
+    val cardShape = RoundedCornerShape(20.dp)
 
     val pillLabel = remember(individual.dType, individual.type) {
         individual.dType.ifBlank { "Class ${individual.type}" }
@@ -252,9 +245,10 @@ internal fun EditorialContactRowCard(
                 )
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(50))
                         .background(palette.pillBackground)
-                        .padding(horizontal = 8.dp, vertical = 2.5.dp)
+                        .border(0.8.dp, palette.cardBorder, RoundedCornerShape(50))
+                        .padding(horizontal = 9.dp, vertical = 3.dp)
                 ) {
                     Text(
                         text = pillLabel,
@@ -312,7 +306,7 @@ internal fun EditorialContactGridCard(
     onOpenProfile: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val cardShape = RoundedCornerShape(16.dp)
+    val cardShape = RoundedCornerShape(22.dp)
     val pillLabel = remember(individual.dType, individual.type) {
         individual.dType.ifBlank { "Class ${individual.type}" }
     }
@@ -375,9 +369,10 @@ internal fun EditorialContactGridCard(
 
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
+                .clip(RoundedCornerShape(50))
                 .background(palette.pillBackground)
-                .padding(horizontal = 8.dp, vertical = 2.dp)
+                .border(0.8.dp, palette.cardBorder, RoundedCornerShape(50))
+                .padding(horizontal = 9.dp, vertical = 3.dp)
         ) {
             Text(
                 text = pillLabel,
@@ -414,29 +409,7 @@ internal fun EditorialContactAvatar(
     size: Dp = 44.dp,
     modifier: Modifier = Modifier
 ) {
-    val paletteSeeds = remember(isDarkTheme) {
-        if (isDarkTheme) {
-            listOf(
-                Color(0xFF283548) to Color(0xFF93C5FD),
-                Color(0xFF2B3A32) to Color(0xFF86EFAC),
-                Color(0xFF3B2F4A) to Color(0xFFD8B4FE),
-                Color(0xFF3F3426) to Color(0xFFFCD34D),
-                Color(0xFF422C36) to Color(0xFFF9A8D4)
-            )
-        } else {
-            listOf(
-                Color(0xFFE7EEFA) to Color(0xFF3559C7),
-                Color(0xFFE3F2EA) to Color(0xFF1F7A4C),
-                Color(0xFFF1E9FA) to Color(0xFF6B3EC7),
-                Color(0xFFF8EFE0) to Color(0xFFB36B14),
-                Color(0xFFF9E8EE) to Color(0xFFB83B66)
-            )
-        }
-    }
-    val pair = remember(fullName, paletteSeeds) {
-        val hash = abs(fullName.hashCode())
-        paletteSeeds[hash % paletteSeeds.size]
-    }
+    val dossier = rememberEditorialProfilePalette(isDarkTheme)
     val initial = remember(fullName) {
         val parts = fullName.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
         when {
@@ -446,9 +419,9 @@ internal fun EditorialContactAvatar(
         }
     }
     val dotColor = when (status) {
-        StrikerStatus.ACTIVE -> Color(0xFF22C55E)
-        StrikerStatus.STAND_BY -> Color(0xFFF59E0B)
-        StrikerStatus.RETIRED -> Color(0xFFEF4444)
+        StrikerStatus.ACTIVE -> dossier.verifiedEmerald
+        StrikerStatus.STAND_BY -> dossier.amberAccent
+        StrikerStatus.RETIRED -> dossier.crimsonAccent
     }
 
     Box(modifier = modifier.size(size)) {
@@ -456,18 +429,18 @@ internal fun EditorialContactAvatar(
             modifier = Modifier
                 .fillMaxSize()
                 .clip(CircleShape)
-                .background(pair.first),
+                .background(dossier.sageHeroTop)
+                .border(1.dp, dossier.cardBorder, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = initial,
-                fontSize = (size.value * 0.34f).sp,
+                fontSize = (size.value * 0.35f).sp,
                 fontWeight = FontWeight.Bold,
-                fontFamily = PlusJakartaSans,
-                color = pair.second
+                fontFamily = PlayfairDisplay,
+                color = dossier.sagePillText
             )
         }
-        // Signature status dot anchored cleanly at BottomEnd with subtle white ring
         Box(
             modifier = Modifier
                 .align(Alignment.BottomEnd)

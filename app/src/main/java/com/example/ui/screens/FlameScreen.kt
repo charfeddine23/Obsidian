@@ -101,7 +101,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import com.example.ui.components.DeflameAdjustmentDialog
 import com.example.ui.components.FLAME_MAX_SCALE_SCORE
 import com.example.ui.components.GlassButton
-import com.example.ui.components.liquidGlassSurface
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -134,13 +133,20 @@ import com.example.ui.theme.DayPurple
 import com.example.ui.theme.DayRose
 import com.example.ui.theme.DayTextPrimary
 import com.example.ui.theme.DayTextSecondary
+import com.example.ui.theme.EditorialCapsuleButton
+import com.example.ui.theme.EditorialInnerPanel
+import com.example.ui.theme.EditorialOutlinedCapsuleButton
+import com.example.ui.theme.EditorialPillBadge
+import com.example.ui.theme.EditorialSectionCard
 import com.example.ui.theme.LocalAppDarkTheme
 import com.example.ui.theme.LocalScaffoldContentPadding
 import com.example.ui.theme.NeonAmber
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonEmerald
 import com.example.ui.theme.NeonRose
+import com.example.ui.theme.PlayfairDisplay
 import com.example.ui.theme.PlusJakartaSans
+import com.example.ui.theme.rememberEditorialProfilePalette
 import com.example.ui.viewmodel.IndividualViewModel
 import com.example.util.HapticHelper
 import kotlinx.coroutines.delay
@@ -219,9 +225,10 @@ fun FlameScreen(
         FlameVisualStage.SUPERNOVA_OVERLOAD -> if (isDarkTheme) Color(0xFFC084FC) else DayPurple
         FlameVisualStage.OBSIDIAN_PLASMA -> if (isDarkTheme) Color(0xFFE879F9) else Color(0xFF7E22CE)
     }
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     val cyanAccent = if (isDarkTheme) NeonCyan else DayCyan
-    val amberAccent = if (isDarkTheme) NeonAmber else DayOrange
-    val roseAccent = if (isDarkTheme) NeonRose else DayRose
+    val amberAccent = palette.amberAccent
+    val roseAccent = palette.crimsonAccent
 
     // Clear confirmation dialog
     if (showClearConfirmDialog) {
@@ -362,10 +369,10 @@ fun FlameScreen(
         contentPadding = PaddingValues(
             start = 16.dp,
             end = 16.dp,
-            top = scaffoldPadding.calculateTopPadding() + 16.dp,
+            top = scaffoldPadding.calculateTopPadding() + 12.dp,
             bottom = scaffoldPadding.calculateBottomPadding() + 16.dp
         ),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // 1. Hero Flame Stage Card (Placed at the very top of the Flame Screen!)
         item {
@@ -383,7 +390,7 @@ fun FlameScreen(
                     // Animated Flame Canvas with 2-second hold detector to open settings
                     Box(
                         modifier = Modifier
-                            .size(240.dp)
+                            .size(200.dp)
                             .pointerInput(Unit) {
                                 awaitEachGesture {
                                     val down = awaitFirstDown(requireUnconsumed = false)
@@ -434,7 +441,7 @@ fun FlameScreen(
                             val auraScale = 1f + holdProgress * 0.18f + auraPulse * 0.04f
                             Box(
                                 modifier = Modifier
-                                    .size(240.dp)
+                                    .size(200.dp)
                                     .scale(auraScale)
                                     .drawBehind {
                                         val radius = (size.minDimension / 2f) * (0.82f + holdProgress * 0.38f)
@@ -465,34 +472,36 @@ fun FlameScreen(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
 
                     // Score Display
                     Text(
                         text = String.format(Locale.US, "%.1f", animatedScore),
-                        fontSize = 42.sp,
-                        fontWeight = FontWeight.Black,
-                        fontFamily = PlusJakartaSans,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        letterSpacing = (-1).sp
+                        fontSize = 40.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = PlayfairDisplay,
+                        color = palette.inkPrimary,
+                        letterSpacing = (-0.5).sp
                     )
 
                     Text(
                         text = stringResource(R.string.flame_total_points),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        fontFamily = PlusJakartaSans,
+                        color = palette.inkMuted
                     )
 
                     Text(
                         text = stageSub,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
+                        fontFamily = PlusJakartaSans,
                         color = stageBadgeColor,
-                        modifier = Modifier.padding(top = 4.dp)
+                        modifier = Modifier.padding(top = 2.dp)
                     )
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
                     // Dynamic SeekBar Scale (0 Ice -> 30,000 Obsidian Black Plasma Max Power)
                     FlameLevelSeekBar(
@@ -503,7 +512,7 @@ fun FlameScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
 
-                    Spacer(modifier = Modifier.height(14.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
                     // Visible Quick Control Dock (discoverable shortcut for Simulator, Start Date, and Girl Deduction tuning)
                     Row(
@@ -589,88 +598,90 @@ fun FlameScreen(
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = stringResource(R.string.manual_controls_title),
-                    style = MaterialTheme.typography.titleMedium,
+                    fontSize = 18.sp,
+                    fontFamily = PlayfairDisplay,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
+                    color = palette.inkPrimary,
+                    modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)
                 )
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // "Deflame" Button (Displays true effective points including active Pulse Elixir +5 bonus)
                     val deflameColor = if (isDarkTheme) Color(0xFF38BDF8) else DayCyan
                     val deflameBoostColor = if (isDarkTheme) NeonCyan else DayPurple
-                    val girlColor = if (isDarkTheme) Color(0xFFFB7185) else DayRose
-                    val useCustomGlass = com.example.ui.theme.LocalLiquidGlassConfig.current.customGlassEnabled
+                    val girlColor = palette.crimsonAccent
                     val canCoolFlame = flameScore > 0.0
-                    LiquidGlassCard(
+                    EditorialSectionCard(
+                        palette = palette,
                         modifier = Modifier
                             .weight(1f)
                             .alpha(if (canCoolFlame) 1f else 0.45f)
-                            .then(if (useCustomGlass) Modifier else Modifier.clip(RoundedCornerShape(18.dp)))
-                            .clickable(enabled = canCoolFlame) {
+                            .testTag("btn_deflame"),
+                        cornerRadius = 22.dp,
+                        contentPadding = 14.dp,
+                        onClick = if (canCoolFlame) {
+                            {
                                 HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                                 view.playSoundEffect(SoundEffectConstants.CLICK)
                                 showDeflameConfirmDialog = true
                             }
-                            .testTag("btn_deflame"),
-                        shape = RoundedCornerShape(18.dp),
-                        darkTheme = isDarkTheme
+                        } else null
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 14.dp, horizontal = 12.dp),
+                                .padding(vertical = 4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(44.dp)
+                                    .size(46.dp)
                                     .clip(CircleShape)
-                                    .background(deflameColor.copy(alpha = if (isDarkTheme) 0.20f else 0.14f))
-                                    .border(1.5.dp, deflameColor, CircleShape),
+                                    .background(deflameColor.copy(alpha = if (isDarkTheme) 0.16f else 0.11f))
+                                    .border(1.dp, deflameColor.copy(alpha = 0.40f), CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.AcUnit,
                                     contentDescription = "Deflame",
                                     tint = deflameColor,
-                                    modifier = Modifier.size(24.dp)
+                                    modifier = Modifier.size(22.dp)
                                 )
                             }
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(10.dp))
                             Text(
                                 text = stringResource(R.string.btn_deflame_title),
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 15.sp,
-                                fontFamily = PlusJakartaSans,
-                                color = MaterialTheme.colorScheme.onSurface
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp,
+                                fontFamily = PlayfairDisplay,
+                                color = palette.inkPrimary
                             )
-                            Spacer(modifier = Modifier.height(2.dp))
+                            Spacer(modifier = Modifier.height(4.dp))
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
+                                        .clip(RoundedCornerShape(50))
                                         .background(
-                                            if (pulseBonus > 0.0) deflameBoostColor.copy(alpha = 0.16f)
-                                            else deflameColor.copy(alpha = 0.14f)
+                                            if (pulseBonus > 0.0) deflameBoostColor.copy(alpha = 0.14f)
+                                            else deflameColor.copy(alpha = 0.12f)
                                         )
                                         .border(
-                                            width = if (pulseBonus > 0.0) 1.dp else 0.dp,
-                                            color = if (pulseBonus > 0.0) deflameBoostColor.copy(alpha = 0.65f) else Color.Transparent,
-                                            shape = RoundedCornerShape(6.dp)
+                                            width = 1.dp,
+                                            color = (if (pulseBonus > 0.0) deflameBoostColor else deflameColor).copy(alpha = 0.35f),
+                                            shape = RoundedCornerShape(50)
                                         )
-                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                        .padding(horizontal = 8.dp, vertical = 3.dp)
                                 ) {
                                     Text(
                                         text = if (isAr) "-$deflameFormatted نقطة" else "-$deflameFormatted PTS",
                                         fontSize = 11.sp,
-                                        fontWeight = FontWeight.Black,
+                                        fontWeight = FontWeight.Bold,
+                                        fontFamily = PlusJakartaSans,
                                         color = if (pulseBonus > 0.0) deflameBoostColor else deflameColor,
                                         modifier = Modifier.testTag("deflame_points_badge")
                                     )
@@ -687,61 +698,64 @@ fun FlameScreen(
                         }
                     }
 
-                    // "Girl" Button (Tap prompts confirmation before deducting configured points)
-                    LiquidGlassCard(
+                    EditorialSectionCard(
+                        palette = palette,
                         modifier = Modifier
                             .weight(1f)
                             .alpha(if (canCoolFlame) 1f else 0.45f)
-                            .then(if (useCustomGlass) Modifier else Modifier.clip(RoundedCornerShape(18.dp)))
-                            .clickable(enabled = canCoolFlame) {
+                            .testTag("btn_girl"),
+                        cornerRadius = 22.dp,
+                        contentPadding = 14.dp,
+                        onClick = if (canCoolFlame) {
+                            {
                                 HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                                 view.playSoundEffect(SoundEffectConstants.CLICK)
                                 showGirlConfirmDialog = true
                             }
-                            .testTag("btn_girl"),
-                        shape = RoundedCornerShape(18.dp),
-                        darkTheme = isDarkTheme
+                        } else null
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 14.dp, horizontal = 12.dp),
+                                .padding(vertical = 4.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(44.dp)
+                                    .size(46.dp)
                                     .clip(CircleShape)
-                                    .background(girlColor.copy(alpha = if (isDarkTheme) 0.20f else 0.14f))
-                                    .border(1.5.dp, girlColor, CircleShape),
+                                    .background(girlColor.copy(alpha = if (isDarkTheme) 0.16f else 0.11f))
+                                    .border(1.dp, girlColor.copy(alpha = 0.40f), CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Favorite,
                                     contentDescription = "Girl",
                                     tint = girlColor,
-                                    modifier = Modifier.size(24.dp)
+                                    modifier = Modifier.size(22.dp)
                                 )
                             }
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(10.dp))
                             Text(
                                 text = stringResource(R.string.btn_girl_title),
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 15.sp,
-                                fontFamily = PlusJakartaSans,
-                                color = MaterialTheme.colorScheme.onSurface
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 16.sp,
+                                fontFamily = PlayfairDisplay,
+                                color = palette.inkPrimary
                             )
-                            Spacer(modifier = Modifier.height(2.dp))
+                            Spacer(modifier = Modifier.height(4.dp))
                             Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(girlColor.copy(alpha = 0.14f))
-                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(girlColor.copy(alpha = 0.12f))
+                                    .border(1.dp, girlColor.copy(alpha = 0.35f), RoundedCornerShape(50))
+                                    .padding(horizontal = 8.dp, vertical = 3.dp)
                             ) {
                                 Text(
                                     text = if (isAr) "-$girlFormatted نقطة" else "-$girlFormatted PTS",
                                     fontSize = 11.sp,
-                                    fontWeight = FontWeight.Black,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = PlusJakartaSans,
                                     color = girlColor,
                                     modifier = Modifier.testTag("girl_points_badge")
                                 )
@@ -754,12 +768,13 @@ fun FlameScreen(
 
         // 4. Flame Analytics Summary Card
         item {
-            LiquidGlassCard(
+            EditorialSectionCard(
+                palette = palette,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("flame_analytics_summary_card"),
-                shape = RoundedCornerShape(20.dp),
-                darkTheme = isDarkTheme
+                cornerRadius = 24.dp,
+                contentPadding = 16.dp
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
@@ -770,15 +785,16 @@ fun FlameScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(
                                 modifier = Modifier
-                                    .size(30.dp)
+                                    .size(34.dp)
                                     .clip(CircleShape)
-                                    .background(cyanAccent.copy(alpha = 0.18f)),
+                                    .background(palette.sagePillBg)
+                                    .border(1.dp, palette.cardBorder, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.AutoAwesome,
                                     contentDescription = null,
-                                    tint = cyanAccent,
+                                    tint = palette.sagePillText,
                                     modifier = Modifier.size(16.dp)
                                 )
                             }
@@ -786,13 +802,12 @@ fun FlameScreen(
                             Text(
                                 text = stringResource(R.string.flame_analytics_title),
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
-                                fontFamily = PlusJakartaSans,
-                                color = MaterialTheme.colorScheme.onSurface
+                                fontSize = 17.sp,
+                                fontFamily = PlayfairDisplay,
+                                color = palette.inkPrimary
                             )
                         }
 
-                        // Dynamic state badge across 0..30,000 scale
                         val statusText = when {
                             flameScore > 24_000.0 -> stringResource(R.string.flame_status_obsidian)
                             flameScore > 12_000.0 -> stringResource(R.string.flame_status_overload)
@@ -801,176 +816,117 @@ fun FlameScreen(
                             flameScore > 30.0 -> stringResource(R.string.flame_status_cracking)
                             else -> stringResource(R.string.flame_status_stable)
                         }
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(stageBadgeColor.copy(alpha = 0.18f))
-                                .border(1.dp, stageBadgeColor.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
-                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                        EditorialPillBadge(
+                            text = statusText,
+                            palette = palette,
+                            backgroundColor = stageBadgeColor.copy(alpha = if (isDarkTheme) 0.16f else 0.11f),
+                            textColor = stageBadgeColor,
+                            borderColor = stageBadgeColor.copy(alpha = 0.35f)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        EditorialInnerPanel(
+                            palette = palette,
+                            modifier = Modifier.weight(1f),
+                            cornerRadius = 16.dp,
+                            contentPadding = 10.dp
                         ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Default.Star,
+                                    contentDescription = null,
+                                    tint = amberAccent,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = stringResource(R.string.flame_analytics_peak),
+                                    fontSize = 10.sp,
+                                    fontFamily = PlusJakartaSans,
+                                    color = palette.inkMuted
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = statusText,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Black,
-                                color = stageBadgeColor
+                                text = String.format(Locale.US, "%.1f", peakScore),
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = PlusJakartaSans,
+                                color = amberAccent
+                            )
+                        }
+
+                        EditorialInnerPanel(
+                            palette = palette,
+                            modifier = Modifier.weight(1f),
+                            cornerRadius = 16.dp,
+                            contentPadding = 10.dp
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.TrendingUp,
+                                    contentDescription = null,
+                                    tint = roseAccent,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = stringResource(R.string.flame_analytics_gained),
+                                    fontSize = 10.sp,
+                                    fontFamily = PlusJakartaSans,
+                                    color = palette.inkMuted
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "+${String.format(Locale.US, "%.1f", totalGained)}",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = PlusJakartaSans,
+                                color = roseAccent
+                            )
+                        }
+
+                        EditorialInnerPanel(
+                            palette = palette,
+                            modifier = Modifier.weight(1f),
+                            cornerRadius = 16.dp,
+                            contentPadding = 10.dp
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.TrendingDown,
+                                    contentDescription = null,
+                                    tint = palette.verifiedEmerald,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = stringResource(R.string.flame_analytics_extinguished),
+                                    fontSize = 10.sp,
+                                    fontFamily = PlusJakartaSans,
+                                    color = palette.inkMuted
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "-${String.format(Locale.US, "%.1f", totalExtinguished)}",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = PlusJakartaSans,
+                                color = palette.verifiedEmerald
                             )
                         }
                     }
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    val subCardBg = if (isDarkTheme) Color(0x181E293B) else Color(0xCCF1F5F9)
-                    val analyticsUseCustomGlass = com.example.ui.theme.LocalLiquidGlassConfig.current.customGlassEnabled
-                    // Key Stats Grid (Peak Flame, Total Accrued, Total Extinguished)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        // Peak Flame Card
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .then(
-                                    if (analyticsUseCustomGlass) {
-                                        Modifier.liquidGlassSurface(
-                                            accentColor = amberAccent,
-                                            isDarkTheme = isDarkTheme,
-                                            isInnerPanel = true,
-                                            cornerRadiusOverrideDp = 12.dp
-                                        )
-                                    } else {
-                                        Modifier
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(subCardBg)
-                                            .border(1.dp, amberAccent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-                                    }
-                                )
-                                .padding(8.dp)
-                        ) {
-                            Column {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = Icons.Default.Star,
-                                        contentDescription = null,
-                                        tint = amberAccent,
-                                        modifier = Modifier.size(13.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = stringResource(R.string.flame_analytics_peak),
-                                        fontSize = 10.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = String.format(Locale.US, "%.1f", peakScore),
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Black,
-                                    fontFamily = PlusJakartaSans,
-                                    color = amberAccent
-                                )
-                            }
-                        }
-
-                        // Total Accrued Card
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .then(
-                                    if (analyticsUseCustomGlass) {
-                                        Modifier.liquidGlassSurface(
-                                            accentColor = roseAccent,
-                                            isDarkTheme = isDarkTheme,
-                                            isInnerPanel = true,
-                                            cornerRadiusOverrideDp = 12.dp
-                                        )
-                                    } else {
-                                        Modifier
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(subCardBg)
-                                            .border(1.dp, roseAccent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-                                    }
-                                )
-                                .padding(8.dp)
-                        ) {
-                            Column {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.TrendingUp,
-                                        contentDescription = null,
-                                        tint = roseAccent,
-                                        modifier = Modifier.size(13.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = stringResource(R.string.flame_analytics_gained),
-                                        fontSize = 10.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = "+${String.format(Locale.US, "%.1f", totalGained)}",
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Black,
-                                    fontFamily = PlusJakartaSans,
-                                    color = roseAccent
-                                )
-                            }
-                        }
-
-                        // Total Extinguished Card
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .then(
-                                    if (analyticsUseCustomGlass) {
-                                        Modifier.liquidGlassSurface(
-                                            accentColor = cyanAccent,
-                                            isDarkTheme = isDarkTheme,
-                                            isInnerPanel = true,
-                                            cornerRadiusOverrideDp = 12.dp
-                                        )
-                                    } else {
-                                        Modifier
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(subCardBg)
-                                            .border(1.dp, cyanAccent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-                                    }
-                                )
-                                .padding(8.dp)
-                        ) {
-                            Column {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.TrendingDown,
-                                        contentDescription = null,
-                                        tint = cyanAccent,
-                                        modifier = Modifier.size(13.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = stringResource(R.string.flame_analytics_extinguished),
-                                        fontSize = 10.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = "-${String.format(Locale.US, "%.1f", totalExtinguished)}",
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Black,
-                                    fontFamily = PlusJakartaSans,
-                                    color = cyanAccent
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    // Extinguish Efficiency Bar
                     val totalActivity = (totalGained + totalExtinguished).coerceAtLeast(1.0)
                     val extRatio = (totalExtinguished / totalActivity).toFloat().coerceIn(0f, 1f)
 
@@ -981,36 +937,38 @@ fun FlameScreen(
                     ) {
                         Text(
                             text = stringResource(R.string.flame_analytics_efficiency),
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            fontSize = 11.5.sp,
+                            fontFamily = PlusJakartaSans,
+                            color = palette.inkSecondary
                         )
                         Text(
                             text = if (isAr) "معدل السيطرة ${(extRatio * 100).toInt()}%" else "${(extRatio * 100).toInt()}% Control Rate",
-                            fontSize = 11.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = cyanAccent
+                            fontFamily = PlusJakartaSans,
+                            color = palette.verifiedEmerald
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(5.dp))
 
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(RoundedCornerShape(3.dp))
-                            .background(if (isDarkTheme) Color(0x20FFFFFF) else Color(0x200F172A))
+                            .height(7.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(palette.dividerColor)
                     ) {
                         Box(
                             modifier = Modifier
                                 .weight(extRatio.coerceAtLeast(0.02f))
-                                .height(6.dp)
-                                .background(cyanAccent)
+                                .height(7.dp)
+                                .background(palette.verifiedEmerald)
                         )
                         Box(
                             modifier = Modifier
                                 .weight((1f - extRatio).coerceAtLeast(0.02f))
-                                .height(6.dp)
+                                .height(7.dp)
                                 .background(roseAccent)
                         )
                     }
@@ -1096,8 +1054,9 @@ private fun FlameSettingsAndSimulatorSheet(
     val view = LocalView.current
     val focusManager = LocalFocusManager.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     val accentCyan = if (isDarkTheme) NeonCyan else DayCyan
-    val accentRose = if (isDarkTheme) NeonRose else DayRose
+    val accentRose = palette.crimsonAccent
 
     var customScoreInput by remember { mutableStateOf("") }
     var inputError by remember { mutableStateOf<String?>(null) }
@@ -1111,8 +1070,8 @@ private fun FlameSettingsAndSimulatorSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = if (isDarkTheme) Color(0xFF0B1324) else Color(0xFFF8FAFC),
-        scrimColor = if (isDarkTheme) Color.Black.copy(alpha = 0.70f) else Color(0x660F172A),
+        containerColor = palette.cardBackground,
+        scrimColor = Color.Black.copy(alpha = if (isDarkTheme) 0.70f else 0.45f),
         dragHandle = {
             Box(
                 modifier = Modifier
@@ -1120,11 +1079,10 @@ private fun FlameSettingsAndSimulatorSheet(
                     .width(42.dp)
                     .height(4.dp)
                     .clip(CircleShape)
-                    .background(if (isDarkTheme) Color(0x55FFFFFF) else Color(0x40334155))
+                    .background(palette.dividerColor)
             )
         }
     ) {
-        val sheetUseCustomGlass = com.example.ui.theme.LocalLiquidGlassConfig.current.customGlassEnabled
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1132,7 +1090,6 @@ private fun FlameSettingsAndSimulatorSheet(
                 .verticalScroll(rememberScrollState())
                 .testTag("flame_settings_sheet")
         ) {
-            // Header
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1141,16 +1098,16 @@ private fun FlameSettingsAndSimulatorSheet(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
+                            .size(42.dp)
                             .clip(CircleShape)
-                            .background(accentCyan.copy(alpha = 0.2f))
-                            .border(1.dp, accentCyan.copy(alpha = 0.6f), CircleShape),
+                            .background(palette.sagePillBg)
+                            .border(1.dp, palette.cardBorder, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Tune,
                             contentDescription = null,
-                            tint = accentCyan,
+                            tint = palette.sagePillText,
                             modifier = Modifier.size(20.dp)
                         )
                     }
@@ -1158,15 +1115,16 @@ private fun FlameSettingsAndSimulatorSheet(
                     Column {
                         Text(
                             text = stringResource(R.string.flame_settings_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontFamily = PlusJakartaSans,
-                            color = MaterialTheme.colorScheme.onSurface
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = PlayfairDisplay,
+                            color = palette.inkPrimary
                         )
                         Text(
                             text = stringResource(R.string.flame_settings_subtitle),
-                            fontSize = 11.sp,
-                            color = accentCyan
+                            fontSize = 11.5.sp,
+                            fontFamily = PlusJakartaSans,
+                            color = palette.inkMuted
                         )
                     }
                 }
@@ -1179,29 +1137,16 @@ private fun FlameSettingsAndSimulatorSheet(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(32.dp)
-                            .then(
-                                if (sheetUseCustomGlass) {
-                                    Modifier.liquidGlassSurface(
-                                        shape = CircleShape,
-                                        accentColor = accentCyan,
-                                        isDarkTheme = isDarkTheme,
-                                        isInnerPanel = true,
-                                        isButton = true,
-                                        cornerRadiusOverrideDp = 16.dp
-                                    )
-                                } else {
-                                    Modifier
-                                        .clip(CircleShape)
-                                        .background(if (isDarkTheme) Color(0x15FFFFFF) else Color(0x140284C7))
-                                }
-                            ),
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(palette.softSurface)
+                            .border(1.dp, palette.cardBorder, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = "Close",
-                            tint = if (isDarkTheme) Color.White else DayTextPrimary,
+                            tint = palette.inkPrimary,
                             modifier = Modifier.size(16.dp)
                         )
                     }
@@ -1210,11 +1155,11 @@ private fun FlameSettingsAndSimulatorSheet(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // SECTION 1: Interactive Score Simulator (Moved here as requested!)
-            LiquidGlassCard(
+            EditorialSectionCard(
+                palette = palette,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                darkTheme = isDarkTheme
+                cornerRadius = 20.dp,
+                contentPadding = 16.dp
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
@@ -1233,8 +1178,9 @@ private fun FlameSettingsAndSimulatorSheet(
                             Text(
                                 text = stringResource(R.string.flame_simulator_title),
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
-                                color = accentCyan
+                                fontSize = 15.sp,
+                                fontFamily = PlayfairDisplay,
+                                color = palette.inkPrimary
                             )
                         }
                         Text(
@@ -1243,8 +1189,9 @@ private fun FlameSettingsAndSimulatorSheet(
                             } else {
                                 "${String.format(Locale.US, "%.1f", currentScore)} pts"
                             },
-                            fontWeight = FontWeight.ExtraBold,
+                            fontWeight = FontWeight.Bold,
                             fontSize = 14.sp,
+                            fontFamily = PlusJakartaSans,
                             color = stageBadgeColor
                         )
                     }
@@ -1254,35 +1201,23 @@ private fun FlameSettingsAndSimulatorSheet(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 8.dp)
-                            .then(
-                                if (sheetUseCustomGlass) {
-                                    Modifier.liquidGlassSurface(
-                                        accentColor = accentCyan,
-                                        isDarkTheme = isDarkTheme,
-                                        isInnerPanel = true,
-                                        cornerRadiusOverrideDp = 10.dp
-                                    )
-                                } else {
-                                    Modifier
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(accentCyan.copy(alpha = if (isDarkTheme) 0.12f else 0.09f))
-                                        .border(1.dp, accentCyan.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
-                                }
-                            )
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(palette.sagePillBg)
+                            .border(1.dp, palette.cardBorder, RoundedCornerShape(12.dp))
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
                             .testTag("sheet_simulator_restore_notice")
                     ) {
                         Text(
                             text = stringResource(R.string.flame_simulator_restore_notice, restoredDisplay),
-                            fontSize = 11.sp,
+                            fontSize = 11.5.sp,
+                            fontFamily = PlusJakartaSans,
                             fontWeight = FontWeight.SemiBold,
-                            color = accentCyan
+                            color = palette.sagePillText
                         )
                     }
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    // Direct Numeric Input (Unlimited up to Infinity)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
@@ -1306,10 +1241,11 @@ private fun FlameSettingsAndSimulatorSheet(
                                 Text(
                                     text = "0 - ∞",
                                     fontSize = 12.sp,
-                                    color = Color.Gray
+                                    color = palette.inkMuted
                                 )
                             },
                             singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
                             keyboardOptions = KeyboardOptions(
                                 keyboardType = KeyboardType.Number,
                                 imeAction = ImeAction.Done
@@ -1330,19 +1266,21 @@ private fun FlameSettingsAndSimulatorSheet(
                             ),
                             isError = inputError != null,
                             colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = accentCyan,
-                                unfocusedBorderColor = if (isDarkTheme) Color(0x4038BDF8) else Color(0xFFCBD5E1),
-                                focusedLabelColor = accentCyan,
-                                focusedTextColor = if (isDarkTheme) Color.White else DayTextPrimary,
-                                unfocusedTextColor = if (isDarkTheme) Color.White else DayTextPrimary,
-                                cursorColor = accentCyan
+                                focusedBorderColor = palette.ctaBackground,
+                                unfocusedBorderColor = palette.cardBorder,
+                                focusedLabelColor = palette.inkPrimary,
+                                unfocusedLabelColor = palette.inkMuted,
+                                focusedTextColor = palette.inkPrimary,
+                                unfocusedTextColor = palette.inkPrimary,
+                                cursorColor = palette.inkPrimary
                             ),
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("sheet_flame_score_input")
                         )
 
-                        GlassButton(
+                        EditorialCapsuleButton(
+                            text = stringResource(R.string.flame_simulator_apply),
                             onClick = {
                                 val num = customScoreInput.toDoubleOrNull()
                                 if (num != null && num.isFinite() && num >= 0.0) {
@@ -1355,19 +1293,9 @@ private fun FlameSettingsAndSimulatorSheet(
                                     inputError = ">= 0"
                                 }
                             },
-                            colors = ButtonDefaults.buttonColors(containerColor = accentCyan),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .height(52.dp)
-                                .testTag("sheet_apply_score_btn")
-                        ) {
-                            val applyGlass = com.example.ui.theme.LocalLiquidGlassConfig.current.customGlassEnabled
-                            Text(
-                                text = stringResource(R.string.flame_simulator_apply),
-                                fontWeight = FontWeight.Bold,
-                                color = if (applyGlass) LocalContentColor.current else if (isDarkTheme) Color.Black else Color.White
-                            )
-                        }
+                            palette = palette,
+                            testTag = "sheet_apply_score_btn"
+                        )
                     }
 
                     if (inputError != null) {
@@ -1381,7 +1309,6 @@ private fun FlameSettingsAndSimulatorSheet(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    // Adaptive Continuous Slider (0..30,000 primary scale, expands dynamically beyond)
                     val sliderMax = remember(currentScore) {
                         val safe = currentScore.coerceIn(0.0, 1_000_000_000.0)
                         if (safe <= FLAME_MAX_SCALE_SCORE) FLAME_MAX_SCALE_SCORE.toFloat()
@@ -1397,14 +1324,13 @@ private fun FlameSettingsAndSimulatorSheet(
                         colors = SliderDefaults.colors(
                             thumbColor = stageBadgeColor,
                             activeTrackColor = stageBadgeColor,
-                            inactiveTrackColor = if (isDarkTheme) Color(0x33FFFFFF) else Color(0x330F172A)
+                            inactiveTrackColor = palette.dividerColor
                         ),
                         modifier = Modifier.testTag("sheet_flame_score_slider")
                     )
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    // Presets spanning Ice 0 through Obsidian Plasma Max Power 30,000+
                     val presets = listOf(
                         Pair("0", 0.0),
                         Pair("45", 45.0),
@@ -1417,12 +1343,11 @@ private fun FlameSettingsAndSimulatorSheet(
                         Pair("100,000", 100000.0)
                     )
 
-                    val presetUseCustomGlass = com.example.ui.theme.LocalLiquidGlassConfig.current.customGlassEnabled
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         presets.forEach { (label, value) ->
                             val isSelected = currentScore == value
@@ -1430,29 +1355,12 @@ private fun FlameSettingsAndSimulatorSheet(
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
                                     .minimumInteractiveComponentSize()
-                                    .then(
-                                        if (presetUseCustomGlass) {
-                                            Modifier.liquidGlassSurface(
-                                                accentColor = accentCyan,
-                                                isDarkTheme = isDarkTheme,
-                                                selected = isSelected,
-                                                isButton = true,
-                                                isInnerPanel = true,
-                                                cornerRadiusOverrideDp = 10.dp
-                                            )
-                                        } else {
-                                            Modifier
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .background(
-                                                    if (isSelected) accentCyan.copy(alpha = if (isDarkTheme) 0.25f else 0.16f)
-                                                    else if (isDarkTheme) Color(0x221E293B) else Color.White
-                                                )
-                                                .border(
-                                                    1.dp,
-                                                    if (isSelected) accentCyan else if (isDarkTheme) Color(0x4038BDF8) else Color(0xFFCBD5E1),
-                                                    RoundedCornerShape(8.dp)
-                                                )
-                                        }
+                                    .clip(RoundedCornerShape(50))
+                                    .background(if (isSelected) palette.ctaBackground else palette.softSurface)
+                                    .border(
+                                        1.dp,
+                                        if (isSelected) palette.ctaBackground else palette.cardBorder,
+                                        RoundedCornerShape(50)
                                     )
                                     .clickable {
                                         viewModel.previewFlameSimulation(value)
@@ -1460,14 +1368,15 @@ private fun FlameSettingsAndSimulatorSheet(
                                         view.playSoundEffect(SoundEffectConstants.CLICK)
                                         customScoreInput = value.toInt().toString()
                                     }
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = label,
-                                    fontSize = 11.sp,
+                                    fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isSelected) accentCyan else if (isDarkTheme) Color.White else DayTextPrimary
+                                    fontFamily = PlusJakartaSans,
+                                    color = if (isSelected) palette.ctaContent else palette.inkPrimary
                                 )
                             }
                         }
@@ -1477,22 +1386,22 @@ private fun FlameSettingsAndSimulatorSheet(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // SECTION 2: Flame System Config (Streak Shield, Haptics, Logs)
-            LiquidGlassCard(
+            EditorialSectionCard(
+                palette = palette,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-                darkTheme = isDarkTheme
+                cornerRadius = 20.dp,
+                contentPadding = 16.dp
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Text(
                         text = if (isAr) "تفضيلات النظام" else "System Preferences",
                         fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp,
-                        color = accentCyan,
+                        fontSize = 15.sp,
+                        fontFamily = PlayfairDisplay,
+                        color = palette.inkPrimary,
                         modifier = Modifier.padding(bottom = 10.dp)
                     )
 
-                    // Haptics Feedback Row
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1505,7 +1414,7 @@ private fun FlameSettingsAndSimulatorSheet(
                             Icon(
                                 imageVector = Icons.Default.Vibration,
                                 contentDescription = null,
-                                tint = accentCyan,
+                                tint = palette.sagePillText,
                                 modifier = Modifier.size(20.dp)
                             )
                             Spacer(modifier = Modifier.width(10.dp))
@@ -1514,12 +1423,14 @@ private fun FlameSettingsAndSimulatorSheet(
                                     text = if (isAr) "الاهتزاز اللمسي التفاعلي" else "Tactile Haptic Feedback",
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    fontFamily = PlusJakartaSans,
+                                    color = palette.inkPrimary
                                 )
                                 Text(
                                     text = if (isAr) "اهتزازات خفيفة عند الضغط على الأزرار وتبدّل المراحل" else "Vibrations on buttons and state transitions",
-                                    fontSize = 10.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    fontSize = 10.5.sp,
+                                    fontFamily = PlusJakartaSans,
+                                    color = palette.inkMuted
                                 )
                             }
                         }
@@ -1531,40 +1442,24 @@ private fun FlameSettingsAndSimulatorSheet(
                                 HapticHelper.triggerActionHaptic(context, enabled)
                             },
                             colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White,
-                                checkedTrackColor = accentCyan
+                                checkedThumbColor = palette.ctaContent,
+                                checkedTrackColor = palette.ctaBackground
                             )
                         )
                     }
 
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    // Clear Activity Log Action Button
-                    GlassButton(
+                    EditorialOutlinedCapsuleButton(
+                        text = stringResource(R.string.flame_clear_history),
                         onClick = onClearLogs,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = accentRose.copy(alpha = if (isDarkTheme) 0.16f else 0.12f)
-                        ),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, accentRose.copy(alpha = 0.5f)),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.DeleteOutline,
-                            contentDescription = null,
-                            tint = accentRose,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = stringResource(R.string.flame_clear_history),
-                            color = accentRose,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
+                        icon = Icons.Default.DeleteOutline,
+                        contentColor = accentRose,
+                        borderColor = accentRose.copy(alpha = 0.45f),
+                        containerColor = accentRose.copy(alpha = if (isDarkTheme) 0.14f else 0.08f),
+                        palette = palette,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
 
@@ -2058,15 +1953,17 @@ private fun FlameSubScreenNavButton(
     testTag: String,
     onClick: () -> Unit
 ) {
-    LiquidGlassCard(
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
+    EditorialSectionCard(
+        palette = palette,
         modifier = Modifier
             .fillMaxWidth()
             .minimumInteractiveComponentSize()
-            .heightIn(min = 64.dp),
-        shape = RoundedCornerShape(20.dp),
-        darkTheme = isDarkTheme,
-        onClick = onClick,
-        testTag = testTag
+            .heightIn(min = 68.dp)
+            .testTag(testTag),
+        cornerRadius = 22.dp,
+        contentPadding = 16.dp,
+        onClick = onClick
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -2079,10 +1976,10 @@ private fun FlameSubScreenNavButton(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
+                        .size(42.dp)
                         .clip(CircleShape)
-                        .background(accentColor.copy(alpha = if (isDarkTheme) 0.18f else 0.14f))
-                        .border(1.dp, accentColor.copy(alpha = 0.45f), CircleShape),
+                        .background(accentColor.copy(alpha = if (isDarkTheme) 0.16f else 0.11f))
+                        .border(1.dp, accentColor.copy(alpha = 0.35f), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -2098,16 +1995,17 @@ private fun FlameSubScreenNavButton(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.titleMedium,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
-                        fontFamily = PlusJakartaSans,
-                        color = MaterialTheme.colorScheme.onSurface
+                        fontFamily = PlayfairDisplay,
+                        color = palette.inkPrimary
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = subtitle,
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        fontSize = 11.5.sp,
+                        fontFamily = PlusJakartaSans,
+                        color = palette.inkSecondary
                     )
                 }
             }
@@ -2116,16 +2014,16 @@ private fun FlameSubScreenNavButton(
 
             Box(
                 modifier = Modifier
-                    .size(34.dp)
+                    .size(36.dp)
                     .clip(CircleShape)
-                    .background(accentColor.copy(alpha = if (isDarkTheme) 0.16f else 0.12f))
-                    .border(1.dp, accentColor.copy(alpha = 0.35f), CircleShape),
+                    .background(palette.softSurface)
+                    .border(1.dp, palette.cardBorder, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                     contentDescription = title,
-                    tint = accentColor,
+                    tint = palette.inkPrimary,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -2143,27 +2041,15 @@ private fun FlameDockPillButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val glassConfig = com.example.ui.theme.LocalLiquidGlassConfig.current
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     Row(
         modifier = modifier
             .height(48.dp)
-            .then(
-                if (glassConfig.customGlassEnabled) {
-                    Modifier.liquidGlassSurface(
-                        accentColor = accent,
-                        isDarkTheme = isDarkTheme,
-                        isButton = true,
-                        cornerRadiusOverrideDp = 14.dp
-                    )
-                } else {
-                    Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(accent.copy(alpha = if (isDarkTheme) 0.14f else 0.10f))
-                        .border(1.dp, accent.copy(alpha = if (isDarkTheme) 0.45f else 0.35f), RoundedCornerShape(14.dp))
-                }
-            )
+            .clip(RoundedCornerShape(50))
+            .background(palette.softSurface)
+            .border(1.dp, palette.cardBorder, RoundedCornerShape(50))
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp)
+            .padding(horizontal = 10.dp)
             .testTag(testTag),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
@@ -2177,10 +2063,10 @@ private fun FlameDockPillButton(
         Spacer(modifier = Modifier.width(5.dp))
         Text(
             text = label,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.ExtraBold,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Bold,
             fontFamily = PlusJakartaSans,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = palette.inkPrimary,
             maxLines = 1
         )
     }
@@ -2195,6 +2081,7 @@ private fun FlameTrendSparklineCard(
     accentStage: Color,
     isDarkTheme: Boolean
 ) {
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     val scores = remember(flameLogs, currentScore) {
         val logScores = flameLogs.take(20).reversed().map { it.resultingScore }
         when {
@@ -2206,36 +2093,19 @@ private fun FlameTrendSparklineCard(
     val minVal = remember(scores) { scores.minOrNull() ?: 0.0 }
     val maxVal = remember(scores) { scores.maxOrNull() ?: 0.0 }
 
-    val sparkBg = if (isDarkTheme) Color(0x160F172A) else Color(0xFFF1F5F9)
-    val sparkBorder = if (isDarkTheme) accentCyan.copy(alpha = 0.25f) else Color(0xFFCBD5E1)
     val titleLabel = when (currentLang) {
         "ar" -> "مسار تطور الشعلة"
         "fr" -> "Courbe d'évolution"
         else -> "Flame Trajectory"
     }
 
-    val sparkUseCustomGlass = com.example.ui.theme.LocalLiquidGlassConfig.current.customGlassEnabled
-    Column(
+    EditorialInnerPanel(
+        palette = palette,
         modifier = Modifier
             .fillMaxWidth()
-            .then(
-                if (sparkUseCustomGlass) {
-                    Modifier.liquidGlassSurface(
-                        accentColor = accentCyan,
-                        secondaryColor = accentStage,
-                        isDarkTheme = isDarkTheme,
-                        isInnerPanel = true,
-                        cornerRadiusOverrideDp = 14.dp
-                    )
-                } else {
-                    Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(sparkBg)
-                        .border(1.dp, sparkBorder, RoundedCornerShape(14.dp))
-                }
-            )
-            .padding(10.dp)
-            .testTag("flame_trend_sparkline_card")
+            .testTag("flame_trend_sparkline_card"),
+        cornerRadius = 16.dp,
+        contentPadding = 12.dp
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -2244,14 +2114,14 @@ private fun FlameTrendSparklineCard(
         ) {
             Text(
                 text = titleLabel,
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 fontFamily = PlusJakartaSans,
-                color = MaterialTheme.colorScheme.onSurface
+                color = palette.inkPrimary
             )
             Text(
                 text = "${String.format(Locale.US, "%.0f", minVal)} — ${String.format(Locale.US, "%.0f", maxVal)}",
-                fontSize = 10.sp,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 fontFamily = PlusJakartaSans,
                 color = accentStage

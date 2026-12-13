@@ -7,6 +7,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,9 +32,9 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -42,14 +43,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -57,21 +55,19 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.R
-import com.example.ui.theme.CaveatHandwriting
-import com.example.ui.theme.DayCyan
-import com.example.ui.theme.DayEmerald
 import com.example.ui.theme.LocalAppDarkTheme
-import com.example.ui.theme.LocalLiquidGlassConfig
-import com.example.ui.theme.NeonCyan
-import com.example.ui.theme.NeonEmerald
-import com.example.ui.theme.NeonRose
-import com.example.ui.theme.NeonViolet
+import com.example.ui.theme.PlayfairDisplay
 import com.example.ui.theme.PlusJakartaSans
+import com.example.ui.theme.rememberEditorialProfilePalette
 import com.example.util.BiometricAvailability
 import com.example.util.FingerprintAuthHelper
 import com.example.util.HapticHelper
@@ -86,7 +82,7 @@ private enum class BiometricUiStatus {
 }
 
 /**
- * Fullscreen Fingerprint / Biometric Lock Screen replacing the legacy Pattern Lock screen.
+ * Fullscreen Fingerprint / Biometric Lock Screen styled in the Editorial Studio aesthetic.
  * Automatically triggers system BiometricPrompt upon entry and supports manual retry.
  */
 @Composable
@@ -101,7 +97,7 @@ fun FullscreenFingerprintUnlockScreen(
     val view = LocalView.current
     val scope = rememberCoroutineScope()
     val isDarkTheme = LocalAppDarkTheme.current
-    val glassConfig = LocalLiquidGlassConfig.current
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
 
     var uiStatus by remember { mutableStateOf(BiometricUiStatus.IDLE) }
     var statusMessage by remember { mutableStateOf<String?>(null) }
@@ -188,23 +184,18 @@ fun FullscreenFingerprintUnlockScreen(
         }
     }
 
-    val overlayBg = if (isDarkTheme) Color(0xEC050B14) else Color(0xF5F1F5F9)
-    val primaryColor = if (isDarkTheme) NeonCyan else DayCyan
-    val emeraldColor = if (isDarkTheme) NeonEmerald else DayEmerald
-    val errorColor = if (isDarkTheme) NeonRose else Color(0xFFDC2626)
-
     val activeAccent = when (uiStatus) {
-        BiometricUiStatus.SUCCESS -> emeraldColor
-        BiometricUiStatus.ERROR -> errorColor
-        BiometricUiStatus.IDLE -> primaryColor
+        BiometricUiStatus.SUCCESS -> palette.verifiedEmerald
+        BiometricUiStatus.ERROR -> palette.crimsonAccent
+        BiometricUiStatus.IDLE -> palette.inkPrimary
     }
 
     val infiniteTransition = rememberInfiniteTransition(label = "fp_pulse")
     val ringScale by infiniteTransition.animateFloat(
-        initialValue = 0.94f,
-        targetValue = 1.08f,
+        initialValue = 0.95f,
+        targetValue = 1.07f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1400, easing = FastOutSlowInEasing),
+            animation = tween(1500, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "fp_ring_scale"
@@ -213,7 +204,7 @@ fun FullscreenFingerprintUnlockScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(overlayBg)
+            .background(palette.pageBackground)
             .padding(24.dp)
             .testTag("fingerprint_unlock_screen"),
         contentAlignment = Alignment.Center
@@ -226,32 +217,20 @@ fun FullscreenFingerprintUnlockScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            // Top Shield Badge
+            // Top Lock Badge
             Box(
                 modifier = Modifier
                     .size(48.dp)
-                    .then(
-                        if (glassConfig.customGlassEnabled) {
-                            Modifier.liquidGlassSurface(
-                                shape = CircleShape,
-                                accentColor = primaryColor,
-                                isDarkTheme = isDarkTheme,
-                                isInnerPanel = true
-                            )
-                        } else {
-                            Modifier
-                                .clip(CircleShape)
-                                .background(primaryColor.copy(alpha = 0.14f))
-                                .border(1.dp, primaryColor.copy(alpha = 0.55f), CircleShape)
-                        }
-                    ),
+                    .clip(CircleShape)
+                    .background(palette.cardBackground)
+                    .border(1.dp, palette.cardBorder, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.Lock,
                     contentDescription = null,
-                    tint = primaryColor,
-                    modifier = Modifier.size(22.dp)
+                    tint = palette.inkPrimary,
+                    modifier = Modifier.size(20.dp)
                 )
             }
 
@@ -259,27 +238,27 @@ fun FullscreenFingerprintUnlockScreen(
 
             Text(
                 text = stringResource(R.string.app_name),
-                fontSize = 28.sp,
-                fontFamily = PlusJakartaSans,
-                fontWeight = FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.onSurface,
-                letterSpacing = 1.sp
+                fontSize = 30.sp,
+                fontFamily = PlayfairDisplay,
+                fontWeight = FontWeight.Bold,
+                color = palette.inkPrimary
             )
 
             Spacer(modifier = Modifier.height(6.dp))
 
             Text(
                 text = statusMessage ?: stringResource(R.string.fingerprint_unlock_prompt),
-                fontSize = 15.sp,
-                fontFamily = if (statusMessage != null) PlusJakartaSans else CaveatHandwriting,
-                color = if (statusMessage != null) errorColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = if (statusMessage != null) 14.sp else 16.sp,
+                fontFamily = if (statusMessage != null) PlusJakartaSans else PlayfairDisplay,
+                fontStyle = if (statusMessage != null) FontStyle.Normal else FontStyle.Italic,
+                color = if (statusMessage != null) palette.crimsonAccent else palette.inkSecondary,
                 textAlign = TextAlign.Center,
-                fontWeight = if (statusMessage != null) FontWeight.SemiBold else FontWeight.Normal
+                fontWeight = if (statusMessage != null) FontWeight.SemiBold else FontWeight.Medium
             )
 
             Spacer(modifier = Modifier.height(34.dp))
 
-            // Interactive Concentric Fingerprint Scanner Orb
+            // Interactive Concentric Editorial Scanner Orb
             Box(
                 modifier = Modifier
                     .size(164.dp)
@@ -300,8 +279,8 @@ fun FullscreenFingerprintUnlockScreen(
                         drawCircle(
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    activeAccent.copy(alpha = 0.22f),
-                                    NeonViolet.copy(alpha = 0.08f),
+                                    palette.sageHeroTop.copy(alpha = 0.55f),
+                                    palette.sageHeroBottom.copy(alpha = 0.2f),
                                     Color.Transparent
                                 ),
                                 radius = outerRadius
@@ -310,51 +289,33 @@ fun FullscreenFingerprintUnlockScreen(
                         )
                         val midRadius = (outerRadius - 6.dp.toPx()).coerceAtLeast(1f)
                         drawCircle(
-                            color = activeAccent.copy(alpha = 0.35f),
+                            color = activeAccent.copy(alpha = 0.16f),
                             radius = midRadius,
-                            style = Stroke(width = 1.5.dp.toPx())
+                            style = Stroke(width = 1.dp.toPx())
                         )
                         drawCircle(
-                            color = activeAccent.copy(alpha = 0.58f),
+                            color = activeAccent.copy(alpha = 0.34f),
                             radius = (outerRadius * 0.78f).coerceAtLeast(1f),
-                            style = Stroke(width = 2.dp.toPx())
+                            style = Stroke(width = 1.5.dp.toPx())
                         )
                     }
                 }
 
-                val orbBaseBg = if (isDarkTheme) Color(0xFF0B1324) else Color(0xFFFFFFFF)
                 Box(
                     modifier = Modifier
                         .size(98.dp)
-                        .then(
-                            if (glassConfig.customGlassEnabled) {
-                                Modifier.liquidGlassSurface(
-                                    shape = CircleShape,
-                                    accentColor = activeAccent,
-                                    isDarkTheme = isDarkTheme,
-                                    isButton = true
-                                )
-                            } else {
-                                Modifier
-                                    .clip(CircleShape)
-                                    .background(orbBaseBg)
-                                    .drawBehind {
-                                        val r = size.minDimension / 2f
-                                        if (r >= 1f) {
-                                            drawCircle(
-                                                brush = Brush.radialGradient(
-                                                    colors = listOf(
-                                                        activeAccent.copy(alpha = if (isDarkTheme) 0.25f else 0.16f),
-                                                        orbBaseBg
-                                                    ),
-                                                    radius = r
-                                                ),
-                                                radius = r
-                                            )
-                                        }
-                                    }
-                                    .border(2.dp, activeAccent, CircleShape)
-                            }
+                        .shadow(
+                            elevation = 8.dp,
+                            shape = CircleShape,
+                            ambientColor = Color(0x14000000),
+                            spotColor = Color(0x18000000)
+                        )
+                        .clip(CircleShape)
+                        .background(palette.cardBackground)
+                        .border(
+                            width = if (uiStatus == BiometricUiStatus.IDLE) 1.4.dp else 2.dp,
+                            color = if (uiStatus == BiometricUiStatus.IDLE) palette.cardBorder else activeAccent,
+                            shape = CircleShape
                         ),
                     contentAlignment = Alignment.Center
                 ) {
@@ -366,26 +327,27 @@ fun FullscreenFingerprintUnlockScreen(
                         },
                         contentDescription = stringResource(R.string.fingerprint_unlock_btn),
                         tint = activeAccent,
-                        modifier = Modifier.size(54.dp)
+                        modifier = Modifier.size(50.dp)
                     )
                 }
             }
 
             Spacer(modifier = Modifier.height(32.dp))
 
-            GlassButton(
+            Button(
                 onClick = {
                     HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                     view.playSoundEffect(SoundEffectConstants.CLICK)
                     launchBiometricPrompt()
                 },
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = primaryColor,
-                    contentColor = if (isDarkTheme) Color(0xFF06101F) else Color.White
+                    containerColor = palette.ctaBackground,
+                    contentColor = palette.ctaContent
                 ),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(50),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .minimumInteractiveComponentSize()
                     .height(52.dp)
                     .testTag("fingerprint_unlock_btn")
             ) {
@@ -398,45 +360,60 @@ fun FullscreenFingerprintUnlockScreen(
                 Text(
                     text = stringResource(R.string.fingerprint_unlock_btn),
                     fontSize = 15.sp,
-                    fontWeight = FontWeight.ExtraBold
+                    fontFamily = PlusJakartaSans,
+                    fontWeight = FontWeight.Bold
                 )
             }
 
             if (availability == BiometricAvailability.NONE_ENROLLED) {
                 Spacer(modifier = Modifier.height(10.dp))
-                GlassOutlinedButton(
+                OutlinedButton(
                     onClick = { FingerprintAuthHelper.openSecuritySettings(context) },
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(50),
+                    border = BorderStroke(1.dp, palette.cardBorder),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = palette.softSurface,
+                        contentColor = palette.inkPrimary
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
                         .height(48.dp)
                         .testTag("fingerprint_open_settings_btn")
                 ) {
                     Text(
                         text = stringResource(R.string.fingerprint_open_settings),
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = primaryColor
+                        fontFamily = PlusJakartaSans,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.inkPrimary
                     )
                 }
             } else if (availability == BiometricAvailability.UNAVAILABLE) {
                 Spacer(modifier = Modifier.height(10.dp))
-                GlassOutlinedButton(
+                OutlinedButton(
                     onClick = {
                         HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                         onUnlockSuccess()
                     },
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(50),
+                    border = BorderStroke(1.dp, palette.cardBorder),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = palette.softSurface,
+                        contentColor = palette.inkPrimary
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
                         .height(48.dp)
                         .testTag("fingerprint_unavailable_bypass_btn")
                 ) {
                     Text(
                         text = stringResource(R.string.fingerprint_unavailable_continue),
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = primaryColor
+                        fontFamily = PlusJakartaSans,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.inkPrimary
                     )
                 }
             }
@@ -445,8 +422,9 @@ fun FullscreenFingerprintUnlockScreen(
 
             Text(
                 text = stringResource(R.string.fingerprint_lock_desc),
-                fontSize = 11.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontSize = 11.5.sp,
+                fontFamily = PlusJakartaSans,
+                color = palette.inkMuted,
                 textAlign = TextAlign.Center
             )
         }

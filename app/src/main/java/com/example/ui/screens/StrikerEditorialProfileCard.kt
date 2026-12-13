@@ -71,115 +71,15 @@ import com.example.data.model.Individual
 import com.example.ui.components.GlassTypeBadge
 import com.example.ui.components.StrikerStatus
 import com.example.ui.components.StrikerStatusBadge
+import com.example.ui.theme.EditorialActionIconButton
+import com.example.ui.theme.EditorialInnerPanel
+import com.example.ui.theme.EditorialLongArrow
+import com.example.ui.theme.EditorialProfilePalette
+import com.example.ui.theme.EditorialSectionCard
 import com.example.ui.theme.PlayfairDisplay
 import com.example.ui.theme.PlusJakartaSans
+import com.example.ui.theme.rememberEditorialProfilePalette
 
-@Immutable
-internal data class EditorialProfilePalette(
-    val pageBackground: Color,
-    val cardBackground: Color,
-    val cardBorder: Color,
-    val sageHeroTop: Color,
-    val sageHeroBottom: Color,
-    val sagePillBg: Color,
-    val sagePillText: Color,
-    val dividerColor: Color,
-    val inkPrimary: Color,
-    val inkSecondary: Color,
-    val inkMuted: Color,
-    val ctaBackground: Color,
-    val ctaContent: Color,
-    val verifiedEmerald: Color,
-    val softSurface: Color
-)
-
-@Composable
-internal fun rememberEditorialProfilePalette(isDarkTheme: Boolean): EditorialProfilePalette =
-    remember(isDarkTheme) {
-        if (isDarkTheme) {
-            EditorialProfilePalette(
-                pageBackground = Color(0xFF0D1114),
-                cardBackground = Color(0xFF151B20),
-                cardBorder = Color(0xFF263038),
-                sageHeroTop = Color(0xFF232E28),
-                sageHeroBottom = Color(0xFF1A221E),
-                sagePillBg = Color(0xFF25322C),
-                sagePillText = Color(0xFFC8D7CE),
-                dividerColor = Color(0xFF263038),
-                inkPrimary = Color(0xFFF5F7F6),
-                inkSecondary = Color(0xFFC2CBC5),
-                inkMuted = Color(0xFF8C9690),
-                ctaBackground = Color(0xFFF3F5F4),
-                ctaContent = Color(0xFF15181A),
-                verifiedEmerald = Color(0xFF10B981),
-                softSurface = Color(0xFF1B2228)
-            )
-        } else {
-            EditorialProfilePalette(
-                pageBackground = Color(0xFFF3F5F4),
-                cardBackground = Color(0xFFFFFFFF),
-                cardBorder = Color(0xFFE4EAE6),
-                sageHeroTop = Color(0xFFDDE4DF),
-                sageHeroBottom = Color(0xFFCDD6CF),
-                sagePillBg = Color(0xFFE3EAE5),
-                sagePillText = Color(0xFF3A463F),
-                dividerColor = Color(0xFFEDF1EE),
-                inkPrimary = Color(0xFF181A1C),
-                inkSecondary = Color(0xFF555E59),
-                inkMuted = Color(0xFF7D8680),
-                ctaBackground = Color(0xFF1E1F21),
-                ctaContent = Color(0xFFFFFFFF),
-                verifiedEmerald = Color(0xFF10B981),
-                softSurface = Color(0xFFF6F8F7)
-            )
-        }
-    }
-
-@Composable
-internal fun EditorialSectionCard(
-    palette: EditorialProfilePalette,
-    modifier: Modifier = Modifier,
-    cornerRadius: Dp = 24.dp,
-    contentPadding: Dp = 16.dp,
-    onClick: (() -> Unit)? = null,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    val shape = RoundedCornerShape(cornerRadius)
-    Column(
-        modifier = modifier
-            .shadow(
-                elevation = 6.dp,
-                shape = shape,
-                ambientColor = Color(0x14000000),
-                spotColor = Color(0x18000000)
-            )
-            .clip(shape)
-            .background(palette.cardBackground)
-            .border(1.dp, palette.cardBorder, shape)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(contentPadding),
-        content = content
-    )
-}
-
-@Composable
-internal fun EditorialInnerPanel(
-    palette: EditorialProfilePalette,
-    modifier: Modifier = Modifier,
-    cornerRadius: Dp = 16.dp,
-    contentPadding: Dp = 12.dp,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    val shape = RoundedCornerShape(cornerRadius)
-    Column(
-        modifier = modifier
-            .clip(shape)
-            .background(palette.softSurface)
-            .border(1.dp, palette.cardBorder, shape)
-            .padding(contentPadding),
-        content = content
-    )
-}
 
 /**
  * Editorial Profile Hero Card faithfully crafted after the minimalist studio card reference:
@@ -737,72 +637,7 @@ private fun EditorialStatColumn(
     }
 }
 
-@Composable
-internal fun EditorialActionIconButton(
-    icon: ImageVector,
-    contentDescription: String,
-    tint: Color,
-    palette: EditorialProfilePalette,
-    testTag: String,
-    onClick: () -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .minimumInteractiveComponentSize()
-            .size(48.dp)
-            .clip(CircleShape)
-            .background(palette.softSurface)
-            .border(1.dp, palette.cardBorder, CircleShape)
-            .clickable(onClick = onClick)
-            .testTag(testTag),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = tint,
-            modifier = Modifier.size(18.dp)
-        )
-    }
-}
 
-@Composable
-private fun EditorialLongArrow(
-    color: Color,
-    isRtl: Boolean,
-    modifier: Modifier = Modifier
-) {
-    Canvas(modifier = modifier.size(width = 24.dp, height = 12.dp)) {
-        val stroke = 1.6.dp.toPx()
-        val cy = size.height / 2f
-        val startX = if (isRtl) size.width else 0f
-        val endX = if (isRtl) 0f else size.width
-        val tipDir = if (isRtl) 1f else -1f
-        val headLen = 4.5.dp.toPx()
-
-        drawLine(
-            color = color,
-            start = Offset(startX, cy),
-            end = Offset(endX, cy),
-            strokeWidth = stroke,
-            cap = StrokeCap.Round
-        )
-        drawLine(
-            color = color,
-            start = Offset(endX, cy),
-            end = Offset(endX + tipDir * headLen, cy - headLen * 0.78f),
-            strokeWidth = stroke,
-            cap = StrokeCap.Round
-        )
-        drawLine(
-            color = color,
-            start = Offset(endX, cy),
-            end = Offset(endX + tipDir * headLen, cy + headLen * 0.78f),
-            strokeWidth = stroke,
-            cap = StrokeCap.Round
-        )
-    }
-}
 
 /**
  * Editorial arched portrait bust illustration matching the soft ivory-and-sage

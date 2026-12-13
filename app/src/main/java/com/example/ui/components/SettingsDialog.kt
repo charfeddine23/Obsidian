@@ -76,10 +76,9 @@ import com.example.ui.theme.LiquidGlassConfig
 import com.example.ui.theme.LiquidGlassConfigDefaults
 import com.example.ui.theme.LocalAppDarkTheme
 import com.example.ui.theme.LocalLiquidGlassConfig
-import com.example.ui.theme.NeonCyan
-import com.example.ui.theme.NeonEmerald
-import com.example.ui.theme.NeonRose
-import com.example.ui.theme.NeonViolet
+import com.example.ui.theme.PlayfairDisplay
+import com.example.ui.theme.PlusJakartaSans
+import com.example.ui.theme.rememberEditorialProfilePalette
 import com.example.ui.viewmodel.IndividualViewModel
 
 internal enum class SettingsSubPage {
@@ -96,52 +95,61 @@ internal enum class SettingsSubPage {
 @Immutable
 internal data class SettingsPalette(
     val isDarkTheme: Boolean,
+    val panelBg: Color,
+    val softSurface: Color,
     val cardBg: Color,
     val cardBorder: Color,
+    val dividerColor: Color,
     val titleColor: Color,
     val descColor: Color,
+    val mutedColor: Color,
     val activeCyan: Color,
     val activeTurquoise: Color,
     val primaryActionTeal: Color,
+    val primaryActionContent: Color,
     val sensitiveRed: Color,
-    val activeViolet: Color
+    val activeViolet: Color,
+    val sagePillBg: Color,
+    val sagePillText: Color
 )
 
 @Composable
-internal fun rememberSettingsPalette(isDarkTheme: Boolean): SettingsPalette = remember(isDarkTheme) {
-    SettingsPalette(
-        isDarkTheme = isDarkTheme,
-        cardBg = if (isDarkTheme) Color(0x221E293B) else Color(0xFFFFFFFF),
-        cardBorder = if (isDarkTheme) Color(0x3538BDF8) else Color(0xFFCBD5E1),
-        titleColor = if (isDarkTheme) Color(0xFFF8FAFC) else Color(0xFF0B132B),
-        descColor = if (isDarkTheme) Color(0xFF94A3B8) else Color(0xFF334155),
-        activeCyan = if (isDarkTheme) NeonCyan else DayCyan,
-        activeTurquoise = if (isDarkTheme) NeonEmerald else DayEmerald,
-        primaryActionTeal = if (isDarkTheme) Color(0xFF0E7490) else Color(0xFF0F766E),
-        sensitiveRed = if (isDarkTheme) NeonRose else DayRose,
-        activeViolet = if (isDarkTheme) NeonViolet else DayPurple
-    )
+internal fun rememberSettingsPalette(isDarkTheme: Boolean): SettingsPalette {
+    val editorial = rememberEditorialProfilePalette(isDarkTheme)
+    return remember(isDarkTheme, editorial) {
+        SettingsPalette(
+            isDarkTheme = isDarkTheme,
+            panelBg = editorial.pageBackground,
+            softSurface = editorial.softSurface,
+            cardBg = editorial.cardBackground,
+            cardBorder = editorial.cardBorder,
+            dividerColor = editorial.dividerColor,
+            titleColor = editorial.inkPrimary,
+            descColor = editorial.inkSecondary,
+            mutedColor = editorial.inkMuted,
+            activeCyan = editorial.inkPrimary,
+            activeTurquoise = editorial.verifiedEmerald,
+            primaryActionTeal = editorial.ctaBackground,
+            primaryActionContent = editorial.ctaContent,
+            sensitiveRed = editorial.crimsonAccent,
+            activeViolet = editorial.sagePillText,
+            sagePillBg = editorial.sagePillBg,
+            sagePillText = editorial.sagePillText
+        )
+    }
 }
 
+@Suppress("UNUSED_PARAMETER")
 internal fun Modifier.settingsGlassOrCard(
     palette: SettingsPalette,
     customGlassEnabled: Boolean,
     accent: Color = palette.activeCyan,
-    cornerDp: Int = 16,
+    cornerDp: Int = 18,
     isBtn: Boolean = false
-): Modifier = if (customGlassEnabled) {
-    this.liquidGlassSurface(
-        accentColor = accent,
-        isDarkTheme = palette.isDarkTheme,
-        isButton = isBtn,
-        cornerRadiusOverrideDp = cornerDp.dp
-    )
-} else {
-    this
-        .clip(RoundedCornerShape(cornerDp.dp))
-        .background(palette.cardBg)
-        .border(1.dp, palette.cardBorder, RoundedCornerShape(cornerDp.dp))
-}
+): Modifier = this
+    .clip(RoundedCornerShape(cornerDp.dp))
+    .background(palette.cardBg)
+    .border(1.dp, palette.cardBorder, RoundedCornerShape(cornerDp.dp))
 
 internal const val SETTINGS_DRAWER_BLUR_RATIO = 0.90f
 
@@ -225,39 +233,8 @@ fun SettingsSideDrawer(
             ) {
                 CompositionLocalProvider(LocalLayoutDirection provides appLayoutDirection) {
                     val isDarkTheme = LocalAppDarkTheme.current
+                    val editorial = rememberEditorialProfilePalette(isDarkTheme)
                     val panelShape = RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp)
-                    val panelBrush = if (isDarkTheme) {
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color(0xFA091226),
-                                Color(0xFA0D1831),
-                                Color(0xFA070D1B)
-                            )
-                        )
-                    } else {
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color(0xFAF8FBFF),
-                                Color(0xFFEEF4FA)
-                            )
-                        )
-                    }
-                    val panelBorderBrush = if (isDarkTheme) {
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                NeonCyan.copy(alpha = 0.68f),
-                                NeonViolet.copy(alpha = 0.48f),
-                                NeonCyan.copy(alpha = 0.35f)
-                            )
-                        )
-                    } else {
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color(0xFF0EA5E9).copy(alpha = 0.45f),
-                                Color(0xFFCBD5E1)
-                            )
-                        )
-                    }
 
                     // Wrap in LTR for rounded corners strictly on physical left face of drawer
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -267,8 +244,8 @@ fun SettingsSideDrawer(
                                 .fillMaxWidth(0.82f)
                                 .widthIn(min = 270.dp, max = 350.dp)
                                 .clip(panelShape)
-                                .background(panelBrush)
-                                .border(1.4.dp, panelBorderBrush, panelShape)
+                                .background(editorial.pageBackground)
+                                .border(1.dp, editorial.cardBorder, panelShape)
                                 .clickable(
                                     interactionSource = remember { MutableInteractionSource() },
                                     indication = null,
@@ -282,13 +259,13 @@ fun SettingsSideDrawer(
                                     drawCircle(
                                         brush = Brush.radialGradient(
                                             colors = listOf(
-                                                NeonCyan.copy(alpha = if (isDarkTheme) 0.14f else 0.08f),
+                                                editorial.sageHeroTop.copy(alpha = if (isDarkTheme) 0.42f else 0.55f),
                                                 Color.Transparent
                                             ),
-                                            center = Offset(size.width * 0.2f, 0f),
+                                            center = Offset(size.width * 0.25f, 0f),
                                             radius = r
                                         ),
-                                        center = Offset(size.width * 0.2f, 0f),
+                                        center = Offset(size.width * 0.25f, 0f),
                                         radius = r
                                     )
                                 }
@@ -442,6 +419,7 @@ private fun SettingsPanelBody(
     }
 }
 
+@Suppress("UNUSED_PARAMETER")
 @Composable
 private fun SettingsDrawerHeader(
     currentSubPage: SettingsSubPage,
@@ -469,29 +447,16 @@ private fun SettingsDrawerHeader(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(38.dp)
-                            .then(
-                                if (customGlassEnabled) {
-                                    Modifier.liquidGlassSurface(
-                                        shape = CircleShape,
-                                        accentColor = palette.activeCyan,
-                                        isDarkTheme = palette.isDarkTheme,
-                                        isButton = true,
-                                        cornerRadiusOverrideDp = 19.dp
-                                    )
-                                } else {
-                                    Modifier
-                                        .clip(CircleShape)
-                                        .background(palette.activeCyan.copy(alpha = 0.15f))
-                                        .border(1.dp, palette.activeCyan.copy(alpha = 0.55f), CircleShape)
-                                }
-                            ),
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(palette.softSurface)
+                            .border(1.dp, palette.cardBorder, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(R.string.cancel),
-                            tint = palette.activeCyan,
+                            tint = palette.titleColor,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -499,29 +464,16 @@ private fun SettingsDrawerHeader(
             } else {
                 Box(
                     modifier = Modifier
-                        .size(38.dp)
-                        .then(
-                            if (customGlassEnabled) {
-                                Modifier.liquidGlassSurface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    accentColor = palette.activeCyan,
-                                    isDarkTheme = palette.isDarkTheme,
-                                    isInnerPanel = true,
-                                    cornerRadiusOverrideDp = 12.dp
-                                )
-                            } else {
-                                Modifier
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(palette.activeCyan.copy(alpha = 0.15f))
-                                    .border(1.dp, palette.activeCyan, RoundedCornerShape(12.dp))
-                            }
-                        ),
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(palette.sagePillBg)
+                        .border(1.dp, palette.cardBorder, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.Settings,
                         contentDescription = null,
-                        tint = palette.activeCyan,
+                        tint = palette.sagePillText,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -530,8 +482,10 @@ private fun SettingsDrawerHeader(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = subPageTitle,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.ExtraBold,
+                    fontSize = 20.sp,
+                    lineHeight = 24.sp,
+                    fontFamily = PlayfairDisplay,
+                    fontWeight = FontWeight.Bold,
                     color = palette.titleColor,
                     maxLines = 1
                 )
@@ -541,9 +495,11 @@ private fun SettingsDrawerHeader(
                     } else {
                         stringResource(R.string.settings)
                     },
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = palette.activeCyan
+                    fontSize = 10.5.sp,
+                    letterSpacing = 1.1.sp,
+                    fontFamily = PlusJakartaSans,
+                    fontWeight = FontWeight.SemiBold,
+                    color = palette.mutedColor
                 )
             }
         }
@@ -556,27 +512,16 @@ private fun SettingsDrawerHeader(
         ) {
             Box(
                 modifier = Modifier
-                    .size(36.dp)
-                    .then(
-                        if (customGlassEnabled) {
-                            Modifier.liquidGlassSurface(
-                                shape = CircleShape,
-                                accentColor = palette.activeCyan,
-                                isDarkTheme = palette.isDarkTheme,
-                                isButton = true
-                            )
-                        } else {
-                            Modifier
-                                .clip(CircleShape)
-                                .background(if (palette.isDarkTheme) Color(0x1E38BDF8) else Color(0x140284C7))
-                        }
-                    ),
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(palette.softSurface)
+                    .border(1.dp, palette.cardBorder, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.Close,
                     contentDescription = stringResource(R.string.cancel),
-                    tint = palette.descColor,
+                    tint = palette.titleColor,
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -584,6 +529,7 @@ private fun SettingsDrawerHeader(
     }
 }
 
+@Suppress("UNUSED_PARAMETER")
 @Composable
 internal fun SettingsNavRow(
     title: String,
@@ -599,25 +545,9 @@ internal fun SettingsNavRow(
         modifier = Modifier
             .fillMaxWidth()
             .minimumInteractiveComponentSize()
-            .then(
-                if (customGlassEnabled) {
-                    Modifier.liquidGlassSurface(
-                        accentColor = accentColor,
-                        isDarkTheme = palette.isDarkTheme,
-                        isButton = true,
-                        cornerRadiusOverrideDp = 16.dp
-                    )
-                } else {
-                    Modifier
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(palette.cardBg)
-                        .border(
-                            1.dp,
-                            if (palette.isDarkTheme) accentColor.copy(alpha = 0.32f) else palette.cardBorder,
-                            RoundedCornerShape(16.dp)
-                        )
-                }
-            )
+            .clip(RoundedCornerShape(18.dp))
+            .background(palette.cardBg)
+            .border(1.dp, palette.cardBorder, RoundedCornerShape(18.dp))
             .clickable(onClick = onClick)
             .padding(14.dp)
             .testTag(testTag),
@@ -630,23 +560,24 @@ internal fun SettingsNavRow(
         ) {
             Box(
                 modifier = Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(accentColor.copy(alpha = 0.15f))
-                    .border(1.dp, accentColor.copy(alpha = 0.45f), RoundedCornerShape(12.dp)),
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(palette.sagePillBg)
+                    .border(1.dp, palette.cardBorder, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
                     tint = accentColor,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(19.dp)
                 )
             }
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
+                    fontFamily = PlusJakartaSans,
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.5.sp,
                     color = palette.titleColor,
@@ -655,6 +586,7 @@ internal fun SettingsNavRow(
                 Text(
                     text = subtitle,
                     fontSize = 11.sp,
+                    fontFamily = PlusJakartaSans,
                     color = palette.descColor,
                     maxLines = 1
                 )
@@ -664,7 +596,7 @@ internal fun SettingsNavRow(
         Icon(
             imageVector = Icons.AutoMirrored.Filled.ArrowForward,
             contentDescription = null,
-            tint = accentColor,
+            tint = palette.mutedColor,
             modifier = Modifier.size(18.dp)
         )
     }

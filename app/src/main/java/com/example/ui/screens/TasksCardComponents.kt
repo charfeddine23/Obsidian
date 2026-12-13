@@ -60,26 +60,13 @@ import com.example.data.roadmap.TaskItem
 import com.example.data.roadmap.TaskPeriod
 import com.example.data.roadmap.TaskPools
 import com.example.data.roadmap.TaskStatus
-import com.example.ui.components.ElectricMint
-import com.example.ui.components.GlassButton
-import com.example.ui.components.GlassOutlinedButton
-import com.example.ui.components.liquidGlassSurface
-import com.example.ui.theme.DayCyan
-import com.example.ui.theme.DayEmerald
-import com.example.ui.theme.DayGlassSurface
-import com.example.ui.theme.DayGlassSurfaceElevated
-import com.example.ui.theme.DayOrange
-import com.example.ui.theme.DayPurple
-import com.example.ui.theme.DayTextPrimary
-import com.example.ui.theme.DayTextSecondary
-import com.example.ui.theme.DayTextTertiary
+import com.example.ui.theme.EditorialCapsuleButton
+import com.example.ui.theme.EditorialInnerPanel
+import com.example.ui.theme.EditorialSectionCard
 import com.example.ui.theme.LocalAppDarkTheme
-import com.example.ui.theme.LocalLiquidGlassConfig
-import com.example.ui.theme.NeonAmber
-import com.example.ui.theme.NeonCyan
-import com.example.ui.theme.NeonEmerald
-import com.example.ui.theme.NeonViolet
+import com.example.ui.theme.PlayfairDisplay
 import com.example.ui.theme.PlusJakartaSans
+import com.example.ui.theme.rememberEditorialProfilePalette
 
 /**
  * Custom key icon drawn cleanly with Canvas so WOODEN, BRONZE, and SILVER keys
@@ -261,10 +248,11 @@ internal fun TasksCycleOverviewBanner(
     mintAccent: Color,
     amberAccent: Color
 ) {
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     val readyCount = tasks.count { it.isReadyToClaim }
     val lockedCount = tasks.count { it.isLocked(nowMillis) }
     val activeCount = (tasks.size - readyCount - lockedCount).coerceAtLeast(0)
-    val mutedColor = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
+    val mutedColor = palette.inkMuted
 
     val shortCadence = when (period) {
         TaskPeriod.DAILY -> when {
@@ -285,29 +273,17 @@ internal fun TasksCycleOverviewBanner(
         else -> ""
     }
 
-    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .then(
-                if (customGlassEnabled) {
-                    Modifier.liquidGlassSurface(
-                        accentColor = if (readyCount > 0) mintAccent else cyanAccent,
-                        isDarkTheme = isDarkTheme,
-                        cornerRadiusOverrideDp = 14.dp
-                    )
-                } else {
-                    Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(if (isDarkTheme) Color(0x880B1324) else Color(0xEBFFFFFF))
-                        .border(
-                            width = 0.9.dp,
-                            color = if (readyCount > 0) mintAccent.copy(alpha = 0.55f) else if (isDarkTheme) Color(0x2838BDF8) else Color(0xFFD6E2F0),
-                            shape = RoundedCornerShape(14.dp)
-                        )
-                }
+            .clip(RoundedCornerShape(18.dp))
+            .background(palette.cardBackground)
+            .border(
+                width = 1.dp,
+                color = if (readyCount > 0) palette.verifiedEmerald.copy(alpha = 0.55f) else palette.cardBorder,
+                shape = RoundedCornerShape(18.dp)
             )
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
@@ -318,17 +294,17 @@ internal fun TasksCycleOverviewBanner(
         ) {
             if (readyCount > 0) {
                 CycleDotMetric(
-                    dotColor = mintAccent,
+                    dotColor = palette.verifiedEmerald,
                     text = if (isAr) "$readyCount جاهزة" else if (isFr) "$readyCount prêtes" else "$readyCount ready"
                 )
             }
             CycleDotMetric(
-                dotColor = cyanAccent,
+                dotColor = palette.sagePillText,
                 text = if (isAr) "$activeCount نشطة" else if (isFr) "$activeCount actives" else "$activeCount active"
             )
             if (lockedCount > 0) {
                 CycleDotMetric(
-                    dotColor = amberAccent,
+                    dotColor = palette.amberAccent,
                     text = if (isAr) "$lockedCount مقفلة" else if (isFr) "$lockedCount en attente" else "$lockedCount queued"
                 )
             }
@@ -350,6 +326,7 @@ internal fun TasksCycleOverviewBanner(
                     text = shortCadence,
                     fontSize = 10.5.sp,
                     fontWeight = FontWeight.Medium,
+                    fontFamily = PlusJakartaSans,
                     color = mutedColor,
                     maxLines = 1
                 )
@@ -402,25 +379,25 @@ fun TaskItemCard(
     onClaimReward: () -> Unit = {},
     onSkipWithKey: () -> Unit
 ) {
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     val isAr = currentLang == "ar"
     val isFr = currentLang == "fr"
     val isLocked = task.isLocked(nowMillis)
     val isReady = task.status == TaskStatus.READY_TO_CLAIM
 
-    val cyanAccent = if (isDarkTheme) NeonCyan else DayCyan
-    val emeraldAccent = if (isDarkTheme) NeonEmerald else DayEmerald
-    val mintAccent = if (isDarkTheme) ElectricMint else DayEmerald
-    val amberAccent = if (isDarkTheme) NeonAmber else DayOrange
-    val violetAccent = if (isDarkTheme) NeonViolet else DayPurple
-    val titleColor = if (isDarkTheme) Color.White else DayTextPrimary
-    val descColor = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
-    val mutedColor = if (isDarkTheme) Color(0xFF64748B) else DayTextTertiary
+    val emeraldAccent = palette.verifiedEmerald
+    val amberAccent = palette.amberAccent
+    val crimsonAccent = palette.crimsonAccent
+    val sageAccent = palette.sagePillText
+    val titleColor = palette.inkPrimary
+    val descColor = palette.inkSecondary
+    val mutedColor = palette.inkMuted
 
     val stateAccent = when {
-        isReady -> mintAccent
+        isReady -> emeraldAccent
         task.isCompleted -> emeraldAccent
         isLocked -> amberAccent
-        else -> cyanAccent
+        else -> sageAccent
     }
     val animatedProgress by animateFloatAsState(
         targetValue = when {
@@ -432,67 +409,26 @@ fun TaskItemCard(
         label = "task_progress_${task.id}"
     )
 
-    val cardShape = RoundedCornerShape(22.dp)
-    val cardBg = if (isDarkTheme) Color(0xB80C1426) else Color(0xF5FFFFFF)
-    val cardBorder = when {
-        isReady -> Brush.linearGradient(listOf(mintAccent.copy(alpha = 0.9f), cyanAccent.copy(alpha = 0.7f)))
-        isLocked -> Brush.linearGradient(listOf(amberAccent.copy(alpha = 0.45f), amberAccent.copy(alpha = 0.18f)))
-        isDarkTheme -> Brush.linearGradient(listOf(Color(0x3638BDF8), Color(0x1494A3B8)))
-        else -> Brush.linearGradient(listOf(Color(0x550284C7), Color(0x33CBD5E1)))
+    val borderColor = when {
+        isReady -> emeraldAccent.copy(alpha = 0.72f)
+        isLocked -> amberAccent.copy(alpha = 0.45f)
+        else -> palette.cardBorder
     }
 
-    val useCustomGlassCard = LocalLiquidGlassConfig.current.customGlassEnabled
-    Box(
+    EditorialSectionCard(
+        palette = palette,
+        cornerRadius = 22.dp,
+        contentPadding = 16.dp,
+        borderColor = borderColor,
         modifier = modifier
             .fillMaxWidth()
-            .then(
-                if (useCustomGlassCard) {
-                    Modifier.liquidGlassSurface(
-                        accentColor = stateAccent,
-                        isDarkTheme = isDarkTheme,
-                        cornerRadiusOverrideDp = 22.dp
-                    )
-                } else {
-                    Modifier
-                        .clip(cardShape)
-                        .background(cardBg)
-                        .drawBehind {
-                            if (isReady || isDarkTheme) {
-                                val r = size.width * 0.65f
-                                if (size.minDimension >= 2f && r >= 1f) {
-                                    drawCircle(
-                                        brush = Brush.radialGradient(
-                                            colors = listOf(
-                                                stateAccent.copy(alpha = if (isReady) 0.14f else 0.07f),
-                                                Color.Transparent
-                                            ),
-                                            center = Offset(size.width * 0.88f, 0f),
-                                            radius = r
-                                        ),
-                                        center = Offset(size.width * 0.88f, 0f),
-                                        radius = r
-                                    )
-                                }
-                            }
-                            drawLine(
-                                color = if (isDarkTheme) Color(0x28FFFFFF) else Color(0xCCFFFFFF),
-                                start = Offset(24.dp.toPx(), 1.dp.toPx()),
-                                end = Offset(size.width - 24.dp.toPx(), 1.dp.toPx()),
-                                strokeWidth = 1.dp.toPx()
-                            )
-                        }
-                        .border(width = if (isReady) 1.4.dp else 1.dp, brush = cardBorder, shape = cardShape)
-                }
-            )
             .testTag("task_card_${task.id}")
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // 1. Quiet Top Meta Strip: Code + Tier dot + optional can't-skip + XP pill
+            // 1. Quiet Editorial Meta Strip: Code + Tier dot + optional can't-skip + XP pill
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -505,25 +441,26 @@ fun TaskItemCard(
                 ) {
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(7.dp))
-                            .background(cyanAccent.copy(alpha = if (isDarkTheme) 0.14f else 0.10f))
-                            .padding(horizontal = 7.dp, vertical = 2.5.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(palette.sagePillBg)
+                            .border(1.dp, palette.cardBorder, RoundedCornerShape(50))
+                            .padding(horizontal = 9.dp, vertical = 3.dp)
                             .testTag("task_id_badge_${task.id}")
                     ) {
                         Text(
                             text = task.taskCode,
                             fontSize = 10.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontWeight = FontWeight.Bold,
                             fontFamily = PlusJakartaSans,
-                            color = cyanAccent
+                            color = palette.sagePillText
                         )
                     }
 
                     val (tierLabel, tierColor) = when (task.difficultyTier) {
-                        1 -> (if (isAr) "سهل" else if (isFr) "Facile" else "Easy") to cyanAccent
+                        1 -> (if (isAr) "سهل" else if (isFr) "Facile" else "Easy") to emeraldAccent
                         2 -> (if (isAr) "متوسط" else if (isFr) "Moyen" else "Medium") to amberAccent
-                        3 -> (if (isAr) "متقدم" else if (isFr) "Difficile" else "Hard") to if (isDarkTheme) Color(0xFFF97316) else Color(0xFFC2410C)
-                        else -> (if (isAr) "نخبوي" else if (isFr) "Élite" else "Elite") to violetAccent
+                        3 -> (if (isAr) "متقدم" else if (isFr) "Difficile" else "Hard") to crimsonAccent
+                        else -> (if (isAr) "نخبوي" else if (isFr) "Élite" else "Elite") to palette.inkPrimary
                     }
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -538,6 +475,7 @@ fun TaskItemCard(
                         Text(
                             text = tierLabel,
                             fontSize = 10.5.sp,
+                            fontFamily = PlusJakartaSans,
                             fontWeight = FontWeight.SemiBold,
                             color = tierColor,
                             maxLines = 1
@@ -547,14 +485,16 @@ fun TaskItemCard(
                     if (!task.canBeSkipped) {
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(7.dp))
-                                .background(amberAccent.copy(alpha = if (isDarkTheme) 0.14f else 0.10f))
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(amberAccent.copy(alpha = 0.12f))
+                                .border(0.8.dp, amberAccent.copy(alpha = 0.35f), RoundedCornerShape(50))
+                                .padding(horizontal = 7.dp, vertical = 2.5.dp)
                                 .testTag("task_cant_skip_badge_${task.id}")
                         ) {
                             Text(
                                 text = "can't skip",
                                 fontWeight = FontWeight.Bold,
+                                fontFamily = PlusJakartaSans,
                                 fontSize = 9.5.sp,
                                 color = amberAccent,
                                 maxLines = 1
@@ -567,29 +507,27 @@ fun TaskItemCard(
 
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(
-                            (if (isReady) mintAccent else emeraldAccent).copy(alpha = if (isDarkTheme) 0.16f else 0.11f)
-                        )
+                        .clip(RoundedCornerShape(50))
+                        .background(if (isReady) emeraldAccent.copy(alpha = 0.14f) else palette.softSurface)
                         .border(
-                            0.9.dp,
-                            (if (isReady) mintAccent else emeraldAccent).copy(alpha = 0.65f),
-                            RoundedCornerShape(10.dp)
+                            1.dp,
+                            if (isReady) emeraldAccent.copy(alpha = 0.6f) else palette.cardBorder,
+                            RoundedCornerShape(50)
                         )
-                        .padding(horizontal = 9.dp, vertical = 3.5.dp)
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
                     Text(
                         text = "+${task.xpBounty} XP",
-                        fontWeight = FontWeight.Black,
+                        fontWeight = FontWeight.Bold,
                         fontSize = 11.sp,
                         fontFamily = PlusJakartaSans,
-                        color = if (isReady) mintAccent else emeraldAccent,
+                        color = if (isReady) emeraldAccent else palette.inkPrimary,
                         maxLines = 1
                     )
                 }
             }
 
-            // 2. Hero Content Row: Minimalist Frosted Emblem + Clear Title & Subtitle
+            // 2. Editorial Content Row: Circular Emblem + Serif Title & Subtitle
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.Top,
@@ -597,10 +535,14 @@ fun TaskItemCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(38.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(stateAccent.copy(alpha = if (isDarkTheme) 0.15f else 0.11f))
-                        .border(1.dp, stateAccent.copy(alpha = 0.35f), RoundedCornerShape(12.dp)),
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(if (isReady) emeraldAccent.copy(alpha = 0.14f) else palette.softSurface)
+                        .border(
+                            1.dp,
+                            if (isReady) emeraldAccent.copy(alpha = 0.5f) else palette.cardBorder,
+                            CircleShape
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -623,15 +565,16 @@ fun TaskItemCard(
                     Text(
                         text = task.getLocalizedTitle(currentLang),
                         fontWeight = FontWeight.Bold,
-                        fontFamily = PlusJakartaSans,
-                        fontSize = 15.sp,
-                        lineHeight = 20.sp,
+                        fontFamily = PlayfairDisplay,
+                        fontSize = 16.sp,
+                        lineHeight = 21.sp,
                         color = if (isLocked) descColor else titleColor
                     )
                     Text(
                         text = task.getLocalizedDescription(currentLang),
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
+                        fontFamily = PlusJakartaSans,
                         color = descColor
                     )
                 }
@@ -649,26 +592,23 @@ fun TaskItemCard(
                             .weight(1f)
                             .height(6.dp)
                             .clip(CircleShape)
-                            .background(if (isDarkTheme) Color(0x331E293B) else DayGlassSurfaceElevated)
+                            .background(palette.softSurface)
+                            .border(0.5.dp, palette.cardBorder, CircleShape)
                     ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth(animatedProgress)
                                 .height(6.dp)
                                 .clip(CircleShape)
-                                .background(
-                                    Brush.horizontalGradient(
-                                        listOf(stateAccent.copy(alpha = 0.78f), stateAccent)
-                                    )
-                                )
+                                .background(stateAccent)
                         )
                     }
                     Text(
                         text = "${task.currentCount} / ${task.targetCount}",
                         fontSize = 11.5.sp,
                         fontFamily = PlusJakartaSans,
-                        color = if (isReady) mintAccent else if (isDarkTheme) Color(0xFFCBD5E1) else DayTextSecondary,
-                        fontWeight = FontWeight.ExtraBold
+                        color = if (isReady) emeraldAccent else palette.inkPrimary,
+                        fontWeight = FontWeight.Bold
                     )
                 }
             }
@@ -687,9 +627,10 @@ fun TaskItemCard(
                 val remainingStr = TaskPools.formatRemainingCountdown(deadlineMillis, nowMillis, currentLang)
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(amberAccent.copy(alpha = if (isDarkTheme) 0.13f else 0.09f))
-                        .padding(horizontal = 9.dp, vertical = 4.dp),
+                        .clip(RoundedCornerShape(50))
+                        .background(amberAccent.copy(alpha = 0.12f))
+                        .border(0.8.dp, amberAccent.copy(alpha = 0.35f), RoundedCornerShape(50))
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
@@ -718,6 +659,7 @@ fun TaskItemCard(
                             }
                         },
                         fontSize = 10.5.sp,
+                        fontFamily = PlusJakartaSans,
                         fontWeight = FontWeight.SemiBold,
                         color = amberAccent
                     )
@@ -727,34 +669,19 @@ fun TaskItemCard(
             // 4. Contextual Footer (shown only when actionable or locked/completed)
             when {
                 isReady -> {
-                    GlassButton(
+                    EditorialCapsuleButton(
+                        text = when {
+                            isAr -> "جمع المكافأة (+${task.xpBounty} XP)"
+                            isFr -> "Récupérer (+${task.xpBounty} XP)"
+                            else -> "Collect Reward (+${task.xpBounty} XP)"
+                        },
                         onClick = onClaimReward,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = mintAccent,
-                            contentColor = if (isDarkTheme) Color(0xFF041418) else Color.White
-                        ),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(46.dp)
-                            .testTag("btn_claim_task_${task.id}")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.AutoAwesome,
-                            contentDescription = null,
-                            modifier = Modifier.size(17.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = when {
-                                isAr -> "جمع المكافأة (+${task.xpBounty} XP)"
-                                isFr -> "Récupérer (+${task.xpBounty} XP)"
-                                else -> "Collect Reward (+${task.xpBounty} XP)"
-                            },
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Black
-                        )
-                    }
+                        palette = palette,
+                        icon = Icons.Default.AutoAwesome,
+                        showArrow = true,
+                        testTag = "btn_claim_task_${task.id}",
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
                 isLocked -> {
                     val countdown = TaskPools.formatRemainingCountdown(task.unlockAtMillis, nowMillis, currentLang)
@@ -776,64 +703,57 @@ fun TaskItemCard(
                         }
                         else -> ""
                     }
-                    Row(
+                    EditorialInnerPanel(
+                        palette = palette,
+                        cornerRadius = 14.dp,
+                        contentPadding = 10.dp,
+                        borderColor = amberAccent.copy(alpha = 0.42f),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .then(
-                                if (useCustomGlassCard) {
-                                    Modifier.liquidGlassSurface(
-                                        accentColor = amberAccent,
-                                        isDarkTheme = isDarkTheme,
-                                        isInnerPanel = true,
-                                        cornerRadiusOverrideDp = 12.dp
-                                    )
-                                } else {
-                                    Modifier
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(amberAccent.copy(alpha = if (isDarkTheme) 0.10f else 0.08f))
-                                        .border(0.9.dp, amberAccent.copy(alpha = 0.42f), RoundedCornerShape(12.dp))
-                                }
-                            )
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
-                            .testTag("task_cooldown_timer_${task.id}"),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                            .testTag("task_cooldown_timer_${task.id}")
                     ) {
                         Row(
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            modifier = Modifier.weight(1f)
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Icon(
-                                imageVector = Icons.Default.Schedule,
-                                contentDescription = null,
-                                tint = amberAccent,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Text(
-                                text = unlockHint,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (isDarkTheme) Color(0xFFE2E8F0) else DayTextPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(if (isDarkTheme) Color(0xCC0B1324) else DayGlassSurface)
-                                .border(1.dp, amberAccent.copy(alpha = 0.8f), RoundedCornerShape(8.dp))
-                                .padding(horizontal = 9.dp, vertical = 4.dp)
-                        ) {
-                            Text(
-                                text = countdown,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Black,
-                                fontFamily = PlusJakartaSans,
-                                color = amberAccent
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Schedule,
+                                    contentDescription = null,
+                                    tint = amberAccent,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Text(
+                                    text = unlockHint,
+                                    fontSize = 11.sp,
+                                    fontFamily = PlusJakartaSans,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = palette.inkPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .background(palette.cardBackground)
+                                    .border(1.dp, amberAccent.copy(alpha = 0.65f), RoundedCornerShape(50))
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = countdown,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = PlusJakartaSans,
+                                    color = amberAccent
+                                )
+                            }
                         }
                     }
                 }
@@ -841,9 +761,10 @@ fun TaskItemCard(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(emeraldAccent.copy(alpha = if (isDarkTheme) 0.11f else 0.08f))
-                            .padding(vertical = 8.dp),
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(emeraldAccent.copy(alpha = 0.11f))
+                            .border(1.dp, emeraldAccent.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+                            .padding(vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
@@ -861,6 +782,7 @@ fun TaskItemCard(
                                 else -> "Completed • +${task.xpBounty} XP"
                             },
                             fontSize = 11.5.sp,
+                            fontFamily = PlusJakartaSans,
                             fontWeight = FontWeight.Bold,
                             color = emeraldAccent
                         )
@@ -879,19 +801,22 @@ fun TaskItemCard(
                         horizontalArrangement = Arrangement.End,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        GlassOutlinedButton(
-                            onClick = onSkipWithKey,
-                            enabled = hasKeyAvailable,
-                            shape = RoundedCornerShape(11.dp),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-                            border = BorderStroke(
-                                1.dp,
-                                if (hasKeyAvailable) keyColor.copy(alpha = 0.78f) else mutedColor.copy(alpha = 0.30f)
-                            ),
+                        Row(
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
                                 .heightIn(min = 48.dp)
-                                .testTag("btn_skip_task_${task.id}")
+                                .clip(RoundedCornerShape(50))
+                                .background(if (hasKeyAvailable) palette.softSurface else palette.softSurface.copy(alpha = 0.55f))
+                                .border(
+                                    1.dp,
+                                    if (hasKeyAvailable) keyColor.copy(alpha = 0.7f) else palette.cardBorder,
+                                    RoundedCornerShape(50)
+                                )
+                                .clickable(enabled = hasKeyAvailable, onClick = onSkipWithKey)
+                                .padding(horizontal = 16.dp, vertical = 10.dp)
+                                .testTag("btn_skip_task_${task.id}"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
                         ) {
                             SkipKeyShapeIcon(
                                 keyType = task.requiredSkipKey,
@@ -902,14 +827,25 @@ fun TaskItemCard(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = when {
-                                    isAr -> if (hasKeyAvailable) "تجاوز ($availableKeysForType)" else "تجاوز"
-                                    isFr -> if (hasKeyAvailable) "Passer ($availableKeysForType)" else "Passer"
-                                    else -> if (hasKeyAvailable) "Skip ($availableKeysForType)" else "Skip"
+                                    isAr -> "تجاوز"
+                                    isFr -> "Passer"
+                                    else -> "Skip"
                                 },
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 12.sp,
+                                fontFamily = PlusJakartaSans,
+                                fontWeight = FontWeight.Bold,
                                 color = if (hasKeyAvailable) keyColor else mutedColor
                             )
+                            if (hasKeyAvailable) {
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    text = "($availableKeysForType)",
+                                    fontSize = 11.sp,
+                                    fontFamily = PlusJakartaSans,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = keyColor.copy(alpha = 0.85f)
+                                )
+                            }
                         }
                     }
                 }
@@ -923,47 +859,21 @@ fun PeriodFilterChip(
     label: String,
     isSelected: Boolean,
     hasReadyTask: Boolean = false,
-    accentColor: Color = NeonCyan,
+    accentColor: Color = Color(0xFF10B981),
     isDarkTheme: Boolean = LocalAppDarkTheme.current,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    val baseSurface = Color(0xFF060D1E)
-    val bgColor = if (isSelected) {
-        accentColor.copy(alpha = 0.26f).compositeOver(baseSurface)
-    } else {
-        Color(0x94081020)
-    }
-    val borderColor = if (isSelected) accentColor.copy(alpha = 0.85f) else Color(0x2238BDF8)
-    val textColor = when {
-        isSelected -> accentColor
-        isDarkTheme -> Color(0xFFCBD5E1)
-        else -> Color(0xFFE2E8F0)
-    }
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
+    val bgColor = if (isSelected) palette.ctaBackground else Color.Transparent
+    val textColor = if (isSelected) palette.ctaContent else palette.inkSecondary
 
-    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
     Row(
         modifier = modifier
             .minimumInteractiveComponentSize()
             .heightIn(min = 48.dp)
-            .then(
-                if (customGlassEnabled) {
-                    Modifier.liquidGlassSurface(
-                        accentColor = accentColor,
-                        isDarkTheme = isDarkTheme,
-                        isButton = true,
-                        selected = isSelected,
-                        isInnerPanel = true,
-                        isDarkened = true,
-                        cornerRadiusOverrideDp = 11.dp
-                    )
-                } else {
-                    Modifier
-                        .clip(RoundedCornerShape(11.dp))
-                        .background(bgColor)
-                        .border(if (isSelected) 1.dp else 0.7.dp, borderColor, RoundedCornerShape(11.dp))
-                }
-            )
+            .clip(RoundedCornerShape(50))
+            .background(bgColor)
             .clickable(onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -974,7 +884,7 @@ fun PeriodFilterChip(
                 modifier = Modifier
                     .size(6.dp)
                     .clip(CircleShape)
-                    .background(ElectricMint)
+                    .background(palette.verifiedEmerald)
             )
             Spacer(modifier = Modifier.width(5.dp))
         }
@@ -982,7 +892,7 @@ fun PeriodFilterChip(
             text = label,
             fontSize = 11.5.sp,
             fontFamily = PlusJakartaSans,
-            fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Medium,
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
             color = textColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -997,54 +907,26 @@ fun FilterChipTiny(
     isDarkTheme: Boolean = LocalAppDarkTheme.current,
     onClick: () -> Unit
 ) {
-    val amberAccent = if (isDarkTheme) NeonAmber else Color(0xFFFBBF24)
-    val baseSurface = Color(0xFF060D1D)
-    val bgColor = if (selected) {
-        amberAccent.copy(alpha = 0.24f).compositeOver(baseSurface)
-    } else {
-        Color(0x94091224)
-    }
-    val borderColor = if (selected) {
-        amberAccent.copy(alpha = 0.85f)
-    } else {
-        Color(0x33FFFFFF)
-    }
-    val textColor = when {
-        selected -> amberAccent
-        isDarkTheme -> Color(0xFFCBD5E1)
-        else -> Color(0xFFE2E8F0)
-    }
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
+    val bgColor = if (selected) palette.ctaBackground else palette.softSurface
+    val borderColor = if (selected) palette.ctaBackground else palette.cardBorder
+    val textColor = if (selected) palette.ctaContent else palette.inkSecondary
 
-    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
     Box(
         modifier = Modifier
             .minimumInteractiveComponentSize()
             .heightIn(min = 48.dp)
-            .then(
-                if (customGlassEnabled) {
-                    Modifier.liquidGlassSurface(
-                        accentColor = amberAccent,
-                        isDarkTheme = isDarkTheme,
-                        isButton = true,
-                        selected = selected,
-                        isInnerPanel = true,
-                        isDarkened = true,
-                        cornerRadiusOverrideDp = 9.dp
-                    )
-                } else {
-                    Modifier
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(bgColor)
-                        .border(1.dp, borderColor, RoundedCornerShape(9.dp))
-                }
-            )
+            .clip(RoundedCornerShape(50))
+            .background(bgColor)
+            .border(1.dp, borderColor, RoundedCornerShape(50))
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 5.dp),
+            .padding(horizontal = 14.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = label,
-            fontSize = 10.5.sp,
+            fontSize = 11.sp,
+            fontFamily = PlusJakartaSans,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             color = textColor,
             maxLines = 1

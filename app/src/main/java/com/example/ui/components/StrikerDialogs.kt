@@ -70,16 +70,9 @@ import com.example.data.model.Individual
 import com.example.data.model.StrikeEvent
 import com.example.data.repository.IndividualRepository
 import com.example.ui.map.MapStyleHelper
-import com.example.ui.theme.DayCyan
-import com.example.ui.theme.DayEmerald
-import com.example.ui.theme.DayOrange
-import com.example.ui.theme.DayRose
-import com.example.ui.theme.LocalLiquidGlassConfig
-import com.example.ui.theme.NeonAmber
-import com.example.ui.theme.NeonCyan
-import com.example.ui.theme.NeonEmerald
-import com.example.ui.theme.NeonRose
+import com.example.ui.theme.PlayfairDisplay
 import com.example.ui.theme.PlusJakartaSans
+import com.example.ui.theme.rememberEditorialProfilePalette
 import com.example.ui.viewmodel.IndividualViewModel
 import com.example.util.HapticHelper
 import java.util.Calendar
@@ -100,10 +93,11 @@ fun PersonHistoricalStrikesEditorDialog(
     val context = LocalContext.current
     val isAr = currentLang == "ar"
     val isFr = currentLang == "fr"
-    val accentCyan = if (isDarkTheme) NeonCyan else DayCyan
-    val accentEmerald = if (isDarkTheme) NeonEmerald else DayEmerald
-    val accentAmber = if (isDarkTheme) NeonAmber else DayOrange
-    val accentRose = if (isDarkTheme) NeonRose else DayRose
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
+    val accentCyan = palette.inkPrimary
+    val accentEmerald = palette.verifiedEmerald
+    val accentAmber = palette.amberAccent
+    val accentRose = palette.crimsonAccent
 
     val currentYear = remember { Calendar.getInstance().get(Calendar.YEAR) }
     val initialHistorical = remember(individual.id, initialHistoricalByYear, personStrikeEvents) {
@@ -162,20 +156,6 @@ fun PersonHistoricalStrikesEditorDialog(
     val historicalSum = entries.sumOf { it.second }
     val projectedTotal = nonHistoricalBaseline + historicalSum
 
-    val sheetGradient = if (isDarkTheme) {
-        Brush.verticalGradient(listOf(Color(0xF60F172A), Color(0xFA060A13)))
-    } else {
-        Brush.verticalGradient(listOf(Color.White, Color(0xFFF1F5F9)))
-    }
-    val borderBrush = Brush.verticalGradient(
-        listOf(
-            Color.White.copy(alpha = if (isDarkTheme) 0.45f else 0.9f),
-            accentCyan.copy(alpha = 0.6f),
-            accentEmerald.copy(alpha = 0.5f)
-        )
-    )
-
-    val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
@@ -186,19 +166,15 @@ fun PersonHistoricalStrikesEditorDialog(
                 .padding(horizontal = 16.dp)
                 .testTag("person_historical_strikes_dialog"),
             shape = RoundedCornerShape(24.dp),
-            color = Color.Transparent,
-            shadowElevation = if (useCustomGlass) 0.dp else 18.dp
+            color = palette.cardBackground,
+            shadowElevation = 12.dp
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(
-                        if (useCustomGlass) Modifier
-                        else Modifier
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(sheetGradient)
-                            .border(1.1.dp, borderBrush, RoundedCornerShape(24.dp))
-                    )
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(palette.cardBackground)
+                    .border(1.dp, palette.cardBorder, RoundedCornerShape(24.dp))
                     .padding(16.dp)
             ) {
                 Column(
@@ -219,17 +195,17 @@ fun PersonHistoricalStrikesEditorDialog(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(38.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(accentCyan.copy(alpha = 0.18f))
-                                    .border(1.dp, accentCyan.copy(alpha = 0.6f), RoundedCornerShape(12.dp)),
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.sagePillBg)
+                                    .border(1.dp, palette.cardBorder, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.History,
                                     contentDescription = null,
-                                    tint = accentCyan,
-                                    modifier = Modifier.size(20.dp)
+                                    tint = palette.inkPrimary,
+                                    modifier = Modifier.size(19.dp)
                                 )
                             }
                             Column {
@@ -239,16 +215,18 @@ fun PersonHistoricalStrikesEditorDialog(
                                         isFr -> "Strikes historiques par année"
                                         else -> "Historical Strikes by Year"
                                     },
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Black,
-                                    fontFamily = PlusJakartaSans,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    fontSize = 18.sp,
+                                    lineHeight = 22.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = PlayfairDisplay,
+                                    color = palette.inkPrimary
                                 )
                                 Text(
                                     text = individual.fullName,
                                     fontSize = 12.sp,
+                                    fontFamily = PlusJakartaSans,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = accentCyan,
+                                    color = palette.inkSecondary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -259,12 +237,16 @@ fun PersonHistoricalStrikesEditorDialog(
                             onClick = onDismiss,
                             modifier = Modifier
                                 .size(48.dp)
+                                .clip(CircleShape)
+                                .background(palette.softSurface)
+                                .border(1.dp, palette.cardBorder, CircleShape)
                                 .testTag("btn_close_person_hist_dialog")
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = stringResource(R.string.cancel),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = palette.inkPrimary,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
@@ -276,22 +258,10 @@ fun PersonHistoricalStrikesEditorDialog(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .then(
-                                    if (useCustomGlass) {
-                                        Modifier.liquidGlassSurface(
-                                            accentColor = accentCyan,
-                                            isDarkTheme = isDarkTheme,
-                                            isInnerPanel = true,
-                                            cornerRadiusOverrideDp = 12.dp
-                                        )
-                                    } else {
-                                        Modifier
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(accentCyan.copy(alpha = 0.12f))
-                                            .border(1.dp, accentCyan.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-                                    }
-                                )
-                                .padding(horizontal = 10.dp, vertical = 8.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(palette.softSurface)
+                                .border(1.dp, palette.cardBorder, RoundedCornerShape(14.dp))
+                                .padding(horizontal = 10.dp, vertical = 10.dp)
                         ) {
                             Column {
                                 Text(
@@ -301,35 +271,25 @@ fun PersonHistoricalStrikesEditorDialog(
                                         else -> "Historical"
                                     },
                                     fontSize = 10.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    fontFamily = PlusJakartaSans,
+                                    color = palette.inkMuted
                                 )
                                 Text(
                                     text = "$historicalSum",
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Black,
-                                    color = accentCyan
+                                    fontSize = 17.sp,
+                                    fontFamily = PlayfairDisplay,
+                                    fontWeight = FontWeight.Bold,
+                                    color = palette.inkPrimary
                                 )
                             }
                         }
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .then(
-                                    if (useCustomGlass) {
-                                        Modifier.liquidGlassSurface(
-                                            accentColor = accentAmber,
-                                            isDarkTheme = isDarkTheme,
-                                            isInnerPanel = true,
-                                            cornerRadiusOverrideDp = 12.dp
-                                        )
-                                    } else {
-                                        Modifier
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(accentAmber.copy(alpha = 0.12f))
-                                            .border(1.dp, accentAmber.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-                                    }
-                                )
-                                .padding(horizontal = 10.dp, vertical = 8.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(palette.softSurface)
+                                .border(1.dp, palette.cardBorder, RoundedCornerShape(14.dp))
+                                .padding(horizontal = 10.dp, vertical = 10.dp)
                         ) {
                             Column {
                                 Text(
@@ -339,12 +299,14 @@ fun PersonHistoricalStrikesEditorDialog(
                                         else -> "Live/Base"
                                     },
                                     fontSize = 10.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    fontFamily = PlusJakartaSans,
+                                    color = palette.inkMuted
                                 )
                                 Text(
                                     text = "$nonHistoricalBaseline",
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Black,
+                                    fontSize = 17.sp,
+                                    fontFamily = PlayfairDisplay,
+                                    fontWeight = FontWeight.Bold,
                                     color = accentAmber
                                 )
                             }
@@ -352,22 +314,10 @@ fun PersonHistoricalStrikesEditorDialog(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .then(
-                                    if (useCustomGlass) {
-                                        Modifier.liquidGlassSurface(
-                                            accentColor = accentEmerald,
-                                            isDarkTheme = isDarkTheme,
-                                            isInnerPanel = true,
-                                            cornerRadiusOverrideDp = 12.dp
-                                        )
-                                    } else {
-                                        Modifier
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(accentEmerald.copy(alpha = 0.14f))
-                                            .border(1.dp, accentEmerald.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
-                                    }
-                                )
-                                .padding(horizontal = 10.dp, vertical = 8.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(palette.sagePillBg)
+                                .border(1.dp, palette.cardBorder, RoundedCornerShape(14.dp))
+                                .padding(horizontal = 10.dp, vertical = 10.dp)
                         ) {
                             Column {
                                 Text(
@@ -377,12 +327,14 @@ fun PersonHistoricalStrikesEditorDialog(
                                         else -> "New Total"
                                     },
                                     fontSize = 10.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    fontFamily = PlusJakartaSans,
+                                    color = palette.sagePillText
                                 )
                                 Text(
                                     text = "$projectedTotal",
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.Black,
+                                    fontSize = 17.sp,
+                                    fontFamily = PlayfairDisplay,
+                                    fontWeight = FontWeight.Bold,
                                     color = accentEmerald
                                 )
                             }
@@ -395,27 +347,15 @@ fun PersonHistoricalStrikesEditorDialog(
                     val impactColor = when {
                         deltaStrikes > 0 -> accentEmerald
                         deltaStrikes < 0 -> accentRose
-                        else -> accentCyan
+                        else -> palette.inkPrimary
                     }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .then(
-                                if (useCustomGlass) {
-                                    Modifier.liquidGlassSurface(
-                                        accentColor = impactColor,
-                                        isDarkTheme = isDarkTheme,
-                                        isInnerPanel = true,
-                                        cornerRadiusOverrideDp = 10.dp
-                                    )
-                                } else {
-                                    Modifier
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(impactColor.copy(alpha = if (isDarkTheme) 0.14f else 0.10f))
-                                        .border(0.8.dp, impactColor.copy(alpha = 0.42f), RoundedCornerShape(10.dp))
-                                }
-                            )
-                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(palette.softSurface)
+                            .border(1.dp, palette.cardBorder, RoundedCornerShape(14.dp))
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -426,13 +366,14 @@ fun PersonHistoricalStrikesEditorDialog(
                                 else -> "Score Impact Preview:"
                             },
                             fontSize = 11.sp,
+                            fontFamily = PlusJakartaSans,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = palette.inkSecondary
                         )
                         Text(
                             text = "${if (deltaStrikes >= 0) "+" else ""}$deltaStrikes × ${Individual.formatNumber(individual.boost)} = ${if (deltaPoints >= 0) "+" else ""}${Individual.formatNumber(deltaPoints)} pts",
                             fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Black,
+                            fontWeight = FontWeight.Bold,
                             fontFamily = PlusJakartaSans,
                             color = impactColor
                         )
@@ -442,20 +383,9 @@ fun PersonHistoricalStrikesEditorDialog(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .then(
-                                    if (useCustomGlass) {
-                                        Modifier.liquidGlassSurface(
-                                            accentColor = accentCyan,
-                                            isDarkTheme = isDarkTheme,
-                                            isInnerPanel = true,
-                                            cornerRadiusOverrideDp = 12.dp
-                                        )
-                                    } else {
-                                        Modifier
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(if (isDarkTheme) Color(0x18FFFFFF) else Color(0xFFF1F5F9))
-                                    }
-                                )
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(palette.softSurface)
+                                .border(1.dp, palette.cardBorder, RoundedCornerShape(14.dp))
                                 .padding(14.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -466,7 +396,8 @@ fun PersonHistoricalStrikesEditorDialog(
                                     else -> "No historical years yet. Add a year and strike count below."
                                 },
                                 fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                fontFamily = PlusJakartaSans,
+                                color = palette.inkSecondary
                             )
                         }
                     } else {
@@ -482,25 +413,12 @@ fun PersonHistoricalStrikesEditorDialog(
                                 Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .then(
-                                            if (useCustomGlass) {
-                                                Modifier.liquidGlassSurface(
-                                                    accentColor = if (isRowEditing) accentCyan else accentEmerald,
-                                                    isDarkTheme = isDarkTheme,
-                                                    selected = isRowEditing,
-                                                    isInnerPanel = true,
-                                                    cornerRadiusOverrideDp = 12.dp
-                                                )
-                                            } else {
-                                                Modifier
-                                                    .clip(RoundedCornerShape(12.dp))
-                                                    .background(if (isDarkTheme) Color(0x281E293B) else Color(0xFFF1F5F9))
-                                                    .border(
-                                                        1.dp,
-                                                        if (isRowEditing) accentCyan else accentEmerald.copy(alpha = 0.4f),
-                                                        RoundedCornerShape(12.dp)
-                                                    )
-                                            }
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(palette.softSurface)
+                                        .border(
+                                            1.dp,
+                                            if (isRowEditing) palette.inkPrimary else palette.cardBorder,
+                                            RoundedCornerShape(14.dp)
                                         )
                                         .padding(horizontal = 10.dp, vertical = 6.dp),
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -781,12 +699,12 @@ fun PersonHistoricalStrikesEditorDialog(
                                 }
                             },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = accentCyan,
-                                contentColor = Color(0xFF021B26)
+                                containerColor = palette.ctaBackground,
+                                contentColor = palette.ctaContent
                             ),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = CircleShape,
                             modifier = Modifier
-                                .height(54.dp)
+                                .size(52.dp)
                                 .testTag("person_hist_add_btn")
                         ) {
                             Icon(imageVector = Icons.Default.Add, contentDescription = null)
@@ -805,43 +723,30 @@ fun PersonHistoricalStrikesEditorDialog(
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
                                     .minimumInteractiveComponentSize()
-                                    .then(
-                                        if (useCustomGlass) {
-                                            Modifier.liquidGlassSurface(
-                                                accentColor = accentCyan,
-                                                isDarkTheme = isDarkTheme,
-                                                selected = isSelectedYr,
-                                                isButton = true,
-                                                isInnerPanel = true,
-                                                cornerRadiusOverrideDp = 10.dp
-                                            )
-                                        } else {
-                                            Modifier
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .background(
-                                                    if (isSelectedYr) accentCyan.copy(alpha = 0.22f)
-                                                    else if (isDarkTheme) Color(0x18FFFFFF) else Color(0xFFE2E8F0)
-                                                )
-                                                .border(
-                                                    1.dp,
-                                                    if (isSelectedYr) accentCyan else if (isDarkTheme) Color(0x28FFFFFF) else Color(0xFFCBD5E1),
-                                                    RoundedCornerShape(8.dp)
-                                                )
-                                        }
+                                    .clip(RoundedCornerShape(50))
+                                    .background(
+                                        if (isSelectedYr) palette.ctaBackground
+                                        else palette.softSurface
+                                    )
+                                    .border(
+                                        1.dp,
+                                        if (isSelectedYr) palette.ctaBackground else palette.cardBorder,
+                                        RoundedCornerShape(50)
                                     )
                                     .clickable {
                                         newYearInput = yr.toString()
                                         hasPendingNewInput = true
                                         validationError = null
                                     }
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = "$yr",
                                     fontSize = 11.5.sp,
-                                    color = accentCyan,
-                                    fontWeight = if (isSelectedYr) FontWeight.ExtraBold else FontWeight.Medium
+                                    fontFamily = PlusJakartaSans,
+                                    color = if (isSelectedYr) palette.ctaContent else palette.inkSecondary,
+                                    fontWeight = if (isSelectedYr) FontWeight.Bold else FontWeight.Medium
                                 )
                             }
                         }
@@ -865,7 +770,7 @@ fun PersonHistoricalStrikesEditorDialog(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(48.dp),
-                            shape = RoundedCornerShape(14.dp)
+                            shape = RoundedCornerShape(50)
                         ) {
                             Text(stringResource(R.string.cancel))
                         }
@@ -927,10 +832,10 @@ fun PersonHistoricalStrikesEditorDialog(
                                 onSave(entries)
                             },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = accentEmerald,
-                                contentColor = Color(0xFF022015)
+                                containerColor = palette.ctaBackground,
+                                contentColor = palette.ctaContent
                             ),
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(50),
                             modifier = Modifier
                                 .weight(1.5f)
                                 .height(48.dp)
@@ -944,6 +849,7 @@ fun PersonHistoricalStrikesEditorDialog(
                                     isFr -> "Enregistrer"
                                     else -> "Save Changes"
                                 },
+                                fontFamily = PlusJakartaSans,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -973,11 +879,10 @@ fun PersonMultiStrikeDialog(
     val context = LocalContext.current
     val isAr = currentLang == "ar"
     val isFr = currentLang == "fr"
-    val accentCyan = if (isDarkTheme) NeonCyan else DayCyan
-    val firstStrikeAccent = if (isDarkTheme) NeonAmber else DayOrange
-    val routineMagenta = if (isDarkTheme) Color(0xFFD946EF) else Color(0xFFA21CAF)
-    val panelBg = if (isDarkTheme) Color(0xFA0B1324) else Color(0xFAFFFFFF)
-    val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
+    val firstStrikeAccent = palette.amberAccent
+    val routineMagenta = palette.crimsonAccent
+    val panelBg = palette.cardBackground
 
     var isFirstStrike by remember(individual.id) {
         mutableStateOf(!individual.hasFirstStrikeLocation && individual.strikeCount == 0)
@@ -1015,7 +920,7 @@ fun PersonMultiStrikeDialog(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = 0.65f))
+                .background(Color.Black.copy(alpha = 0.55f))
                 .clickable(onClick = {
                     if (!showMapPicker) onDismiss()
                 }),
@@ -1024,19 +929,12 @@ fun PersonMultiStrikeDialog(
             GlassSurface(
                 shape = RoundedCornerShape(24.dp),
                 color = panelBg,
-                shadowElevation = if (useCustomGlass) 0.dp else 20.dp,
+                shadowElevation = 14.dp,
                 modifier = Modifier
                     .fillMaxWidth(0.92f)
                     .widthIn(max = 460.dp)
                     .clickable(enabled = false, onClick = {})
-                    .then(
-                        if (useCustomGlass) Modifier
-                        else Modifier.border(
-                            1.3.dp,
-                            Brush.linearGradient(listOf(firstStrikeAccent, routineMagenta)),
-                            RoundedCornerShape(24.dp)
-                        )
-                    )
+                    .border(1.dp, palette.cardBorder, RoundedCornerShape(24.dp))
                     .testTag("person_multi_strike_dialog")
             ) {
                 Column(
@@ -1057,22 +955,36 @@ fun PersonMultiStrikeDialog(
                                     isFr -> "Ajouter plusieurs strikes"
                                     else -> "Add Multiple Strikes"
                                 },
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Black,
-                                fontFamily = PlusJakartaSans,
-                                color = MaterialTheme.colorScheme.onSurface
+                                fontSize = 20.sp,
+                                lineHeight = 24.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = PlayfairDisplay,
+                                color = palette.inkPrimary
                             )
                             Text(
                                 text = individual.fullName,
                                 fontSize = 12.sp,
-                                color = accentCyan,
+                                fontFamily = PlusJakartaSans,
+                                color = palette.inkSecondary,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                        IconButton(onClick = onDismiss) {
-                            Icon(imageVector = Icons.Default.Close, contentDescription = null)
+                        IconButton(
+                            onClick = onDismiss,
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(palette.softSurface)
+                                .border(1.dp, palette.cardBorder, CircleShape)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = stringResource(R.string.cancel),
+                                tint = palette.inkPrimary,
+                                modifier = Modifier.size(18.dp)
+                            )
                         }
                     }
 
@@ -1095,29 +1007,15 @@ fun PersonMultiStrikeDialog(
                                 .weight(1f)
                                 .heightIn(min = 48.dp)
                                 .minimumInteractiveComponentSize()
-                                .then(
-                                    if (useCustomGlass) {
-                                        Modifier.liquidGlassSurface(
-                                            accentColor = firstStrikeAccent,
-                                            isDarkTheme = isDarkTheme,
-                                            selected = isFirstStrike,
-                                            isButton = true,
-                                            isInnerPanel = true,
-                                            cornerRadiusOverrideDp = 14.dp
-                                        )
-                                    } else {
-                                        Modifier
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .background(
-                                                if (isFirstStrike) firstStrikeAccent.copy(alpha = 0.22f)
-                                                else if (isDarkTheme) Color(0x1E1E293B) else Color(0xFFF1F5F9)
-                                            )
-                                            .border(
-                                                if (isFirstStrike) 1.5.dp else 1.dp,
-                                                if (isFirstStrike) firstStrikeAccent else accentCyan.copy(alpha = 0.25f),
-                                                RoundedCornerShape(14.dp)
-                                            )
-                                    }
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(
+                                    if (isFirstStrike) palette.ctaBackground
+                                    else palette.softSurface
+                                )
+                                .border(
+                                    1.dp,
+                                    if (isFirstStrike) palette.ctaBackground else palette.cardBorder,
+                                    RoundedCornerShape(16.dp)
                                 )
                                 .clickable { isFirstStrike = true }
                                 .padding(horizontal = 10.dp, vertical = 10.dp)
@@ -1128,13 +1026,15 @@ fun PersonMultiStrikeDialog(
                                 Text(
                                     text = "First Strike",
                                     fontSize = 12.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = if (isFirstStrike) firstStrikeAccent else MaterialTheme.colorScheme.onSurface
+                                    fontFamily = PlusJakartaSans,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isFirstStrike) palette.ctaContent else palette.inkPrimary
                                 )
                                 Text(
                                     text = if (isAr) "ضربة أولى (هالة حرارية)" else "Thermal Aura",
                                     fontSize = 9.5.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    fontFamily = PlusJakartaSans,
+                                    color = if (isFirstStrike) palette.ctaContent.copy(alpha = 0.78f) else palette.inkMuted
                                 )
                             }
                         }
@@ -1144,29 +1044,15 @@ fun PersonMultiStrikeDialog(
                                 .weight(1f)
                                 .heightIn(min = 48.dp)
                                 .minimumInteractiveComponentSize()
-                                .then(
-                                    if (useCustomGlass) {
-                                        Modifier.liquidGlassSurface(
-                                            accentColor = routineMagenta,
-                                            isDarkTheme = isDarkTheme,
-                                            selected = !isFirstStrike,
-                                            isButton = true,
-                                            isInnerPanel = true,
-                                            cornerRadiusOverrideDp = 14.dp
-                                        )
-                                    } else {
-                                        Modifier
-                                            .clip(RoundedCornerShape(14.dp))
-                                            .background(
-                                                if (!isFirstStrike) routineMagenta.copy(alpha = 0.22f)
-                                                else if (isDarkTheme) Color(0x1E1E293B) else Color(0xFFF1F5F9)
-                                            )
-                                            .border(
-                                                if (!isFirstStrike) 1.5.dp else 1.dp,
-                                                if (!isFirstStrike) routineMagenta else accentCyan.copy(alpha = 0.25f),
-                                                RoundedCornerShape(14.dp)
-                                            )
-                                    }
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(
+                                    if (!isFirstStrike) palette.ctaBackground
+                                    else palette.softSurface
+                                )
+                                .border(
+                                    1.dp,
+                                    if (!isFirstStrike) palette.ctaBackground else palette.cardBorder,
+                                    RoundedCornerShape(16.dp)
                                 )
                                 .clickable { isFirstStrike = false }
                                 .padding(horizontal = 10.dp, vertical = 10.dp)
@@ -1181,13 +1067,15 @@ fun PersonMultiStrikeDialog(
                                         else -> "Routine Strike"
                                     },
                                     fontSize = 12.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = if (!isFirstStrike) routineMagenta else MaterialTheme.colorScheme.onSurface
+                                    fontFamily = PlusJakartaSans,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (!isFirstStrike) palette.ctaContent else palette.inkPrimary
                                 )
                                 Text(
                                     text = if (isAr) "خريطة حرارية طيفية (سناب ماب)" else "Snap-Style Spectral Heat",
                                     fontSize = 9.5.sp,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    fontFamily = PlusJakartaSans,
+                                    color = if (!isFirstStrike) palette.ctaContent.copy(alpha = 0.78f) else palette.inkMuted
                                 )
                             }
                         }
@@ -1200,8 +1088,9 @@ fun PersonMultiStrikeDialog(
                             else -> "Number of Strikes"
                         },
                         fontSize = 11.5.sp,
+                        fontFamily = PlusJakartaSans,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = palette.inkSecondary
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1216,10 +1105,11 @@ fun PersonMultiStrikeDialog(
                             modifier = Modifier
                                 .size(48.dp)
                                 .clip(CircleShape)
-                                .background(if (isDarkTheme) Color(0x20FFFFFF) else Color(0xFFE2E8F0))
+                                .background(palette.softSurface)
+                                .border(1.dp, palette.cardBorder, CircleShape)
                                 .testTag("multi_strike_dec_btn")
                         ) {
-                            Icon(imageVector = Icons.Default.Remove, contentDescription = "Decrease")
+                            Icon(imageVector = Icons.Default.Remove, contentDescription = "Decrease", tint = palette.inkPrimary)
                         }
                         OutlinedTextField(
                             value = countText,
@@ -1228,7 +1118,7 @@ fun PersonMultiStrikeDialog(
                             },
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("multi_strike_count_input")
@@ -1241,10 +1131,11 @@ fun PersonMultiStrikeDialog(
                             modifier = Modifier
                                 .size(48.dp)
                                 .clip(CircleShape)
-                                .background(activeAccent.copy(alpha = 0.2f))
+                                .background(palette.sagePillBg)
+                                .border(1.dp, palette.cardBorder, CircleShape)
                                 .testTag("multi_strike_inc_btn")
                         ) {
-                            Icon(imageVector = Icons.Default.Add, contentDescription = "Increase", tint = activeAccent)
+                            Icon(imageVector = Icons.Default.Add, contentDescription = "Increase", tint = palette.inkPrimary)
                         }
                     }
 
@@ -1259,29 +1150,15 @@ fun PersonMultiStrikeDialog(
                                     .weight(1f)
                                     .heightIn(min = 48.dp)
                                     .minimumInteractiveComponentSize()
-                                    .then(
-                                        if (useCustomGlass) {
-                                            Modifier.liquidGlassSurface(
-                                                accentColor = activeAccent,
-                                                isDarkTheme = isDarkTheme,
-                                                selected = selected,
-                                                isButton = true,
-                                                isInnerPanel = true,
-                                                cornerRadiusOverrideDp = 10.dp
-                                            )
-                                        } else {
-                                            Modifier
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .background(
-                                                    if (selected) activeAccent.copy(alpha = 0.22f)
-                                                    else if (isDarkTheme) Color(0x18FFFFFF) else Color(0xFFE2E8F0)
-                                                )
-                                                .border(
-                                                    1.dp,
-                                                    if (selected) activeAccent else Color.Transparent,
-                                                    RoundedCornerShape(10.dp)
-                                                )
-                                        }
+                                    .clip(RoundedCornerShape(50))
+                                    .background(
+                                        if (selected) palette.ctaBackground
+                                        else palette.softSurface
+                                    )
+                                    .border(
+                                        1.dp,
+                                        if (selected) palette.ctaBackground else palette.cardBorder,
+                                        RoundedCornerShape(50)
                                     )
                                     .clickable { countText = preset.toString() }
                                     .padding(vertical = 8.dp),
@@ -1290,8 +1167,9 @@ fun PersonMultiStrikeDialog(
                                 Text(
                                     text = "+$preset",
                                     fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = if (selected) activeAccent else MaterialTheme.colorScheme.onSurface
+                                    fontFamily = PlusJakartaSans,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (selected) palette.ctaContent else palette.inkSecondary
                                 )
                             }
                         }
@@ -1301,22 +1179,9 @@ fun PersonMultiStrikeDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 48.dp)
-                            .then(
-                                if (useCustomGlass) {
-                                    Modifier.liquidGlassSurface(
-                                        accentColor = activeAccent,
-                                        isDarkTheme = isDarkTheme,
-                                        isButton = true,
-                                        isInnerPanel = true,
-                                        cornerRadiusOverrideDp = 14.dp
-                                    )
-                                } else {
-                                    Modifier
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(if (isDarkTheme) Color(0x1E1E293B) else Color(0xFFF1F5F9))
-                                        .border(1.dp, activeAccent.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
-                                }
-                            )
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(palette.softSurface)
+                            .border(1.dp, palette.cardBorder, RoundedCornerShape(16.dp))
                             .clickable { showMapPicker = true }
                             .padding(horizontal = 12.dp, vertical = 10.dp)
                             .testTag("btn_pick_multi_strike_location"),
@@ -1338,8 +1203,9 @@ fun PersonMultiStrikeDialog(
                                 Text(
                                     text = if (isAr) "موقع السترايك على الخريطة" else "Map Location",
                                     fontSize = 10.5.sp,
+                                    fontFamily = PlusJakartaSans,
                                     fontWeight = FontWeight.Bold,
-                                    color = activeAccent
+                                    color = palette.inkSecondary
                                 )
                                 Text(
                                     text = if (pickedLat != null && pickedLng != null) {
@@ -1352,7 +1218,8 @@ fun PersonMultiStrikeDialog(
                                         "Tap to pick map location"
                                     },
                                     fontSize = 12.sp,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                                    fontFamily = PlusJakartaSans,
+                                    color = palette.inkPrimary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -1365,8 +1232,9 @@ fun PersonMultiStrikeDialog(
                                 if (isAr) "تحديد" else "Pick"
                             },
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = activeAccent
+                            fontFamily = PlusJakartaSans,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.inkPrimary
                         )
                     }
 
@@ -1379,7 +1247,7 @@ fun PersonMultiStrikeDialog(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(48.dp),
-                            shape = RoundedCornerShape(14.dp)
+                            shape = RoundedCornerShape(50)
                         ) {
                             Text(stringResource(R.string.cancel))
                         }
@@ -1395,10 +1263,10 @@ fun PersonMultiStrikeDialog(
                                 )
                             },
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = activeAccent,
-                                contentColor = if (isFirstStrike) Color(0xFF031521) else Color.White
+                                containerColor = palette.ctaBackground,
+                                contentColor = palette.ctaContent
                             ),
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(50),
                             modifier = Modifier
                                 .weight(1.5f)
                                 .height(48.dp)
@@ -1412,7 +1280,8 @@ fun PersonMultiStrikeDialog(
                                     isFr -> "Ajouter (+$parsedCount)"
                                     else -> "Add (+$parsedCount)"
                                 },
-                                fontWeight = FontWeight.Black
+                                fontFamily = PlusJakartaSans,
+                                fontWeight = FontWeight.Bold
                             )
                         }
                     }

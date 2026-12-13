@@ -62,17 +62,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import com.example.ui.theme.DayCyan
-import com.example.ui.theme.DayEmerald
-import com.example.ui.theme.DayOrange
-import com.example.ui.theme.DayPurple
 import com.example.ui.theme.LocalAppDarkTheme
-import com.example.ui.theme.LocalLiquidGlassConfig
-import com.example.ui.theme.NeonAmber
-import com.example.ui.theme.NeonCyan
-import com.example.ui.theme.NeonEmerald
-import com.example.ui.theme.NeonViolet
+import com.example.ui.theme.PlayfairDisplay
 import com.example.ui.theme.PlusJakartaSans
+import com.example.ui.theme.rememberEditorialProfilePalette
 import com.example.util.ImportedContact
 
 /**
@@ -102,12 +95,10 @@ fun InAppContactsPickerDialog(
         }
     }
 
-    val panelBg = if (isDarkTheme) Color(0xF50B1324) else Color(0xFFF8FAFC)
-    val accentCyan = if (isDarkTheme) NeonCyan else DayCyan
-    val accentViolet = if (isDarkTheme) NeonViolet else DayPurple
-    val accentEmerald = if (isDarkTheme) NeonEmerald else DayEmerald
-    val glassConfig = LocalLiquidGlassConfig.current
-    val useCustomGlass = glassConfig.customGlassEnabled
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
+    val panelBg = palette.cardBackground
+    val accentCyan = palette.inkPrimary
+    val accentEmerald = palette.verifiedEmerald
 
     val cardContent: @Composable () -> Unit = {
         Box(
@@ -120,51 +111,15 @@ fun InAppContactsPickerDialog(
                     indication = null,
                     onClick = {}
                 )
-                .then(
-                    if (useCustomGlass) {
-                        Modifier.liquidGlassSurface(
-                            accentColor = accentCyan,
-                            secondaryColor = accentViolet,
-                            isDarkTheme = isDarkTheme
-                        )
-                    } else {
-                        Modifier
-                            .shadow(
-                                elevation = 24.dp,
-                                shape = RoundedCornerShape(24.dp),
-                                ambientColor = accentCyan.copy(alpha = 0.25f),
-                                spotColor = accentViolet.copy(alpha = 0.22f)
-                            )
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(panelBg)
-                            .drawBehind {
-                                val r = size.width * 0.8f
-                                if (size.minDimension >= 2f && r >= 1f) {
-                                    drawRect(
-                                        brush = Brush.radialGradient(
-                                            colors = listOf(
-                                                accentCyan.copy(alpha = if (isDarkTheme) 0.14f else 0.08f),
-                                                Color.Transparent
-                                            ),
-                                            center = Offset(size.width * 0.2f, 0f),
-                                            radius = r
-                                        )
-                                    )
-                                }
-                            }
-                            .border(
-                                width = 1.2.dp,
-                                brush = Brush.linearGradient(
-                                    listOf(
-                                        accentCyan.copy(alpha = 0.7f),
-                                        accentViolet.copy(alpha = 0.4f),
-                                        accentEmerald.copy(alpha = 0.45f)
-                                    )
-                                ),
-                                shape = RoundedCornerShape(24.dp)
-                            )
-                    }
+                .shadow(
+                    elevation = 16.dp,
+                    shape = RoundedCornerShape(24.dp),
+                    ambientColor = Color(0x14000000),
+                    spotColor = Color(0x18000000)
                 )
+                .clip(RoundedCornerShape(24.dp))
+                .background(panelBg)
+                .border(1.dp, palette.cardBorder, RoundedCornerShape(24.dp))
                 .padding(18.dp)
                 .testTag("in_app_contacts_dialog")
         ) {
@@ -180,29 +135,16 @@ fun InAppContactsPickerDialog(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(38.dp)
-                                .then(
-                                    if (useCustomGlass) {
-                                        Modifier.liquidGlassSurface(
-                                            shape = RoundedCornerShape(12.dp),
-                                            accentColor = accentCyan,
-                                            isDarkTheme = isDarkTheme,
-                                            isInnerPanel = true,
-                                            cornerRadiusOverrideDp = 12.dp
-                                        )
-                                    } else {
-                                        Modifier
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(accentCyan.copy(alpha = 0.16f))
-                                            .border(1.dp, accentCyan.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
-                                    }
-                                ),
+                                .size(42.dp)
+                                .clip(CircleShape)
+                                .background(palette.sagePillBg)
+                                .border(1.dp, palette.cardBorder, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Contacts,
                                 contentDescription = null,
-                                tint = accentCyan,
+                                tint = palette.sagePillText,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -214,10 +156,10 @@ fun InAppContactsPickerDialog(
                                     isFr -> "Contacts"
                                     else -> "Contacts"
                                 },
-                                fontFamily = PlusJakartaSans,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 17.sp,
-                                color = MaterialTheme.colorScheme.onSurface
+                                fontFamily = PlayfairDisplay,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 19.sp,
+                                color = palette.inkPrimary
                             )
                             Text(
                                 text = when {
@@ -225,8 +167,9 @@ fun InAppContactsPickerDialog(
                                     isFr -> "${contacts.size} contacts disponibles"
                                     else -> "${contacts.size} contacts available"
                                 },
-                                fontSize = 11.sp,
-                                color = accentCyan,
+                                fontSize = 11.5.sp,
+                                fontFamily = PlusJakartaSans,
+                                color = palette.inkMuted,
                                 fontWeight = FontWeight.Medium
                             )
                         }
@@ -240,29 +183,16 @@ fun InAppContactsPickerDialog(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(34.dp)
-                                .then(
-                                    if (useCustomGlass) {
-                                        Modifier.liquidGlassSurface(
-                                            shape = CircleShape,
-                                            accentColor = accentCyan,
-                                            isDarkTheme = isDarkTheme,
-                                            isButton = true,
-                                            isInnerPanel = true
-                                        )
-                                    } else {
-                                        Modifier
-                                            .clip(CircleShape)
-                                            .background(if (isDarkTheme) Color(0x281E293B) else Color(0xFFE2E8F0))
-                                            .border(1.dp, accentCyan.copy(alpha = 0.4f), CircleShape)
-                                    }
-                                ),
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(palette.softSurface)
+                                .border(1.dp, palette.cardBorder, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = if (isAr) "إغلاق" else "Close",
-                                tint = MaterialTheme.colorScheme.onSurface,
+                                tint = palette.inkPrimary,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -284,21 +214,27 @@ fun InAppContactsPickerDialog(
                                 isFr -> "Rechercher par nom ou numéro..."
                                 else -> "Search by name or number..."
                             },
-                            fontSize = 13.sp
+                            fontSize = 13.sp,
+                            fontFamily = PlusJakartaSans,
+                            color = palette.inkMuted
                         )
                     },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Default.Search,
                             contentDescription = null,
-                            tint = accentCyan
+                            tint = palette.inkSecondary
                         )
                     },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(50),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = accentCyan,
-                        unfocusedBorderColor = accentCyan.copy(alpha = 0.35f)
+                        focusedBorderColor = palette.inkPrimary,
+                        unfocusedBorderColor = palette.cardBorder,
+                        focusedContainerColor = palette.softSurface,
+                        unfocusedContainerColor = palette.softSurface,
+                        focusedTextColor = palette.inkPrimary,
+                        unfocusedTextColor = palette.inkPrimary
                     )
                 )
 
@@ -317,7 +253,8 @@ fun InAppContactsPickerDialog(
                                 isFr -> "Aucun contact trouvé"
                                 else -> "No contacts found"
                             },
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = palette.inkMuted,
+                            fontFamily = PlusJakartaSans,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium
                         )
@@ -331,36 +268,14 @@ fun InAppContactsPickerDialog(
                         contentPadding = PaddingValues(bottom = 6.dp)
                     ) {
                         itemsIndexed(filtered) { idx, item ->
-                            val rowCorner = if (useCustomGlass) {
-                                (glassConfig.cornerRadiusDp * 0.60f).coerceIn(8f, 18f).dp
-                            } else 14.dp
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 48.dp)
                                     .minimumInteractiveComponentSize()
-                                    .then(
-                                        if (useCustomGlass) {
-                                            Modifier.liquidGlassSurface(
-                                                shape = RoundedCornerShape(rowCorner),
-                                                accentColor = accentCyan,
-                                                isDarkTheme = isDarkTheme,
-                                                isInnerPanel = true,
-                                                cornerRadiusOverrideDp = rowCorner
-                                            )
-                                        } else {
-                                            Modifier
-                                                .clip(RoundedCornerShape(14.dp))
-                                                .background(
-                                                    if (isDarkTheme) Color(0x1E1E293B) else Color(0xFFFFFFFF)
-                                                )
-                                                .border(
-                                                    1.dp,
-                                                    accentCyan.copy(alpha = if (isDarkTheme) 0.25f else 0.3f),
-                                                    RoundedCornerShape(14.dp)
-                                                )
-                                        }
-                                    )
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(palette.softSurface)
+                                    .border(1.dp, palette.cardBorder, RoundedCornerShape(16.dp))
                                     .clickable { onSelectContact(item) }
                                     .padding(horizontal = 12.dp, vertical = 10.dp)
                                     .testTag("in_app_contact_item_$idx"),
@@ -370,14 +285,14 @@ fun InAppContactsPickerDialog(
                                     modifier = Modifier
                                         .size(38.dp)
                                         .clip(CircleShape)
-                                        .background(accentCyan.copy(alpha = 0.16f))
-                                        .border(1.dp, accentCyan.copy(alpha = 0.45f), CircleShape),
+                                        .background(palette.sagePillBg)
+                                        .border(1.dp, palette.cardBorder, CircleShape),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Person,
                                         contentDescription = null,
-                                        tint = accentCyan,
+                                        tint = palette.sagePillText,
                                         modifier = Modifier.size(19.dp)
                                     )
                                 }
@@ -388,8 +303,9 @@ fun InAppContactsPickerDialog(
                                     Text(
                                         text = item.name,
                                         fontWeight = FontWeight.Bold,
+                                        fontFamily = PlusJakartaSans,
                                         fontSize = 14.sp,
-                                        color = MaterialTheme.colorScheme.onSurface,
+                                        color = palette.inkPrimary,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -406,6 +322,7 @@ fun InAppContactsPickerDialog(
                                                 text = item.phone,
                                                 fontSize = 12.sp,
                                                 color = accentEmerald,
+                                                fontFamily = PlusJakartaSans,
                                                 fontWeight = FontWeight.Medium,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
@@ -460,10 +377,9 @@ fun ContactsPermissionRequiredDialog(
 ) {
     val isAr = currentLang == "ar"
     val isFr = currentLang == "fr"
-    val panelBg = if (isDarkTheme) Color(0xF50B1324) else Color(0xFFF8FAFC)
-    val accentCyan = if (isDarkTheme) NeonCyan else DayCyan
-    val accentAmber = if (isDarkTheme) NeonAmber else DayOrange
-    val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
+    val panelBg = palette.cardBackground
+    val accentAmber = palette.amberAccent
 
     val cardContent: @Composable () -> Unit = {
         Box(
@@ -475,25 +391,10 @@ fun ContactsPermissionRequiredDialog(
                     indication = null,
                     onClick = {}
                 )
-                .then(
-                    if (useCustomGlass) {
-                        Modifier.liquidGlassSurface(
-                            accentColor = accentAmber,
-                            secondaryColor = accentCyan,
-                            isDarkTheme = isDarkTheme
-                        )
-                    } else {
-                        Modifier
-                            .shadow(20.dp, RoundedCornerShape(24.dp))
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(panelBg)
-                            .border(
-                                1.2.dp,
-                                Brush.linearGradient(listOf(accentAmber, accentCyan)),
-                                RoundedCornerShape(24.dp)
-                            )
-                    }
-                )
+                .shadow(16.dp, RoundedCornerShape(24.dp), ambientColor = Color(0x14000000), spotColor = Color(0x18000000))
+                .clip(RoundedCornerShape(24.dp))
+                .background(panelBg)
+                .border(1.dp, palette.cardBorder, RoundedCornerShape(24.dp))
                 .padding(20.dp)
                 .testTag("contacts_permission_dialog")
         ) {
@@ -501,30 +402,17 @@ fun ContactsPermissionRequiredDialog(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
-                            .then(
-                                if (useCustomGlass) {
-                                    Modifier.liquidGlassSurface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        accentColor = accentAmber,
-                                        isDarkTheme = isDarkTheme,
-                                        isInnerPanel = true,
-                                        cornerRadiusOverrideDp = 12.dp
-                                    )
-                                } else {
-                                    Modifier
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(accentAmber.copy(alpha = 0.18f))
-                                        .border(1.dp, accentAmber.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
-                                }
-                            ),
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(accentAmber.copy(alpha = 0.14f))
+                            .border(1.dp, accentAmber.copy(alpha = 0.45f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Contacts,
                             contentDescription = null,
                             tint = accentAmber,
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(21.dp)
                         )
                     }
                     Spacer(modifier = Modifier.width(12.dp))
@@ -534,10 +422,10 @@ fun ContactsPermissionRequiredDialog(
                             isFr -> "Autorisation Contacts requise"
                             else -> "Contacts Permission Needed"
                         },
-                        fontFamily = PlusJakartaSans,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontSize = 16.sp,
-                        color = MaterialTheme.colorScheme.onSurface
+                        fontFamily = PlayfairDisplay,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp,
+                        color = palette.inkPrimary
                     )
                 }
 
@@ -550,7 +438,8 @@ fun ContactsPermissionRequiredDialog(
                         else -> "Unable to open Contacts without access permission. Please enable Contacts permission in App Settings and try again."
                     },
                     fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontFamily = PlusJakartaSans,
+                    color = palette.inkSecondary,
                     lineHeight = 19.sp
                 )
 
@@ -566,8 +455,12 @@ fun ContactsPermissionRequiredDialog(
                             .weight(1f)
                             .height(48.dp)
                             .testTag("btn_contacts_perm_cancel"),
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, accentCyan.copy(alpha = 0.45f))
+                        shape = RoundedCornerShape(50),
+                        border = BorderStroke(1.dp, palette.cardBorder),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = palette.softSurface,
+                            contentColor = palette.inkPrimary
+                        )
                     ) {
                         Text(
                             text = when {
@@ -575,7 +468,8 @@ fun ContactsPermissionRequiredDialog(
                                 isFr -> "Annuler"
                                 else -> "Cancel"
                             },
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.SemiBold,
+                            fontFamily = PlusJakartaSans
                         )
                     }
 
@@ -585,10 +479,10 @@ fun ContactsPermissionRequiredDialog(
                             .weight(1.3f)
                             .height(48.dp)
                             .testTag("open_contacts_settings_btn"),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(50),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = accentCyan,
-                            contentColor = Color(0xFF021B26)
+                            containerColor = palette.ctaBackground,
+                            contentColor = palette.ctaContent
                         )
                     ) {
                         Icon(
@@ -603,7 +497,8 @@ fun ContactsPermissionRequiredDialog(
                                 isFr -> "Paramètres"
                                 else -> "Open Settings"
                             },
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = PlusJakartaSans
                         )
                     }
                 }

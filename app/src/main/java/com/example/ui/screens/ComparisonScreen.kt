@@ -71,23 +71,12 @@ import com.example.ui.components.SmartMetricComparisonBar
 import com.example.ui.components.StrikerStatus
 import com.example.ui.components.StrikerStatusBadge
 import com.example.ui.components.DynamicAnimatedProfileCard
-import com.example.ui.components.liquidGlassSurface
-import com.example.ui.theme.DayCyan
-import com.example.ui.theme.DayEmerald
-import com.example.ui.theme.DayGlassSheet
-import com.example.ui.theme.DayGlassSurface
-import com.example.ui.theme.DayOrange
-import com.example.ui.theme.DayPurple
-import com.example.ui.theme.DayTextPrimary
-import com.example.ui.theme.DayTextSecondary
+import com.example.ui.theme.EditorialPillBadge
 import com.example.ui.theme.LocalAppDarkTheme
-import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.LocalScaffoldContentPadding
-import com.example.ui.theme.NeonAmber
-import com.example.ui.theme.NeonCyan
-import com.example.ui.theme.NeonEmerald
-import com.example.ui.theme.NeonViolet
+import com.example.ui.theme.PlayfairDisplay
 import com.example.ui.theme.PlusJakartaSans
+import com.example.ui.theme.rememberEditorialProfilePalette
 import com.example.ui.viewmodel.IndividualViewModel
 import com.example.util.HapticHelper
 import com.example.util.SmartSearchMatcher
@@ -107,10 +96,10 @@ fun ComparisonScreen(
     val lastStrikeMap by viewModel.individualLastStrikeMap.collectAsStateWithLifecycle()
     val currentLang by viewModel.currentLanguage.collectAsStateWithLifecycle()
     val isAr = currentLang == "ar"
-    val accentCyan = if (isDarkTheme) NeonCyan else DayCyan
-    val accentViolet = if (isDarkTheme) NeonViolet else DayPurple
-    val accentAmber = if (isDarkTheme) NeonAmber else DayOrange
-    val accentEmerald = if (isDarkTheme) NeonEmerald else DayEmerald
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
+    val accentCyan = palette.verifiedEmerald
+    val accentViolet = palette.amberAccent
+    val accentAmber = palette.amberAccent
     val selectableList = allList
 
     // 0 = Person A picker, 1 = Person B picker
@@ -134,30 +123,17 @@ fun ComparisonScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    val useCustomGlassBack = LocalLiquidGlassConfig.current.customGlassEnabled
                     Row(
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
-                            .then(
-                                if (useCustomGlassBack) {
-                                    Modifier.liquidGlassSurface(
-                                        accentColor = accentViolet,
-                                        isDarkTheme = isDarkTheme,
-                                        isButton = true,
-                                        cornerRadiusOverrideDp = 14.dp
-                                    )
-                                } else {
-                                    Modifier
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(if (isDarkTheme) Color(0x281E293B) else Color(0xE8FFFFFF))
-                                        .border(1.dp, accentViolet.copy(alpha = 0.50f), RoundedCornerShape(14.dp))
-                                }
-                            )
+                            .clip(RoundedCornerShape(50))
+                            .background(palette.cardBackground)
+                            .border(1.dp, palette.cardBorder, RoundedCornerShape(50))
                             .clickable {
                                 HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
                                 onNavigateBack()
                             }
-                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                            .padding(horizontal = 14.dp, vertical = 10.dp)
                             .testTag("compare_back_to_home_btn"),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -165,22 +141,23 @@ fun ComparisonScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = if (isAr) "العودة إلى Home" else "Back to Home",
-                            tint = accentViolet,
+                            tint = palette.inkPrimary,
                             modifier = Modifier.size(18.dp)
                         )
                         Text(
                             text = "Home",
-                            fontSize = 12.sp,
+                            fontSize = 12.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = accentViolet
+                            fontFamily = PlusJakartaSans,
+                            color = palette.inkPrimary
                         )
                     }
                     Text(
                         text = stringResource(R.string.nav_compare),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontFamily = PlusJakartaSans,
-                        color = MaterialTheme.colorScheme.onSurface
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = PlayfairDisplay,
+                        color = palette.inkPrimary
                     )
                 }
             }
@@ -273,7 +250,7 @@ fun ComparisonScreen(
 
                 LiquidGlassCard(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(24.dp),
                     darkTheme = isDarkTheme
                 ) {
                     Column(
@@ -285,64 +262,45 @@ fun ComparisonScreen(
                                 imageVector = Icons.Default.EmojiEvents,
                                 contentDescription = null,
                                 tint = leaderColor,
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(20.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = stringResource(R.string.analytical_verdict),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                letterSpacing = 1.sp
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                fontFamily = PlusJakartaSans,
+                                color = palette.inkMuted,
+                                letterSpacing = 1.2.sp
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(6.dp))
 
                         Text(
                             text = leaderText,
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.Black,
-                            color = leaderColor
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = PlayfairDisplay,
+                            color = palette.inkPrimary
                         )
 
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
 
                         Row(
-                            horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(10.dp)
-                                        .clip(CircleShape)
-                                        .background(accentCyan)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = "${a.fullName} ($aWins)",
-                                    fontSize = 12.sp,
-                                    color = accentCyan,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(10.dp)
-                                        .clip(CircleShape)
-                                        .background(accentViolet)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = "${b.fullName} ($bWins)",
-                                    fontSize = 12.sp,
-                                    color = accentViolet,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
+                            EditorialPillBadge(
+                                text = "${a.fullName} ($aWins)",
+                                palette = palette,
+                                dotColor = accentCyan
+                            )
+                            EditorialPillBadge(
+                                text = "${b.fullName} ($bWins)",
+                                palette = palette,
+                                dotColor = accentViolet
+                            )
                         }
                     }
                 }
@@ -525,6 +483,7 @@ private fun LuxuryComparisonPersonPickerDialog(
     onSelect: (Individual) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     val isAr = currentLang == "ar"
     val isFr = currentLang == "fr"
     val layoutDir = if (isAr) LayoutDirection.Rtl else LayoutDirection.Ltr
@@ -534,28 +493,13 @@ private fun LuxuryComparisonPersonPickerDialog(
         SmartSearchMatcher.filterAndRank(individuals, searchQuery)
     }
 
-    val sheetGradient = if (isDarkTheme) {
-        Brush.verticalGradient(
-            listOf(Color(0xF60C121E), Color(0xF6060911))
-        )
-    } else {
-        Brush.verticalGradient(listOf(Color.White, DayGlassSheet))
-    }
-    val borderBrush = Brush.linearGradient(
-        listOf(
-            accentColor.copy(alpha = 0.72f),
-            if (isDarkTheme) Color.White.copy(alpha = 0.16f) else Color(0xFFCBD5E1),
-            accentColor.copy(alpha = 0.32f)
-        )
-    )
-    val titleColor = if (isDarkTheme) Color.White else DayTextPrimary
-    val mutedColor = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
+    val titleColor = palette.inkPrimary
+    val mutedColor = palette.inkSecondary
 
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
         CompositionLocalProvider(LocalLayoutDirection provides layoutDir) {
             GlassSurface(
                 modifier = Modifier
@@ -564,17 +508,13 @@ private fun LuxuryComparisonPersonPickerDialog(
                     .testTag("comparison_person_picker_dialog"),
                 shape = RoundedCornerShape(26.dp),
                 color = Color.Transparent,
-                shadowElevation = if (useCustomGlass) 0.dp else 24.dp
+                shadowElevation = 20.dp
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .then(
-                            if (useCustomGlass) Modifier
-                            else Modifier
-                                .background(sheetGradient, RoundedCornerShape(26.dp))
-                                .border(1.2.dp, borderBrush, RoundedCornerShape(26.dp))
-                        )
+                        .background(palette.cardBackground, RoundedCornerShape(26.dp))
+                        .border(1.dp, palette.cardBorder, RoundedCornerShape(26.dp))
                         .padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
@@ -591,38 +531,26 @@ private fun LuxuryComparisonPersonPickerDialog(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(34.dp)
-                                    .then(
-                                        if (useCustomGlass) {
-                                            Modifier.liquidGlassSurface(
-                                                shape = CircleShape,
-                                                accentColor = accentColor,
-                                                isDarkTheme = isDarkTheme,
-                                                isInnerPanel = true
-                                            )
-                                        } else {
-                                            Modifier
-                                                .clip(CircleShape)
-                                                .background(accentColor.copy(alpha = if (isDarkTheme) 0.18f else 0.12f))
-                                                .border(1.2.dp, accentColor.copy(alpha = 0.8f), CircleShape)
-                                        }
-                                    ),
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.sagePillBg)
+                                    .border(1.dp, palette.cardBorder, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = slotBadge,
                                     fontSize = 14.sp,
-                                    fontWeight = FontWeight.Black,
-                                    fontFamily = PlusJakartaSans,
-                                    color = accentColor
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = PlayfairDisplay,
+                                    color = palette.sagePillText
                                 )
                             }
                             Column {
                                 Text(
                                     text = title,
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Black,
-                                    fontFamily = PlusJakartaSans,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = PlayfairDisplay,
                                     color = titleColor,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -634,6 +562,7 @@ private fun LuxuryComparisonPersonPickerDialog(
                                         else -> "${filteredResults.size} of ${individuals.size}"
                                     },
                                     fontSize = 11.sp,
+                                    fontFamily = PlusJakartaSans,
                                     color = mutedColor
                                 )
                             }
@@ -667,7 +596,7 @@ private fun LuxuryComparisonPersonPickerDialog(
                             Icon(
                                 imageVector = Icons.Default.Search,
                                 contentDescription = null,
-                                tint = accentColor,
+                                tint = palette.inkSecondary,
                                 modifier = Modifier.size(19.dp)
                             )
                         },
@@ -696,25 +625,23 @@ private fun LuxuryComparisonPersonPickerDialog(
                                     else -> "Search by name or category…"
                                 },
                                 fontSize = 13.sp,
-                                color = mutedColor,
+                                color = palette.inkMuted,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         },
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = accentColor.copy(alpha = 0.85f),
-                            unfocusedBorderColor = if (isDarkTheme) Color.White.copy(alpha = 0.14f) else Color(0xFFCBD5E1),
-                            focusedContainerColor = if (isDarkTheme) Color(0x880E1626) else DayGlassSurface,
-                            unfocusedContainerColor = if (isDarkTheme) Color(0x660B111E) else DayGlassSurface,
+                            focusedBorderColor = palette.inkPrimary,
+                            unfocusedBorderColor = palette.cardBorder,
+                            focusedContainerColor = palette.softSurface,
+                            unfocusedContainerColor = palette.softSurface,
                             focusedTextColor = titleColor,
                             unfocusedTextColor = titleColor,
-                            cursorColor = accentColor
+                            cursorColor = palette.inkPrimary
                         )
                     )
 
-                    HorizontalDivider(
-                        color = if (isDarkTheme) Color.White.copy(alpha = 0.08f) else Color(0xFFE2E8F0)
-                    )
+                    HorizontalDivider(color = palette.dividerColor)
 
                     // Filtered People List
                     if (filteredResults.isEmpty()) {
@@ -749,37 +676,16 @@ private fun LuxuryComparisonPersonPickerDialog(
                                 val isOtherSlot = item.id == otherSlotId
                                 val status = getStatus(item)
 
-                                val rowBg = when {
-                                    isSelected -> accentColor.copy(alpha = if (isDarkTheme) 0.18f else 0.12f)
-                                    isDarkTheme -> Color(0x700F172A)
-                                    else -> DayGlassSurface
-                                }
-                                val rowBorder = when {
-                                    isSelected -> accentColor.copy(alpha = 0.85f)
-                                    isDarkTheme -> Color.White.copy(alpha = 0.10f)
-                                    else -> Color(0xFFE2E8F0)
-                                }
+                                val rowBg = if (isSelected) palette.sagePillBg else palette.softSurface
+                                val rowBorder = if (isSelected) accentColor else palette.cardBorder
 
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .defaultMinSize(minHeight = 54.dp)
-                                        .then(
-                                            if (useCustomGlass) {
-                                                Modifier.liquidGlassSurface(
-                                                    accentColor = accentColor,
-                                                    isDarkTheme = isDarkTheme,
-                                                    selected = isSelected,
-                                                    isInnerPanel = true,
-                                                    cornerRadiusOverrideDp = 16.dp
-                                                )
-                                            } else {
-                                                Modifier
-                                                    .clip(RoundedCornerShape(16.dp))
-                                                    .background(rowBg)
-                                                    .border(if (isSelected) 1.3.dp else 1.dp, rowBorder, RoundedCornerShape(16.dp))
-                                            }
-                                        )
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(rowBg)
+                                        .border(if (isSelected) 1.3.dp else 1.dp, rowBorder, RoundedCornerShape(16.dp))
                                         .clickable { onSelect(item) }
                                         .padding(horizontal = 12.dp, vertical = 10.dp)
                                         .testTag("comparison_picker_item_${item.id}"),
@@ -796,7 +702,8 @@ private fun LuxuryComparisonPersonPickerDialog(
                                             Text(
                                                 text = item.fullName,
                                                 fontSize = 14.sp,
-                                                fontWeight = if (isSelected) FontWeight.Black else FontWeight.Bold,
+                                                fontWeight = FontWeight.Bold,
+                                                fontFamily = PlayfairDisplay,
                                                 color = titleColor,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
@@ -811,6 +718,7 @@ private fun LuxuryComparisonPersonPickerDialog(
                                                 "BOOST ${item.boost} • ${item.strikeCount} strikes"
                                             },
                                             fontSize = 11.sp,
+                                            fontFamily = PlusJakartaSans,
                                             color = mutedColor,
                                             maxLines = 1
                                         )
@@ -829,13 +737,14 @@ private fun LuxuryComparisonPersonPickerDialog(
                                             Box(
                                                 modifier = Modifier
                                                     .clip(RoundedCornerShape(50))
-                                                    .background(mutedColor.copy(alpha = 0.16f))
-                                                    .padding(horizontal = 7.dp, vertical = 3.dp)
+                                                    .background(palette.cardBackground)
+                                                    .border(1.dp, palette.cardBorder, RoundedCornerShape(50))
+                                                    .padding(horizontal = 8.dp, vertical = 3.dp)
                                             ) {
                                                 Text(
                                                     text = otherSlotBadge,
                                                     fontSize = 10.sp,
-                                                    fontWeight = FontWeight.Black,
+                                                    fontWeight = FontWeight.Bold,
                                                     color = mutedColor
                                                 )
                                             }
@@ -863,7 +772,8 @@ fun PersonSelectorCard(
     isAr: Boolean = true,
     isDarkTheme: Boolean = LocalAppDarkTheme.current
 ) {
-    val boostTextColor = if (isDarkTheme) NeonEmerald else DayEmerald
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
+    val boostTextColor = palette.verifiedEmerald
     if (person != null && status != null) {
         DynamicAnimatedProfileCard(
             status = status,
@@ -871,16 +781,17 @@ fun PersonSelectorCard(
                 .fillMaxWidth()
                 .clickable(onClick = onClick)
                 .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(20.dp),
             darkTheme = isDarkTheme
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = label,
                     fontSize = 10.sp,
-                    color = accentColor,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.5.sp
+                    color = palette.inkMuted,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = PlusJakartaSans,
+                    letterSpacing = 0.8.sp
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Row(
@@ -888,23 +799,26 @@ fun PersonSelectorCard(
                 ) {
                     Text(
                         text = person.fullName,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = PlayfairDisplay,
+                        color = palette.inkPrimary,
                         maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     StrikerStatusBadge(status = status, darkTheme = isDarkTheme)
                 }
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(6.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     GlassTypeBadge(type = person.type, darkTheme = isDarkTheme)
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = if (isAr) "التعزيز ${person.boost}" else "BOOST ${person.boost}",
                         fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = PlusJakartaSans,
                         color = boostTextColor
                     )
                 }
@@ -916,22 +830,24 @@ fun PersonSelectorCard(
                 .fillMaxWidth()
                 .clickable(onClick = onClick)
                 .then(if (testTag != null) Modifier.testTag(testTag) else Modifier),
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(20.dp),
             darkTheme = isDarkTheme
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = label,
                     fontSize = 10.sp,
-                    color = accentColor,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.5.sp
+                    color = palette.inkMuted,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = PlusJakartaSans,
+                    letterSpacing = 0.8.sp
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = if (isAr) "اختر…" else "Select…",
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    fontSize = 14.sp,
+                    fontFamily = PlayfairDisplay,
+                    color = palette.inkSecondary
                 )
             }
         }

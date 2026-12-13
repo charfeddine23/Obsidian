@@ -38,12 +38,10 @@ import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.VpnKey
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -62,6 +60,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -71,7 +70,6 @@ import com.example.data.profile.ProfileManager
 import com.example.data.profile.ProfileMasterInventory
 import com.example.ui.components.LuxuryGlassConfirmDialog
 import com.example.ui.components.getAvatarVector
-import com.example.ui.components.liquidGlassSurface
 import com.example.ui.screens.inventory.AvatarsSubPage
 import com.example.ui.screens.inventory.InventoryCategoryTile
 import com.example.ui.screens.inventory.InventoryTooltipSheetContent
@@ -80,22 +78,14 @@ import com.example.ui.screens.inventory.KeysSubPage
 import com.example.ui.screens.inventory.PotionsSubPage
 import com.example.ui.screens.inventory.ShieldsSubPage
 import com.example.ui.screens.inventory.TitlesSubPage
-import com.example.ui.screens.inventory.cardSecondaryTextColor
 import com.example.ui.screens.inventory.locText
-import com.example.ui.theme.DayCyan
-import com.example.ui.theme.DayEmerald
-import com.example.ui.theme.DayOrange
-import com.example.ui.theme.DayPurple
-import com.example.ui.theme.DayTextPrimary
-import com.example.ui.theme.DayTextSecondary
+import com.example.ui.theme.EditorialPillBadge
+import com.example.ui.theme.EditorialSectionCard
 import com.example.ui.theme.LocalAppDarkTheme
-import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.LocalScaffoldContentPadding
-import com.example.ui.theme.NeonAmber
-import com.example.ui.theme.NeonCyan
-import com.example.ui.theme.NeonEmerald
-import com.example.ui.theme.NeonViolet
+import com.example.ui.theme.PlayfairDisplay
 import com.example.ui.theme.PlusJakartaSans
+import com.example.ui.theme.rememberEditorialProfilePalette
 import com.example.ui.viewmodel.IndividualViewModel
 import com.example.util.HapticHelper
 import kotlinx.coroutines.delay
@@ -190,9 +180,12 @@ fun InventoryScreen(
         activeCategory = category
     }
 
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
+
     Box(
         modifier = modifier
             .fillMaxSize()
+            .background(palette.pageBackground)
             .clipToBounds()
             .testTag("inventory_screen")
     ) {
@@ -323,18 +316,13 @@ fun InventoryScreen(
         }
     }
 
-    // 1-Second Long-Press Translucent Animated Detail ModalBottomSheet
-    val glassConfig = LocalLiquidGlassConfig.current
+    // 1-Second Long-Press Editorial Detail ModalBottomSheet
     selectedTooltip?.let { spec ->
         ModalBottomSheet(
             onDismissRequest = { selectedTooltip = null },
             sheetState = sheetState,
-            containerColor = if (glassConfig.customGlassEnabled) {
-                Color.Transparent
-            } else {
-                if (isDarkTheme) Color(0xEC0B1120) else Color(0xFAF8FAFC)
-            },
-            scrimColor = if (isDarkTheme) Color(0x99020617) else Color(0x660F172A),
+            containerColor = palette.cardBackground,
+            scrimColor = if (isDarkTheme) Color(0x99050708) else Color(0x52181A1C),
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
             dragHandle = null
         ) {
@@ -355,7 +343,6 @@ fun InventoryScreen(
 
     // Guiding Tooltip Hint Dialog (1 second)
     if (showLongPressGuideDialog) {
-        val guideViolet = if (isDarkTheme) NeonViolet else DayPurple
         LuxuryGlassConfirmDialog(
             title = locText(currentLang, "دليل الاستخدام", "Guide d'utilisation", "Usage Guide"),
             message = locText(
@@ -366,7 +353,7 @@ fun InventoryScreen(
             ),
             confirmLabel = locText(currentLang, "حسناً", "Compris", "Got It"),
             icon = Icons.Default.TouchApp,
-            accentColor = guideViolet,
+            accentColor = palette.inkPrimary,
             isDestructive = false,
             isDarkTheme = isDarkTheme,
             useDialogWindow = false,
@@ -397,15 +384,16 @@ private fun InventoryHubContent(
     onShowTooltip: (InventoryTooltipSpec) -> Unit
 ) {
     val scaffoldPadding = LocalScaffoldContentPadding.current
-    val glassConfig = LocalLiquidGlassConfig.current
-    val cyanAccent = if (isDarkTheme) NeonCyan else DayCyan
-    val emeraldAccent = if (isDarkTheme) NeonEmerald else DayEmerald
-    val violetAccent = if (isDarkTheme) NeonViolet else DayPurple
-    val amberAccent = if (isDarkTheme) NeonAmber else DayOrange
-    val pinkAccent = if (isDarkTheme) Color(0xFFEC4899) else Color(0xFFBE185D)
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
+    val emeraldAccent = palette.verifiedEmerald
+    val cyanAccent = if (isDarkTheme) Color(0xFF38BDF8) else Color(0xFF0369A1)
+    val violetAccent = if (isDarkTheme) Color(0xFFA78BFA) else Color(0xFF6D28D9)
+    val amberAccent = palette.amberAccent
+    val pinkAccent = if (isDarkTheme) Color(0xFFF472B6) else Color(0xFFBE185D)
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
+            .background(palette.pageBackground)
             .testTag("inventory_hub"),
         contentPadding = PaddingValues(
             start = 16.dp,
@@ -417,98 +405,79 @@ private fun InventoryHubContent(
     ) {
         // Active / Equipped Loadout Summary Strip
         item {
-            Row(
+            EditorialSectionCard(
+                palette = palette,
+                cornerRadius = 20.dp,
+                contentPadding = 12.dp,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(
-                        if (glassConfig.customGlassEnabled) {
-                            Modifier.liquidGlassSurface(
-                                accentColor = cyanAccent,
-                                isDarkTheme = isDarkTheme,
-                                cornerRadiusOverrideDp = 16.dp
-                            )
-                        } else {
-                            Modifier
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(if (isDarkTheme) Color(0xCC0D172B) else Color(0xF5FFFFFF))
-                                .border(1.dp, cyanAccent.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
-                        }
-                    )
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
-                    .testTag("inv_active_loadout_strip"),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                    .testTag("inv_active_loadout_strip")
             ) {
                 Row(
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.weight(1f)
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(violetAccent.copy(alpha = 0.18f))
-                            .border(1.dp, violetAccent.copy(alpha = 0.65f), CircleShape),
-                        contentAlignment = Alignment.Center
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f)
                     ) {
-                        Icon(
-                            imageVector = getAvatarVector(equippedAvatarIconName),
-                            contentDescription = equippedAvatarName,
-                            tint = violetAccent,
-                            modifier = Modifier.size(18.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(palette.sagePillBg)
+                                .border(1.dp, palette.cardBorder, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = getAvatarVector(equippedAvatarIconName),
+                                contentDescription = equippedAvatarName,
+                                tint = palette.sagePillText,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = equippedTitleName,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = PlayfairDisplay,
+                                color = palette.inkPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = equippedAvatarName,
+                                fontSize = 11.sp,
+                                fontFamily = PlusJakartaSans,
+                                color = palette.inkSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = equippedTitleName,
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontFamily = PlusJakartaSans,
-                            color = if (isDarkTheme) Color.White else DayTextPrimary,
-                            maxLines = 1
-                        )
-                        Text(
-                            text = equippedAvatarName,
-                            fontSize = 10.5.sp,
-                            color = cardSecondaryTextColor(isDarkTheme),
-                            maxLines = 1
-                        )
-                    }
-                }
-                val pillAccent = if (shieldActuallyActive) emeraldAccent else cyanAccent
-                Box(
-                    modifier = Modifier
-                        .then(
-                            if (glassConfig.customGlassEnabled) {
-                                Modifier.liquidGlassSurface(
-                                    accentColor = pillAccent,
-                                    isDarkTheme = isDarkTheme,
-                                    isInnerPanel = true,
-                                    cornerRadiusOverrideDp = 10.dp
-                                )
-                            } else {
-                                Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(pillAccent.copy(alpha = if (shieldActuallyActive) 0.16f else 0.12f))
-                                    .border(
-                                        1.dp,
-                                        pillAccent.copy(alpha = if (shieldActuallyActive) 0.6f else 0.35f),
-                                        RoundedCornerShape(10.dp)
-                                    )
-                            }
-                        )
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                ) {
-                    Text(
+                    Spacer(modifier = Modifier.width(8.dp))
+                    EditorialPillBadge(
                         text = if (shieldActuallyActive) {
                             FlameManager.formatRemaining(shieldRemainingMillis)
                         } else {
                             locText(currentLang, "جاهز", "Prêt", "Ready")
                         },
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = pillAccent
+                        palette = palette,
+                        backgroundColor = if (shieldActuallyActive) {
+                            palette.verifiedEmerald.copy(alpha = 0.14f)
+                        } else {
+                            palette.sagePillBg
+                        },
+                        textColor = if (shieldActuallyActive) palette.verifiedEmerald else palette.sagePillText,
+                        borderColor = if (shieldActuallyActive) {
+                            palette.verifiedEmerald.copy(alpha = 0.45f)
+                        } else {
+                            palette.cardBorder
+                        },
+                        dotColor = if (shieldActuallyActive) palette.verifiedEmerald else null
                     )
                 }
             }
@@ -525,7 +494,7 @@ private fun InventoryHubContent(
                 Icon(
                     imageVector = Icons.Default.TouchApp,
                     contentDescription = null,
-                    tint = violetAccent,
+                    tint = palette.inkMuted,
                     modifier = Modifier.size(14.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
@@ -537,7 +506,8 @@ private fun InventoryHubContent(
                         "Hold any item for 1s to view explanation & how to obtain"
                     ),
                     fontSize = 11.sp,
-                    color = cardSecondaryTextColor(isDarkTheme),
+                    fontFamily = PlusJakartaSans,
+                    color = palette.inkMuted,
                     fontWeight = FontWeight.Medium
                 )
             }
@@ -794,8 +764,8 @@ private fun InventoryHubContent(
                             title = locText(currentLang, "قسم الأفاتار", "Catégorie Avatars", "Avatars Category"),
                             subtitle = locText(currentLang, "كل أفاتارات اللعبة", "Tous les avatars", "All Game Avatars"),
                             rarityLabel = "$unlockedAvatarsCount / $totalAvatarsCount",
-                            accentColor = Color(0xFFEC4899),
-                            secondaryColor = NeonViolet,
+                            accentColor = pinkAccent,
+                            secondaryColor = violetAccent,
                             icon = getAvatarVector(equippedAvatarIconName),
                             mechanics = locText(
                                 currentLang,

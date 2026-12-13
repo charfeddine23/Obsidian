@@ -35,7 +35,6 @@ import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -47,10 +46,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -65,20 +62,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.ui.components.liquidGlassSurface
-import com.example.ui.theme.DayEmerald
-import com.example.ui.theme.DayOrange
-import com.example.ui.theme.DayPurple
-import com.example.ui.theme.DayTextPrimary
-import com.example.ui.theme.DayTextSecondary
+import com.example.ui.theme.EditorialInnerPanel
+import com.example.ui.theme.EditorialPillBadge
+import com.example.ui.theme.EditorialProfilePalette
+import com.example.ui.theme.EditorialSectionCard
 import com.example.ui.theme.LocalAppDarkTheme
 import com.example.ui.theme.LocalAppHapticEnabled
-import com.example.ui.theme.LocalLiquidGlassConfig
-import com.example.ui.theme.NeonAmber
-import com.example.ui.theme.NeonCyan
-import com.example.ui.theme.NeonEmerald
-import com.example.ui.theme.NeonViolet
+import com.example.ui.theme.PlayfairDisplay
 import com.example.ui.theme.PlusJakartaSans
+import com.example.ui.theme.rememberEditorialProfilePalette
 import com.example.util.HapticHelper
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -88,15 +80,15 @@ const val INVENTORY_LONG_PRESS_MS = 1000L
 
 @Composable
 fun cardGlassBackground(isDarkTheme: Boolean): Color =
-    if (isDarkTheme) Color(0xD90E1726) else Color(0xF2FFFFFF)
+    if (isDarkTheme) Color(0xFF151B20) else Color(0xFFFFFFFF)
 
 @Composable
 fun cardPrimaryTextColor(isDarkTheme: Boolean): Color =
-    if (isDarkTheme) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    if (isDarkTheme) Color(0xFFF5F7F6) else Color(0xFF181A1C)
 
 @Composable
 fun cardSecondaryTextColor(isDarkTheme: Boolean): Color =
-    if (isDarkTheme) Color(0xFF94A3B8) else Color(0xFF475569)
+    if (isDarkTheme) Color(0xFFC2CBC5) else Color(0xFF555E59)
 
 fun readableInventoryAccent(color: Color, isDarkTheme: Boolean): Color {
     if (isDarkTheme) return color
@@ -160,7 +152,7 @@ fun LongPressTooltipContainer(
 }
 
 /**
- * Distinct 2x2 hub category card supporting tap-to-open AND 1-second long-press explanation.
+ * Distinct 2x2 hub category card in Editorial Studio style supporting tap-to-open AND 1s long-press explanation.
  */
 @Composable
 fun InventoryCategoryTile(
@@ -196,54 +188,23 @@ fun InventoryCategoryTile(
         label = "cat_hold_scale"
     )
 
-    val cardBg = cardGlassBackground(isDarkTheme)
-    val glassConfig = LocalLiquidGlassConfig.current
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     val displayAccent = readableInventoryAccent(accentColor, isDarkTheme)
+    val shape = RoundedCornerShape(22.dp)
 
     Box(
         modifier = modifier
             .scale(scale)
             .heightIn(min = 158.dp)
-            .then(
-                if (glassConfig.customGlassEnabled) {
-                    Modifier.liquidGlassSurface(
-                        accentColor = accentColor,
-                        secondaryColor = secondaryColor,
-                        isDarkTheme = isDarkTheme,
-                        isButton = true,
-                        cornerRadiusOverrideDp = 22.dp
-                    )
-                } else {
-                    Modifier
-                        .clip(RoundedCornerShape(22.dp))
-                        .drawBehind {
-                            val r = size.width * 0.72f
-                            if (size.minDimension >= 2f && r >= 1f) {
-                                drawCircle(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(
-                                            accentColor.copy(alpha = 0.22f),
-                                            secondaryColor.copy(alpha = 0.08f),
-                                            Color.Transparent
-                                        ),
-                                        center = Offset(size.width * 0.85f, size.height * 0.18f),
-                                        radius = r
-                                    ),
-                                    center = Offset(size.width * 0.85f, size.height * 0.18f),
-                                    radius = r
-                                )
-                            }
-                        }
-                        .background(cardBg)
-                        .border(
-                            width = 1.4.dp,
-                            brush = Brush.linearGradient(
-                                colors = listOf(accentColor.copy(alpha = 0.78f), secondaryColor.copy(alpha = 0.42f))
-                            ),
-                            shape = RoundedCornerShape(22.dp)
-                        )
-                }
+            .shadow(
+                elevation = 6.dp,
+                shape = shape,
+                ambientColor = Color(0x14000000),
+                spotColor = Color(0x18000000)
             )
+            .clip(shape)
+            .background(palette.cardBackground)
+            .border(1.dp, palette.cardBorder, shape)
             .clickable(onClick = onClick)
             .pointerInput(onLongPress1s) {
                 val slop = viewConfiguration.touchSlop
@@ -295,48 +256,27 @@ fun InventoryCategoryTile(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(46.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(displayAccent.copy(alpha = 0.12f))
-                        .drawBehind {
-                            val r = size.minDimension / 2f
-                            if (r >= 1f) {
-                                drawCircle(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(displayAccent.copy(alpha = 0.30f), displayAccent.copy(alpha = 0.10f)),
-                                        center = center,
-                                        radius = r
-                                    ),
-                                    radius = r
-                                )
-                            }
-                        }
-                        .border(1.2.dp, displayAccent.copy(alpha = 0.75f), RoundedCornerShape(14.dp)),
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(palette.softSurface)
+                        .border(1.dp, palette.cardBorder, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = icon,
                         contentDescription = title,
                         tint = displayAccent,
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(21.dp)
                     )
                 }
 
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(displayAccent.copy(alpha = 0.16f))
-                        .border(1.dp, displayAccent.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = badgeText,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Black,
-                        color = displayAccent,
-                        maxLines = 1
-                    )
-                }
+                EditorialPillBadge(
+                    text = badgeText,
+                    palette = palette,
+                    backgroundColor = palette.sagePillBg,
+                    textColor = palette.sagePillText,
+                    borderColor = palette.cardBorder
+                )
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -344,19 +284,20 @@ fun InventoryCategoryTile(
             Column {
                 Text(
                     text = title,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Black,
-                    fontFamily = PlusJakartaSans,
-                    color = cardPrimaryTextColor(isDarkTheme),
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = PlayfairDisplay,
+                    color = palette.inkPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Spacer(modifier = Modifier.height(3.dp))
                 Text(
                     text = subtitle,
-                    fontSize = 11.sp,
+                    fontSize = 11.5.sp,
+                    fontFamily = PlusJakartaSans,
                     fontWeight = FontWeight.Medium,
-                    color = cardSecondaryTextColor(isDarkTheme),
+                    color = palette.inkSecondary,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     lineHeight = 15.sp
@@ -370,7 +311,7 @@ fun InventoryCategoryTile(
                     .align(Alignment.BottomStart)
                     .fillMaxWidth(progress)
                     .height(3.dp)
-                    .background(accentColor)
+                    .background(palette.ctaBackground)
             )
         }
     }
@@ -390,7 +331,7 @@ fun SubPageTopBar(
 ) {
     val context = LocalContext.current
     val view = LocalView.current
-    val glassConfig = LocalLiquidGlassConfig.current
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     val displayAccent = readableInventoryAccent(accentColor, isDarkTheme)
 
     Row(
@@ -413,28 +354,16 @@ fun SubPageTopBar(
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
                     .size(48.dp)
-                    .then(
-                        if (glassConfig.customGlassEnabled) {
-                            Modifier.liquidGlassSurface(
-                                shape = CircleShape,
-                                accentColor = displayAccent,
-                                isDarkTheme = isDarkTheme,
-                                isButton = true
-                            )
-                        } else {
-                            Modifier
-                                .clip(CircleShape)
-                                .background(displayAccent.copy(alpha = 0.14f))
-                                .border(1.2.dp, displayAccent.copy(alpha = 0.55f), CircleShape)
-                        }
-                    )
+                    .clip(CircleShape)
+                    .background(palette.cardBackground)
+                    .border(1.dp, palette.cardBorder, CircleShape)
                     .testTag("inv_subpage_back_btn")
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = locText(currentLang, "رجوع", "Retour", "Back"),
-                    tint = displayAccent,
-                    modifier = Modifier.size(22.dp)
+                    tint = palette.inkPrimary,
+                    modifier = Modifier.size(20.dp)
                 )
             }
 
@@ -442,10 +371,10 @@ fun SubPageTopBar(
 
             Box(
                 modifier = Modifier
-                    .size(34.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(displayAccent.copy(alpha = 0.16f))
-                    .border(1.dp, displayAccent.copy(alpha = 0.5f), RoundedCornerShape(10.dp)),
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(palette.sagePillBg)
+                    .border(1.dp, palette.cardBorder, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -461,25 +390,27 @@ fun SubPageTopBar(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Black,
-                    fontFamily = PlusJakartaSans,
-                    color = cardPrimaryTextColor(isDarkTheme),
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = PlayfairDisplay,
+                    color = palette.inkPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = subtitle,
                     fontSize = 11.sp,
-                    color = displayAccent,
-                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = PlusJakartaSans,
+                    color = palette.inkSecondary,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
         }
 
-        val guideAccent = if (isDarkTheme) NeonViolet else DayPurple
+        Spacer(modifier = Modifier.width(8.dp))
+
         IconButton(
             onClick = {
                 HapticHelper.triggerActionHaptic(context, isHapticEnabled)
@@ -489,28 +420,16 @@ fun SubPageTopBar(
             modifier = Modifier
                 .minimumInteractiveComponentSize()
                 .size(48.dp)
-                .then(
-                    if (glassConfig.customGlassEnabled) {
-                        Modifier.liquidGlassSurface(
-                            shape = CircleShape,
-                            accentColor = guideAccent,
-                            isDarkTheme = isDarkTheme,
-                            isButton = true
-                        )
-                    } else {
-                        Modifier
-                            .clip(CircleShape)
-                            .background(guideAccent.copy(alpha = 0.15f))
-                            .border(1.dp, guideAccent.copy(alpha = 0.6f), CircleShape)
-                    }
-                )
+                .clip(CircleShape)
+                .background(palette.softSurface)
+                .border(1.dp, palette.cardBorder, CircleShape)
                 .testTag("inventory_longpress_hint_btn")
         ) {
             Icon(
                 imageVector = Icons.Default.TouchApp,
                 contentDescription = locText(currentLang, "دليل الاستخدام", "Guide d'utilisation", "Usage Guide"),
-                tint = guideAccent,
-                modifier = Modifier.size(22.dp)
+                tint = palette.inkPrimary,
+                modifier = Modifier.size(20.dp)
             )
         }
     }
@@ -525,59 +444,50 @@ fun EmptyInventoryCategoryCard(
     isDarkTheme: Boolean,
     testTag: String
 ) {
-    val glassConfig = LocalLiquidGlassConfig.current
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     val displayAccent = readableInventoryAccent(accentColor, isDarkTheme)
-    Box(
+    EditorialSectionCard(
+        palette = palette,
+        cornerRadius = 24.dp,
+        contentPadding = 28.dp,
         modifier = Modifier
             .fillMaxWidth()
-            .then(
-                if (glassConfig.customGlassEnabled) {
-                    Modifier.liquidGlassSurface(
-                        accentColor = displayAccent,
-                        isDarkTheme = isDarkTheme,
-                        cornerRadiusOverrideDp = 22.dp
-                    )
-                } else {
-                    Modifier
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(cardGlassBackground(isDarkTheme))
-                        .border(1.2.dp, displayAccent.copy(alpha = 0.35f), RoundedCornerShape(22.dp))
-                }
-            )
-            .padding(horizontal = 24.dp, vertical = 34.dp)
-            .testTag(testTag),
-        contentAlignment = Alignment.Center
+            .testTag(testTag)
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
             Box(
                 modifier = Modifier
-                    .size(58.dp)
+                    .size(56.dp)
                     .clip(CircleShape)
-                    .background(accentColor.copy(alpha = 0.14f))
-                    .border(1.3.dp, accentColor.copy(alpha = 0.55f), CircleShape),
+                    .background(palette.sagePillBg)
+                    .border(1.dp, palette.cardBorder, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = title,
-                    tint = accentColor,
-                    modifier = Modifier.size(28.dp)
+                    tint = displayAccent,
+                    modifier = Modifier.size(26.dp)
                 )
             }
             Spacer(modifier = Modifier.height(14.dp))
             Text(
                 text = title,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.ExtraBold,
-                fontFamily = PlusJakartaSans,
-                color = cardPrimaryTextColor(isDarkTheme),
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = PlayfairDisplay,
+                color = palette.inkPrimary,
                 textAlign = TextAlign.Center
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = subtitle,
-                fontSize = 12.sp,
-                color = cardSecondaryTextColor(isDarkTheme),
+                fontSize = 12.5.sp,
+                fontFamily = PlusJakartaSans,
+                color = palette.inkSecondary,
                 textAlign = TextAlign.Center,
                 lineHeight = 18.sp
             )
@@ -592,10 +502,9 @@ fun InventoryTooltipSheetContent(
     isDarkTheme: Boolean = LocalAppDarkTheme.current,
     onClose: () -> Unit
 ) {
-    val goldOrAmberAccent = if (isDarkTheme) Color(0xFFFFD700) else Color(0xFFB45309)
-    val emeraldAccent = if (isDarkTheme) NeonEmerald else DayEmerald
-    val amberAccent = if (isDarkTheme) NeonAmber else DayOrange
-    val glassConfig = LocalLiquidGlassConfig.current
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
+    val goldOrAmberAccent = palette.amberAccent
+    val emeraldAccent = palette.verifiedEmerald
     val sheetAccent = readableInventoryAccent(spec.accentColor, isDarkTheme)
 
     val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
@@ -603,25 +512,23 @@ fun InventoryTooltipSheetContent(
         modifier = Modifier
             .fillMaxWidth()
             .verticalScroll(rememberScrollState())
-            .then(
-                if (glassConfig.customGlassEnabled) {
-                    Modifier.liquidGlassSurface(
-                        shape = sheetShape,
-                        accentColor = sheetAccent,
-                        secondaryColor = spec.secondaryColor,
-                        isDarkTheme = isDarkTheme
-                    )
-                } else {
-                    Modifier.border(
-                        1.5.dp,
-                        Brush.horizontalGradient(listOf(sheetAccent, spec.secondaryColor)),
-                        sheetShape
-                    )
-                }
-            )
+            .clip(sheetShape)
+            .background(palette.cardBackground)
+            .border(1.dp, palette.cardBorder, sheetShape)
             .padding(horizontal = 20.dp, vertical = 20.dp)
             .testTag("inventory_tooltip_sheet")
     ) {
+        // Subtle editorial handle pill
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .width(38.dp)
+                .height(4.dp)
+                .clip(RoundedCornerShape(50))
+                .background(palette.dividerColor)
+        )
+        Spacer(modifier = Modifier.height(14.dp))
+
         // Header row
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -633,30 +540,32 @@ fun InventoryTooltipSheetContent(
                     modifier = Modifier
                         .size(48.dp)
                         .clip(CircleShape)
-                        .background(sheetAccent.copy(alpha = 0.18f))
-                        .border(1.5.dp, sheetAccent, CircleShape),
+                        .background(palette.sagePillBg)
+                        .border(1.dp, palette.cardBorder, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = spec.icon,
                         contentDescription = spec.title,
                         tint = sheetAccent,
-                        modifier = Modifier.size(24.dp)
+                        modifier = Modifier.size(22.dp)
                     )
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 Column {
                     Text(
                         text = spec.title,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Black,
-                        color = if (isDarkTheme) Color.White else DayTextPrimary
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = PlayfairDisplay,
+                        color = palette.inkPrimary
                     )
                     Text(
                         text = "${spec.subtitle} • ${spec.rarityLabel}",
                         fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = sheetAccent
+                        fontFamily = PlusJakartaSans,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.inkSecondary
                     )
                 }
             }
@@ -666,11 +575,15 @@ fun InventoryTooltipSheetContent(
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
                     .size(48.dp)
+                    .clip(CircleShape)
+                    .background(palette.softSurface)
+                    .border(1.dp, palette.cardBorder, CircleShape)
             ) {
                 Icon(
                     imageVector = Icons.Default.Close,
                     contentDescription = locText(currentLang, "إغلاق", "Fermer", "Close"),
-                    tint = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
+                    tint = palette.inkPrimary,
+                    modifier = Modifier.size(18.dp)
                 )
             }
         }
@@ -682,7 +595,7 @@ fun InventoryTooltipSheetContent(
             body = spec.mechanics,
             icon = Icons.Default.Info,
             color = sheetAccent,
-            isDarkTheme = isDarkTheme
+            palette = palette
         )
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -692,7 +605,7 @@ fun InventoryTooltipSheetContent(
             body = spec.howToObtain,
             icon = Icons.Default.EmojiEvents,
             color = goldOrAmberAccent,
-            isDarkTheme = isDarkTheme,
+            palette = palette,
             modifier = Modifier.testTag("inv_tooltip_how_to_obtain")
         )
 
@@ -703,7 +616,7 @@ fun InventoryTooltipSheetContent(
             body = spec.bonuses,
             icon = Icons.Default.AutoAwesome,
             color = emeraldAccent,
-            isDarkTheme = isDarkTheme
+            palette = palette
         )
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -712,8 +625,8 @@ fun InventoryTooltipSheetContent(
             label = locText(currentLang, "قواعد الصلاحية والاستهلاك", "Règles d'utilisation", "Expiration & Usage Rules"),
             body = spec.expirationRules,
             icon = Icons.Default.Timer,
-            color = amberAccent,
-            isDarkTheme = isDarkTheme
+            color = goldOrAmberAccent,
+            palette = palette
         )
 
         Spacer(modifier = Modifier.height(24.dp))
@@ -726,29 +639,14 @@ private fun TooltipRuleBlock(
     body: String,
     icon: ImageVector,
     color: Color,
-    isDarkTheme: Boolean = LocalAppDarkTheme.current,
+    palette: EditorialProfilePalette,
     modifier: Modifier = Modifier
 ) {
-    val glassConfig = LocalLiquidGlassConfig.current
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .then(
-                if (glassConfig.customGlassEnabled) {
-                    Modifier.liquidGlassSurface(
-                        accentColor = color,
-                        isDarkTheme = isDarkTheme,
-                        isInnerPanel = true,
-                        cornerRadiusOverrideDp = 14.dp
-                    )
-                } else {
-                    Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(color.copy(alpha = if (isDarkTheme) 0.1f else 0.08f))
-                        .border(1.dp, color.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
-                }
-            )
-            .padding(12.dp)
+    EditorialInnerPanel(
+        palette = palette,
+        cornerRadius = 16.dp,
+        contentPadding = 12.dp,
+        modifier = modifier.fillMaxWidth()
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
@@ -761,15 +659,17 @@ private fun TooltipRuleBlock(
             Text(
                 text = label,
                 fontSize = 12.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = color
+                fontFamily = PlusJakartaSans,
+                fontWeight = FontWeight.Bold,
+                color = palette.inkPrimary
             )
         }
         Spacer(modifier = Modifier.height(6.dp))
         Text(
             text = body,
-            fontSize = 12.sp,
-            color = if (isDarkTheme) Color(0xFFE2E8F0) else DayTextPrimary,
+            fontSize = 12.5.sp,
+            fontFamily = PlusJakartaSans,
+            color = palette.inkSecondary,
             lineHeight = 18.sp
         )
     }

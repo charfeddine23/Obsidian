@@ -93,22 +93,26 @@ import com.example.ui.components.GlassTypeBadge
 import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.StrikerStatus
 import com.example.ui.components.StrikerStatusBadge
-import com.example.ui.components.liquidGlassSurface
 import com.example.ui.map.MapStyleHelper
 import com.example.ui.theme.DayCyan
 import com.example.ui.theme.DayEmerald
 import com.example.ui.theme.DayOrange
 import com.example.ui.theme.DayPurple
 import com.example.ui.theme.DayRose
+import com.example.ui.theme.EditorialCapsuleButton
+import com.example.ui.theme.EditorialOutlinedCapsuleButton
+import com.example.ui.theme.EditorialPillBadge
+import com.example.ui.theme.EditorialSectionCard
 import com.example.ui.theme.LocalAppDarkTheme
-import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.LocalScaffoldContentPadding
 import com.example.ui.theme.NeonAmber
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonEmerald
 import com.example.ui.theme.NeonRose
 import com.example.ui.theme.NeonViolet
+import com.example.ui.theme.PlayfairDisplay
 import com.example.ui.theme.PlusJakartaSans
+import com.example.ui.theme.rememberEditorialProfilePalette
 import com.example.ui.viewmodel.IndividualViewModel
 import com.example.util.BiometricAvailability
 import com.example.util.FingerprintAuthHelper
@@ -153,8 +157,9 @@ fun StrikeScreen(
     val currentLang by viewModel.currentLanguage.collectAsStateWithLifecycle()
     val isAr = currentLang == "ar"
     val nf = remember { NumberFormat.getNumberInstance(Locale.US) }
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     val accentCyan = if (isDarkTheme) NeonCyan else DayCyan
-    val accentRose = if (isDarkTheme) NeonRose else DayRose
+    val accentRose = palette.crimsonAccent
 
     val totalAllTimeStrikes = maxOf(allTimeStrikesCount, allList.sumOf { it.strikeCount })
 
@@ -236,59 +241,47 @@ fun StrikeScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (onNavigateBack != null) {
-                        val strikeAccent = if (isDarkTheme) NeonAmber else DayOrange
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
                             Row(
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
-                                    .then(
-                                        if (useCustomGlass) {
-                                            Modifier.liquidGlassSurface(
-                                                accentColor = strikeAccent,
-                                                isDarkTheme = isDarkTheme,
-                                                isButton = true,
-                                                cornerRadiusOverrideDp = 14.dp
-                                            )
-                                        } else {
-                                            Modifier
-                                                .clip(RoundedCornerShape(14.dp))
-                                                .background(if (isDarkTheme) Color(0x281E293B) else Color(0xE8FFFFFF))
-                                                .border(1.dp, strikeAccent.copy(alpha = 0.50f), RoundedCornerShape(14.dp))
-                                        }
-                                    )
+                                    .heightIn(min = 48.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(palette.cardBackground)
+                                    .border(1.dp, palette.cardBorder, RoundedCornerShape(50))
                                     .clickable {
                                         HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
                                         onNavigateBack()
                                     }
-                                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                                    .padding(horizontal = 16.dp, vertical = 10.dp)
                                     .testTag("strike_back_to_home_btn"),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                     contentDescription = if (isAr) "العودة إلى Home" else "Back to Home",
-                                    tint = strikeAccent,
+                                    tint = palette.inkPrimary,
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Text(
                                     text = "Home",
-                                    fontSize = 12.sp,
+                                    fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = strikeAccent
+                                    fontFamily = PlusJakartaSans,
+                                    color = palette.inkPrimary
                                 )
                             }
                             Text(
                                 text = "Add Strike",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontFamily = PlusJakartaSans,
-                                color = MaterialTheme.colorScheme.onSurface
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = PlayfairDisplay,
+                                color = palette.inkPrimary
                             )
                         }
                     }
@@ -326,96 +319,82 @@ fun StrikeScreen(
                             Icon(
                                 imageVector = Icons.Default.History,
                                 contentDescription = null,
-                                tint = accentCyan,
+                                tint = palette.sagePillText,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = stringResource(R.string.recent_activity),
-                                style = MaterialTheme.typography.titleSmall,
+                                fontSize = 19.sp,
+                                fontFamily = PlayfairDisplay,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = palette.inkPrimary
                             )
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 imageVector = Icons.Default.Fingerprint,
                                 contentDescription = null,
-                                tint = accentRose.copy(alpha = 0.9f),
+                                tint = palette.crimsonAccent,
                                 modifier = Modifier.size(13.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = stringResource(R.string.swipe_to_delete_hint),
                                 fontSize = 11.sp,
-                                color = accentRose.copy(alpha = 0.9f),
-                                fontWeight = FontWeight.Medium
+                                color = palette.crimsonAccent,
+                                fontFamily = PlusJakartaSans,
+                                fontWeight = FontWeight.SemiBold
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = "(${nf.format(allStrikeEvents.size)} / ${nf.format(IndividualRepository.MAX_LITERAL_RECENT_STRIKES)})",
                                 fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                fontFamily = PlusJakartaSans,
+                                color = palette.inkMuted
                             )
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
-                    // Chronological Feed Quick Filter Strip
                     val filterOptions = listOf(
                         Triple(StrikeFeedFilter.ALL, if (isAr) "الكل (${allStrikeEvents.size})" else "All (${allStrikeEvents.size})", accentCyan),
-                        Triple(StrikeFeedFilter.FIRST, if (isAr) "أولى" else "First", if (isDarkTheme) NeonAmber else DayOrange),
+                        Triple(StrikeFeedFilter.FIRST, if (isAr) "أولى" else "First", palette.amberAccent),
                         Triple(StrikeFeedFilter.ROUTINE, if (isAr) "روتينية" else "Routine", if (isDarkTheme) Color(0xFFD946EF) else Color(0xFFA21CAF)),
-                        Triple(StrikeFeedFilter.HISTORICAL, if (isAr) "تاريخية" else "Historical", if (isDarkTheme) NeonEmerald else DayEmerald),
+                        Triple(StrikeFeedFilter.HISTORICAL, if (isAr) "تاريخية" else "Historical", palette.verifiedEmerald),
                         Triple(StrikeFeedFilter.NO_LOCATION, if (isAr) "بدون موقع ($unpinnedCount)" else "Unpinned ($unpinnedCount)", accentCyan)
                     )
-                    val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        filterOptions.forEach { (option, labelText, pillAccent) ->
+                        filterOptions.forEach { (option, labelText, _) ->
                             val selected = feedFilter == option
                             Box(
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
                                     .minimumInteractiveComponentSize()
-                                    .then(
-                                        if (useCustomGlass) {
-                                            Modifier.liquidGlassSurface(
-                                                accentColor = pillAccent,
-                                                isDarkTheme = isDarkTheme,
-                                                selected = selected,
-                                                isButton = true,
-                                                cornerRadiusOverrideDp = 10.dp
-                                            )
-                                        } else {
-                                            Modifier
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .background(
-                                                    if (selected) pillAccent.copy(alpha = if (isDarkTheme) 0.22f else 0.15f)
-                                                    else if (isDarkTheme) Color(0x1E1E293B) else Color(0xFFF1F5F9)
-                                                )
-                                                .border(
-                                                    1.dp,
-                                                    if (selected) pillAccent else pillAccent.copy(alpha = 0.30f),
-                                                    RoundedCornerShape(10.dp)
-                                                )
-                                        }
+                                    .clip(RoundedCornerShape(50))
+                                    .background(if (selected) palette.ctaBackground else palette.cardBackground)
+                                    .border(
+                                        1.dp,
+                                        if (selected) palette.ctaBackground else palette.cardBorder,
+                                        RoundedCornerShape(50)
                                     )
                                     .clickable { feedFilter = option }
-                                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                                    .padding(horizontal = 14.dp, vertical = 10.dp)
                                     .testTag("strike_feed_filter_${option.name.lowercase()}"),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = labelText,
-                                    fontSize = 11.sp,
-                                    fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                    color = if (selected) pillAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                                    fontFamily = PlusJakartaSans,
+                                    color = if (selected) palette.ctaContent else palette.inkSecondary,
                                     maxLines = 1
                                 )
                             }
@@ -428,10 +407,11 @@ fun StrikeScreen(
 
             if (filteredStrikeEvents.isEmpty()) {
                 item {
-                    LiquidGlassCard(
+                    EditorialSectionCard(
+                        palette = palette,
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        darkTheme = isDarkTheme
+                        cornerRadius = 20.dp,
+                        contentPadding = 18.dp
                     ) {
                         Text(
                             text = if (allStrikeEvents.isEmpty()) {
@@ -447,8 +427,9 @@ fun StrikeScreen(
                                     else -> "No strikes match this filter."
                                 }
                             },
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            fontSize = 12.sp
+                            color = palette.inkSecondary,
+                            fontFamily = PlusJakartaSans,
+                            fontSize = 12.5.sp
                         )
                     }
                 }
@@ -465,9 +446,10 @@ fun StrikeScreen(
                             Text(
                                 text = "$groupLabel (${groupEvents.size})",
                                 fontSize = 11.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 0.8.sp,
+                                fontWeight = FontWeight.Bold,
                                 fontFamily = PlusJakartaSans,
-                                color = accentCyan
+                                color = palette.sagePillText
                             )
                         }
                     }
@@ -663,10 +645,9 @@ private fun StrikeTargetPickerDialog(
 ) {
     val isAr = currentLang == "ar"
     val isFr = currentLang == "fr"
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     val accentCyan = if (isDarkTheme) NeonCyan else DayCyan
-    val accentViolet = if (isDarkTheme) NeonViolet else DayPurple
-    val accentAmber = if (isDarkTheme) NeonAmber else DayOrange
-    val panelBg = if (isDarkTheme) Color(0xF80B1324) else Color(0xFFF8FAFC)
+    val accentAmber = palette.amberAccent
 
     var selectedId by remember { mutableStateOf<Long?>(null) }
     var searchQuery by remember { mutableStateOf("") }
@@ -696,33 +677,15 @@ private fun StrikeTargetPickerDialog(
                     onClick = onDismiss
                 )
         )
-        val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
         Box(
             modifier = Modifier
                 .fillMaxWidth(0.92f)
                 .widthIn(max = 460.dp)
                 .pointerInput(Unit) { detectTapGestures { } }
-                .then(
-                    if (useCustomGlass) {
-                        Modifier.liquidGlassSurface(
-                            shape = RoundedCornerShape(24.dp),
-                            accentColor = accentCyan,
-                            secondaryColor = accentViolet,
-                            isDarkTheme = isDarkTheme,
-                            cornerRadiusOverrideDp = 24.dp
-                        )
-                    } else {
-                        Modifier
-                            .shadow(22.dp, RoundedCornerShape(24.dp))
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(panelBg)
-                            .border(
-                                1.25.dp,
-                                Brush.linearGradient(listOf(accentCyan, accentViolet)),
-                                RoundedCornerShape(24.dp)
-                            )
-                    }
-                )
+                .shadow(22.dp, RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(24.dp))
+                .background(palette.cardBackground)
+                .border(1.dp, palette.cardBorder, RoundedCornerShape(24.dp))
                 .padding(18.dp)
                 .testTag("strike_target_picker_dialog")
         ) {
@@ -733,16 +696,16 @@ private fun StrikeTargetPickerDialog(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(40.dp)
+                            .size(44.dp)
                             .clip(CircleShape)
-                            .background(accentCyan.copy(alpha = 0.18f))
-                            .border(1.dp, accentCyan.copy(alpha = 0.6f), CircleShape),
+                            .background(palette.sagePillBg)
+                            .border(1.dp, palette.cardBorder, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Bolt,
                             contentDescription = null,
-                            tint = accentCyan,
+                            tint = palette.sagePillText,
                             modifier = Modifier.size(22.dp)
                         )
                     }
@@ -754,10 +717,10 @@ private fun StrikeTargetPickerDialog(
                                 isFr -> "Sélectionner l'individu"
                                 else -> "Select Individual for Strike"
                             },
-                            fontFamily = PlusJakartaSans,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 15.5.sp,
-                            color = MaterialTheme.colorScheme.onSurface
+                            fontFamily = PlayfairDisplay,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                            color = palette.inkPrimary
                         )
                         Text(
                             text = when {
@@ -766,12 +729,13 @@ private fun StrikeTargetPickerDialog(
                                 else -> "Pick target, quantity, and confirm"
                             },
                             fontSize = 11.5.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            fontFamily = PlusJakartaSans,
+                            color = palette.inkMuted
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
                 if (frequentIndividuals.isNotEmpty()) {
                     Text(
@@ -781,12 +745,14 @@ private fun StrikeTargetPickerDialog(
                             else -> "Recent / Frequent"
                         },
                         fontSize = 10.5.sp,
+                        letterSpacing = 0.8.sp,
                         fontWeight = FontWeight.Bold,
+                        fontFamily = PlusJakartaSans,
                         color = accentAmber
                     )
-                    Spacer(modifier = Modifier.height(5.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
                     LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         lazyRowItems(frequentIndividuals, key = { "freq_${it.id}" }) { person ->
@@ -795,39 +761,23 @@ private fun StrikeTargetPickerDialog(
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)
                                     .minimumInteractiveComponentSize()
-                                    .then(
-                                        if (useCustomGlass) {
-                                            Modifier.liquidGlassSurface(
-                                                accentColor = accentCyan,
-                                                isDarkTheme = isDarkTheme,
-                                                selected = isFreqSelected,
-                                                isButton = true,
-                                                isInnerPanel = true,
-                                                cornerRadiusOverrideDp = 10.dp
-                                            )
-                                        } else {
-                                            Modifier
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .background(
-                                                    if (isFreqSelected) accentCyan.copy(alpha = 0.24f)
-                                                    else if (isDarkTheme) Color(0x1E1E293B) else Color(0xFFE2E8F0)
-                                                )
-                                                .border(
-                                                    1.dp,
-                                                    if (isFreqSelected) accentCyan else accentCyan.copy(alpha = 0.35f),
-                                                    RoundedCornerShape(10.dp)
-                                                )
-                                        }
+                                    .clip(RoundedCornerShape(50))
+                                    .background(if (isFreqSelected) palette.ctaBackground else palette.softSurface)
+                                    .border(
+                                        1.dp,
+                                        if (isFreqSelected) palette.ctaBackground else palette.cardBorder,
+                                        RoundedCornerShape(50)
                                     )
                                     .clickable { selectedId = person.id }
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
                                     text = "${person.fullName} (${person.strikeCount})",
-                                    fontSize = 11.sp,
-                                    fontWeight = if (isFreqSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                    color = if (isFreqSelected) accentCyan else MaterialTheme.colorScheme.onSurface,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = if (isFreqSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                    fontFamily = PlusJakartaSans,
+                                    color = if (isFreqSelected) palette.ctaContent else palette.inkPrimary,
                                     maxLines = 1
                                 )
                             }
@@ -866,22 +816,9 @@ private fun StrikeTargetPickerDialog(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .then(
-                                if (useCustomGlass) {
-                                    Modifier.liquidGlassSurface(
-                                        accentColor = accentCyan,
-                                        isDarkTheme = isDarkTheme,
-                                        isInnerPanel = true,
-                                        cornerRadiusOverrideDp = 16.dp
-                                    )
-                                } else {
-                                    Modifier
-                                        .clip(RoundedCornerShape(16.dp))
-                                        .background(
-                                            if (isDarkTheme) Color(0x181E293B) else Color(0xFFE2E8F0).copy(alpha = 0.5f)
-                                        )
-                                }
-                            )
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(palette.softSurface)
+                            .border(1.dp, palette.cardBorder, RoundedCornerShape(16.dp))
                             .padding(18.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -892,7 +829,8 @@ private fun StrikeTargetPickerDialog(
                                 else -> "No individuals registered yet. Add one in Records first."
                             },
                             fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            fontFamily = PlusJakartaSans,
+                            color = palette.inkSecondary
                         )
                     }
                 } else {
@@ -906,40 +844,17 @@ private fun StrikeTargetPickerDialog(
                         items(filteredIndividuals, key = { "pick_${it.id}" }) { person ->
                             val isSelected = selectedId == person.id
                             val status = getStatus(person)
-                            val rowBg = if (isSelected) {
-                                accentCyan.copy(alpha = if (isDarkTheme) 0.22f else 0.14f)
-                            } else if (isDarkTheme) {
-                                Color(0x1E1E293B)
-                            } else {
-                                Color.White
-                            }
-                            val rowBorder = if (isSelected) {
-                                accentCyan
-                            } else if (isDarkTheme) {
-                                Color(0x3038BDF8)
-                            } else {
-                                Color(0xFFDCE4EE)
-                            }
 
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 48.dp)
-                                    .then(
-                                        if (useCustomGlass) {
-                                            Modifier.liquidGlassSurface(
-                                                accentColor = accentCyan,
-                                                isDarkTheme = isDarkTheme,
-                                                selected = isSelected,
-                                                isInnerPanel = true,
-                                                cornerRadiusOverrideDp = 14.dp
-                                            )
-                                        } else {
-                                            Modifier
-                                                .clip(RoundedCornerShape(14.dp))
-                                                .background(rowBg)
-                                                .border(if (isSelected) 1.5.dp else 1.dp, rowBorder, RoundedCornerShape(14.dp))
-                                        }
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(if (isSelected) palette.sagePillBg else palette.softSurface)
+                                    .border(
+                                        if (isSelected) 1.4.dp else 1.dp,
+                                        if (isSelected) palette.verifiedEmerald else palette.cardBorder,
+                                        RoundedCornerShape(16.dp)
                                     )
                                     .clickable { selectedId = person.id }
                                     .padding(horizontal = 12.dp, vertical = 10.dp)
@@ -956,9 +871,9 @@ private fun StrikeTargetPickerDialog(
                                         Text(
                                             text = person.fullName,
                                             fontFamily = PlusJakartaSans,
-                                            fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                                             fontSize = 14.sp,
-                                            color = if (isSelected) accentCyan else MaterialTheme.colorScheme.onSurface,
+                                            color = palette.inkPrimary,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -971,7 +886,8 @@ private fun StrikeTargetPickerDialog(
                                             else -> "${person.strikeCount} strikes • BOOST ${person.boost}"
                                         },
                                         fontSize = 11.5.sp,
-                                        color = if (isSelected) accentAmber else MaterialTheme.colorScheme.onSurfaceVariant
+                                        fontFamily = PlusJakartaSans,
+                                        color = if (isSelected) accentAmber else palette.inkMuted
                                     )
                                 }
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -982,7 +898,7 @@ private fun StrikeTargetPickerDialog(
                                         Icons.Default.RadioButtonUnchecked
                                     },
                                     contentDescription = null,
-                                    tint = if (isSelected) accentCyan else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                                    tint = if (isSelected) palette.verifiedEmerald else palette.inkMuted,
                                     modifier = Modifier.size(22.dp)
                                 )
                             }
@@ -992,25 +908,12 @@ private fun StrikeTargetPickerDialog(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                // Quantity Stepper + Optional Pin-Location Switch
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .then(
-                            if (useCustomGlass) {
-                                Modifier.liquidGlassSurface(
-                                    accentColor = accentCyan,
-                                    isDarkTheme = isDarkTheme,
-                                    isInnerPanel = true,
-                                    cornerRadiusOverrideDp = 14.dp
-                                )
-                            } else {
-                                Modifier
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(if (isDarkTheme) Color(0x1C1E293B) else Color(0xFFEFF6FF))
-                                    .border(0.9.dp, accentCyan.copy(alpha = 0.30f), RoundedCornerShape(14.dp))
-                            }
-                        )
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(palette.softSurface)
+                        .border(1.dp, palette.cardBorder, RoundedCornerShape(16.dp))
                         .padding(horizontal = 12.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
@@ -1027,7 +930,8 @@ private fun StrikeTargetPickerDialog(
                             },
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            fontFamily = PlusJakartaSans,
+                            color = palette.inkSecondary
                         )
                         IconButton(
                             onClick = { if (quantity > 1) quantity -= 1 },
@@ -1038,16 +942,22 @@ private fun StrikeTargetPickerDialog(
                                 modifier = Modifier
                                     .size(32.dp)
                                     .clip(CircleShape)
-                                    .background(accentCyan.copy(alpha = if (quantity > 1) 0.14f else 0.06f)),
+                                    .background(palette.cardBackground)
+                                    .border(1.dp, palette.cardBorder, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(imageVector = Icons.Default.Remove, contentDescription = "-", tint = accentCyan, modifier = Modifier.size(16.dp))
+                                Icon(
+                                    imageVector = Icons.Default.Remove,
+                                    contentDescription = "-",
+                                    tint = if (quantity > 1) palette.inkPrimary else palette.inkMuted,
+                                    modifier = Modifier.size(16.dp)
+                                )
                             }
                         }
                         Text(
                             text = "${quantity}×",
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Black,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Bold,
                             fontFamily = PlusJakartaSans,
                             color = accentAmber
                         )
@@ -1059,10 +969,16 @@ private fun StrikeTargetPickerDialog(
                                 modifier = Modifier
                                     .size(32.dp)
                                     .clip(CircleShape)
-                                    .background(accentCyan.copy(alpha = 0.14f)),
+                                    .background(palette.cardBackground)
+                                    .border(1.dp, palette.cardBorder, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(imageVector = Icons.Default.Add, contentDescription = "+", tint = accentCyan, modifier = Modifier.size(16.dp))
+                                Icon(
+                                    imageVector = Icons.Default.Add,
+                                    contentDescription = "+",
+                                    tint = palette.inkPrimary,
+                                    modifier = Modifier.size(16.dp)
+                                )
                             }
                         }
                     }
@@ -1079,14 +995,15 @@ private fun StrikeTargetPickerDialog(
                             },
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (pinLocationNow) accentCyan else MaterialTheme.colorScheme.onSurfaceVariant
+                            fontFamily = PlusJakartaSans,
+                            color = if (pinLocationNow) palette.verifiedEmerald else palette.inkMuted
                         )
                         Switch(
                             checked = pinLocationNow,
                             onCheckedChange = { pinLocationNow = it },
                             colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White,
-                                checkedTrackColor = accentCyan
+                                checkedThumbColor = palette.ctaContent,
+                                checkedTrackColor = palette.ctaBackground
                             ),
                             modifier = Modifier.testTag("strike_picker_pin_location_switch")
                         )
@@ -1099,63 +1016,41 @@ private fun StrikeTargetPickerDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    GlassOutlinedButton(
+                    EditorialOutlinedCapsuleButton(
+                        text = when {
+                            isAr -> "إلغاء"
+                            isFr -> "Annuler"
+                            else -> "Cancel"
+                        },
                         onClick = onDismiss,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("btn_cancel_strike_target"),
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, accentCyan.copy(alpha = 0.45f))
-                    ) {
-                        Text(
-                            text = when {
-                                isAr -> "إلغاء"
-                                isFr -> "Annuler"
-                                else -> "Cancel"
-                            },
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
+                        palette = palette,
+                        testTag = "btn_cancel_strike_target",
+                        modifier = Modifier.weight(1f)
+                    )
 
-                    GlassButton(
+                    EditorialCapsuleButton(
+                        text = if (quantity > 1) {
+                            when {
+                                isAr -> "تأكيد +$quantity"
+                                isFr -> "Confirmer +$quantity"
+                                else -> "Confirm +$quantity"
+                            }
+                        } else {
+                            when {
+                                isAr -> "تأكيد السترايك"
+                                isFr -> "Confirmer"
+                                else -> "Confirm Strike"
+                            }
+                        },
                         onClick = {
                             selectedCandidate?.let { onConfirmStrike(it, quantity, pinLocationNow) }
                         },
                         enabled = selectedCandidate != null,
-                        modifier = Modifier
-                            .weight(1.3f)
-                            .height(48.dp)
-                            .testTag("btn_confirm_strike_target"),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = accentCyan,
-                            contentColor = if (isDarkTheme) Color(0xFF021B26) else Color.White
-                        )
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Check,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = if (quantity > 1) {
-                                when {
-                                    isAr -> "تأكيد +$quantity"
-                                    isFr -> "Confirmer +$quantity"
-                                    else -> "Confirm +$quantity"
-                                }
-                            } else {
-                                when {
-                                    isAr -> "تأكيد السترايك"
-                                    isFr -> "Confirmer"
-                                    else -> "Confirm Strike"
-                                }
-                            },
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                    }
+                        icon = Icons.Default.Check,
+                        palette = palette,
+                        testTag = "btn_confirm_strike_target",
+                        modifier = Modifier.weight(1.3f)
+                    )
                 }
             }
         }
@@ -1182,10 +1077,10 @@ fun BiometricDeleteStrikeDialog(
     val hostActivity = rememberFragmentActivity()
     val isAr = currentLang == "ar"
     val isFr = currentLang == "fr"
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     val accentCyan = if (isDarkTheme) NeonCyan else DayCyan
-    val accentRose = if (isDarkTheme) NeonRose else DayRose
-    val accentAmber = if (isDarkTheme) NeonAmber else DayOrange
-    val panelBg = if (isDarkTheme) Color(0xF80B1324) else Color(0xFFF8FAFC)
+    val accentRose = palette.crimsonAccent
+    val accentAmber = palette.amberAccent
 
     var biometricAvailability by remember {
         mutableStateOf(FingerprintAuthHelper.checkAvailability(hostActivity ?: context))
@@ -1233,33 +1128,15 @@ fun BiometricDeleteStrikeDialog(
                     onClick = onDismiss
                 )
         )
-        val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
         Box(
             modifier = Modifier
                 .fillMaxWidth(0.90f)
                 .widthIn(max = 430.dp)
                 .pointerInput(Unit) { detectTapGestures { } }
-                .then(
-                    if (useCustomGlass) {
-                        Modifier.liquidGlassSurface(
-                            shape = RoundedCornerShape(24.dp),
-                            accentColor = accentRose,
-                            secondaryColor = accentCyan,
-                            isDarkTheme = isDarkTheme,
-                            cornerRadiusOverrideDp = 24.dp
-                        )
-                    } else {
-                        Modifier
-                            .shadow(22.dp, RoundedCornerShape(24.dp))
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(panelBg)
-                            .border(
-                                1.25.dp,
-                                Brush.linearGradient(listOf(accentRose, accentCyan)),
-                                RoundedCornerShape(24.dp)
-                            )
-                    }
-                )
+                .shadow(22.dp, RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(24.dp))
+                .background(palette.cardBackground)
+                .border(1.dp, palette.cardBorder, RoundedCornerShape(24.dp))
                 .padding(20.dp)
                 .testTag("delete_strike_biometric_dialog")
         ) {
@@ -1268,28 +1145,16 @@ fun BiometricDeleteStrikeDialog(
                     Box(
                         modifier = Modifier
                             .size(44.dp)
-                            .then(
-                                if (useCustomGlass) {
-                                    Modifier.liquidGlassSurface(
-                                        accentColor = accentRose,
-                                        isDarkTheme = isDarkTheme,
-                                        isInnerPanel = true,
-                                        cornerRadiusOverrideDp = 12.dp
-                                    )
-                                } else {
-                                    Modifier
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(accentRose.copy(alpha = 0.16f))
-                                        .border(1.dp, accentRose.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
-                                }
-                            ),
+                            .clip(CircleShape)
+                            .background(accentRose.copy(alpha = 0.14f))
+                            .border(1.dp, accentRose.copy(alpha = 0.40f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Fingerprint,
                             contentDescription = null,
                             tint = accentRose,
-                            modifier = Modifier.size(26.dp)
+                            modifier = Modifier.size(24.dp)
                         )
                     }
                     Spacer(modifier = Modifier.width(12.dp))
@@ -1300,14 +1165,15 @@ fun BiometricDeleteStrikeDialog(
                                 isFr -> "Suppression par empreinte"
                                 else -> "Fingerprint Delete Confirmation"
                             },
-                            fontFamily = PlusJakartaSans,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 16.sp,
-                            color = MaterialTheme.colorScheme.onSurface
+                            fontFamily = PlayfairDisplay,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                            color = palette.inkPrimary
                         )
                         Text(
                             text = "${event.individualName} • +${event.count} (${event.date})",
                             fontSize = 12.sp,
+                            fontFamily = PlusJakartaSans,
                             color = accentAmber,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -1323,7 +1189,8 @@ fun BiometricDeleteStrikeDialog(
                         else -> "To protect your strike history, deleting this record requires fingerprint verification."
                     },
                     fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontFamily = PlusJakartaSans,
+                    color = palette.inkSecondary,
                     lineHeight = 19.sp
                 )
 
@@ -1334,26 +1201,15 @@ fun BiometricDeleteStrikeDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .testTag("biometric_delete_error_msg")
-                            .then(
-                                if (useCustomGlass) {
-                                    Modifier.liquidGlassSurface(
-                                        accentColor = accentRose,
-                                        isDarkTheme = isDarkTheme,
-                                        isInnerPanel = true,
-                                        cornerRadiusOverrideDp = 10.dp
-                                    )
-                                } else {
-                                    Modifier
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(accentRose.copy(alpha = 0.14f))
-                                        .border(1.dp, accentRose.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
-                                }
-                            )
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(accentRose.copy(alpha = 0.12f))
+                            .border(1.dp, accentRose.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
                             .padding(10.dp)
                     ) {
                         Text(
                             text = currentAuthError,
                             fontSize = 12.sp,
+                            fontFamily = PlusJakartaSans,
                             color = accentRose,
                             fontWeight = FontWeight.Medium
                         )
@@ -1362,31 +1218,18 @@ fun BiometricDeleteStrikeDialog(
 
                 if (onAuthenticateDelete == null && biometricAvailability == BiometricAvailability.NONE_ENROLLED) {
                     Spacer(modifier = Modifier.height(10.dp))
-                    GlassOutlinedButton(
+                    EditorialOutlinedCapsuleButton(
+                        text = when {
+                            isAr -> "فتح إعدادات البصمة"
+                            isFr -> "Paramètres biométriques"
+                            else -> "Open Biometric Settings"
+                        },
                         onClick = { FingerprintAuthHelper.openSecuritySettings(context) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("biometric_delete_open_settings"),
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, accentCyan.copy(alpha = 0.55f))
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Settings,
-                            contentDescription = null,
-                            tint = accentCyan,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = when {
-                                isAr -> "فتح إعدادات البصمة"
-                                isFr -> "Paramètres biométriques"
-                                else -> "Open Biometric Settings"
-                            },
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
+                        icon = Icons.Default.Settings,
+                        palette = palette,
+                        testTag = "biometric_delete_open_settings",
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(18.dp))
@@ -1395,22 +1238,20 @@ fun BiometricDeleteStrikeDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    GlassOutlinedButton(
+                    EditorialOutlinedCapsuleButton(
+                        text = cancelLabel,
                         onClick = onDismiss,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("btn_cancel_delete_strike"),
-                        shape = RoundedCornerShape(12.dp),
-                        border = BorderStroke(1.dp, accentCyan.copy(alpha = 0.45f))
-                    ) {
-                        Text(
-                            text = cancelLabel,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
+                        palette = palette,
+                        testTag = "btn_cancel_delete_strike",
+                        modifier = Modifier.weight(1f)
+                    )
 
-                    GlassButton(
+                    EditorialCapsuleButton(
+                        text = when {
+                            isAr -> "تحقق واحذف"
+                            isFr -> "Vérifier & Supprimer"
+                            else -> "Verify & Delete"
+                        },
                         onClick = {
                             authErrorMessage = null
                             if (onAuthenticateDelete != null) {
@@ -1420,7 +1261,7 @@ fun BiometricDeleteStrikeDialog(
                                     cancelLabel,
                                     { onConfirmDelete(event) },
                                     { err -> authErrorMessage = err.ifBlank { unavailableMessage } },
-                                    { /* User dismissed prompt */ }
+                                    { }
                                 )
                             } else {
                                 val checkContext = hostActivity ?: context
@@ -1438,9 +1279,7 @@ fun BiometricDeleteStrikeDialog(
                                                 onError = { err ->
                                                     authErrorMessage = err.ifBlank { unavailableMessage }
                                                 },
-                                                onCancel = {
-                                                    // Keep dialog open without deleting
-                                                }
+                                                onCancel = { }
                                             )
                                         } else {
                                             authErrorMessage = unavailableMessage
@@ -1455,31 +1294,13 @@ fun BiometricDeleteStrikeDialog(
                                 }
                             }
                         },
-                        modifier = Modifier
-                            .weight(1.4f)
-                            .height(48.dp)
-                            .testTag("btn_verify_fingerprint_delete"),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = accentRose,
-                            contentColor = Color.White
-                        )
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Fingerprint,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = when {
-                                isAr -> "تحقق واحذف"
-                                isFr -> "Vérifier & Supprimer"
-                                else -> "Verify & Delete"
-                            },
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                    }
+                        icon = Icons.Default.Fingerprint,
+                        containerColor = accentRose,
+                        contentColor = Color.White,
+                        palette = palette,
+                        testTag = "btn_verify_fingerprint_delete",
+                        modifier = Modifier.weight(1.4f)
+                    )
                 }
             }
         }
@@ -1495,65 +1316,41 @@ fun StrikeLogItem(
     isAr: Boolean = true,
     forceOpaque: Boolean = false
 ) {
-    val useCustomGlass = !forceOpaque && LocalLiquidGlassConfig.current.customGlassEnabled
+    val palette = rememberEditorialProfilePalette(darkTheme)
     val isHistorical = !event.isFirstStrike && IndividualRepository.isHistoricalStrikeType(event.strikeType)
-    val firstAmber = if (darkTheme) NeonAmber else DayOrange
-    val histEmerald = if (darkTheme) NeonEmerald else DayEmerald
-    val cardBg = if (darkTheme) Color(0xFF0D1527) else Color(0xFFFFFFFF)
-    val cardBorder = if (event.isFirstStrike) {
-        if (forceOpaque) lerp(cardBg, firstAmber, 0.55f) else firstAmber.copy(alpha = 0.42f)
-    } else if (isHistorical) {
-        if (forceOpaque) lerp(cardBg, histEmerald, 0.45f) else histEmerald.copy(alpha = 0.38f)
-    } else if (darkTheme) {
-        if (forceOpaque) Color(0xFF1F3656) else Color(0x3538BDF8)
-    } else {
-        if (forceOpaque) Color(0xFFBAE6FD) else Color(0x5500B4D8)
-    }
+    val firstAmber = palette.amberAccent
+    val histEmerald = palette.verifiedEmerald
     val routineMagenta = Color(0xFFD946EF)
-    val boltBg = if (event.isFirstStrike) {
-        if (forceOpaque) lerp(cardBg, firstAmber, 0.22f) else firstAmber.copy(alpha = 0.2f)
-    } else if (isHistorical) {
-        if (forceOpaque) lerp(cardBg, histEmerald, 0.18f) else histEmerald.copy(alpha = 0.16f)
-    } else if (darkTheme) {
-        if (forceOpaque) lerp(cardBg, routineMagenta, 0.18f) else routineMagenta.copy(alpha = 0.16f)
-    } else {
-        if (forceOpaque) lerp(cardBg, DayPurple, 0.14f) else Color(0x208B5CF6)
-    }
     val boltColor = when {
         event.isFirstStrike -> firstAmber
         isHistorical -> histEmerald
         darkTheme -> routineMagenta
         else -> DayPurple
     }
-    val yearColor = if (darkTheme) NeonAmber else DayOrange
-    val countColor = if (darkTheme) NeonEmerald else DayEmerald
-    val countBg = if (forceOpaque) {
-        lerp(cardBg, countColor, 0.20f)
-    } else if (darkTheme) {
-        NeonEmerald.copy(alpha = 0.2f)
-    } else {
-        Color(0x2010B981)
+    val boltBg = boltColor.copy(alpha = if (darkTheme) 0.16f else 0.11f)
+    val cardBorder = when {
+        event.isFirstStrike -> firstAmber.copy(alpha = 0.42f)
+        isHistorical -> histEmerald.copy(alpha = 0.38f)
+        else -> palette.cardBorder
     }
+    val yearColor = palette.amberAccent
+    val countColor = palette.verifiedEmerald
+    val countBg = countColor.copy(alpha = if (darkTheme) 0.16f else 0.11f)
     val locCyan = if (darkTheme) NeonCyan else DayCyan
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .then(
-                if (useCustomGlass) {
-                    Modifier.liquidGlassSurface(
-                        accentColor = boltColor,
-                        isDarkTheme = darkTheme,
-                        cornerRadiusOverrideDp = 14.dp
-                    )
-                } else {
-                    Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(cardBg)
-                        .border(1.dp, cardBorder, RoundedCornerShape(14.dp))
-                }
+            .shadow(
+                elevation = 4.dp,
+                shape = RoundedCornerShape(20.dp),
+                ambientColor = Color(0x12000000),
+                spotColor = Color(0x16000000)
             )
-            .padding(start = 12.dp, top = 8.dp, bottom = 8.dp, end = 6.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(palette.cardBackground)
+            .border(1.dp, cardBorder, RoundedCornerShape(20.dp))
+            .padding(start = 14.dp, top = 10.dp, bottom = 10.dp, end = 8.dp)
             .testTag("recent_strike_item_${event.id}")
     ) {
         Row(
@@ -1567,10 +1364,10 @@ fun StrikeLogItem(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(34.dp)
+                        .size(36.dp)
                         .clip(CircleShape)
                         .background(boltBg)
-                        .border(1.dp, boltColor.copy(alpha = 0.65f), CircleShape),
+                        .border(1.dp, boltColor.copy(alpha = 0.45f), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -1589,45 +1386,37 @@ fun StrikeLogItem(
                         Text(
                             text = event.individualName,
                             fontWeight = FontWeight.Bold,
-                            fontFamily = PlusJakartaSans,
-                            fontSize = 13.sp,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            fontFamily = PlayfairDisplay,
+                            fontSize = 14.5.sp,
+                            color = palette.inkPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
                         )
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(boltColor.copy(alpha = 0.16f))
-                                .border(0.8.dp, boltColor.copy(alpha = 0.5f), RoundedCornerShape(6.dp))
-                                .padding(horizontal = 5.dp, vertical = 1.dp)
-                        ) {
-                            Text(
-                                text = when {
-                                    event.isFirstStrike -> "First"
-                                    isHistorical -> if (isAr) "تاريخي" else "Historical"
-                                    isAr -> "روتيني"
-                                    else -> "Routine"
-                                },
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = boltColor,
-                                maxLines = 1
-                            )
-                        }
+                        EditorialPillBadge(
+                            text = when {
+                                event.isFirstStrike -> "First"
+                                isHistorical -> if (isAr) "تاريخي" else "Historical"
+                                isAr -> "روتيني"
+                                else -> "Routine"
+                            },
+                            palette = palette,
+                            backgroundColor = boltColor.copy(alpha = 0.13f),
+                            textColor = boltColor,
+                            borderColor = boltColor.copy(alpha = 0.35f)
+                        )
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = "${event.date} • ${event.time}",
-                            fontSize = 10.sp,
+                            fontSize = 10.5.sp,
                             fontFamily = PlusJakartaSans,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = palette.inkMuted
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "[${event.year}]",
-                            fontSize = 10.sp,
+                            fontSize = 10.5.sp,
                             fontFamily = PlusJakartaSans,
                             fontWeight = FontWeight.Bold,
                             color = yearColor
@@ -1663,28 +1452,23 @@ fun StrikeLogItem(
                                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 modifier = Modifier
                                     .padding(top = 2.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(
-                                        if (event.hasLocation) locCyan.copy(alpha = 0.13f) else Color.Transparent
-                                    )
-                                    .border(
-                                        0.8.dp,
-                                        (if (event.hasLocation) locCyan else MaterialTheme.colorScheme.onSurfaceVariant).copy(alpha = 0.4f),
-                                        RoundedCornerShape(8.dp)
-                                    )
-                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(if (event.hasLocation) palette.sagePillBg else palette.softSurface)
+                                    .border(1.dp, palette.cardBorder, RoundedCornerShape(50))
+                                    .padding(horizontal = 8.dp, vertical = 3.dp)
                             ) {
                                 Icon(
                                     imageVector = if (event.hasLocation) Icons.Default.LocationOn else Icons.Default.AddLocationAlt,
                                     contentDescription = null,
-                                    tint = if (event.hasLocation) boltColor else locCyan,
+                                    tint = if (event.hasLocation) palette.verifiedEmerald else locCyan,
                                     modifier = Modifier.size(11.dp)
                                 )
                                 Text(
                                     text = locLabel,
-                                    fontSize = 9.5.sp,
+                                    fontSize = 10.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = if (event.hasLocation) MaterialTheme.colorScheme.onSurface else locCyan,
+                                    fontFamily = PlusJakartaSans,
+                                    color = if (event.hasLocation) palette.sagePillText else locCyan,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -1699,14 +1483,14 @@ fun StrikeLogItem(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(50))
                         .background(countBg)
-                        .border(1.dp, countColor.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                        .border(1.dp, countColor.copy(alpha = 0.45f), RoundedCornerShape(50))
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
                 ) {
                     Text(
                         text = "+${event.count}",
-                        fontSize = 13.sp,
+                        fontSize = 12.5.sp,
                         fontFamily = PlusJakartaSans,
                         fontWeight = FontWeight.Black,
                         color = countColor
@@ -1723,7 +1507,7 @@ fun StrikeLogItem(
                         Icon(
                             imageVector = Icons.Default.Delete,
                             contentDescription = stringResource(R.string.delete),
-                            tint = if (darkTheme) NeonRose.copy(alpha = 0.85f) else DayRose,
+                            tint = palette.crimsonAccent,
                             modifier = Modifier.size(19.dp)
                         )
                     }

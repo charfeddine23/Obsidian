@@ -96,8 +96,8 @@ import com.example.R
 import com.example.data.roadmap.RoadmapManager
 import com.example.data.roadmap.RoadmapStation
 import com.example.data.roadmap.TaskPools
+import com.example.ui.components.LiquidGlassBackground
 import com.example.ui.components.NeonAqua
-import com.example.ui.components.RoadmapAmbientBackground
 import com.example.ui.components.RoadmapBiome
 import com.example.ui.components.RoadmapBiomeBackdrop
 import com.example.ui.components.RoadmapBiomeState
@@ -105,21 +105,14 @@ import com.example.ui.components.RoadmapBiomeSubmersionOverlay
 import com.example.ui.components.TopFrostedLiquidGlassVeil
 import com.example.ui.components.WavySnakeStationRow
 import com.example.ui.components.biomePrimaryAccent
-import com.example.ui.components.biomeSecondaryAccent
 import com.example.ui.components.edgeFadeInBlur
-import com.example.ui.components.liquidGlassSurface
 import com.example.ui.components.roadmapBiomeStateForStation
-import com.example.ui.theme.DayCyan
-import com.example.ui.theme.DayOrange
-import com.example.ui.theme.DayPurple
-import com.example.ui.theme.DayTextPrimary
-import com.example.ui.theme.DayTextSecondary
+import com.example.ui.theme.EditorialSectionCard
 import com.example.ui.theme.LocalAppDarkTheme
-import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.LocalScaffoldContentPadding
-import com.example.ui.theme.NeonAmber
-import com.example.ui.theme.NeonViolet
+import com.example.ui.theme.PlayfairDisplay
 import com.example.ui.theme.PlusJakartaSans
+import com.example.ui.theme.rememberEditorialProfilePalette
 import com.example.ui.viewmodel.IndividualViewModel
 import com.example.util.HapticHelper
 import kotlinx.coroutines.launch
@@ -228,9 +221,10 @@ fun RoadmapScreen(
         label = "glacial_drift_phase"
     )
 
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     val rtlSign = if (appLayoutDirection == LayoutDirection.Rtl) -1 else 1
-    val tabAquaAccent = if (isDarkTheme) NeonAqua else DayCyan
-    val tabEliteAccent = if (isDarkTheme) NeonAmber else DayOrange
+    val tabAquaAccent = palette.sagePillText
+    val tabEliteAccent = palette.amberAccent
 
     val scaffoldPadding = LocalScaffoldContentPadding.current
     val density = LocalDensity.current
@@ -256,10 +250,10 @@ fun RoadmapScreen(
                 modifier = Modifier.fillMaxSize()
             )
         } else {
-            RoadmapAmbientBackground(
+            LiquidGlassBackground(
                 modifier = Modifier.fillMaxSize(),
                 darkTheme = isDarkTheme
-            )
+            ) {}
         }
 
         AnimatedContent(
@@ -551,15 +545,10 @@ private fun EliteMissionsSoonPage(
     topInset: Dp = 0.dp,
     bottomInset: Dp = 0.dp
 ) {
-    val goldAccent = if (isDarkTheme) NeonAmber else DayOrange
-    val violetAccent = if (isDarkTheme) NeonViolet else DayPurple
-    val cardBrush = if (isDarkTheme) {
-        Brush.verticalGradient(listOf(Color(0xEB15182B), Color(0xEB0E1222), Color(0xEB090D18)))
-    } else {
-        Brush.verticalGradient(listOf(Color(0xFAFFFFFF), Color(0xFFF3F7FC)))
-    }
-    val titleColor = if (isDarkTheme) Color.White else DayTextPrimary
-    val descColor = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
+    val goldAccent = palette.amberAccent
+    val titleColor = palette.inkPrimary
+    val descColor = palette.inkSecondary
 
     Box(
         modifier = Modifier
@@ -573,104 +562,76 @@ private fun EliteMissionsSoonPage(
             .testTag("elite_missions_page"),
         contentAlignment = Alignment.Center
     ) {
-        val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
-        Column(
+        EditorialSectionCard(
+            palette = palette,
+            cornerRadius = 28.dp,
+            contentPadding = 28.dp,
             modifier = Modifier
                 .widthIn(max = 480.dp)
                 .fillMaxWidth()
-                .then(
-                    if (useCustomGlass) {
-                        Modifier.liquidGlassSurface(
-                            accentColor = goldAccent,
-                            secondaryColor = violetAccent,
-                            isDarkTheme = isDarkTheme,
-                            cornerRadiusOverrideDp = 28.dp
-                        )
-                    } else {
-                        Modifier
-                            .clip(RoundedCornerShape(28.dp))
-                            .background(cardBrush)
-                            .border(
-                                width = 1.5.dp,
-                                brush = Brush.linearGradient(listOf(goldAccent.copy(alpha = 0.8f), violetAccent.copy(alpha = 0.7f))),
-                                shape = RoundedCornerShape(28.dp)
-                            )
-                    }
-                )
-                .padding(horizontal = 24.dp, vertical = 36.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Box(
+            Column(
                 modifier = Modifier
-                    .size(76.dp)
-                    .clip(CircleShape)
-                    .drawBehind {
-                        val r = size.minDimension / 2f
-                        if (r >= 1f) {
-                            drawCircle(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(goldAccent.copy(alpha = 0.28f), violetAccent.copy(alpha = 0.14f), Color.Transparent),
-                                    center = center,
-                                    radius = r
-                                ),
-                                radius = r
-                            )
-                        }
-                    }
-                    .border(
-                        width = 1.6.dp,
-                        brush = Brush.linearGradient(listOf(goldAccent, violetAccent)),
-                        shape = CircleShape
-                    ),
-                contentAlignment = Alignment.Center
+                    .fillMaxWidth()
+                    .padding(vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Default.MilitaryTech,
-                    contentDescription = stringResource(R.string.roadmap_tab_elite_missions),
-                    tint = goldAccent,
-                    modifier = Modifier.size(38.dp)
-                )
-            }
+                Box(
+                    modifier = Modifier
+                        .size(76.dp)
+                        .clip(CircleShape)
+                        .background(palette.sagePillBg)
+                        .border(1.5.dp, palette.cardBorder, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.MilitaryTech,
+                        contentDescription = stringResource(R.string.roadmap_tab_elite_missions),
+                        tint = goldAccent,
+                        modifier = Modifier.size(36.dp)
+                    )
+                }
 
-            Text(
-                text = stringResource(R.string.roadmap_tab_elite_missions),
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Black,
-                fontFamily = PlusJakartaSans,
-                color = titleColor,
-                textAlign = TextAlign.Center
-            )
-
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(goldAccent.copy(alpha = if (isDarkTheme) 0.18f else 0.14f))
-                    .border(1.2.dp, goldAccent.copy(alpha = 0.8f), RoundedCornerShape(50))
-                    .padding(horizontal = 28.dp, vertical = 10.dp)
-            ) {
                 Text(
-                    text = stringResource(R.string.elite_missions_soon),
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Black,
+                    text = stringResource(R.string.roadmap_tab_elite_missions),
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = PlayfairDisplay,
+                    color = titleColor,
+                    textAlign = TextAlign.Center
+                )
+
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(palette.ctaBackground)
+                        .padding(horizontal = 28.dp, vertical = 10.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.elite_missions_soon),
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = PlayfairDisplay,
+                        color = palette.ctaContent,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.testTag("elite_missions_soon_badge")
+                    )
+                }
+
+                Text(
+                    text = when (currentLang) {
+                        "ar" -> "تحديات ومهام نخبوية عالية المستوى قيد التطوير حالياً."
+                        "fr" -> "Des missions d'élite à haut niveau de défi arrivent bientôt."
+                        else -> "High-stakes elite operations and prestige missions are arriving soon."
+                    },
+                    fontSize = 12.5.sp,
                     fontFamily = PlusJakartaSans,
-                    color = goldAccent,
+                    color = descColor,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier.testTag("elite_missions_soon_badge")
+                    lineHeight = 19.sp
                 )
             }
-
-            Text(
-                text = when (currentLang) {
-                    "ar" -> "تحديات ومهام نخبوية عالية المستوى قيد التطوير حالياً."
-                    "fr" -> "Des missions d'élite à haut niveau de défi arrivent bientôt."
-                    else -> "High-stakes elite operations and prestige missions are arriving soon."
-                },
-                fontSize = 12.sp,
-                color = descColor,
-                textAlign = TextAlign.Center,
-                lineHeight = 18.sp
-            )
         }
     }
 }
@@ -685,51 +646,32 @@ private fun RoadmapPillTabButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val baseSurface = if (isDarkTheme) Color(0xFF0D1628) else Color(0xFFFFFFFF)
-    val unselectedBg = baseSurface
-    val selectedBg = accentColor.copy(alpha = if (isDarkTheme) 0.24f else 0.16f).compositeOver(baseSurface)
-    val unselectedBorder = if (isDarkTheme) Color(0xFF334155) else Color(0xFFCBD5E1)
-    val unselectedText = if (isDarkTheme) Color(0xFFE2E8F0) else DayTextSecondary
-
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     val bgColor by animateColorAsState(
-        targetValue = if (selected) selectedBg else unselectedBg,
+        targetValue = if (selected) palette.ctaBackground else palette.cardBackground,
         animationSpec = tween(150),
         label = "pill_bg"
     )
     val borderColor by animateColorAsState(
-        targetValue = if (selected) accentColor else unselectedBorder,
+        targetValue = if (selected) palette.ctaBackground else palette.cardBorder,
         animationSpec = tween(150),
         label = "pill_border"
     )
     val contentColor by animateColorAsState(
-        targetValue = if (selected) accentColor else unselectedText,
+        targetValue = if (selected) palette.ctaContent else palette.inkSecondary,
         animationSpec = tween(150),
         label = "pill_content"
     )
 
-    val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
     Row(
         modifier = modifier
             .minimumInteractiveComponentSize()
             .height(52.dp)
-            .then(
-                if (useCustomGlass) {
-                    Modifier.liquidGlassSurface(
-                        accentColor = accentColor,
-                        isDarkTheme = isDarkTheme,
-                        selected = selected,
-                        isButton = true,
-                        cornerRadiusOverrideDp = 14.dp
-                    )
-                } else {
-                    Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(bgColor)
-                        .border(if (selected) 1.2.dp else 1.dp, borderColor, RoundedCornerShape(14.dp))
-                }
-            )
+            .clip(RoundedCornerShape(50))
+            .background(bgColor)
+            .border(1.dp, borderColor, RoundedCornerShape(50))
             .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp),
+            .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
     ) {
@@ -739,11 +681,12 @@ private fun RoadmapPillTabButton(
             tint = contentColor,
             modifier = Modifier.size(15.dp)
         )
-        Spacer(modifier = Modifier.width(5.dp))
+        Spacer(modifier = Modifier.width(6.dp))
         Text(
             text = label,
-            fontSize = 11.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            fontSize = 11.5.sp,
+            fontFamily = PlusJakartaSans,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
             color = contentColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -764,62 +707,50 @@ private fun RoadmapMergedTabButton(
     onToggleBiomeMenu: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     val biomeAccent = biomePrimaryAccent(biomeState, isDarkTheme)
-    val baseSurface = if (isDarkTheme) Color(0xFF0D1628) else Color(0xFFFFFFFF)
-    val selectedBg = accentColor.copy(alpha = if (isDarkTheme) 0.24f else 0.16f).compositeOver(baseSurface)
-    val unselectedBorder = if (isDarkTheme) Color(0xFF334155) else Color(0xFFCBD5E1)
-    val unselectedText = if (isDarkTheme) Color(0xFFE2E8F0) else DayTextSecondary
 
-    val bgColor by animateColorAsState(
-        targetValue = if (selected) selectedBg else baseSurface,
+    val outerBg by animateColorAsState(
+        targetValue = palette.cardBackground,
         animationSpec = tween(150),
         label = "merged_pill_bg"
     )
-    val borderColor by animateColorAsState(
-        targetValue = if (selected) biomeAccent else unselectedBorder,
+    val outerBorder by animateColorAsState(
+        targetValue = if (selected) palette.inkPrimary.copy(alpha = 0.4f) else palette.cardBorder,
         animationSpec = tween(150),
         label = "merged_pill_border"
     )
-    val contentColor by animateColorAsState(
-        targetValue = if (selected) accentColor else unselectedText,
+    val topChipBg by animateColorAsState(
+        targetValue = if (selected) palette.ctaBackground else Color.Transparent,
         animationSpec = tween(150),
-        label = "merged_pill_content"
+        label = "merged_top_bg"
+    )
+    val topChipContent by animateColorAsState(
+        targetValue = if (selected) palette.ctaContent else palette.inkSecondary,
+        animationSpec = tween(150),
+        label = "merged_top_content"
     )
 
     val biomeLabel = biomeDisplayLabel(biomeState.dominantBiome, currentLang)
     val biomeIcon = biomeIconFor(biomeState.dominantBiome)
 
-    val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
     Column(
         modifier = modifier
             .minimumInteractiveComponentSize()
             .height(52.dp)
-            .then(
-                if (useCustomGlass) {
-                    Modifier.liquidGlassSurface(
-                        accentColor = biomeAccent,
-                        secondaryColor = accentColor,
-                        isDarkTheme = isDarkTheme,
-                        selected = selected,
-                        isButton = true,
-                        cornerRadiusOverrideDp = 14.dp
-                    )
-                } else {
-                    Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(bgColor)
-                        .border(if (selected) 1.2.dp else 1.dp, borderColor, RoundedCornerShape(14.dp))
-                }
-            )
-            .padding(horizontal = 6.dp, vertical = 3.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+            .clip(RoundedCornerShape(22.dp))
+            .background(outerBg)
+            .border(1.dp, outerBorder, RoundedCornerShape(22.dp))
+            .padding(horizontal = 5.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(RoundedCornerShape(50))
+                .background(topChipBg)
                 .clickable(onClick = onSelectTab)
                 .testTag("roadmap_tab_stations"),
             verticalAlignment = Alignment.CenterVertically,
@@ -828,15 +759,16 @@ private fun RoadmapMergedTabButton(
             Icon(
                 imageVector = Icons.Default.Timeline,
                 contentDescription = null,
-                tint = contentColor,
+                tint = topChipContent,
                 modifier = Modifier.size(14.dp)
             )
             Spacer(modifier = Modifier.width(4.dp))
             Text(
                 text = label,
                 fontSize = 11.sp,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                color = contentColor,
+                fontFamily = PlusJakartaSans,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                color = topChipContent,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -846,12 +778,8 @@ private fun RoadmapMergedTabButton(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .clip(RoundedCornerShape(8.dp))
-                .background(
-                    biomeAccent.copy(
-                        alpha = if (isDarkTheme) (if (expanded) 0.26f else 0.16f) else (if (expanded) 0.18f else 0.11f)
-                    ).compositeOver(bgColor)
-                )
+                .clip(RoundedCornerShape(50))
+                .background(if (expanded) palette.sagePillBg else palette.softSurface)
                 .clickable(onClick = onToggleBiomeMenu)
                 .padding(horizontal = 6.dp)
                 .semantics(mergeDescendants = true) {
@@ -873,7 +801,7 @@ private fun RoadmapMergedTabButton(
                 fontSize = 9.5.sp,
                 fontWeight = FontWeight.Bold,
                 fontFamily = PlusJakartaSans,
-                color = if (isDarkTheme) Color.White.copy(alpha = 0.92f) else DayTextPrimary,
+                color = palette.inkPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false)
@@ -882,7 +810,7 @@ private fun RoadmapMergedTabButton(
             Icon(
                 imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                 contentDescription = null,
-                tint = biomeAccent,
+                tint = palette.inkSecondary,
                 modifier = Modifier.size(12.dp)
             )
         }
@@ -928,10 +856,9 @@ private fun RoadmapBiomeQuickJumpMenu(
     isDarkTheme: Boolean,
     onJumpToStation: (Int) -> Unit
 ) {
-    val panelBg = if (isDarkTheme) Color(0xEC091323) else Color(0xF6FFFFFF)
-    val panelBorder = if (isDarkTheme) Color(0x4038BDF8) else Color(0x400284C7)
-    val titleColor = if (isDarkTheme) Color.White else DayTextPrimary
-    val mutedColor = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
+    val titleColor = palette.inkPrimary
+    val mutedColor = palette.inkSecondary
 
     val entries = listOf(
         Triple(RoadmapBiome.GLACIAL, 1, "1 – 175"),
@@ -940,61 +867,78 @@ private fun RoadmapBiomeQuickJumpMenu(
         Triple(RoadmapBiome.VOLCANIC, 526, "526 – 700")
     )
 
-    val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
-    Column(
+    EditorialSectionCard(
+        palette = palette,
+        cornerRadius = 22.dp,
+        contentPadding = 12.dp,
         modifier = Modifier
             .fillMaxWidth()
-            .then(
-                if (useCustomGlass) {
-                    Modifier.liquidGlassSurface(
-                        accentColor = NeonAqua,
-                        isDarkTheme = isDarkTheme,
-                        cornerRadiusOverrideDp = 18.dp
-                    )
-                } else {
-                    Modifier
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(panelBg)
-                        .border(1.2.dp, panelBorder, RoundedCornerShape(18.dp))
-                }
-            )
-            .padding(10.dp)
-            .testTag("roadmap_biome_jump_menu"),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+            .testTag("roadmap_biome_jump_menu")
     ) {
-        entries.forEach { (biome, startStation, rangeLabel) ->
-            val biomeAccent = biomePrimaryAccent(roadmapBiomeStateForStation(startStation.toFloat()), isDarkTheme)
-            val isSelected = biome == activeBiome
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            entries.forEach { (biome, startStation, rangeLabel) ->
+                val biomeAccent = biomePrimaryAccent(roadmapBiomeStateForStation(startStation.toFloat()), isDarkTheme)
+                val isSelected = biome == activeBiome
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .minimumInteractiveComponentSize()
+                        .clip(RoundedCornerShape(50))
+                        .background(if (isSelected) palette.ctaBackground else palette.softSurface)
+                        .border(
+                            width = 1.dp,
+                            color = if (isSelected) palette.ctaBackground else palette.cardBorder,
+                            shape = RoundedCornerShape(50)
+                        )
+                        .clickable { onJumpToStation(startStation) }
+                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                        .testTag("roadmap_biome_jump_$startStation"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = biomeIconFor(biome),
+                            contentDescription = null,
+                            tint = biomeAccent,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = biomeDisplayLabel(biome, currentLang),
+                            fontSize = 12.5.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                            fontFamily = PlusJakartaSans,
+                            color = if (isSelected) palette.ctaContent else titleColor
+                        )
+                    }
+                    Text(
+                        text = rangeLabel,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        fontFamily = PlusJakartaSans,
+                        color = if (isSelected) palette.ctaContent.copy(alpha = 0.8f) else mutedColor
+                    )
+                }
+            }
+
+            val currentLabel = when (currentLang) {
+                "ar" -> "الانتقال لموقعي"
+                "fr" -> "Ma position"
+                else -> "My Position"
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .minimumInteractiveComponentSize()
-                    .then(
-                        if (useCustomGlass) {
-                            Modifier.liquidGlassSurface(
-                                accentColor = biomeAccent,
-                                isDarkTheme = isDarkTheme,
-                                selected = isSelected,
-                                isInnerPanel = true,
-                                cornerRadiusOverrideDp = 12.dp
-                            )
-                        } else {
-                            Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(
-                                    if (isSelected) biomeAccent.copy(alpha = if (isDarkTheme) 0.18f else 0.12f)
-                                    else Color.Transparent
-                                )
-                                .border(
-                                    width = if (isSelected) 1.dp else 0.dp,
-                                    color = if (isSelected) biomeAccent.copy(alpha = 0.6f) else Color.Transparent,
-                                    shape = RoundedCornerShape(12.dp)
-                                )
-                        }
-                    )
-                    .clickable { onJumpToStation(startStation) }
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
-                    .testTag("roadmap_biome_jump_$startStation"),
+                    .clip(RoundedCornerShape(50))
+                    .background(palette.sagePillBg)
+                    .border(1.dp, palette.cardBorder, RoundedCornerShape(50))
+                    .clickable { onJumpToStation(currentAnchorStationId) }
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
+                    .testTag("roadmap_biome_jump_current"),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -1003,71 +947,27 @@ private fun RoadmapBiomeQuickJumpMenu(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(
-                        imageVector = biomeIconFor(biome),
+                        imageVector = Icons.Default.MyLocation,
                         contentDescription = null,
-                        tint = biomeAccent,
+                        tint = palette.verifiedEmerald,
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
-                        text = biomeDisplayLabel(biome, currentLang),
-                        fontSize = 12.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                        text = currentLabel,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Bold,
                         fontFamily = PlusJakartaSans,
-                        color = titleColor
+                        color = palette.sagePillText
                     )
                 }
                 Text(
-                    text = rangeLabel,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
-                    fontFamily = PlusJakartaSans,
-                    color = if (isSelected) biomeAccent else mutedColor
-                )
-            }
-        }
-
-        val currentLabel = when (currentLang) {
-            "ar" -> "الانتقال لموقعي"
-            "fr" -> "Ma position"
-            else -> "My Position"
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .minimumInteractiveComponentSize()
-                .clip(RoundedCornerShape(12.dp))
-                .background(NeonAqua.copy(alpha = if (isDarkTheme) 0.12f else 0.08f))
-                .clickable { onJumpToStation(currentAnchorStationId) }
-                .padding(horizontal = 12.dp, vertical = 8.dp)
-                .testTag("roadmap_biome_jump_current"),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.MyLocation,
-                    contentDescription = null,
-                    tint = if (isDarkTheme) NeonAqua else DayCyan,
-                    modifier = Modifier.size(16.dp)
-                )
-                Text(
-                    text = currentLabel,
-                    fontSize = 12.sp,
+                    text = "#$currentAnchorStationId",
+                    fontSize = 11.5.sp,
                     fontWeight = FontWeight.Bold,
                     fontFamily = PlusJakartaSans,
-                    color = titleColor
+                    color = palette.verifiedEmerald
                 )
             }
-            Text(
-                text = "#$currentAnchorStationId",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                fontFamily = PlusJakartaSans,
-                color = if (isDarkTheme) NeonAqua else DayCyan
-            )
         }
     }
 }

@@ -27,8 +27,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
@@ -36,12 +35,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.ui.theme.LocalLiquidGlassConfig
-import com.example.ui.theme.NeonEmerald
 import com.example.ui.theme.PlusJakartaSans
+import com.example.ui.theme.rememberEditorialProfilePalette
 
 /**
- * Elevated Liquid Glass "Swipe up to hide map" pill anchored cleanly at the bottom of the map.
+ * Elevated Editorial Studio "Swipe up to hide map" capsule anchored at the bottom of the map.
  */
 @Composable
 fun ElevatedSwipeUpBeaconPill(
@@ -52,7 +50,7 @@ fun ElevatedSwipeUpBeaconPill(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val glassConfig = LocalLiquidGlassConfig.current
+    val palette = rememberEditorialProfilePalette(isMapDark)
     val infiniteTransition = rememberInfiniteTransition(label = "elevated_swipe_up_beacon")
     val waveProgress by infiniteTransition.animateFloat(
         initialValue = 0f,
@@ -72,60 +70,27 @@ fun ElevatedSwipeUpBeaconPill(
         ),
         label = "swipe_float_progress"
     )
-    val shimmerSweep by infiniteTransition.animateFloat(
-        initialValue = -0.3f,
-        targetValue = 1.3f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2400, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "swipe_shimmer_sweep"
-    )
-
-    val borderSweep = Brush.horizontalGradient(
-        colorStops = arrayOf(
-            0.0f to accentCyan.copy(alpha = 0.28f),
-            (shimmerSweep - 0.15f).coerceIn(0f, 1f) to accentCyan.copy(alpha = 0.45f),
-            shimmerSweep.coerceIn(0f, 1f) to Color.White.copy(alpha = if (isMapDark) 0.90f else 0.95f),
-            (shimmerSweep + 0.15f).coerceIn(0f, 1f) to NeonEmerald.copy(alpha = 0.65f),
-            1.0f to accentCyan.copy(alpha = 0.28f)
-        )
-    )
 
     val orbArrowShift = (waveProgress * 2f).let { p ->
         if (p <= 1f) -p * 3.0f else -(2f - p) * 3.0f
     }
 
-    val pillCornerDp = if (glassConfig.customGlassEnabled) {
-        (glassConfig.cornerRadiusDp * 1.15f).coerceIn(10f, 32f).dp
-    } else {
-        26.dp
-    }
-    val pillShape = RoundedCornerShape(pillCornerDp)
-    val standardBg = if (isMapDark) Color(0xDC08101E) else Color(0xEEFFFFFF)
+    val pillShape = RoundedCornerShape(50)
 
     Box(
         modifier = modifier
             .graphicsLayer {
                 translationY = ((floatProgress - 0.5f) * -4.dp.toPx())
             }
-            .then(
-                if (glassConfig.customGlassEnabled) {
-                    Modifier.liquidGlassSurface(
-                        shape = pillShape,
-                        accentColor = accentCyan,
-                        secondaryColor = NeonEmerald,
-                        isDarkTheme = isMapDark,
-                        isButton = true,
-                        cornerRadiusOverrideDp = pillCornerDp
-                    )
-                } else {
-                    Modifier
-                        .clip(pillShape)
-                        .background(standardBg)
-                        .border(1.25.dp, borderSweep, pillShape)
-                }
+            .shadow(
+                elevation = 8.dp,
+                shape = pillShape,
+                ambientColor = Color(0x18000000),
+                spotColor = Color(0x22000000)
             )
+            .clip(pillShape)
+            .background(palette.cardBackground)
+            .border(1.dp, palette.cardBorder, pillShape)
             .minimumInteractiveComponentSize()
             .clickable(onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 12.dp)
@@ -134,36 +99,20 @@ fun ElevatedSwipeUpBeaconPill(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(9.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Box(
                 modifier = Modifier
                     .size(28.dp)
                     .clip(CircleShape)
-                    .background(accentCyan.copy(alpha = 0.12f))
-                    .drawBehind {
-                        val r = size.minDimension / 2f
-                        if (r >= 1f) {
-                            drawCircle(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(
-                                        accentCyan.copy(alpha = 0.34f + 0.18f * floatProgress),
-                                        accentCyan.copy(alpha = 0.10f)
-                                    ),
-                                    center = center,
-                                    radius = r
-                                ),
-                                radius = r
-                            )
-                        }
-                    }
-                    .border(1.dp, accentCyan.copy(alpha = 0.72f), CircleShape),
+                    .background(palette.ctaBackground)
+                    .border(1.dp, palette.cardBorder, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.KeyboardArrowUp,
                     contentDescription = null,
-                    tint = accentCyan,
+                    tint = palette.ctaContent,
                     modifier = Modifier
                         .size(18.dp)
                         .graphicsLayer {
@@ -175,9 +124,9 @@ fun ElevatedSwipeUpBeaconPill(
             Text(
                 text = label,
                 fontSize = 12.5.sp,
-                fontWeight = FontWeight.ExtraBold,
+                fontWeight = FontWeight.Bold,
                 fontFamily = PlusJakartaSans,
-                color = textPrimary,
+                color = palette.inkPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -185,7 +134,7 @@ fun ElevatedSwipeUpBeaconPill(
             Icon(
                 imageVector = Icons.Default.KeyboardArrowUp,
                 contentDescription = null,
-                tint = accentCyan.copy(alpha = 0.7f + 0.3f * floatProgress),
+                tint = palette.inkSecondary,
                 modifier = Modifier
                     .size(18.dp)
                     .graphicsLayer {

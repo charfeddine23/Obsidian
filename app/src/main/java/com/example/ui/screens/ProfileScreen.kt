@@ -108,30 +108,22 @@ import com.example.data.profile.TitleRegrindTarget
 import com.example.data.remote.CloudSyncStatus
 import com.example.data.roadmap.RoadmapManager
 import com.example.data.roadmap.TaskPools
-import com.example.ui.components.GlassButton
-import com.example.ui.components.GlassOutlinedButton
-import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.LuxuryGlassConfirmDialog
 import com.example.ui.components.ProfileAvatarHeaderIcon
 import com.example.ui.components.getAvatarVector
-import com.example.ui.components.liquidGlassSurface
 import com.example.ui.map.isRobolectricRuntime
-import com.example.ui.theme.CaveatHandwriting
-import com.example.ui.theme.DayCyan
-import com.example.ui.theme.DayEmerald
-import com.example.ui.theme.DayOrange
-import com.example.ui.theme.DayPurple
-import com.example.ui.theme.DayTextPrimary
-import com.example.ui.theme.DayTextSecondary
+import com.example.ui.theme.EditorialCapsuleButton
+import com.example.ui.theme.EditorialInnerPanel
+import com.example.ui.theme.EditorialOutlinedCapsuleButton
+import com.example.ui.theme.EditorialPillBadge
+import com.example.ui.theme.EditorialProfilePalette
+import com.example.ui.theme.EditorialScreenHeader
+import com.example.ui.theme.EditorialSectionCard
 import com.example.ui.theme.LocalAppDarkTheme
-import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.LocalScaffoldContentPadding
-import com.example.ui.theme.NeonAmber
-import com.example.ui.theme.NeonCyan
-import com.example.ui.theme.NeonEmerald
-import com.example.ui.theme.NeonRose
-import com.example.ui.theme.NeonViolet
+import com.example.ui.theme.PlayfairDisplay
 import com.example.ui.theme.PlusJakartaSans
+import com.example.ui.theme.rememberEditorialProfilePalette
 import com.example.ui.viewmodel.IndividualViewModel
 import com.example.util.HapticHelper
 import com.google.firebase.Firebase
@@ -191,10 +183,11 @@ fun ProfileScreen(
         }
     }
     val isAr = currentLang == "ar"
-    val accentCyan = if (isDarkTheme) NeonCyan else DayCyan
-    val accentAmber = if (isDarkTheme) NeonAmber else DayOrange
-    val accentViolet = if (isDarkTheme) NeonViolet else DayPurple
-    val accentEmerald = if (isDarkTheme) NeonEmerald else DayEmerald
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
+    val accentCyan = palette.inkPrimary
+    val accentAmber = palette.amberAccent
+    val accentViolet = palette.sagePillText
+    val accentEmerald = palette.verifiedEmerald
 
     // Profile state flows
     val userName by ProfileManager.userName.collectAsStateWithLifecycle()
@@ -230,81 +223,24 @@ fun ProfileScreen(
     var showEditNameDialog by remember { mutableStateOf(false) }
     var tempName by remember { mutableStateOf(userName) }
 
-    // Rarity animation transition for the dynamic title card
-    val infiniteTransition = rememberInfiniteTransition(label = "title_glow_transition")
-    val titleGlowPulse by infiniteTransition.animateFloat(
-        initialValue = 0.4f,
-        targetValue = 0.95f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1500, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "glow_pulse"
-    )
-
     val scaffoldPadding = LocalScaffoldContentPadding.current
 
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(palette.pageBackground)
             .padding(horizontal = 16.dp)
             .padding(top = scaffoldPadding.calculateTopPadding())
     ) {
-        // Top Bar
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            val headerGlass = LocalLiquidGlassConfig.current.customGlassEnabled
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(
-                    onClick = onNavigateBack,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .then(
-                            if (headerGlass) {
-                                Modifier.liquidGlassSurface(
-                                    shape = CircleShape,
-                                    accentColor = accentCyan,
-                                    isDarkTheme = isDarkTheme,
-                                    isButton = true,
-                                    cornerRadiusOverrideDp = 24.dp
-                                )
-                            } else {
-                                Modifier
-                                    .clip(CircleShape)
-                                    .background(if (isDarkTheme) Color(0x221E293B) else Color(0xCCFFFFFF))
-                                    .border(1.dp, if (isDarkTheme) Color(0x4038BDF8) else Color(0x660284C7), CircleShape)
-                            }
-                        )
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = if (isAr) "رجوع" else "Back",
-                        tint = accentCyan
-                    )
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-                Column {
-                    Text(
-                        text = if (isAr) "الملف الشخصي والعتاد" else "Profile & Arsenal",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.ExtraBold,
-                        fontFamily = PlusJakartaSans,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = if (isAr) "العتاد السيبراني ومصفوفة القدرات" else "Cyber Profile & Arsenal Matrix",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = accentCyan,
-                        fontSize = 11.sp
-                    )
-                }
-            }
-        }
+        // Editorial Top Bar
+        EditorialScreenHeader(
+            title = if (isAr) "الملف الشخصي والعتاد" else "Profile & Arsenal",
+            subtitle = if (isAr) "الهوية والمصفوفة الفردية" else "STRIKER PROFILE & ARSENAL",
+            palette = palette,
+            backContentDescription = if (isAr) "رجوع" else "Back",
+            onBackClick = onNavigateBack,
+            modifier = Modifier.padding(vertical = 12.dp)
+        )
 
         LazyColumn(
             modifier = Modifier
@@ -313,26 +249,37 @@ fun ProfileScreen(
             contentPadding = PaddingValues(bottom = scaffoldPadding.calculateBottomPadding() + 24.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // 1. PROFILE HEADER COMPONENT
+            // 1. EDITORIAL PROFILE HEADER CARD
             item {
-                LiquidGlassCard(
+                EditorialSectionCard(
+                    palette = palette,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(22.dp),
-                    darkTheme = isDarkTheme
+                    cornerRadius = 24.dp,
+                    contentPadding = 18.dp
                 ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // Large Avatar with Dynamic Rarity Halo
-                        ProfileAvatarHeaderIcon(
-                            avatar = equippedAvatar,
-                            title = equippedTitle,
-                            onClick = { selectedTab = 0 },
-                            size = 72.dp
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(82.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(palette.sageHeroTop, palette.sageHeroBottom)
+                                    )
+                                )
+                                .border(1.dp, palette.cardBorder, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            ProfileAvatarHeaderIcon(
+                                avatar = equippedAvatar,
+                                title = equippedTitle,
+                                onClick = { selectedTab = 0 },
+                                size = 70.dp
+                            )
+                        }
 
                         Spacer(modifier = Modifier.width(16.dp))
 
@@ -354,339 +301,263 @@ fun ProfileScreen(
                             ) {
                                 Text(
                                     text = userName,
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Black,
-                                    fontFamily = PlusJakartaSans,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    fontSize = 23.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = PlayfairDisplay,
+                                    color = palette.inkPrimary
                                 )
                             }
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = if (isAr) "المستوى الحالي: محطة #$unlockedStation" else "Current Level: Station #$unlockedStation",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = accentAmber,
-                                fontWeight = FontWeight.Bold
+                            Spacer(modifier = Modifier.height(4.dp))
+                            EditorialPillBadge(
+                                text = if (isAr) "المستوى الحالي: محطة #$unlockedStation" else "Station #$unlockedStation",
+                                palette = palette,
+                                dotColor = palette.verifiedEmerald
                             )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            val profileGlass = LocalLiquidGlassConfig.current.customGlassEnabled
-                            Row(
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .minimumInteractiveComponentSize()
-                                    .then(
-                                        if (profileGlass) {
-                                            Modifier.liquidGlassSurface(
-                                                accentColor = accentCyan,
-                                                isDarkTheme = isDarkTheme,
-                                                isInnerPanel = true,
-                                                isButton = true,
-                                                cornerRadiusOverrideDp = 10.dp
-                                            )
-                                        } else {
-                                            Modifier
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .background(accentCyan.copy(alpha = if (isDarkTheme) 0.16f else 0.12f))
-                                                .border(1.dp, accentCyan.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
-                                        }
-                                    )
-                                    .clickable {
-                                        HapticHelper.triggerActionHaptic(context, isHapticEnabled)
-                                        view.playSoundEffect(SoundEffectConstants.CLICK)
-                                        onOpenInventory()
-                                    }
-                                    .padding(horizontal = 12.dp, vertical = 10.dp)
-                                    .testTag("profile_open_inventory_btn"),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Shield,
-                                    contentDescription = null,
-                                    tint = accentCyan,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Text(
-                                    text = when (currentLang) {
-                                        "ar" -> "فتح المستودع الكامل"
-                                        "fr" -> "Ouvrir l'inventaire"
-                                        else -> "Open Full Inventory"
-                                    },
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontFamily = PlusJakartaSans,
-                                    color = accentCyan
-                                )
-                            }
+                            Spacer(modifier = Modifier.height(10.dp))
+                            EditorialCapsuleButton(
+                                text = when (currentLang) {
+                                    "ar" -> "فتح المستودع الكامل"
+                                    "fr" -> "Ouvrir l'inventaire"
+                                    else -> "Open Full Inventory"
+                                },
+                                icon = Icons.Default.Shield,
+                                showArrow = true,
+                                onClick = {
+                                    HapticHelper.triggerActionHaptic(context, isHapticEnabled)
+                                    view.playSoundEffect(SoundEffectConstants.CLICK)
+                                    onOpenInventory()
+                                },
+                                palette = palette,
+                                testTag = "profile_open_inventory_btn",
+                                modifier = Modifier.fillMaxWidth()
+                            )
                         }
                     }
                 }
             }
 
-            // 2. DYNAMIC TITLE CARD
+            // 2. EDITORIAL EQUIPPED TITLE CARD
             item {
                 val rarity = equippedTitle.rarity
                 val rarityAccent = rarity.adaptiveColor(isDarkTheme)
-                val titleCardGlass = LocalLiquidGlassConfig.current.customGlassEnabled
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .then(
-                            if (titleCardGlass) {
-                                Modifier.liquidGlassSurface(
-                                    accentColor = rarityAccent,
-                                    isDarkTheme = isDarkTheme,
-                                    cornerRadiusOverrideDp = 18.dp
-                                )
-                            } else {
-                                Modifier
-                                    .clip(RoundedCornerShape(18.dp))
-                                    .background(if (isDarkTheme) Color(0x181E293B) else Color(0xF5FFFFFF))
-                                    .border(
-                                        1.5.dp,
-                                        rarityAccent.copy(alpha = titleGlowPulse),
-                                        RoundedCornerShape(18.dp)
-                                    )
-                            }
-                        )
-                        .padding(14.dp)
+                EditorialSectionCard(
+                    palette = palette,
+                    modifier = Modifier.fillMaxWidth(),
+                    cornerRadius = 22.dp,
+                    contentPadding = 18.dp,
+                    borderColor = if (equippedTitle.id != 0) rarityAccent.copy(alpha = 0.45f) else palette.cardBorder
                 ) {
-                    // Background ambient particle glow
-                    Canvas(modifier = Modifier.matchParentSize()) {
-                        drawCircle(
-                            color = rarityAccent.copy(alpha = (if (isDarkTheme) 0.15f else 0.10f) * titleGlowPulse),
-                            radius = size.width * 0.45f,
-                            center = Offset(size.width * 0.85f, size.height * 0.5f)
-                        )
-                    }
-
-                    Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.Default.AutoAwesome,
-                                    contentDescription = null,
-                                    tint = rarityAccent,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = if (equippedTitle.id == 0) {
-                                        when (currentLang) {
-                                            "ar" -> "لا يوجد لقب مجهّز"
-                                            "fr" -> "Aucun titre équipé"
-                                            else -> "No Equipped Title"
-                                        }
-                                    } else {
-                                        if (isAr) "اللقب المجهّز (${rarity.labelAr})" else "Equipped Title (${rarity.labelEn})"
-                                    },
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = rarityAccent
-                                )
-                            }
-
-                            if (equippedTitle.id != 0) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(rarityAccent.copy(alpha = if (isDarkTheme) 0.2f else 0.14f))
-                                        .border(1.dp, rarityAccent.copy(alpha = 0.6f), RoundedCornerShape(6.dp))
-                                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                                ) {
-                                    Text(
-                                        text = (if (isAr) rarity.labelAr else rarity.labelEn).uppercase(Locale.US),
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Black,
-                                        color = rarityAccent
-                                    )
-                                }
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        Text(
-                            text = equippedTitle.getLocalizedTitle(currentLang),
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontFamily = PlusJakartaSans,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.testTag("profile_equipped_title_text")
-                        )
-
-                        val localizedDesc = equippedTitle.getLocalizedDescription(currentLang)
-                        if (localizedDesc.isNotBlank()) {
-                            Spacer(modifier = Modifier.height(4.dp))
+                            Icon(
+                                imageVector = Icons.Default.AutoAwesome,
+                                contentDescription = null,
+                                tint = rarityAccent,
+                                modifier = Modifier.size(16.dp)
+                            )
                             Text(
-                                text = localizedDesc,
+                                text = if (equippedTitle.id == 0) {
+                                    when (currentLang) {
+                                        "ar" -> "لا يوجد لقب مجهّز"
+                                        "fr" -> "Aucun titre équipé"
+                                        else -> "No Equipped Title"
+                                    }
+                                } else {
+                                    if (isAr) "اللقب المجهّز" else "EQUIPPED TITLE"
+                                },
                                 fontSize = 11.sp,
-                                color = accentCyan.copy(alpha = 0.88f)
+                                letterSpacing = 1.sp,
+                                fontFamily = PlusJakartaSans,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.inkMuted
                             )
                         }
+
+                        if (equippedTitle.id != 0) {
+                            EditorialPillBadge(
+                                text = (if (isAr) rarity.labelAr else rarity.labelEn).uppercase(Locale.US),
+                                palette = palette,
+                                backgroundColor = rarityAccent.copy(alpha = if (isDarkTheme) 0.16f else 0.12f),
+                                textColor = rarityAccent,
+                                borderColor = rarityAccent.copy(alpha = 0.45f)
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    Text(
+                        text = equippedTitle.getLocalizedTitle(currentLang),
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = PlayfairDisplay,
+                        color = palette.inkPrimary,
+                        modifier = Modifier.testTag("profile_equipped_title_text")
+                    )
+
+                    val localizedDesc = equippedTitle.getLocalizedDescription(currentLang)
+                    if (localizedDesc.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = localizedDesc,
+                            fontSize = 12.sp,
+                            fontFamily = PlusJakartaSans,
+                            color = palette.inkSecondary
+                        )
                     }
                 }
             }
 
             // 3. STRIKERS METRICS PANEL
             item {
-                LiquidGlassCard(
+                EditorialSectionCard(
+                    palette = palette,
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
-                    darkTheme = isDarkTheme
+                    cornerRadius = 22.dp,
+                    contentPadding = 16.dp
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Default.Timeline,
-                                contentDescription = null,
-                                tint = accentCyan,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (isAr) "مؤشرات وقياس أداء اللاعب" else "Strikers Metrics Telemetry",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
+                        Icon(
+                            imageVector = Icons.Default.Timeline,
+                            contentDescription = null,
+                            tint = palette.inkPrimary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = if (isAr) "مؤشرات وقياس أداء اللاعب" else "Strikers Metrics Telemetry",
+                            fontSize = 16.sp,
+                            fontFamily = PlayfairDisplay,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.inkPrimary
+                        )
+                    }
 
-                        Spacer(modifier = Modifier.height(12.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            // Unlimited Flame Score (0 -> Infinity)
-                            MetricTile(
-                                modifier = Modifier.weight(1f),
-                                label = if (isAr) "نقاط الشعلة" else "Flame Score",
-                                value = String.format(Locale.US, "%,.0f", flameScore),
-                                sub = if (flameScore > 20000.0) {
-                                    if (isAr) "تخطى حاجز 20k ⚡ (∞)" else "Beyond 20k ⚡ (∞)"
-                                } else {
-                                    "${String.format(Locale.US, "%.1f", (flameScore / 20000.0) * 100)}%"
-                                },
-                                icon = Icons.Default.LocalFireDepartment,
-                                color = accentAmber
-                            )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        MetricTile(
+                            modifier = Modifier.weight(1f),
+                            label = if (isAr) "نقاط الشعلة" else "Flame Score",
+                            value = String.format(Locale.US, "%,.0f", flameScore),
+                            sub = if (flameScore > 20000.0) {
+                                if (isAr) "تخطى حاجز 20k ⚡ (∞)" else "Beyond 20k ⚡ (∞)"
+                            } else {
+                                "${String.format(Locale.US, "%.1f", (flameScore / 20000.0) * 100)}%"
+                            },
+                            icon = Icons.Default.LocalFireDepartment,
+                            color = accentAmber,
+                            palette = palette
+                        )
 
-                            // Shadow Grip %
-                            MetricTile(
-                                modifier = Modifier.weight(1f),
-                                label = if (isAr) "قبضة الظل" else "Shadow Grip",
-                                value = "${String.format(Locale.US, "%.1f", shadowGripPercent)}%",
-                                sub = darkRank.title,
-                                icon = Icons.Default.Shield,
-                                color = if (shadowGripPercent > 50f) Color(0xFFDC2626) else accentEmerald
-                            )
-                        }
+                        MetricTile(
+                            modifier = Modifier.weight(1f),
+                            label = if (isAr) "قبضة الظل" else "Shadow Grip",
+                            value = "${String.format(Locale.US, "%.1f", shadowGripPercent)}%",
+                            sub = darkRank.title,
+                            icon = Icons.Default.Shield,
+                            color = if (shadowGripPercent > 50f) palette.crimsonAccent else accentEmerald,
+                            palette = palette
+                        )
+                    }
 
-                        Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(10.dp))
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            // Stage XP Progress (Resets from 0 per station)
-                            val stageProg = remember(totalXp) { RoadmapManager.getStageProgress(totalXp) }
-                            MetricTile(
-                                modifier = Modifier.weight(1f),
-                                label = if (isAr) "XP المحطة ${stageProg.nextStationId}" else "LVL ${stageProg.nextStationId} XP",
-                                value = "${stageProg.currentStageXp} / ${stageProg.nextStageRequiredXp}",
-                                sub = if (isAr) "الإجمالي: $totalXp XP" else "Total: $totalXp XP",
-                                icon = Icons.Default.Bolt,
-                                color = accentCyan
-                            )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        val stageProg = remember(totalXp) { RoadmapManager.getStageProgress(totalXp) }
+                        MetricTile(
+                            modifier = Modifier.weight(1f),
+                            label = if (isAr) "XP المحطة ${stageProg.nextStationId}" else "LVL ${stageProg.nextStationId} XP",
+                            value = "${stageProg.currentStageXp} / ${stageProg.nextStageRequiredXp}",
+                            sub = if (isAr) "الإجمالي: $totalXp XP" else "Total: $totalXp XP",
+                            icon = Icons.Default.Bolt,
+                            color = palette.inkPrimary,
+                            palette = palette
+                        )
 
-                            // Active Station
-                            MetricTile(
-                                modifier = Modifier.weight(1f),
-                                label = if (isAr) "المحطة النشطة" else "Active Station",
-                                value = if (isAr) "محطة #$unlockedStation" else "Station #$unlockedStation",
-                                sub = if (isAr) "من ${TaskPools.TOTAL_STATIONS_COUNT} محطة" else "of ${TaskPools.TOTAL_STATIONS_COUNT} Stations",
-                                icon = Icons.Default.AutoAwesome,
-                                color = accentViolet
-                            )
-                        }
+                        MetricTile(
+                            modifier = Modifier.weight(1f),
+                            label = if (isAr) "المحطة النشطة" else "Active Station",
+                            value = if (isAr) "محطة #$unlockedStation" else "Station #$unlockedStation",
+                            sub = if (isAr) "من ${TaskPools.TOTAL_STATIONS_COUNT} محطة" else "of ${TaskPools.TOTAL_STATIONS_COUNT} Stations",
+                            icon = Icons.Default.AutoAwesome,
+                            color = palette.verifiedEmerald,
+                            palette = palette
+                        )
                     }
                 }
             }
 
-            // 4. TAB SELECTOR (Avatars / Titles / Arsenal)
+            // 4. EDITORIAL CAPSULE TAB DOCK (Avatars / Titles / Arsenal)
             item {
-                val tabGlass = LocalLiquidGlassConfig.current.customGlassEnabled
-                TabRow(
-                    selectedTabIndex = selectedTab,
-                    containerColor = if (tabGlass) Color.Transparent else if (isDarkTheme) Color(0x181E293B) else Color(0xFFE6EFF8),
-                    contentColor = accentCyan,
-                    indicator = { tabPositions ->
-                        TabRowDefaults.SecondaryIndicator(
-                            Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
-                            color = accentCyan,
-                            height = 3.dp
-                        )
-                    },
+                val totalAvatarsCount = ProfileMasterInventory.MASTER_AVATARS.size
+                val totalTitlesCount = ProfileMasterInventory.MASTER_TITLES.size + 1
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .then(
-                            if (tabGlass) {
-                                Modifier.liquidGlassSurface(
-                                    accentColor = accentCyan,
-                                    isDarkTheme = isDarkTheme,
-                                    cornerRadiusOverrideDp = 14.dp
-                                )
-                            } else {
-                                Modifier.clip(RoundedCornerShape(14.dp))
-                            }
-                        )
+                        .clip(RoundedCornerShape(50))
+                        .background(palette.cardBackground)
+                        .border(1.dp, palette.cardBorder, RoundedCornerShape(50))
+                        .padding(5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Tab(
-                        selected = selectedTab == 0,
-                        onClick = { selectedTab = 0 },
-                        modifier = Modifier.testTag("profile_tab_avatars"),
-                        text = {
-                            val totalAvatarsCount = ProfileMasterInventory.MASTER_AVATARS.size
+                    val tabs = listOf(
+                        Triple(
+                            0,
+                            if (isAr) "الأفاتار (${unlockedAvatars.size}/$totalAvatarsCount)" else "Avatars (${unlockedAvatars.size}/$totalAvatarsCount)",
+                            "profile_tab_avatars"
+                        ),
+                        Triple(
+                            1,
+                            if (isAr) "الألقاب (${unlockedTitles.size}/$totalTitlesCount)" else "Titles (${unlockedTitles.size}/$totalTitlesCount)",
+                            "profile_tab_titles"
+                        ),
+                        Triple(
+                            2,
+                            if (isAr) "الجرعات والمفاتيح" else "Potions & Keys",
+                            "profile_tab_arsenal"
+                        )
+                    )
+                    tabs.forEach { (idx, label, tag) ->
+                        val selected = selectedTab == idx
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .minimumInteractiveComponentSize()
+                                .heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(if (selected) palette.ctaBackground else Color.Transparent)
+                                .clickable { selectedTab = idx }
+                                .padding(horizontal = 8.dp)
+                                .testTag(tag),
+                            contentAlignment = Alignment.Center
+                        ) {
                             Text(
-                                if (isAr) "الأفاتار (${unlockedAvatars.size}/$totalAvatarsCount)" else "Avatars (${unlockedAvatars.size}/$totalAvatarsCount)",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp
+                                text = label,
+                                fontSize = 11.5.sp,
+                                fontFamily = PlusJakartaSans,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (selected) palette.ctaContent else palette.inkSecondary,
+                                textAlign = TextAlign.Center,
+                                maxLines = 1
                             )
                         }
-                    )
-                    Tab(
-                        selected = selectedTab == 1,
-                        onClick = { selectedTab = 1 },
-                        modifier = Modifier.testTag("profile_tab_titles"),
-                        text = {
-                            val totalTitlesCount = ProfileMasterInventory.MASTER_TITLES.size + 1
-                            Text(
-                                if (isAr) "الألقاب (${unlockedTitles.size}/$totalTitlesCount)" else "Titles (${unlockedTitles.size}/$totalTitlesCount)",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp
-                            )
-                        }
-                    )
-                    Tab(
-                        selected = selectedTab == 2,
-                        onClick = { selectedTab = 2 },
-                        modifier = Modifier.testTag("profile_tab_arsenal"),
-                        text = {
-                            Text(
-                                if (isAr) "الجرعات والمفاتيح" else "Potions & Keys",
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp
-                            )
-                        }
-                    )
+                    }
                 }
             }
 
@@ -717,45 +588,36 @@ fun ProfileScreen(
             // TAB 1: 50 TITLES MASTER INVENTORY + MILESTONE (Exclusive 10s Hold-to-Reset Re-Grind)
             if (selectedTab == 1) {
                 item {
-                    val hintGlass = LocalLiquidGlassConfig.current.customGlassEnabled
-                    Row(
+                    EditorialInnerPanel(
+                        palette = palette,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .then(
-                                if (hintGlass) {
-                                    Modifier.liquidGlassSurface(
-                                        accentColor = accentAmber,
-                                        isDarkTheme = isDarkTheme,
-                                        cornerRadiusOverrideDp = 12.dp
-                                    )
-                                } else {
-                                    Modifier
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(accentAmber.copy(alpha = if (isDarkTheme) 0.11f else 0.09f))
-                                        .border(1.dp, accentAmber.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-                                }
-                            )
-                            .padding(horizontal = 12.dp, vertical = 9.dp)
                             .testTag("profile_titles_hold_reset_hint"),
-                        verticalAlignment = Alignment.CenterVertically
+                        cornerRadius = 14.dp,
+                        contentPadding = 12.dp
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Refresh,
-                            contentDescription = null,
-                            tint = accentAmber,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = when (currentLang) {
-                                "ar" -> "اضغط مطولاً 10 ثوانٍ على أي لقب مفتوح لتصفيره وإعادة التعب لكسبه مجدداً."
-                                "fr" -> "Maintenez 10s sur un titre débloqué pour le réinitialiser et le regagner."
-                                else -> "Hold any unlocked title for 10 seconds to reset it and re-grind for it."
-                            },
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Refresh,
+                                contentDescription = null,
+                                tint = accentAmber,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = when (currentLang) {
+                                    "ar" -> "اضغط مطولاً 10 ثوانٍ على أي لقب مفتوح لتصفيره وإعادة التعب لكسبه مجدداً."
+                                    "fr" -> "Maintenez 10s sur un titre débloqué pour le réinitialiser et le regagner."
+                                    else -> "Hold any unlocked title for 10 seconds to reset it and re-grind for it."
+                                },
+                                fontSize = 11.sp,
+                                fontFamily = PlusJakartaSans,
+                                fontWeight = FontWeight.SemiBold,
+                                color = palette.inkSecondary
+                            )
+                        }
                     }
                 }
 
@@ -958,18 +820,17 @@ fun ProfileScreen(
                         ""
                     }
                 }
-                LiquidGlassCard(
+                EditorialSectionCard(
+                    palette = palette,
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("profile_cloud_sync_card"),
-                    shape = RoundedCornerShape(18.dp),
-                    darkTheme = isDarkTheme
+                    cornerRadius = 22.dp,
+                    contentPadding = 16.dp
                 ) {
                     Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -978,16 +839,16 @@ fun ProfileScreen(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(36.dp)
+                                    .size(40.dp)
                                     .clip(CircleShape)
-                                    .background(accentEmerald.copy(alpha = 0.16f))
-                                    .border(1.dp, accentEmerald.copy(alpha = 0.45f), CircleShape),
+                                    .background(palette.sagePillBg)
+                                    .border(1.dp, palette.cardBorder, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.CloudDone,
                                     contentDescription = stringResource(R.string.cloud_sync_nav_title),
-                                    tint = accentEmerald,
+                                    tint = palette.verifiedEmerald,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -998,9 +859,10 @@ fun ProfileScreen(
                                             if (firebaseUser != null) R.string.cloud_account_connected
                                             else R.string.cloud_sync_nav_title
                                         ),
-                                    fontSize = 13.sp,
+                                    fontSize = 14.sp,
+                                    fontFamily = PlayfairDisplay,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isDarkTheme) Color(0xFFF8FAFC) else DayTextPrimary
+                                    color = palette.inkPrimary
                                 )
                                 Text(
                                     text = buildString {
@@ -1018,14 +880,15 @@ fun ProfileScreen(
                                         }
                                     },
                                     fontSize = 11.sp,
-                                    color = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
+                                    fontFamily = PlusJakartaSans,
+                                    color = palette.inkSecondary
                                 )
                             }
                             if (isSyncingNow) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(16.dp),
                                     strokeWidth = 2.dp,
-                                    color = accentCyan
+                                    color = palette.inkPrimary
                                 )
                             }
                         }
@@ -1034,57 +897,26 @@ fun ProfileScreen(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            GlassOutlinedButton(
+                            EditorialOutlinedCapsuleButton(
+                                text = stringResource(R.string.cloud_sync_upload_now),
+                                icon = Icons.Default.CloudUpload,
                                 onClick = { viewModel.syncAllToCloud(silent = false) },
                                 enabled = !isSyncingNow,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(48.dp)
-                                    .testTag("profile_sync_now_btn"),
-                                shape = RoundedCornerShape(12.dp),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, accentCyan)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.CloudUpload,
-                                    contentDescription = null,
-                                    tint = accentCyan,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = stringResource(R.string.cloud_sync_upload_now),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = accentCyan
-                                )
-                            }
+                                palette = palette,
+                                testTag = "profile_sync_now_btn",
+                                modifier = Modifier.weight(1f)
+                            )
 
-                            GlassButton(
+                            EditorialCapsuleButton(
+                                text = stringResource(R.string.sign_out_btn),
+                                icon = Icons.AutoMirrored.Filled.Logout,
                                 onClick = { showProfileSignOutConfirm = true },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(48.dp)
-                                    .testTag("profile_sign_out_btn"),
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = NeonRose,
-                                    contentColor = Color.White
-                                )
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.Logout,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = stringResource(R.string.sign_out_btn),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White
-                                )
-                            }
+                                palette = palette,
+                                containerColor = palette.crimsonAccent,
+                                contentColor = Color.White,
+                                testTag = "profile_sign_out_btn",
+                                modifier = Modifier.weight(1f)
+                            )
                         }
                     }
                 }
@@ -1113,7 +945,7 @@ fun ProfileScreen(
         )
     }
 
-    // Luxurious Cyberpunk Username Customization Dialog
+    // Editorial Studio Username Customization Dialog
     if (showEditNameDialog) {
         val allGameTitles = remember {
             (ProfileMasterInventory.MASTER_TITLES + ProfileMasterInventory.MILESTONE_PEAK_TITLE)
@@ -1122,68 +954,19 @@ fun ProfileScreen(
             onDismissRequest = { showEditNameDialog = false },
             properties = DialogProperties(usePlatformDefaultWidth = false)
         ) {
-            val dialogGlass = LocalLiquidGlassConfig.current.customGlassEnabled
-            Box(
+            EditorialSectionCard(
+                palette = palette,
                 modifier = Modifier
                     .fillMaxWidth(0.90f)
                     .widthIn(max = 400.dp)
-                    .then(
-                        if (dialogGlass) {
-                            Modifier.liquidGlassSurface(
-                                shape = RoundedCornerShape(26.dp),
-                                accentColor = accentCyan,
-                                secondaryColor = accentViolet,
-                                isDarkTheme = isDarkTheme,
-                                cornerRadiusOverrideDp = 26.dp
-                            )
-                        } else {
-                            Modifier
-                                .clip(RoundedCornerShape(26.dp))
-                                .background(
-                                    Brush.verticalGradient(
-                                        colors = if (isDarkTheme) {
-                                            listOf(Color(0xFF0E1526), Color(0xFF090D18))
-                                        } else {
-                                            listOf(Color(0xFFFFFFFF), Color(0xFFF1F5F9))
-                                        }
-                                    )
-                                )
-                                .border(
-                                    width = 1.6.dp,
-                                    brush = Brush.linearGradient(
-                                        colors = listOf(accentCyan, accentViolet, accentAmber)
-                                    ),
-                                    shape = RoundedCornerShape(26.dp)
-                                )
-                        }
-                    )
-                    .testTag("edit_username_luxury_dialog")
+                    .testTag("edit_username_luxury_dialog"),
+                cornerRadius = 26.dp,
+                contentPadding = 22.dp
             ) {
-                // Ambient radial cyberpunk glow behind header
-                if (!dialogGlass) {
-                    Canvas(modifier = Modifier.matchParentSize()) {
-                        val r = size.width * 0.75f
-                        if (size.minDimension >= 2f && r >= 1f) {
-                            drawCircle(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(accentViolet.copy(alpha = if (isDarkTheme) 0.22f else 0.10f), Color.Transparent),
-                                    center = Offset(size.width * 0.5f, 0f),
-                                    radius = r
-                                ),
-                                center = Offset(size.width * 0.5f, 0f),
-                                radius = r
-                            )
-                        }
-                    }
-                }
-
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 22.dp, vertical = 20.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    // Close icon at top-end
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End
@@ -1195,58 +978,38 @@ fun ProfileScreen(
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = if (isAr) "إغلاق" else "Close",
-                                tint = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary,
+                                tint = palette.inkSecondary,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
                     }
 
-                    // Crown / Spark Emblem Badge
                     Box(
                         modifier = Modifier
                             .size(58.dp)
                             .clip(CircleShape)
-                            .background(if (isDarkTheme) Color(0xFF0B1324) else Color(0xFFE0F2FE))
-                            .drawBehind {
-                                val r = size.minDimension / 2f
-                                if (r >= 1f) {
-                                    drawCircle(
-                                        brush = Brush.radialGradient(
-                                            colors = if (isDarkTheme) {
-                                                listOf(NeonCyan.copy(alpha = 0.28f), Color(0xFF0B1324))
-                                            } else {
-                                                listOf(DayCyan.copy(alpha = 0.20f), Color(0xFFE0F2FE))
-                                            },
-                                            center = center,
-                                            radius = r
-                                        ),
-                                        radius = r
-                                    )
-                                }
-                            }
-                            .border(
-                                1.5.dp,
-                                Brush.linearGradient(listOf(accentCyan, accentAmber)),
-                                CircleShape
-                            ),
+                            .background(
+                                Brush.verticalGradient(listOf(palette.sageHeroTop, palette.sageHeroBottom))
+                            )
+                            .border(1.dp, palette.cardBorder, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.AutoAwesome,
                             contentDescription = null,
-                            tint = accentAmber,
-                            modifier = Modifier.size(28.dp)
+                            tint = palette.inkPrimary,
+                            modifier = Modifier.size(26.dp)
                         )
                     }
 
                     Spacer(modifier = Modifier.height(14.dp))
 
                     Text(
-                        text = if (isAr) "تخصيص الهوية السيبرانية" else "Customize Cyber Identity",
-                        fontSize = 19.sp,
-                        fontWeight = FontWeight.Black,
-                        fontFamily = PlusJakartaSans,
-                        color = if (isDarkTheme) Color.White else DayTextPrimary,
+                        text = if (isAr) "تخصيص الاسم الشخصي" else "Customize Striker Name",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = PlayfairDisplay,
+                        color = palette.inkPrimary,
                         textAlign = TextAlign.Center
                     )
 
@@ -1254,8 +1017,9 @@ fun ProfileScreen(
 
                     Text(
                         text = if (isAr) "اكتب اسمك المفضّل أو ولّد اسماً فخماً من ألقاب اللعبة" else "Enter your preferred name or generate one from game titles",
-                        fontSize = 11.sp,
-                        color = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary,
+                        fontSize = 11.5.sp,
+                        fontFamily = PlusJakartaSans,
+                        color = palette.inkSecondary,
                         textAlign = TextAlign.Center
                     )
 
@@ -1268,13 +1032,13 @@ fun ProfileScreen(
                         label = { Text(if (isAr) "الاسم الجديد" else "New Name", fontSize = 12.sp) },
                         shape = RoundedCornerShape(14.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = accentCyan,
-                            unfocusedBorderColor = if (isDarkTheme) Color(0x5538BDF8) else Color(0x660284C7),
-                            focusedTextColor = if (isDarkTheme) Color.White else DayTextPrimary,
-                            unfocusedTextColor = if (isDarkTheme) Color.White else DayTextPrimary,
-                            focusedLabelColor = accentCyan,
-                            unfocusedLabelColor = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary,
-                            cursorColor = accentCyan
+                            focusedBorderColor = palette.inkPrimary,
+                            unfocusedBorderColor = palette.cardBorder,
+                            focusedTextColor = palette.inkPrimary,
+                            unfocusedTextColor = palette.inkPrimary,
+                            focusedLabelColor = palette.inkPrimary,
+                            unfocusedLabelColor = palette.inkMuted,
+                            cursorColor = palette.inkPrimary
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1283,8 +1047,9 @@ fun ProfileScreen(
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    // Random name generator from the game's Master Titles inventory
-                    GlassOutlinedButton(
+                    EditorialOutlinedCapsuleButton(
+                        text = if (isAr) "توليد اسم عشوائي من الألقاب" else "Generate Random Title Name",
+                        icon = Icons.Default.Casino,
                         onClick = {
                             HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                             view.playSoundEffect(SoundEffectConstants.CLICK)
@@ -1292,65 +1057,27 @@ fun ProfileScreen(
                             val picked = (if (candidates.isNotEmpty()) candidates else allGameTitles).random()
                             tempName = picked.getLocalizedTitle(currentLang)
                         },
-                        shape = RoundedCornerShape(14.dp),
-                        border = androidx.compose.foundation.BorderStroke(
-                            1.2.dp,
-                            Brush.horizontalGradient(listOf(accentViolet, accentCyan))
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("profile_random_title_btn")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Casino,
-                            contentDescription = null,
-                            tint = accentAmber,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = if (isAr) "توليد اسم عشوائي من الألقاب" else "Generate Random Title Name",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isDarkTheme) Color.White else DayTextPrimary
-                        )
-                    }
+                        palette = palette,
+                        testTag = "profile_random_title_btn",
+                        modifier = Modifier.fillMaxWidth()
+                    )
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(14.dp))
 
-                    // Confirm Button (Full-width vibrant cyber gradient look)
-                    GlassButton(
+                    EditorialCapsuleButton(
+                        text = if (isAr) "تأكيد الاسم" else "Confirm Name",
+                        icon = Icons.Default.Check,
+                        enabled = tempName.trim().isNotEmpty(),
                         onClick = {
                             HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                             view.playSoundEffect(SoundEffectConstants.CLICK)
                             ProfileManager.setUserName(context, tempName)
                             showEditNameDialog = false
                         },
-                        enabled = tempName.trim().isNotEmpty(),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = accentCyan,
-                            contentColor = if (isDarkTheme) Color(0xFF090D18) else Color.White,
-                            disabledContainerColor = accentCyan.copy(alpha = 0.35f)
-                        ),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("profile_confirm_name_btn")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Check,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = if (isAr) "تأكيد الاسم" else "Confirm Name",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                    }
+                        palette = palette,
+                        testTag = "profile_confirm_name_btn",
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
         }
@@ -1364,39 +1091,40 @@ private fun MetricTile(
     value: String,
     sub: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
-    color: Color
+    color: Color,
+    palette: EditorialProfilePalette = rememberEditorialProfilePalette()
 ) {
-    val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
-    val isDarkTheme = LocalAppDarkTheme.current
-    Box(
-        modifier = modifier
-            .then(
-                if (useCustomGlass) {
-                    Modifier.liquidGlassSurface(
-                        accentColor = color,
-                        isDarkTheme = isDarkTheme,
-                        isInnerPanel = true,
-                        cornerRadiusOverrideDp = 12.dp
-                    )
-                } else {
-                    Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(color.copy(alpha = 0.10f))
-                        .border(1.dp, color.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-                }
-            )
-            .padding(10.dp)
+    EditorialInnerPanel(
+        palette = palette,
+        modifier = modifier,
+        cornerRadius = 16.dp,
+        contentPadding = 12.dp
     ) {
-        Column {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(imageVector = icon, contentDescription = null, tint = color, modifier = Modifier.size(14.dp))
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(text = label, fontSize = 10.sp, color = color, fontWeight = FontWeight.Bold)
-            }
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(text = value, fontSize = 14.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onSurface)
-            Text(text = sub, fontSize = 9.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            Icon(imageVector = icon, contentDescription = null, tint = color, modifier = Modifier.size(14.dp))
+            Text(
+                text = label,
+                fontSize = 10.5.sp,
+                fontFamily = PlusJakartaSans,
+                color = palette.inkSecondary,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1
+            )
         }
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = value,
+            fontSize = 17.sp,
+            fontFamily = PlayfairDisplay,
+            fontWeight = FontWeight.Bold,
+            color = palette.inkPrimary
+        )
+        Text(
+            text = sub,
+            fontSize = 10.sp,
+            fontFamily = PlusJakartaSans,
+            color = palette.inkMuted
+        )
     }
 }
 
@@ -1410,51 +1138,31 @@ private fun AvatarItemCard(
     onEquip: () -> Unit
 ) {
     val isAr = currentLang == "ar"
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     val rarityColor = avatar.rarity.adaptiveColor(isDarkTheme)
-    val equipColor = if (isDarkTheme) NeonCyan else DayCyan
-    val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(
-                if (useCustomGlass) {
-                    Modifier.liquidGlassSurface(
-                        accentColor = rarityColor,
-                        isDarkTheme = isDarkTheme,
-                        selected = isEquipped,
-                        cornerRadiusOverrideDp = 14.dp
-                    )
-                } else {
-                    Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(
-                            if (isEquipped) rarityColor.copy(alpha = if (isDarkTheme) 0.15f else 0.12f)
-                            else if (isDarkTheme) Color(0x181E293B) else Color(0xF5FFFFFF)
-                        )
-                        .border(
-                            1.dp,
-                            if (isEquipped) rarityColor else if (isDarkTheme) Color(0x2238BDF8) else Color(0x55CBD5E1),
-                            RoundedCornerShape(14.dp)
-                        )
-                }
-            )
-            .clickable(enabled = isUnlocked && !isEquipped, onClick = onEquip)
-            .padding(12.dp)
+
+    EditorialSectionCard(
+        palette = palette,
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = 18.dp,
+        contentPadding = 14.dp,
+        borderColor = if (isEquipped) palette.verifiedEmerald.copy(alpha = 0.7f) else palette.cardBorder,
+        onClick = if (isUnlocked && !isEquipped) onEquip else null
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                 Box(
                     modifier = Modifier
                         .size(46.dp)
                         .clip(CircleShape)
-                        .background(if (isDarkTheme) Color(0xFF0F172A) else Color(0xFFF1F5F9))
+                        .background(palette.softSurface)
                         .border(
-                            1.5.dp,
-                            if (isUnlocked) rarityColor else Color(0xFF64748B),
+                            1.2.dp,
+                            if (isUnlocked) rarityColor else palette.cardBorder,
                             CircleShape
                         ),
                     contentAlignment = Alignment.Center
@@ -1464,14 +1172,14 @@ private fun AvatarItemCard(
                             imageVector = getAvatarVector(avatar.badgeIconName),
                             contentDescription = avatar.getLocalizedName(currentLang),
                             tint = rarityColor,
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(22.dp)
                         )
                     } else {
                         Icon(
                             imageVector = Icons.Default.Lock,
                             contentDescription = if (isAr) "مقفل" else "Locked",
-                            tint = Color(0xFF64748B),
-                            modifier = Modifier.size(20.dp)
+                            tint = palette.inkMuted,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
@@ -1479,57 +1187,50 @@ private fun AvatarItemCard(
                 Spacer(modifier = Modifier.width(12.dp))
 
                 Column {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
                             text = avatar.getLocalizedName(currentLang),
-                            fontSize = 13.sp,
+                            fontSize = 14.sp,
+                            fontFamily = PlayfairDisplay,
                             fontWeight = FontWeight.Bold,
-                            color = if (isUnlocked) MaterialTheme.colorScheme.onSurface else Color(0xFF64748B)
+                            color = if (isUnlocked) palette.inkPrimary else palette.inkMuted
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(rarityColor.copy(alpha = 0.15f))
-                                .padding(horizontal = 4.dp, vertical = 1.dp)
-                        ) {
-                            Text(
-                                text = avatar.rarity.getLocalizedLabel(currentLang),
-                                fontSize = 8.sp,
-                                color = rarityColor,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
+                        EditorialPillBadge(
+                            text = avatar.rarity.getLocalizedLabel(currentLang),
+                            palette = palette,
+                            backgroundColor = rarityColor.copy(alpha = 0.12f),
+                            textColor = rarityColor,
+                            borderColor = rarityColor.copy(alpha = 0.35f)
+                        )
                     }
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = if (isUnlocked) {
                             if (isAr) "مفتوح وجاهز للتجهيز" else "Unlocked & Ready"
                         } else {
                             if (isAr) "يُفتح عند المحطة #${avatar.unlockStation}" else "Unlocks at Station #${avatar.unlockStation}"
                         },
-                        fontSize = 10.sp,
-                        color = if (isUnlocked) MaterialTheme.colorScheme.onSurfaceVariant else if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
+                        fontSize = 10.5.sp,
+                        fontFamily = PlusJakartaSans,
+                        color = if (isUnlocked) palette.inkSecondary else palette.inkMuted
                     )
                 }
             }
 
             if (isEquipped) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(rarityColor.copy(alpha = 0.2f))
-                        .border(1.dp, rarityColor, RoundedCornerShape(8.dp))
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        if (isAr) "مجهّز ✓" else "Equipped ✓",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Black,
-                        color = rarityColor
-                    )
-                }
+                EditorialPillBadge(
+                    text = if (isAr) "مجهّز ✓" else "Equipped ✓",
+                    palette = palette,
+                    dotColor = palette.verifiedEmerald
+                )
             } else if (isUnlocked) {
-                Text(if (isAr) "تجهيز" else "Equip", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = equipColor)
+                Text(
+                    text = if (isAr) "تجهيز" else "Equip",
+                    fontSize = 12.sp,
+                    fontFamily = PlusJakartaSans,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.inkPrimary
+                )
             }
         }
     }
@@ -1549,10 +1250,11 @@ private fun TitleItemCard(
     onResetForReGrind: () -> Unit
 ) {
     val isAr = currentLang == "ar"
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     val rarityColor = title.rarity.adaptiveColor(isDarkTheme)
-    val equipColor = if (isDarkTheme) NeonCyan else DayCyan
-    val unlockHintColor = if (isDarkTheme) NeonAmber else DayOrange
-    val resetAccentColor = if (isDarkTheme) NeonRose else Color(0xFFDC2626)
+    val equipColor = palette.inkPrimary
+    val unlockHintColor = palette.amberAccent
+    val resetAccentColor = palette.crimsonAccent
 
     val currentOnReset by rememberUpdatedState(onResetForReGrind)
     val holdScope = rememberCoroutineScope()
@@ -1564,42 +1266,22 @@ private fun TitleItemCard(
     val holdProgress = (holdElapsedMs.toFloat() / TITLE_RESET_HOLD_DURATION_MS.toFloat()).coerceIn(0f, 1f)
     val remainingSeconds = ceil((TITLE_RESET_HOLD_DURATION_MS - holdElapsedMs) / 1000.0).toInt().coerceIn(1, 10)
 
-    val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
-    Box(
+    EditorialSectionCard(
+        palette = palette,
+        cornerRadius = 18.dp,
+        contentPadding = 14.dp,
+        backgroundColor = when {
+            isHoldProgressVisible -> resetAccentColor.copy(alpha = if (isDarkTheme) 0.14f else 0.08f)
+            else -> palette.cardBackground
+        },
+        borderColor = when {
+            isHoldProgressVisible -> resetAccentColor
+            isEquipped -> palette.verifiedEmerald.copy(alpha = 0.7f)
+            else -> palette.cardBorder
+        },
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .then(
-                if (useCustomGlass) {
-                    Modifier.liquidGlassSurface(
-                        accentColor = if (isHoldProgressVisible) resetAccentColor else rarityColor,
-                        isDarkTheme = isDarkTheme,
-                        selected = isEquipped || isHoldProgressVisible,
-                        cornerRadiusOverrideDp = 12.dp
-                    )
-                } else {
-                    Modifier
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(
-                            when {
-                                isHoldProgressVisible -> resetAccentColor.copy(alpha = if (isDarkTheme) 0.16f else 0.10f)
-                                isEquipped -> rarityColor.copy(alpha = if (isDarkTheme) 0.15f else 0.12f)
-                                isDarkTheme -> Color(0x181E293B)
-                                else -> Color(0xF5FFFFFF)
-                            }
-                        )
-                        .border(
-                            if (isHoldProgressVisible) 1.5.dp else 1.dp,
-                            when {
-                                isHoldProgressVisible -> resetAccentColor
-                                isEquipped -> rarityColor
-                                isDarkTheme -> Color(0x2238BDF8)
-                                else -> Color(0x55CBD5E1)
-                            },
-                            RoundedCornerShape(12.dp)
-                        )
-                }
-            )
             .then(
                 if (isUnlocked) {
                     Modifier.pointerInput(title.id) {
@@ -1669,105 +1351,161 @@ private fun TitleItemCard(
                 }
             )
             .testTag("profile_title_card_${title.id}")
-            .padding(12.dp)
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = title.getLocalizedTitle(currentLang),
+                        fontSize = 15.sp,
+                        fontFamily = PlayfairDisplay,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isUnlocked) palette.inkPrimary else palette.inkMuted
+                    )
+                    EditorialPillBadge(
+                        text = if (isAr) title.rarity.labelAr else title.rarity.labelEn,
+                        palette = palette,
+                        backgroundColor = rarityColor.copy(alpha = 0.12f),
+                        textColor = rarityColor,
+                        borderColor = rarityColor.copy(alpha = 0.35f)
+                    )
+                }
+                val titleDesc = title.getLocalizedDescription(currentLang)
+                if (titleDesc.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = titleDesc,
+                        fontSize = 11.sp,
+                        fontFamily = PlusJakartaSans,
+                        color = palette.inkSecondary
+                    )
+                }
+                if (!isUnlocked && regrindTarget == null && title.unlockStation != null) {
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = if (isAr) "يُفتح عند إتمام المحطة #${title.unlockStation}" else "Unlocks at Station #${title.unlockStation}",
+                        fontSize = 10.sp,
+                        fontFamily = PlusJakartaSans,
+                        color = unlockHintColor
+                    )
+                }
+            }
+
+            if (isEquipped) {
+                EditorialPillBadge(
+                    text = if (isAr) "مجهّز ✓" else "Equipped ✓",
+                    palette = palette,
+                    dotColor = palette.verifiedEmerald
+                )
+            } else if (isUnlocked) {
+                Text(
+                    text = if (isAr) "تجهيز" else "Equip",
+                    fontSize = 12.sp,
+                    fontFamily = PlusJakartaSans,
+                    fontWeight = FontWeight.Bold,
+                    color = equipColor
+                )
+            } else {
+                Icon(
+                    imageVector = Icons.Default.Lock,
+                    contentDescription = if (isAr) "مقفل" else "Locked",
+                    tint = palette.inkMuted,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+
+        // Live 10-second hold countdown bar for unlocked Profile titles
+        if (isHoldProgressVisible) {
+            Spacer(modifier = Modifier.height(8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = title.getLocalizedTitle(currentLang),
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isUnlocked) rarityColor else Color(0xFF64748B)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(rarityColor.copy(alpha = 0.15f))
-                                .padding(horizontal = 5.dp, vertical = 1.dp)
-                        ) {
-                            Text(
-                                text = if (isAr) title.rarity.labelAr else title.rarity.labelEn,
-                                fontSize = 8.sp,
-                                color = rarityColor,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-                    val titleDesc = title.getLocalizedDescription(currentLang)
-                    if (titleDesc.isNotBlank()) {
-                        Text(
-                            text = titleDesc,
-                            fontSize = 10.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    if (!isUnlocked && regrindTarget == null && title.unlockStation != null) {
-                        Text(
-                            text = if (isAr) "يُفتح عند إتمام المحطة #${title.unlockStation}" else "Unlocks at Station #${title.unlockStation}",
-                            fontSize = 9.sp,
-                            color = unlockHintColor
-                        )
-                    }
+                Text(
+                    text = when (currentLang) {
+                        "ar" -> "أبقِ الضغط $remainingSeconds ث لتصفير اللقب..."
+                        "fr" -> "Maintenez ${remainingSeconds}s pour réinitialiser..."
+                        else -> "Hold ${remainingSeconds}s to reset title..."
+                    },
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = resetAccentColor,
+                    modifier = Modifier.testTag("profile_title_reset_countdown_${title.id}")
+                )
+                Text(
+                    text = "${(holdProgress * 100).toInt()}%",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Black,
+                    color = resetAccentColor
+                )
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(5.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(resetAccentColor.copy(alpha = 0.2f))
+                    .testTag("profile_title_reset_progress_${title.id}")
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(holdProgress)
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Brush.horizontalGradient(listOf(unlockHintColor, resetAccentColor)))
+                )
+            }
+        } else if (!isUnlocked && regrindTarget != null) {
+            val req = regrindTarget.requiredGain.coerceAtLeast(1L)
+            val earned = if (title.id == ProfileMasterInventory.MILESTONE_PEAK_TITLE.id) {
+                (currentTotalFlameGained - regrindTarget.baselineProgress).coerceIn(0L, req)
+            } else {
+                (currentTotalXp - regrindTarget.baselineProgress).coerceIn(0L, req)
+            }
+            val progressFrac = (earned.toFloat() / req.toFloat()).coerceIn(0f, 1f)
+            val regrindLabel = if (title.id == ProfileMasterInventory.MILESTONE_PEAK_TITLE.id) {
+                when (currentLang) {
+                    "ar" -> "إعادة التعب للّقب: $earned / $req نقطة شعلة (عند 20,000+)"
+                    "fr" -> "Re-progression : $earned / $req pts flamme (à 20k+)"
+                    else -> "Re-Grind: $earned / $req Flame pts (at 20k+)"
                 }
-
-                if (isEquipped) {
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(rarityColor.copy(alpha = 0.2f))
-                            .border(1.dp, rarityColor, RoundedCornerShape(6.dp))
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    ) {
-                        Text(
-                            if (isAr) "مجهّز ✓" else "Equipped ✓",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Black,
-                            color = rarityColor
-                        )
-                    }
-                } else if (isUnlocked) {
-                    Text(if (isAr) "تجهيز" else "Equip", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = equipColor)
-                } else {
-                    Icon(
-                        imageVector = Icons.Default.Lock,
-                        contentDescription = if (isAr) "مقفل" else "Locked",
-                        tint = Color(0xFF64748B),
-                        modifier = Modifier.size(16.dp)
-                    )
+            } else {
+                when (currentLang) {
+                    "ar" -> "إعادة التعب للّقب: $earned / $req XP جديدة"
+                    "fr" -> "Re-progression : $earned / $req nouveaux XP"
+                    else -> "Re-Grind: $earned / $req new XP"
                 }
             }
 
-            // Live 10-second hold countdown bar for unlocked Profile titles
-            if (isHoldProgressVisible) {
-                Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(8.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("profile_title_regrind_${title.id}")
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = when (currentLang) {
-                            "ar" -> "أبقِ الضغط $remainingSeconds ث لتصفير اللقب..."
-                            "fr" -> "Maintenez ${remainingSeconds}s pour réinitialiser..."
-                            else -> "Hold ${remainingSeconds}s to reset title..."
-                        },
+                        text = regrindLabel,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        color = resetAccentColor,
-                        modifier = Modifier.testTag("profile_title_reset_countdown_${title.id}")
+                        color = unlockHintColor
                     )
                     Text(
-                        text = "${(holdProgress * 100).toInt()}%",
+                        text = "${(progressFrac * 100).toInt()}%",
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Black,
-                        color = resetAccentColor
+                        color = unlockHintColor
                     )
                 }
                 Spacer(modifier = Modifier.height(4.dp))
@@ -1776,80 +1514,15 @@ private fun TitleItemCard(
                         .fillMaxWidth()
                         .height(5.dp)
                         .clip(RoundedCornerShape(50))
-                        .background(resetAccentColor.copy(alpha = 0.2f))
-                        .testTag("profile_title_reset_progress_${title.id}")
+                        .background(unlockHintColor.copy(alpha = 0.2f))
                 ) {
                     Box(
                         modifier = Modifier
-                            .fillMaxWidth(holdProgress)
+                            .fillMaxWidth(progressFrac)
                             .height(5.dp)
                             .clip(RoundedCornerShape(50))
-                            .background(Brush.horizontalGradient(listOf(unlockHintColor, resetAccentColor)))
+                            .background(Brush.horizontalGradient(listOf(unlockHintColor, palette.verifiedEmerald)))
                     )
-                }
-            } else if (!isUnlocked && regrindTarget != null) {
-                // Active Re-Grind challenge progress when title has been reset
-                val req = regrindTarget.requiredGain.coerceAtLeast(1L)
-                val earned = if (title.id == ProfileMasterInventory.MILESTONE_PEAK_TITLE.id) {
-                    (currentTotalFlameGained - regrindTarget.baselineProgress).coerceIn(0L, req)
-                } else {
-                    (currentTotalXp - regrindTarget.baselineProgress).coerceIn(0L, req)
-                }
-                val progressFrac = (earned.toFloat() / req.toFloat()).coerceIn(0f, 1f)
-                val regrindLabel = if (title.id == ProfileMasterInventory.MILESTONE_PEAK_TITLE.id) {
-                    when (currentLang) {
-                        "ar" -> "إعادة التعب للّقب: $earned / $req نقطة شعلة (عند 20,000+)"
-                        "fr" -> "Re-progression : $earned / $req pts flamme (à 20k+)"
-                        else -> "Re-Grind: $earned / $req Flame pts (at 20k+)"
-                    }
-                } else {
-                    when (currentLang) {
-                        "ar" -> "إعادة التعب للّقب: $earned / $req XP جديدة"
-                        "fr" -> "Re-progression : $earned / $req nouveaux XP"
-                        else -> "Re-Grind: $earned / $req new XP"
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("profile_title_regrind_${title.id}")
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = regrindLabel,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = unlockHintColor
-                        )
-                        Text(
-                            text = "${(progressFrac * 100).toInt()}%",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Black,
-                            color = unlockHintColor
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(5.dp)
-                            .clip(RoundedCornerShape(50))
-                            .background(unlockHintColor.copy(alpha = 0.2f))
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth(progressFrac)
-                                .height(5.dp)
-                                .clip(RoundedCornerShape(50))
-                                .background(Brush.horizontalGradient(listOf(unlockHintColor, equipColor)))
-                        )
-                    }
                 }
             }
         }
@@ -1869,84 +1542,63 @@ private fun PotionCard(
     onUse: () -> Unit
 ) {
     val isAr = currentLang == "ar"
-    val buttonContentLuminance = color.red * 0.299f + color.green * 0.587f + color.blue * 0.114f
-    val buttonContentColor = if (buttonContentLuminance > 0.55f) Color(0xFF0F172A) else Color.White
-    val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(
-                if (useCustomGlass) {
-                    Modifier.liquidGlassSurface(
-                        accentColor = color,
-                        isDarkTheme = isDarkTheme,
-                        cornerRadiusOverrideDp = 14.dp
-                    )
-                } else {
-                    Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(if (isDarkTheme) Color(0x181E293B) else Color(0xF5FFFFFF))
-                        .border(1.dp, color.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
-                }
-            )
-            .padding(12.dp)
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
+    EditorialSectionCard(
+        palette = palette,
+        modifier = Modifier.fillMaxWidth(),
+        cornerRadius = 18.dp,
+        contentPadding = 14.dp
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(color.copy(alpha = if (isDarkTheme) 0.2f else 0.14f))
-                            .border(1.dp, color, CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(imageVector = Icons.Default.Science, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
-                    }
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Column {
-                        Text(text = name, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                        Text(
-                            text = if (isAr) "المخزون: $count / 3" else "Stock: $count / 3",
-                            fontSize = 10.sp,
-                            color = color,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(palette.softSurface)
+                        .border(1.dp, palette.cardBorder, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(imageVector = Icons.Default.Science, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
                 }
-
-                if (canUse) {
-                    GlassButton(
-                        onClick = onUse,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = color,
-                            contentColor = buttonContentColor
-                        ),
-                        shape = RoundedCornerShape(8.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        modifier = Modifier.heightIn(min = 48.dp)
-                    ) {
-                        Text(
-                            if (isAr) "تفعيل" else "Activate",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
+                Spacer(modifier = Modifier.width(10.dp))
+                Column {
+                    Text(
+                        text = name,
+                        fontSize = 14.sp,
+                        fontFamily = PlayfairDisplay,
+                        fontWeight = FontWeight.Bold,
+                        color = palette.inkPrimary
+                    )
+                    Text(
+                        text = if (isAr) "المخزون: $count / 3" else "Stock: $count / 3",
+                        fontSize = 10.5.sp,
+                        fontFamily = PlusJakartaSans,
+                        color = palette.inkSecondary,
+                        fontWeight = FontWeight.SemiBold
+                    )
                 }
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(text = desc, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-            if (statusNote.isNotBlank()) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(text = statusNote, fontSize = 10.sp, fontWeight = FontWeight.Bold, color = color)
+            if (canUse) {
+                EditorialCapsuleButton(
+                    text = if (isAr) "تفعيل" else "Activate",
+                    onClick = onUse,
+                    palette = palette
+                )
             }
+        }
+
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(text = desc, fontSize = 11.5.sp, fontFamily = PlusJakartaSans, color = palette.inkSecondary)
+
+        if (statusNote.isNotBlank()) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(text = statusNote, fontSize = 10.5.sp, fontFamily = PlusJakartaSans, fontWeight = FontWeight.Bold, color = palette.verifiedEmerald)
         }
     }
 }
@@ -1959,34 +1611,22 @@ private fun KeyTile(
     count: Int,
     color: Color
 ) {
-    val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
-    val isDarkTheme = LocalAppDarkTheme.current
-    Box(
-        modifier = modifier
-            .then(
-                if (useCustomGlass) {
-                    Modifier.liquidGlassSurface(
-                        accentColor = color,
-                        isDarkTheme = isDarkTheme,
-                        isInnerPanel = true,
-                        cornerRadiusOverrideDp = 10.dp
-                    )
-                } else {
-                    Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(color.copy(alpha = 0.12f))
-                        .border(1.dp, color.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
-                }
-            )
-            .padding(8.dp),
-        contentAlignment = Alignment.Center
+    val palette = rememberEditorialProfilePalette()
+    EditorialSectionCard(
+        palette = palette,
+        modifier = modifier,
+        cornerRadius = 16.dp,
+        contentPadding = 10.dp
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
             Icon(imageVector = Icons.Default.VpnKey, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(text = label, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = color)
-            Text(text = "$count / 30", fontSize = 12.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onSurface)
-            Text(text = uses, fontSize = 8.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(text = label, fontSize = 11.sp, fontFamily = PlusJakartaSans, fontWeight = FontWeight.Bold, color = palette.inkSecondary)
+            Text(text = "$count / 30", fontSize = 14.sp, fontFamily = PlayfairDisplay, fontWeight = FontWeight.Bold, color = palette.inkPrimary)
+            Text(text = uses, fontSize = 9.sp, fontFamily = PlusJakartaSans, color = palette.inkMuted)
         }
     }
 }

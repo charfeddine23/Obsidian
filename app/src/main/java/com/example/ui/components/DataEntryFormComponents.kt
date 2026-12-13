@@ -80,10 +80,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
-import com.example.ui.theme.DayRose
-import com.example.ui.theme.LocalLiquidGlassConfig
-import com.example.ui.theme.NeonRose
+import com.example.ui.theme.PlayfairDisplay
 import com.example.ui.theme.PlusJakartaSans
+import com.example.ui.theme.rememberEditorialProfilePalette
 import com.example.util.HapticHelper
 
 internal enum class ScoreCategoryType {
@@ -104,6 +103,7 @@ internal fun DataEntrySectionHeader(
     isDarkTheme: Boolean,
     trailing: (@Composable () -> Unit)? = null
 ) {
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -111,10 +111,10 @@ internal fun DataEntrySectionHeader(
     ) {
         Box(
             modifier = Modifier
-                .size(34.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(accent.copy(alpha = if (isDarkTheme) 0.18f else 0.12f))
-                .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(10.dp)),
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(palette.sagePillBg)
+                .border(1.dp, palette.cardBorder, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -131,19 +131,20 @@ internal fun DataEntrySectionHeader(
         ) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleSmall,
-                fontFamily = PlusJakartaSans,
-                fontWeight = FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.onSurface,
+                fontSize = 16.sp,
+                fontFamily = PlayfairDisplay,
+                fontWeight = FontWeight.Bold,
+                color = palette.inkPrimary,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
             if (!subtitle.isNullOrBlank()) {
                 Text(
                     text = subtitle,
-                    fontSize = 11.sp,
+                    fontSize = 11.5.sp,
                     lineHeight = 15.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    fontFamily = PlusJakartaSans,
+                    color = palette.inkSecondary
                 )
             }
         }
@@ -175,33 +176,17 @@ internal fun HistoricalStrikeEntryCard(
     onApplyEdit: () -> Unit,
     onCancelEdit: () -> Unit
 ) {
-    val surfaceBg = if (isDarkTheme) Color(0xFF0E1729) else Color(0xFFF8FAFC)
-    val borderColor = if (isRowEditing) {
-        accentCyan.copy(alpha = 0.85f)
-    } else {
-        accentEmerald.copy(alpha = if (isDarkTheme) 0.36f else 0.45f)
-    }
-    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
-    val roseAccent = if (isDarkTheme) NeonRose else DayRose
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
+    val surfaceBg = palette.softSurface
+    val borderColor = if (isRowEditing) palette.ctaBackground else palette.cardBorder
+    val roseAccent = palette.crimsonAccent
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .then(
-                if (customGlassEnabled) {
-                    Modifier.liquidGlassSurface(
-                        accentColor = if (isRowEditing) accentCyan else accentEmerald,
-                        isDarkTheme = isDarkTheme,
-                        isInnerPanel = true,
-                        cornerRadiusOverrideDp = 14.dp
-                    )
-                } else {
-                    Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(surfaceBg)
-                        .border(1.dp, borderColor, RoundedCornerShape(14.dp))
-                }
-            )
+            .clip(RoundedCornerShape(16.dp))
+            .background(surfaceBg)
+            .border(if (isRowEditing) 1.3.dp else 1.dp, borderColor, RoundedCornerShape(16.dp))
             .padding(horizontal = 12.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -217,10 +202,10 @@ internal fun HistoricalStrikeEntryCard(
             ) {
                 Text(
                     text = if (isAr) "سنة $year" else "Year $year",
-                    fontWeight = FontWeight.ExtraBold,
-                    fontFamily = PlusJakartaSans,
-                    fontSize = 13.sp,
-                    color = accentCyan,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = PlayfairDisplay,
+                    fontSize = 14.5.sp,
+                    color = palette.inkPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -231,8 +216,9 @@ internal fun HistoricalStrikeEntryCard(
                         else -> "$count strikes"
                     },
                     fontWeight = FontWeight.Bold,
+                    fontFamily = PlusJakartaSans,
                     fontSize = 12.sp,
-                    color = accentEmerald,
+                    color = palette.verifiedEmerald,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -249,14 +235,15 @@ internal fun HistoricalStrikeEntryCard(
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
                         .size(48.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (isDarkTheme) Color(0x16FFFFFF) else Color(0xFFE2E8F0))
+                        .clip(CircleShape)
+                        .background(palette.cardBackground)
+                        .border(1.dp, palette.cardBorder, CircleShape)
                         .testTag("dec_historical_year_$year")
                 ) {
                     Icon(
                         imageVector = Icons.Default.Remove,
                         contentDescription = if (isAr) "إنقاص" else "Decrease",
-                        tint = if (count > 1) accentCyan else accentCyan.copy(alpha = 0.35f),
+                        tint = if (count > 1) palette.inkPrimary else palette.inkMuted,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -266,14 +253,15 @@ internal fun HistoricalStrikeEntryCard(
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
                         .size(48.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(if (isDarkTheme) Color(0x16FFFFFF) else Color(0xFFE2E8F0))
+                        .clip(CircleShape)
+                        .background(palette.cardBackground)
+                        .border(1.dp, palette.cardBorder, CircleShape)
                         .testTag("inc_historical_year_$year")
                 ) {
                     Icon(
                         imageVector = Icons.Default.Add,
                         contentDescription = if (isAr) "زيادة" else "Increase",
-                        tint = accentEmerald,
+                        tint = palette.verifiedEmerald,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -283,17 +271,17 @@ internal fun HistoricalStrikeEntryCard(
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
                         .size(48.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(CircleShape)
                         .background(
-                            if (isRowEditing) accentCyan.copy(alpha = 0.22f)
-                            else if (isDarkTheme) Color(0x16FFFFFF) else Color(0xFFE2E8F0)
+                            if (isRowEditing) palette.ctaBackground else palette.cardBackground
                         )
+                        .border(1.dp, palette.cardBorder, CircleShape)
                         .testTag("edit_historical_year_$year")
                 ) {
                     Icon(
                         imageVector = Icons.Default.Edit,
                         contentDescription = if (isAr) "تعديل" else "Edit",
-                        tint = accentCyan,
+                        tint = if (isRowEditing) palette.ctaContent else palette.inkPrimary,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -303,8 +291,9 @@ internal fun HistoricalStrikeEntryCard(
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
                         .size(48.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(CircleShape)
                         .background(roseAccent.copy(alpha = if (isDarkTheme) 0.14f else 0.10f))
+                        .border(1.dp, roseAccent.copy(alpha = 0.25f), CircleShape)
                         .testTag("remove_historical_year_$year")
                 ) {
                     Icon(
@@ -318,24 +307,12 @@ internal fun HistoricalStrikeEntryCard(
         }
 
         if (isRowEditing) {
-            val inlineCustomGlass = com.example.ui.theme.LocalLiquidGlassConfig.current.customGlassEnabled
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(
-                        if (inlineCustomGlass) {
-                            Modifier.liquidGlassSurface(
-                                accentColor = accentCyan,
-                                isDarkTheme = isDarkTheme,
-                                isInnerPanel = true,
-                                cornerRadiusOverrideDp = 12.dp
-                            )
-                        } else {
-                            Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (isDarkTheme) Color(0xFF09101E) else Color(0xFFF1F5F9))
-                        }
-                    )
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(palette.cardBackground)
+                    .border(1.dp, palette.cardBorder, RoundedCornerShape(14.dp))
                     .padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -349,10 +326,10 @@ internal fun HistoricalStrikeEntryCard(
                         label = { Text(stringResource(R.string.year), fontSize = 11.sp) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = accentCyan,
-                            unfocusedBorderColor = accentCyan.copy(alpha = 0.35f)
+                            focusedBorderColor = palette.inkPrimary,
+                            unfocusedBorderColor = palette.cardBorder
                         ),
                         modifier = Modifier
                             .weight(1f)
@@ -364,10 +341,10 @@ internal fun HistoricalStrikeEntryCard(
                         label = { Text(stringResource(R.string.strikes_amount), fontSize = 11.sp) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = accentEmerald,
-                            unfocusedBorderColor = accentEmerald.copy(alpha = 0.35f)
+                            focusedBorderColor = palette.verifiedEmerald,
+                            unfocusedBorderColor = palette.cardBorder
                         ),
                         modifier = Modifier
                             .weight(1f)
@@ -381,7 +358,7 @@ internal fun HistoricalStrikeEntryCard(
                 ) {
                     GlassOutlinedButton(
                         onClick = onCancelEdit,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(50),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                         modifier = Modifier
                             .weight(1f)
@@ -397,11 +374,11 @@ internal fun HistoricalStrikeEntryCard(
 
                     GlassButton(
                         onClick = onApplyEdit,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(50),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = accentEmerald,
-                            contentColor = Color(0xFF031712)
+                            containerColor = palette.ctaBackground,
+                            contentColor = palette.ctaContent
                         ),
                         modifier = Modifier
                             .weight(1.3f)
@@ -444,6 +421,7 @@ internal fun ScoreCategoryTriggerButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     val hasActivePoints = selectedCount > 0 || isLegacyManual
     val fillFraction = if (isLegacyManual) 1f else (selectedCount.toFloat() / maxCount.coerceAtLeast(1)).coerceIn(0f, 1f)
     val animatedFill by animateFloatAsState(
@@ -451,34 +429,15 @@ internal fun ScoreCategoryTriggerButton(
         animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
         label = "trigger_fill_$categoryKey"
     )
-    val cardBg = when {
-        hasActivePoints -> accent.copy(alpha = if (isDarkTheme) 0.16f else 0.11f)
-        isDarkTheme -> Color(0xFF0E1729)
-        else -> Color(0xFFF8FAFC)
-    }
-    val cardBorder = accent.copy(alpha = if (hasActivePoints) 0.72f else 0.28f)
-    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
+    val cardBg = if (hasActivePoints) palette.sagePillBg else palette.softSurface
+    val cardBorder = if (hasActivePoints) palette.sagePillText.copy(alpha = 0.45f) else palette.cardBorder
 
     Column(
         modifier = modifier
             .minimumInteractiveComponentSize()
-            .then(
-                if (customGlassEnabled) {
-                    Modifier.liquidGlassSurface(
-                        accentColor = accent,
-                        isDarkTheme = isDarkTheme,
-                        isButton = true,
-                        selected = hasActivePoints,
-                        isInnerPanel = true,
-                        cornerRadiusOverrideDp = 16.dp
-                    )
-                } else {
-                    Modifier
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(cardBg)
-                        .border(if (hasActivePoints) 1.4.dp else 1.dp, cardBorder, RoundedCornerShape(16.dp))
-                }
-            )
+            .clip(RoundedCornerShape(16.dp))
+            .background(cardBg)
+            .border(if (hasActivePoints) 1.3.dp else 1.dp, cardBorder, RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 11.dp),
         verticalArrangement = Arrangement.spacedBy(7.dp)
@@ -583,12 +542,11 @@ internal fun ScoreCategorySelectorPopup(
     BackHandler { onDismiss() }
 
     val context = LocalContext.current
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     val isAr = currentLang == "ar"
     val isFr = currentLang == "fr"
-    val panelBg = if (isDarkTheme) Color(0xFF0A1222) else Color(0xFFFFFFFF)
-    val surfaceElevated = if (isDarkTheme) Color(0xFF111C33) else Color(0xFFF1F5F9)
-    val accentLuminance = accent.red * 0.299f + accent.green * 0.587f + accent.blue * 0.114f
-    val solidButtonContentColor = if (accentLuminance > 0.45f) Color(0xFF04141F) else Color.White
+    val panelBg = palette.cardBackground
+    val surfaceElevated = palette.softSurface
     val popupScroll = rememberScrollState()
 
     val totalCount = buttons.size.coerceAtLeast(1)
@@ -607,7 +565,7 @@ internal fun ScoreCategorySelectorPopup(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.72f))
+            .background(Color.Black.copy(alpha = if (isDarkTheme) 0.66f else 0.44f))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -627,39 +585,14 @@ internal fun ScoreCategorySelectorPopup(
                     onClick = {}
                 )
                 .shadow(
-                    elevation = 28.dp,
+                    elevation = 16.dp,
                     shape = RoundedCornerShape(26.dp),
-                    ambientColor = accent.copy(alpha = 0.30f),
-                    spotColor = accent.copy(alpha = 0.28f)
+                    ambientColor = Color(0x18000000),
+                    spotColor = Color(0x22000000)
                 )
                 .clip(RoundedCornerShape(26.dp))
                 .background(panelBg)
-                .drawBehind {
-                    drawRect(
-                        brush = Brush.verticalGradient(
-                            colors = listOf(
-                                lerp(panelBg, accent, if (isDarkTheme) 0.08f else 0.04f),
-                                panelBg
-                            )
-                        )
-                    )
-                    drawLine(
-                        color = if (isDarkTheme) Color(0xFF283754) else Color(0xFFE2E8F0),
-                        start = Offset(28.dp.toPx(), 1.dp.toPx()),
-                        end = Offset(size.width - 28.dp.toPx(), 1.dp.toPx()),
-                        strokeWidth = 1.2.dp.toPx()
-                    )
-                }
-                .border(
-                    width = 1.2.dp,
-                    brush = Brush.linearGradient(
-                        listOf(
-                            lerp(panelBg, accent, 0.78f),
-                            lerp(panelBg, accent, 0.30f)
-                        )
-                    ),
-                    shape = RoundedCornerShape(26.dp)
-                )
+                .border(1.dp, palette.cardBorder, RoundedCornerShape(26.dp))
                 .padding(18.dp)
                 .testTag("score_category_popup_dialog")
         ) {
@@ -667,7 +600,6 @@ internal fun ScoreCategorySelectorPopup(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                // 1. Clean Top Header (100% opaque)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -676,16 +608,9 @@ internal fun ScoreCategorySelectorPopup(
                     Box(
                         modifier = Modifier
                             .size(44.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(
-                                        lerp(panelBg, accent, if (isDarkTheme) 0.28f else 0.16f),
-                                        lerp(panelBg, accent, if (isDarkTheme) 0.14f else 0.08f)
-                                    )
-                                )
-                            )
-                            .border(1.2.dp, lerp(panelBg, accent, 0.72f), RoundedCornerShape(14.dp)),
+                            .clip(CircleShape)
+                            .background(palette.sagePillBg)
+                            .border(1.dp, palette.cardBorder, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Row(
@@ -696,14 +621,14 @@ internal fun ScoreCategorySelectorPopup(
                                 imageVector = categoryIcon,
                                 contentDescription = null,
                                 tint = accent,
-                                modifier = Modifier.size(15.dp)
+                                modifier = Modifier.size(14.dp)
                             )
                             Text(
                                 text = categoryKey,
-                                fontSize = 15.sp,
-                                fontFamily = PlusJakartaSans,
-                                fontWeight = FontWeight.Black,
-                                color = accent
+                                fontSize = 14.sp,
+                                fontFamily = PlayfairDisplay,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.inkPrimary
                             )
                         }
                     }
@@ -718,10 +643,10 @@ internal fun ScoreCategorySelectorPopup(
                                 isFr -> "Points catégorie $categoryKey"
                                 else -> "Add $categoryKey Points"
                             },
-                            style = MaterialTheme.typography.titleMedium,
-                            fontFamily = PlusJakartaSans,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            fontSize = 18.sp,
+                            fontFamily = PlayfairDisplay,
+                            fontWeight = FontWeight.Bold,
+                            color = palette.inkPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -732,7 +657,8 @@ internal fun ScoreCategorySelectorPopup(
                                 else -> "Tap items below (+1 pt per criterion)"
                             },
                             fontSize = 11.5.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontFamily = PlusJakartaSans,
+                            color = palette.inkSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -744,42 +670,30 @@ internal fun ScoreCategorySelectorPopup(
                             .minimumInteractiveComponentSize()
                             .size(48.dp)
                             .clip(CircleShape)
-                            .background(if (isDarkTheme) Color(0xFF172238) else Color(0xFFE2E8F0))
-                            .border(
-                                1.dp,
-                                if (isDarkTheme) Color(0xFF283754) else Color(0xFFCBD5E1),
-                                CircleShape
-                            )
+                            .background(surfaceElevated)
+                            .border(1.dp, palette.cardBorder, CircleShape)
                             .testTag("close_score_category_popup_btn")
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
                             contentDescription = stringResource(R.string.cancel),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = palette.inkPrimary,
                             modifier = Modifier.size(19.dp)
                         )
                     }
                 }
 
-                // 2. Hero Score Summary Card + Circular Ring + Quick Select-All / Clear (100% opaque)
+                // Hero Score Summary Card + Circular Ring + Quick Select-All / Clear
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(18.dp))
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(
-                                    lerp(panelBg, accent, if (isDarkTheme) 0.18f else 0.11f),
-                                    surfaceElevated
-                                )
-                            )
-                        )
-                        .border(1.dp, lerp(panelBg, accent, 0.42f), RoundedCornerShape(18.dp))
+                        .background(surfaceElevated)
+                        .border(1.dp, palette.cardBorder, RoundedCornerShape(18.dp))
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Animated Progress Ring
                     Box(
                         modifier = Modifier.size(52.dp),
                         contentAlignment = Alignment.Center
@@ -787,7 +701,7 @@ internal fun ScoreCategorySelectorPopup(
                         Canvas(modifier = Modifier.fillMaxSize()) {
                             val strokeW = 4.2.dp.toPx()
                             drawCircle(
-                                color = accent.copy(alpha = if (isDarkTheme) 0.18f else 0.14f),
+                                color = palette.dividerColor,
                                 style = Stroke(width = strokeW)
                             )
                             if (progressFraction > 0.005f) {
@@ -804,8 +718,8 @@ internal fun ScoreCategorySelectorPopup(
                             text = "${selectedButtons.size}/${buttons.size}",
                             fontSize = 11.sp,
                             fontFamily = PlusJakartaSans,
-                            fontWeight = FontWeight.Black,
-                            color = accent
+                            fontWeight = FontWeight.Bold,
+                            color = palette.inkPrimary
                         )
                     }
 
@@ -821,7 +735,8 @@ internal fun ScoreCategorySelectorPopup(
                             },
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            fontFamily = PlusJakartaSans,
+                            color = palette.inkSecondary
                         )
                         Row(
                             verticalAlignment = Alignment.Bottom,
@@ -830,9 +745,9 @@ internal fun ScoreCategorySelectorPopup(
                             Text(
                                 text = scoreDisplayText,
                                 fontSize = 26.sp,
-                                fontFamily = PlusJakartaSans,
-                                fontWeight = FontWeight.Black,
-                                color = accent
+                                fontFamily = PlayfairDisplay,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.inkPrimary
                             )
                             Text(
                                 text = if (isLegacyManual) {
@@ -850,29 +765,19 @@ internal fun ScoreCategorySelectorPopup(
                                 },
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = accent.copy(alpha = 0.85f),
+                                fontFamily = PlusJakartaSans,
+                                color = palette.inkMuted,
                                 modifier = Modifier.padding(bottom = 4.dp)
                             )
                         }
                     }
 
-                    // One-tap Select All / Clear All control (100% opaque)
                     Box(
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(
-                                lerp(
-                                    surfaceElevated,
-                                    accent,
-                                    when {
-                                        allSelected -> if (isDarkTheme) 0.28f else 0.20f
-                                        isDarkTheme -> 0.18f
-                                        else -> 0.13f
-                                    }
-                                )
-                            )
-                            .border(0.9.dp, lerp(surfaceElevated, accent, 0.55f), RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(50))
+                            .background(if (allSelected) palette.ctaBackground else palette.sagePillBg)
+                            .border(1.dp, palette.cardBorder, RoundedCornerShape(50))
                             .clickable {
                                 HapticHelper.triggerActionHaptic(context, true)
                                 if (allSelected) {
@@ -881,7 +786,7 @@ internal fun ScoreCategorySelectorPopup(
                                     buttons.filter { it !in selectedButtons }.forEach(onToggleButton)
                                 }
                             }
-                            .padding(horizontal = 10.dp, vertical = 7.dp)
+                            .padding(horizontal = 12.dp, vertical = 7.dp)
                     ) {
                         Text(
                             text = if (allSelected) {
@@ -898,14 +803,15 @@ internal fun ScoreCategorySelectorPopup(
                                 }
                             },
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = accent,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = PlusJakartaSans,
+                            color = if (allSelected) palette.ctaContent else palette.sagePillText,
                             maxLines = 1
                         )
                     }
                 }
 
-                // 3. Symmetrical 2-Column Interactive Grid of Criteria Tiles
+                // Symmetrical 2-Column Interactive Grid of Criteria Tiles
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -938,13 +844,13 @@ internal fun ScoreCategorySelectorPopup(
                     }
                 }
 
-                // 4. Primary Done CTA (100% solid opaque button)
+                // Primary Done Capsule CTA
                 Button(
                     onClick = onDismiss,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(50),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = accent,
-                        contentColor = solidButtonContentColor
+                        containerColor = palette.ctaBackground,
+                        contentColor = palette.ctaContent
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -963,7 +869,7 @@ internal fun ScoreCategorySelectorPopup(
                             isFr -> "Valider ($scoreDisplayText pts)"
                             else -> "Done ($scoreDisplayText pts)"
                         },
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Bold,
                         fontFamily = PlusJakartaSans,
                         fontSize = 14.5.sp
                     )
@@ -984,17 +890,10 @@ private fun ScoreCriterionTile(
     onToggle: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     val tagSlug = label.replace(Regex("\\s+"), "_")
-    val baseTileSurface = if (isDarkTheme) Color(0xFF111B30) else Color(0xFFF1F5F9)
-    val targetBg = when {
-        isSelected -> lerp(baseTileSurface, accent, if (isDarkTheme) 0.24f else 0.14f)
-        else -> baseTileSurface
-    }
-    val targetBorder = when {
-        isSelected -> lerp(baseTileSurface, accent, 0.88f)
-        isDarkTheme -> Color(0xFF23324D)
-        else -> Color(0xFFCBD5E1)
-    }
+    val targetBg = if (isSelected) palette.sagePillBg else palette.softSurface
+    val targetBorder = if (isSelected) palette.sagePillText.copy(alpha = 0.55f) else palette.cardBorder
     val bgColor by animateColorAsState(
         targetValue = targetBg,
         animationSpec = tween(160),
@@ -1006,15 +905,13 @@ private fun ScoreCriterionTile(
         label = "tile_border_$tagSlug"
     )
 
-    val accentLuminance = accent.red * 0.299f + accent.green * 0.587f + accent.blue * 0.114f
-    val selectedIconTint = if (accentLuminance > 0.45f) Color(0xFF04141F) else Color.White
     Row(
         modifier = modifier
             .minimumInteractiveComponentSize()
             .defaultMinSize(minHeight = 54.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(bgColor)
-            .border(if (isSelected) 1.5.dp else 1.dp, borderColor, RoundedCornerShape(16.dp))
+            .border(if (isSelected) 1.4.dp else 1.dp, borderColor, RoundedCornerShape(16.dp))
             .clickable(onClick = onToggle)
             .padding(horizontal = 10.dp, vertical = 10.dp)
             .testTag("score_btn_${categoryKey.lowercase()}_$tagSlug"),
@@ -1026,9 +923,9 @@ private fun ScoreCriterionTile(
                 .size(26.dp)
                 .clip(CircleShape)
                 .background(
-                    if (isSelected) accent
-                    else if (isDarkTheme) Color(0xFF1D2B45) else Color(0xFFE2E8F0)
-                ),
+                    if (isSelected) palette.ctaBackground else palette.cardBackground
+                )
+                .border(1.dp, palette.cardBorder, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -1046,7 +943,7 @@ private fun ScoreCriterionTile(
                         else -> "Add $label"
                     }
                 },
-                tint = if (isSelected) selectedIconTint else MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = if (isSelected) palette.ctaContent else palette.inkSecondary,
                 modifier = Modifier.size(15.dp)
             )
         }
@@ -1055,8 +952,8 @@ private fun ScoreCriterionTile(
             text = label,
             fontSize = 12.5.sp,
             fontFamily = PlusJakartaSans,
-            fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
-            color = if (isSelected) accent else MaterialTheme.colorScheme.onSurface,
+            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+            color = palette.inkPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
@@ -1065,15 +962,16 @@ private fun ScoreCriterionTile(
         if (isSelected) {
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(7.dp))
-                    .background(lerp(bgColor, accent, if (isDarkTheme) 0.24f else 0.16f))
+                    .clip(RoundedCornerShape(50))
+                    .background(palette.cardBackground)
+                    .border(1.dp, palette.cardBorder, RoundedCornerShape(50))
                     .padding(horizontal = 6.dp, vertical = 2.dp)
             ) {
                 Text(
                     text = "+1",
                     fontSize = 10.5.sp,
                     fontFamily = PlusJakartaSans,
-                    fontWeight = FontWeight.Black,
+                    fontWeight = FontWeight.Bold,
                     color = accent
                 )
             }

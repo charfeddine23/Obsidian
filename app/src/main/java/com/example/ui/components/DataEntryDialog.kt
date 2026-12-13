@@ -101,13 +101,9 @@ import com.example.ui.theme.DayOrange
 import com.example.ui.theme.DayPurple
 import com.example.ui.theme.DayRose
 import com.example.ui.theme.LocalAppDarkTheme
-import com.example.ui.theme.LocalLiquidGlassConfig
-import com.example.ui.theme.NeonAmber
-import com.example.ui.theme.NeonCyan
-import com.example.ui.theme.NeonEmerald
-import com.example.ui.theme.NeonRose
-import com.example.ui.theme.NeonViolet
+import com.example.ui.theme.PlayfairDisplay
 import com.example.ui.theme.PlusJakartaSans
+import com.example.ui.theme.rememberEditorialProfilePalette
 import com.example.ui.viewmodel.IndividualViewModel
 import com.example.util.ContactsPickerHelper
 import com.example.util.ImportedContact
@@ -270,22 +266,25 @@ fun DataEntryDialog(
     var inlineEditCountText by remember { mutableStateOf("") }
     val totalHistoricalStrikes = historicalEntries.sumOf { it.second }
 
-    val modalBg = if (isDarkTheme) Color(0xFF070B14) else Color(0xFFF1F5F9)
-    val accentCyan = if (isDarkTheme) NeonCyan else DayCyan
-    val accentEmerald = if (isDarkTheme) NeonEmerald else DayEmerald
-    val accentAmber = if (isDarkTheme) NeonAmber else DayOrange
-    val accentViolet = if (isDarkTheme) NeonViolet else DayPurple
-    val accentRose = if (isDarkTheme) NeonRose else DayRose
-    val glassConfig = LocalLiquidGlassConfig.current
-    val customGlassEnabled = glassConfig.customGlassEnabled
-    val headerSurface = if (isDarkTheme) Color(0xCC0A1120) else Color(0xF2FFFFFF)
-    val borderSubtle = if (isDarkTheme) Color(0x2A38BDF8) else Color(0x380284C7)
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
+    val modalBg = palette.pageBackground
+    val accentCyan = palette.inkPrimary
+    val accentEmerald = palette.verifiedEmerald
+    val accentAmber = palette.amberAccent
+    val accentViolet = palette.sagePillText
+    val accentRose = palette.crimsonAccent
+    val headerSurface = palette.cardBackground
+    val borderSubtle = palette.cardBorder
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = accentCyan,
+        focusedBorderColor = palette.inkPrimary,
         unfocusedBorderColor = borderSubtle,
-        focusedContainerColor = if (isDarkTheme) Color(0x160F172A) else Color(0xFFF8FAFC),
-        unfocusedContainerColor = if (isDarkTheme) Color(0x100F172A) else Color(0xFFF8FAFC)
+        focusedContainerColor = palette.softSurface,
+        unfocusedContainerColor = palette.softSurface,
+        focusedLabelColor = palette.inkPrimary,
+        unfocusedLabelColor = palette.inkMuted,
+        focusedTextColor = palette.inkPrimary,
+        unfocusedTextColor = palette.inkPrimary
     )
 
     val scrollState = rememberScrollState()
@@ -340,181 +339,149 @@ fun DataEntryDialog(
             modifier = Modifier.fillMaxSize(),
             color = modalBg
         ) {
-            LiquidGlassBackground(darkTheme = isDarkTheme) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(modalBg)
+                    .windowInsetsPadding(WindowInsets.statusBars)
+            ) {
+                // Editorial Studio Top Modal Header Bar
                 Column(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .windowInsetsPadding(WindowInsets.statusBars)
+                        .fillMaxWidth()
+                        .background(headerSurface)
                 ) {
-                    // Clean Top Modal Header Bar (single crisp close action + title + mode chip)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        IconButton(
+                            onClick = onDismiss,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(palette.softSurface)
+                                .border(1.dp, palette.cardBorder, CircleShape)
+                                .testTag("close_data_entry_dialog_btn")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = stringResource(R.string.cancel),
+                                tint = palette.inkPrimary,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = if (isEditing) stringResource(R.string.update_record) else stringResource(R.string.nav_entry),
+                                fontSize = 22.sp,
+                                lineHeight = 26.sp,
+                                fontFamily = PlayfairDisplay,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.inkPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = if (isEditing && name.isNotBlank()) {
+                                    name
+                                } else {
+                                    stringResource(R.string.auto_calculated)
+                                },
+                                fontSize = 11.5.sp,
+                                fontFamily = PlusJakartaSans,
+                                fontWeight = FontWeight.Medium,
+                                color = palette.inkSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
+                        val modeBadgeBg = if (isEditing) palette.amberAccent.copy(alpha = 0.14f) else palette.sagePillBg
+                        val modeBadgeFg = if (isEditing) palette.amberAccent else palette.verifiedEmerald
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(modeBadgeBg)
+                                .border(1.dp, palette.cardBorder, RoundedCornerShape(50))
+                                .padding(horizontal = 12.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = when {
+                                    isEditing && isAr -> "تعديل"
+                                    isEditing && isFr -> "Édition"
+                                    isEditing -> "EDIT"
+                                    isAr -> "جديد"
+                                    isFr -> "Nouveau"
+                                    else -> "NEW"
+                                },
+                                color = modeBadgeFg,
+                                fontFamily = PlusJakartaSans,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 11.sp,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                    HorizontalDivider(
+                        thickness = 1.dp,
+                        color = palette.dividerColor
+                    )
+                }
+
+                // Main Scrollable Form Content
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
+                        .verticalScroll(scrollState)
+                        .testTag("data_entry_scroll_container"),
+                    contentAlignment = Alignment.TopCenter
+                ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(headerSurface)
+                            .widthIn(max = 620.dp)
+                            .padding(horizontal = 16.dp, vertical = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            IconButton(
-                                onClick = onDismiss,
+                        // Single clear Validation Error Banner
+                        if (error != null) {
+                            Row(
                                 modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .size(48.dp)
-                                    .then(
-                                        if (customGlassEnabled) {
-                                            Modifier.liquidGlassSurface(
-                                                shape = CircleShape,
-                                                accentColor = accentCyan,
-                                                isDarkTheme = isDarkTheme,
-                                                isButton = true,
-                                                isInnerPanel = true
-                                            )
-                                        } else {
-                                            Modifier
-                                                .clip(CircleShape)
-                                                .background(if (isDarkTheme) Color(0x1E1E293B) else Color(0xFFE2E8F0))
-                                                .border(1.dp, accentCyan.copy(alpha = 0.42f), CircleShape)
-                                        }
-                                    )
-                                    .testTag("close_data_entry_dialog_btn")
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(accentRose.copy(alpha = if (isDarkTheme) 0.16f else 0.08f))
+                                    .border(1.dp, accentRose.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = stringResource(R.string.cancel),
-                                    tint = accentCyan,
+                                    imageVector = Icons.Default.ErrorOutline,
+                                    contentDescription = null,
+                                    tint = accentRose,
                                     modifier = Modifier.size(20.dp)
                                 )
-                            }
-
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
                                 Text(
-                                    text = if (isEditing) stringResource(R.string.update_record) else stringResource(R.string.nav_entry),
-                                    style = MaterialTheme.typography.titleLarge,
+                                    text = error ?: "",
+                                    color = accentRose,
+                                    fontSize = 13.sp,
                                     fontFamily = PlusJakartaSans,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = if (isEditing && name.isNotBlank()) {
-                                        name
-                                    } else {
-                                        stringResource(R.string.auto_calculated)
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = accentCyan,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-
-                            val modeBadgeColor = if (isEditing) accentAmber else accentEmerald
-                            Box(
-                                modifier = Modifier
-                                    .then(
-                                        if (customGlassEnabled) {
-                                            Modifier.liquidGlassSurface(
-                                                accentColor = modeBadgeColor,
-                                                isDarkTheme = isDarkTheme,
-                                                isInnerPanel = true,
-                                                cornerRadiusOverrideDp = 10.dp
-                                            )
-                                        } else {
-                                            Modifier
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .background(modeBadgeColor.copy(alpha = if (isDarkTheme) 0.18f else 0.12f))
-                                                .border(1.dp, modeBadgeColor.copy(alpha = 0.65f), RoundedCornerShape(10.dp))
-                                        }
-                                    )
-                                    .padding(horizontal = 10.dp, vertical = 6.dp)
-                            ) {
-                                Text(
-                                    text = when {
-                                        isEditing && isAr -> "تعديل"
-                                        isEditing && isFr -> "Édition"
-                                        isEditing -> "EDIT"
-                                        isAr -> "جديد"
-                                        isFr -> "Nouveau"
-                                        else -> "NEW"
-                                    },
-                                    color = modeBadgeColor,
-                                    fontFamily = PlusJakartaSans,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 11.sp,
-                                    maxLines = 1
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.weight(1f)
                                 )
                             }
                         }
-                        HorizontalDivider(
-                            thickness = 0.8.dp,
-                            color = if (isDarkTheme) Color(0x2238BDF8) else Color(0x220284C7)
-                        )
-                    }
-
-                    // Main Scrollable Form Content
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
-                            .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
-                            .verticalScroll(scrollState)
-                            .testTag("data_entry_scroll_container"),
-                        contentAlignment = Alignment.TopCenter
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .widthIn(max = 620.dp)
-                                .padding(horizontal = 16.dp, vertical = 16.dp),
-                            verticalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            // Single clear Validation Error Banner
-                            if (error != null) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .then(
-                                            if (customGlassEnabled) {
-                                                Modifier.liquidGlassSurface(
-                                                    accentColor = accentRose,
-                                                    isDarkTheme = isDarkTheme,
-                                                    isInnerPanel = true,
-                                                    cornerRadiusOverrideDp = 14.dp
-                                                )
-                                            } else {
-                                                Modifier
-                                                    .clip(RoundedCornerShape(14.dp))
-                                                    .background(accentRose.copy(alpha = if (isDarkTheme) 0.16f else 0.10f))
-                                                    .border(1.dp, accentRose.copy(alpha = 0.8f), RoundedCornerShape(14.dp))
-                                            }
-                                        )
-                                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.ErrorOutline,
-                                        contentDescription = null,
-                                        tint = accentRose,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                    Text(
-                                        text = error ?: "",
-                                        color = accentRose,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-                            }
 
                             // ─── SECTION 1: IDENTITY & CLASSIFICATION ────────────────────────────────
                             LiquidGlassCard(
@@ -542,15 +509,15 @@ fun DataEntryDialog(
                                         isDarkTheme = isDarkTheme
                                     )
 
-                                    // Single clean full-width Import from Contacts action (no duplicate field icons)
+                                    // Single clean full-width Import from Contacts action
                                     GlassOutlinedButton(
                                         onClick = { onOpenContacts() },
-                                        shape = RoundedCornerShape(14.dp),
-                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                                        border = BorderStroke(1.dp, accentCyan.copy(alpha = 0.55f)),
+                                        shape = RoundedCornerShape(50),
+                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                                        border = BorderStroke(1.dp, palette.cardBorder),
                                         colors = ButtonDefaults.outlinedButtonColors(
-                                            containerColor = accentCyan.copy(alpha = if (isDarkTheme) 0.10f else 0.06f),
-                                            contentColor = accentCyan
+                                            containerColor = palette.sagePillBg,
+                                            contentColor = palette.inkPrimary
                                         ),
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -560,13 +527,16 @@ fun DataEntryDialog(
                                         Icon(
                                             imageVector = Icons.Default.Contacts,
                                             contentDescription = null,
+                                            tint = palette.inkPrimary,
                                             modifier = Modifier.size(17.dp)
                                         )
                                         Spacer(modifier = Modifier.width(8.dp))
                                         Text(
                                             text = stringResource(R.string.import_from_contacts),
-                                            fontSize = 12.5.sp,
+                                            fontSize = 13.sp,
+                                            fontFamily = PlusJakartaSans,
                                             fontWeight = FontWeight.Bold,
+                                            color = palette.inkPrimary,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -670,25 +640,9 @@ fun DataEntryDialog(
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .then(
-                                                    if (customGlassEnabled) {
-                                                        Modifier.liquidGlassSurface(
-                                                            accentColor = accentCyan,
-                                                            isDarkTheme = isDarkTheme,
-                                                            isInnerPanel = true,
-                                                            cornerRadiusOverrideDp = 16.dp
-                                                        )
-                                                    } else {
-                                                        Modifier
-                                                            .clip(RoundedCornerShape(16.dp))
-                                                            .background(if (isDarkTheme) Color(0xFF0B1322) else Color(0xFFE2E8F0))
-                                                            .border(
-                                                                1.dp,
-                                                                if (isDarkTheme) Color(0x20FFFFFF) else Color(0xFFCBD5E1),
-                                                                RoundedCornerShape(16.dp)
-                                                            )
-                                                    }
-                                                )
+                                                .clip(RoundedCornerShape(50))
+                                                .background(palette.softSurface)
+                                                .border(1.dp, palette.cardBorder, RoundedCornerShape(50))
                                                 .padding(4.dp),
                                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                                         ) {
@@ -698,29 +652,10 @@ fun DataEntryDialog(
                                                     modifier = Modifier
                                                         .weight(1f)
                                                         .minimumInteractiveComponentSize()
-                                                        .then(
-                                                            if (customGlassEnabled) {
-                                                                Modifier.liquidGlassSurface(
-                                                                    accentColor = accentCyan,
-                                                                    isDarkTheme = isDarkTheme,
-                                                                    isButton = true,
-                                                                    selected = isSelected,
-                                                                    isInnerPanel = true,
-                                                                    cornerRadiusOverrideDp = 12.dp
-                                                                )
-                                                            } else {
-                                                                Modifier
-                                                                    .clip(RoundedCornerShape(12.dp))
-                                                                    .background(
-                                                                        if (isSelected) accentCyan.copy(alpha = if (isDarkTheme) 0.24f else 0.18f)
-                                                                        else Color.Transparent
-                                                                    )
-                                                                    .border(
-                                                                        width = if (isSelected) 1.3.dp else 0.dp,
-                                                                        color = if (isSelected) accentCyan else Color.Transparent,
-                                                                        shape = RoundedCornerShape(12.dp)
-                                                                    )
-                                                            }
+                                                        .clip(RoundedCornerShape(50))
+                                                        .background(
+                                                            if (isSelected) palette.ctaBackground
+                                                            else Color.Transparent
                                                         )
                                                         .clickable { viewModel.formType.value = t }
                                                         .padding(vertical = 11.dp)
@@ -730,8 +665,8 @@ fun DataEntryDialog(
                                                     Text(
                                                         text = t,
                                                         fontFamily = PlusJakartaSans,
-                                                        fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                                        color = if (isSelected) accentCyan else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                                        color = if (isSelected) palette.ctaContent else palette.inkSecondary,
                                                         fontSize = 14.sp
                                                     )
                                                 }
@@ -797,21 +732,9 @@ fun DataEntryDialog(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .then(
-                                                if (customGlassEnabled) {
-                                                    Modifier.liquidGlassSurface(
-                                                        accentColor = accentCyan,
-                                                        isDarkTheme = isDarkTheme,
-                                                        isInnerPanel = true,
-                                                        cornerRadiusOverrideDp = 14.dp
-                                                    )
-                                                } else {
-                                                    Modifier
-                                                        .clip(RoundedCornerShape(14.dp))
-                                                        .background(accentCyan.copy(alpha = if (isDarkTheme) 0.14f else 0.10f))
-                                                        .border(1.dp, accentCyan.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
-                                                }
-                                            )
+                                            .clip(RoundedCornerShape(16.dp))
+                                            .background(palette.sagePillBg)
+                                            .border(1.dp, palette.cardBorder, RoundedCornerShape(16.dp))
                                             .padding(horizontal = 14.dp, vertical = 12.dp),
                                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                                         verticalAlignment = Alignment.CenterVertically
@@ -823,8 +746,9 @@ fun DataEntryDialog(
                                                 else -> "Calculated Size (L × W)"
                                             },
                                             fontSize = 12.sp,
+                                            fontFamily = PlusJakartaSans,
                                             fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSurface,
+                                            color = palette.inkPrimary,
                                             maxLines = 2,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f)
@@ -832,10 +756,10 @@ fun DataEntryDialog(
 
                                         Text(
                                             text = "$calculatedSize",
-                                            fontSize = 19.sp,
-                                            fontFamily = PlusJakartaSans,
-                                            fontWeight = FontWeight.Black,
-                                            color = accentCyan,
+                                            fontSize = 20.sp,
+                                            fontFamily = PlayfairDisplay,
+                                            fontWeight = FontWeight.Bold,
+                                            color = palette.inkPrimary,
                                             maxLines = 1,
                                             modifier = Modifier.testTag("preview_live_size")
                                         )
@@ -881,20 +805,20 @@ fun DataEntryDialog(
                                             Box(
                                                 modifier = Modifier
                                                     .minimumInteractiveComponentSize()
-                                                    .clip(RoundedCornerShape(11.dp))
+                                                    .clip(RoundedCornerShape(50))
                                                     .background(
-                                                        if (isSelected) accentViolet.copy(alpha = if (isDarkTheme) 0.26f else 0.18f)
-                                                        else if (isDarkTheme) Color(0x160F172A) else Color(0xFFE2E8F0)
+                                                        if (isSelected) palette.ctaBackground
+                                                        else palette.softSurface
                                                     )
                                                     .border(
-                                                        width = if (isSelected) 1.2.dp else 0.8.dp,
-                                                        color = if (isSelected) accentViolet else borderSubtle,
-                                                        shape = RoundedCornerShape(11.dp)
+                                                        width = 1.dp,
+                                                        color = if (isSelected) palette.ctaBackground else borderSubtle,
+                                                        shape = RoundedCornerShape(50)
                                                     )
                                                     .clickable {
                                                         viewModel.formDType.value = if (isSelected) "" else preset
                                                     }
-                                                    .padding(horizontal = 11.dp, vertical = 8.dp)
+                                                    .padding(horizontal = 14.dp, vertical = 8.dp)
                                                     .testTag("dtype_preset_${preset.lowercase(Locale.US).replace(' ', '_')}"),
                                                 contentAlignment = Alignment.Center
                                             ) {
@@ -902,8 +826,8 @@ fun DataEntryDialog(
                                                     text = preset,
                                                     fontSize = 11.5.sp,
                                                     fontFamily = PlusJakartaSans,
-                                                    fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                                    color = if (isSelected) accentViolet else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                                    color = if (isSelected) palette.ctaContent else palette.inkSecondary,
                                                     maxLines = 1
                                                 )
                                             }
@@ -1007,44 +931,26 @@ fun DataEntryDialog(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .then(
-                                                if (customGlassEnabled) {
-                                                    Modifier.liquidGlassSurface(
-                                                        accentColor = accentEmerald,
-                                                        isDarkTheme = isDarkTheme,
-                                                        isInnerPanel = true,
-                                                        cornerRadiusOverrideDp = 16.dp
-                                                    )
-                                                } else {
-                                                    Modifier
-                                                        .clip(RoundedCornerShape(16.dp))
-                                                        .background(
-                                                            Brush.horizontalGradient(
-                                                                listOf(
-                                                                    accentEmerald.copy(alpha = if (isDarkTheme) 0.20f else 0.14f),
-                                                                    accentCyan.copy(alpha = if (isDarkTheme) 0.14f else 0.10f)
-                                                                )
-                                                            )
-                                                        )
-                                                        .border(1.dp, accentEmerald.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
-                                                }
-                                            )
+                                            .clip(RoundedCornerShape(18.dp))
+                                            .background(palette.sagePillBg)
+                                            .border(1.dp, palette.cardBorder, RoundedCornerShape(18.dp))
                                             .padding(14.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
                                         Box(
                                             modifier = Modifier
-                                                .size(38.dp)
-                                                .clip(RoundedCornerShape(11.dp))
-                                                .background(accentEmerald.copy(alpha = if (isDarkTheme) 0.22f else 0.16f)),
+                                                .size(40.dp)
+                                                .clip(CircleShape)
+                                                .background(palette.cardBackground)
+                                                .border(1.dp, palette.cardBorder, CircleShape),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.Speed,
                                                 contentDescription = null,
                                                 tint = accentEmerald,
-                                                modifier = Modifier.size(22.dp)
+                                                modifier = Modifier.size(20.dp)
                                             )
                                         }
 
@@ -1056,8 +962,9 @@ fun DataEntryDialog(
                                                 text = if (isAr) "التعزيز الديناميكي" else "DYNAMIC BOOST",
                                                 fontWeight = FontWeight.ExtraBold,
                                                 fontFamily = PlusJakartaSans,
-                                                fontSize = 13.5.sp,
-                                                color = MaterialTheme.colorScheme.onSurface
+                                                fontSize = 12.sp,
+                                                letterSpacing = 0.8.sp,
+                                                color = palette.inkPrimary
                                             )
                                             Text(
                                                 text = if (isAr) {
@@ -1066,15 +973,16 @@ fun DataEntryDialog(
                                                     "($sumScores sum) + ($sizeBonus size/100)"
                                                 },
                                                 fontSize = 11.sp,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                fontFamily = PlusJakartaSans,
+                                                color = palette.inkSecondary
                                             )
                                         }
 
                                         Text(
                                             text = "$calculatedBoost",
-                                            fontSize = 23.sp,
-                                            fontFamily = PlusJakartaSans,
-                                            fontWeight = FontWeight.Black,
+                                            fontSize = 24.sp,
+                                            fontFamily = PlayfairDisplay,
+                                            fontWeight = FontWeight.Bold,
                                             color = accentEmerald,
                                             maxLines = 1,
                                             modifier = Modifier.testTag("preview_live_boost")
@@ -1127,8 +1035,9 @@ fun DataEntryDialog(
                                                     modifier = Modifier
                                                         .minimumInteractiveComponentSize()
                                                         .size(48.dp)
-                                                        .clip(RoundedCornerShape(10.dp))
-                                                        .background(accentRose.copy(alpha = if (isDarkTheme) 0.14f else 0.10f))
+                                                        .clip(CircleShape)
+                                                        .background(accentRose.copy(alpha = if (isDarkTheme) 0.14f else 0.08f))
+                                                        .border(1.dp, accentRose.copy(alpha = 0.28f), CircleShape)
                                                         .testTag("btn_clear_first_strike_location")
                                                 ) {
                                                     Icon(
@@ -1146,21 +1055,21 @@ fun DataEntryDialog(
 
                                     GlassOutlinedButton(
                                         onClick = { showLocationPicker = true },
-                                        shape = RoundedCornerShape(14.dp),
-                                        border = BorderStroke(1.1.dp, accentCyan.copy(alpha = 0.6f)),
+                                        shape = RoundedCornerShape(50),
+                                        border = BorderStroke(1.dp, palette.cardBorder),
                                         colors = ButtonDefaults.outlinedButtonColors(
-                                            containerColor = accentCyan.copy(alpha = if (isDarkTheme) 0.08f else 0.05f),
-                                            contentColor = accentCyan
+                                            containerColor = palette.sagePillBg,
+                                            contentColor = palette.inkPrimary
                                         ),
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .height(46.dp)
+                                            .height(48.dp)
                                             .testTag("btn_pick_first_strike_location")
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.LocationOn,
                                             contentDescription = null,
-                                            tint = accentCyan,
+                                            tint = palette.inkPrimary,
                                             modifier = Modifier.size(18.dp)
                                         )
                                         Spacer(modifier = Modifier.width(8.dp))
@@ -1173,8 +1082,9 @@ fun DataEntryDialog(
                                                 isFr -> "Choisir sur la carte"
                                                 else -> "Pick on Map"
                                             },
+                                            fontFamily = PlusJakartaSans,
                                             fontWeight = FontWeight.Bold,
-                                            color = accentCyan,
+                                            color = palette.inkPrimary,
                                             fontSize = 13.sp,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -1206,16 +1116,17 @@ fun DataEntryDialog(
                                             {
                                                 Box(
                                                     modifier = Modifier
-                                                        .clip(RoundedCornerShape(10.dp))
-                                                        .background(accentAmber.copy(alpha = if (isDarkTheme) 0.18f else 0.14f))
-                                                        .border(1.dp, accentAmber.copy(alpha = 0.7f), RoundedCornerShape(10.dp))
-                                                        .padding(horizontal = 9.dp, vertical = 4.dp)
+                                                        .clip(RoundedCornerShape(50))
+                                                        .background(palette.sagePillBg)
+                                                        .border(1.dp, palette.cardBorder, RoundedCornerShape(50))
+                                                        .padding(horizontal = 10.dp, vertical = 4.dp)
                                                 ) {
                                                     Text(
                                                         text = if (isAr) "المجموع: $totalHistoricalStrikes" else "Total: $totalHistoricalStrikes",
                                                         fontSize = 11.sp,
-                                                        fontWeight = FontWeight.ExtraBold,
-                                                        color = accentAmber,
+                                                        fontFamily = PlusJakartaSans,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = palette.inkPrimary,
                                                         maxLines = 1
                                                     )
                                                 }
@@ -1225,7 +1136,7 @@ fun DataEntryDialog(
                                         }
                                     )
 
-                                    // Clean 2-Column Input Row (no button cramping inputs!)
+                                    // Clean 2-Column Input Row
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -1267,16 +1178,11 @@ fun DataEntryDialog(
                                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                                             singleLine = true,
                                             shape = RoundedCornerShape(14.dp),
-                                            colors = OutlinedTextFieldDefaults.colors(
-                                                focusedBorderColor = accentEmerald,
-                                                unfocusedBorderColor = accentEmerald.copy(alpha = 0.35f),
-                                                focusedContainerColor = if (isDarkTheme) Color(0x160F172A) else Color(0xFFF8FAFC),
-                                                unfocusedContainerColor = if (isDarkTheme) Color(0x100F172A) else Color(0xFFF8FAFC)
-                                            )
+                                            colors = fieldColors
                                         )
                                     }
 
-                                    // Equal-width quick year preset chips
+                                    // Equal-width quick year preset capsules
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1287,29 +1193,15 @@ fun DataEntryDialog(
                                                 modifier = Modifier
                                                     .weight(1f)
                                                     .minimumInteractiveComponentSize()
-                                                    .then(
-                                                        if (customGlassEnabled) {
-                                                            Modifier.liquidGlassSurface(
-                                                                accentColor = accentCyan,
-                                                                isDarkTheme = isDarkTheme,
-                                                                isButton = true,
-                                                                selected = selectedYr,
-                                                                isInnerPanel = true,
-                                                                cornerRadiusOverrideDp = 10.dp
-                                                            )
-                                                        } else {
-                                                            Modifier
-                                                                .clip(RoundedCornerShape(10.dp))
-                                                                .background(
-                                                                    if (selectedYr) accentCyan.copy(alpha = if (isDarkTheme) 0.22f else 0.14f)
-                                                                    else if (isDarkTheme) Color(0x12FFFFFF) else Color(0xFFE2E8F0)
-                                                                )
-                                                                .border(
-                                                                    width = if (selectedYr) 1.2.dp else 1.dp,
-                                                                    color = if (selectedYr) accentCyan else if (isDarkTheme) Color(0x22FFFFFF) else Color(0xFFCBD5E1),
-                                                                    shape = RoundedCornerShape(10.dp)
-                                                                )
-                                                        }
+                                                    .clip(RoundedCornerShape(50))
+                                                    .background(
+                                                        if (selectedYr) palette.ctaBackground
+                                                        else palette.softSurface
+                                                    )
+                                                    .border(
+                                                        width = 1.dp,
+                                                        color = if (selectedYr) palette.ctaBackground else borderSubtle,
+                                                        shape = RoundedCornerShape(50)
                                                     )
                                                     .clickable {
                                                         inputYear = yr.toString()
@@ -1323,15 +1215,15 @@ fun DataEntryDialog(
                                                     text = "$yr",
                                                     fontSize = 12.sp,
                                                     fontFamily = PlusJakartaSans,
-                                                    color = if (selectedYr) accentCyan else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    fontWeight = if (selectedYr) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                                    color = if (selectedYr) palette.ctaContent else palette.inkSecondary,
+                                                    fontWeight = if (selectedYr) FontWeight.Bold else FontWeight.SemiBold,
                                                     maxLines = 1
                                                 )
                                             }
                                         }
                                     }
 
-                                    // Prominent, full-width Add Year button
+                                    // Prominent, full-width Add Year capsule button
                                     GlassButton(
                                         onClick = {
                                             val y = IndividualViewModel.parseLocalizedInt(inputYear)
@@ -1354,10 +1246,10 @@ fun DataEntryDialog(
                                             .fillMaxWidth()
                                             .height(48.dp)
                                             .testTag("add_historical_entry_btn"),
-                                        shape = RoundedCornerShape(14.dp),
+                                        shape = RoundedCornerShape(50),
                                         colors = ButtonDefaults.buttonColors(
-                                            containerColor = accentCyan,
-                                            contentColor = if (isDarkTheme) Color(0xFF021B26) else Color.White
+                                            containerColor = palette.ctaBackground,
+                                            contentColor = palette.ctaContent
                                         )
                                     ) {
                                         Icon(
@@ -1368,7 +1260,8 @@ fun DataEntryDialog(
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text(
                                             text = stringResource(R.string.add_year_entry),
-                                            fontWeight = FontWeight.ExtraBold,
+                                            fontFamily = PlusJakartaSans,
+                                            fontWeight = FontWeight.Bold,
                                             fontSize = 13.5.sp,
                                             maxLines = 1
                                         )
@@ -1449,15 +1342,16 @@ fun DataEntryDialog(
                                 GlassOutlinedButton(
                                     onClick = onDismiss,
                                     enabled = !isSaving,
-                                    border = BorderStroke(
-                                        1.dp,
-                                        if (isDarkTheme) Color(0x33FFFFFF) else Color(0xFFCBD5E1)
+                                    border = BorderStroke(1.dp, palette.cardBorder),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        containerColor = palette.softSurface,
+                                        contentColor = palette.inkPrimary
                                     ),
                                     modifier = Modifier
                                         .weight(1f)
                                         .height(52.dp)
                                         .testTag("cancel_btn"),
-                                    shape = RoundedCornerShape(16.dp)
+                                    shape = RoundedCornerShape(50)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Close,
@@ -1467,6 +1361,7 @@ fun DataEntryDialog(
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
                                         text = stringResource(R.string.cancel),
+                                        fontFamily = PlusJakartaSans,
                                         fontWeight = FontWeight.Bold,
                                         maxLines = 1
                                     )
@@ -1516,10 +1411,10 @@ fun DataEntryDialog(
                                         .weight(1.85f)
                                         .height(52.dp)
                                         .testTag("save_record_btn"),
-                                    shape = RoundedCornerShape(16.dp),
+                                    shape = RoundedCornerShape(50),
                                     colors = ButtonDefaults.buttonColors(
-                                        containerColor = accentCyan,
-                                        contentColor = if (isDarkTheme) Color(0xFF021B26) else Color.White
+                                        containerColor = palette.ctaBackground,
+                                        contentColor = palette.ctaContent
                                     )
                                 ) {
                                     if (isSaving) {
@@ -1538,7 +1433,8 @@ fun DataEntryDialog(
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
                                         text = if (isEditing) stringResource(R.string.update_record) else stringResource(R.string.save_record),
-                                        fontWeight = FontWeight.ExtraBold,
+                                        fontFamily = PlusJakartaSans,
+                                        fontWeight = FontWeight.Bold,
                                         fontSize = 15.sp,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -1548,7 +1444,6 @@ fun DataEntryDialog(
                         }
                     }
                 }
-            }
         }
 
         if (showInAppContactsPicker) {

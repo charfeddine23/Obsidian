@@ -77,17 +77,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.R
 import com.example.data.model.Individual
-import com.example.ui.theme.DayCyan
-import com.example.ui.theme.DayEmerald
-import com.example.ui.theme.DayOrange
-import com.example.ui.theme.DayPurple
-import com.example.ui.theme.DayRose
-import com.example.ui.theme.NeonAmber
-import com.example.ui.theme.NeonCyan
-import com.example.ui.theme.NeonEmerald
-import com.example.ui.theme.NeonRose
-import com.example.ui.theme.NeonViolet
+import com.example.ui.theme.PlayfairDisplay
 import com.example.ui.theme.PlusJakartaSans
+import com.example.ui.theme.rememberEditorialProfilePalette
 import com.example.ui.viewmodel.IndividualViewModel
 import com.example.util.HapticHelper
 import kotlin.math.roundToInt
@@ -118,19 +110,16 @@ fun LuxuryGlassConfirmDialog(
     val content: @Composable () -> Unit = {
         BackHandler(onBack = onDismiss)
 
-        val resolvedAccent = accentColor ?: when {
-            isDestructive -> if (isDarkTheme) NeonRose else DayRose
-            else -> if (isDarkTheme) NeonCyan else DayCyan
-        }
-        val secondaryAccent = if (isDarkTheme) NeonViolet else DayPurple
-        val destructiveAccent = if (isDarkTheme) NeonRose else DayRose
-        val panelBg = if (isDarkTheme) Color(0xFA091121) else Color(0xFFFBFCFE)
-        val confirmContentColor = if (!isDestructive && isDarkTheme) Color(0xFF04141F) else Color.White
+        val palette = rememberEditorialProfilePalette(isDarkTheme)
+        val resolvedAccent = accentColor ?: if (isDestructive) palette.crimsonAccent else palette.sagePillText
+        val destructiveAccent = palette.crimsonAccent
+        val confirmBg = if (isDestructive) destructiveAccent else palette.ctaBackground
+        val confirmContentColor = if (isDestructive) Color.White else palette.ctaContent
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = if (isDarkTheme) 0.68f else 0.45f))
+            .background(Color.Black.copy(alpha = if (isDarkTheme) 0.66f else 0.44f))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -140,7 +129,6 @@ fun LuxuryGlassConfirmDialog(
             .padding(20.dp),
         contentAlignment = Alignment.Center
     ) {
-        val useCustomGlass = com.example.ui.theme.LocalLiquidGlassConfig.current.customGlassEnabled
         Box(
             modifier = Modifier
                 .fillMaxWidth(0.94f)
@@ -150,47 +138,15 @@ fun LuxuryGlassConfirmDialog(
                     indication = null,
                     onClick = {}
                 )
-                .then(
-                    if (useCustomGlass) {
-                        Modifier.liquidGlassSurface(
-                            accentColor = resolvedAccent,
-                            secondaryColor = secondaryAccent,
-                            isDarkTheme = isDarkTheme
-                        )
-                    } else {
-                        Modifier
-                            .shadow(
-                                elevation = 24.dp,
-                                shape = RoundedCornerShape(24.dp),
-                                ambientColor = resolvedAccent.copy(alpha = 0.28f),
-                                spotColor = resolvedAccent.copy(alpha = 0.24f)
-                            )
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(panelBg)
-                            .drawBehind {
-                                val r = size.width * 0.85f
-                                if (size.minDimension >= 2f && r >= 1f) {
-                                    drawCircle(
-                                        brush = Brush.radialGradient(
-                                            colors = listOf(
-                                                resolvedAccent.copy(alpha = if (isDarkTheme) 0.16f else 0.09f),
-                                                Color.Transparent
-                                            ),
-                                            center = Offset(size.width * 0.2f, 0f),
-                                            radius = r
-                                        ),
-                                        center = Offset(size.width * 0.2f, 0f),
-                                        radius = r
-                                    )
-                                }
-                            }
-                            .border(
-                                width = 1.2.dp,
-                                brush = Brush.linearGradient(listOf(resolvedAccent.copy(alpha = 0.8f), secondaryAccent.copy(alpha = 0.45f))),
-                                shape = RoundedCornerShape(24.dp)
-                            )
-                    }
+                .shadow(
+                    elevation = 16.dp,
+                    shape = RoundedCornerShape(24.dp),
+                    ambientColor = Color(0x18000000),
+                    spotColor = Color(0x22000000)
                 )
+                .clip(RoundedCornerShape(24.dp))
+                .background(palette.cardBackground)
+                .border(1.dp, palette.cardBorder, RoundedCornerShape(24.dp))
                 .padding(20.dp)
                 .testTag(dialogTestTag)
         ) {
@@ -206,37 +162,24 @@ fun LuxuryGlassConfirmDialog(
                     Box(
                         modifier = Modifier
                             .size(44.dp)
-                            .then(
-                                if (useCustomGlass) {
-                                    Modifier.liquidGlassSurface(
-                                        shape = RoundedCornerShape(14.dp),
-                                        accentColor = resolvedAccent,
-                                        isDarkTheme = isDarkTheme,
-                                        isInnerPanel = true,
-                                        cornerRadiusOverrideDp = 14.dp
-                                    )
-                                } else {
-                                    Modifier
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(resolvedAccent.copy(alpha = if (isDarkTheme) 0.20f else 0.14f))
-                                        .border(1.1.dp, resolvedAccent.copy(alpha = 0.7f), RoundedCornerShape(14.dp))
-                                }
-                            ),
+                            .clip(CircleShape)
+                            .background(if (isDestructive) destructiveAccent.copy(alpha = 0.12f) else palette.sagePillBg)
+                            .border(1.dp, palette.cardBorder, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = icon,
                             contentDescription = null,
                             tint = resolvedAccent,
-                            modifier = Modifier.size(22.dp)
+                            modifier = Modifier.size(21.dp)
                         )
                     }
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontFamily = PlusJakartaSans,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        fontSize = 18.sp,
+                        fontFamily = PlayfairDisplay,
+                        fontWeight = FontWeight.Bold,
+                        color = palette.inkPrimary,
                         modifier = Modifier.weight(1f)
                     )
                     IconButton(
@@ -246,27 +189,15 @@ fun LuxuryGlassConfirmDialog(
                         Box(
                             modifier = Modifier
                                 .size(38.dp)
-                                .then(
-                                    if (useCustomGlass) {
-                                        Modifier.liquidGlassSurface(
-                                            shape = CircleShape,
-                                            accentColor = resolvedAccent,
-                                            isDarkTheme = isDarkTheme,
-                                            isButton = true,
-                                            isInnerPanel = true
-                                        )
-                                    } else {
-                                        Modifier
-                                            .clip(CircleShape)
-                                            .background(if (isDarkTheme) Color(0x1EFFFFFF) else Color(0xFFE2E8F0))
-                                    }
-                                ),
+                                .clip(CircleShape)
+                                .background(palette.softSurface)
+                                .border(1.dp, palette.cardBorder, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = stringResource(R.string.cancel),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                tint = palette.inkPrimary,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -276,7 +207,8 @@ fun LuxuryGlassConfirmDialog(
                 Text(
                     text = message,
                     fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontFamily = PlusJakartaSans,
+                    color = palette.inkSecondary,
                     lineHeight = 20.sp
                 )
 
@@ -287,8 +219,7 @@ fun LuxuryGlassConfirmDialog(
                     if (!cancelLabel.isNullOrBlank()) {
                         GlassOutlinedButton(
                             onClick = onDismiss,
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, resolvedAccent.copy(alpha = 0.45f)),
+                            shape = RoundedCornerShape(50),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(48.dp)
@@ -297,6 +228,7 @@ fun LuxuryGlassConfirmDialog(
                             Text(
                                 text = cancelLabel,
                                 fontWeight = FontWeight.SemiBold,
+                                color = palette.inkPrimary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -306,8 +238,8 @@ fun LuxuryGlassConfirmDialog(
                     if (!secondaryActionLabel.isNullOrBlank() && onSecondaryAction != null) {
                         GlassOutlinedButton(
                             onClick = onSecondaryAction,
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, destructiveAccent.copy(alpha = 0.55f)),
+                            shape = RoundedCornerShape(50),
+                            border = BorderStroke(1.dp, destructiveAccent.copy(alpha = 0.50f)),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(48.dp)
@@ -325,9 +257,9 @@ fun LuxuryGlassConfirmDialog(
 
                     GlassButton(
                         onClick = onConfirm,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(50),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = resolvedAccent,
+                            containerColor = confirmBg,
                             contentColor = confirmContentColor
                         ),
                         modifier = Modifier
@@ -337,7 +269,7 @@ fun LuxuryGlassConfirmDialog(
                     ) {
                         Text(
                             text = confirmLabel,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontWeight = FontWeight.Bold,
                             fontFamily = PlusJakartaSans,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -379,13 +311,13 @@ fun QuickDimensionsEditSheet(
     BackHandler(onBack = onDismiss)
 
     val context = LocalContext.current
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     val isAr = currentLang == "ar"
     val isFr = currentLang == "fr"
-    val accentCyan = if (isDarkTheme) NeonCyan else DayCyan
-    val accentViolet = if (isDarkTheme) NeonViolet else DayPurple
-    val accentEmerald = if (isDarkTheme) NeonEmerald else DayEmerald
-    val accentRose = if (isDarkTheme) NeonRose else DayRose
-    val panelBg = if (isDarkTheme) Color(0xFA091121) else Color(0xFFFBFCFE)
+    val accentCyan = palette.sagePillText
+    val accentViolet = palette.inkSecondary
+    val accentEmerald = palette.verifiedEmerald
+    val accentRose = palette.crimsonAccent
 
     var lengthText by remember(individual.id) { mutableStateOf(Individual.formatNumber(individual.length)) }
     var widthText by remember(individual.id) { mutableStateOf(Individual.formatNumber(individual.width)) }
@@ -409,7 +341,7 @@ fun QuickDimensionsEditSheet(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = if (isDarkTheme) 0.68f else 0.45f))
+            .background(Color.Black.copy(alpha = if (isDarkTheme) 0.66f else 0.44f))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -419,7 +351,6 @@ fun QuickDimensionsEditSheet(
             .padding(18.dp),
         contentAlignment = Alignment.Center
     ) {
-        val useCustomGlass = com.example.ui.theme.LocalLiquidGlassConfig.current.customGlassEnabled
         Box(
             modifier = Modifier
                 .fillMaxWidth(0.95f)
@@ -429,25 +360,10 @@ fun QuickDimensionsEditSheet(
                     indication = null,
                     onClick = {}
                 )
-                .then(
-                    if (useCustomGlass) {
-                        Modifier.liquidGlassSurface(
-                            accentColor = accentEmerald,
-                            secondaryColor = accentCyan,
-                            isDarkTheme = isDarkTheme
-                        )
-                    } else {
-                        Modifier
-                            .shadow(24.dp, RoundedCornerShape(24.dp))
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(panelBg)
-                            .border(
-                                1.2.dp,
-                                Brush.linearGradient(listOf(accentEmerald, accentCyan)),
-                                RoundedCornerShape(24.dp)
-                            )
-                    }
-                )
+                .shadow(16.dp, RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(24.dp))
+                .background(palette.cardBackground)
+                .border(1.dp, palette.cardBorder, RoundedCornerShape(24.dp))
                 .padding(18.dp)
                 .testTag("quick_dimensions_sheet")
         ) {
@@ -463,29 +379,16 @@ fun QuickDimensionsEditSheet(
                     Box(
                         modifier = Modifier
                             .size(42.dp)
-                            .then(
-                                if (useCustomGlass) {
-                                    Modifier.liquidGlassSurface(
-                                        shape = RoundedCornerShape(13.dp),
-                                        accentColor = accentEmerald,
-                                        isDarkTheme = isDarkTheme,
-                                        isInnerPanel = true,
-                                        cornerRadiusOverrideDp = 13.dp
-                                    )
-                                } else {
-                                    Modifier
-                                        .clip(RoundedCornerShape(13.dp))
-                                        .background(accentEmerald.copy(alpha = 0.16f))
-                                        .border(1.dp, accentEmerald.copy(alpha = 0.65f), RoundedCornerShape(13.dp))
-                                }
-                            ),
+                            .clip(CircleShape)
+                            .background(palette.sagePillBg)
+                            .border(1.dp, palette.cardBorder, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Straighten,
                             contentDescription = null,
                             tint = accentEmerald,
-                            modifier = Modifier.size(21.dp)
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                     Column(modifier = Modifier.weight(1f)) {
@@ -495,14 +398,15 @@ fun QuickDimensionsEditSheet(
                                 isFr -> "Ajustement rapide des dimensions"
                                 else -> "Quick Dimensions Edit"
                             },
-                            fontSize = 15.5.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontFamily = PlusJakartaSans,
-                            color = MaterialTheme.colorScheme.onSurface
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = PlayfairDisplay,
+                            color = palette.inkPrimary
                         )
                         Text(
                             text = individual.fullName,
                             fontSize = 11.5.sp,
+                            fontFamily = PlusJakartaSans,
                             fontWeight = FontWeight.SemiBold,
                             color = accentCyan,
                             maxLines = 1,
@@ -516,27 +420,15 @@ fun QuickDimensionsEditSheet(
                         Box(
                             modifier = Modifier
                                 .size(38.dp)
-                                .then(
-                                    if (useCustomGlass) {
-                                        Modifier.liquidGlassSurface(
-                                            shape = CircleShape,
-                                            accentColor = accentCyan,
-                                            isDarkTheme = isDarkTheme,
-                                            isButton = true,
-                                            isInnerPanel = true
-                                        )
-                                    } else {
-                                        Modifier
-                                            .clip(CircleShape)
-                                            .background(if (isDarkTheme) Color(0x1EFFFFFF) else Color(0xFFE2E8F0))
-                                    }
-                                ),
+                                .clip(CircleShape)
+                                .background(palette.softSurface)
+                                .border(1.dp, palette.cardBorder, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = stringResource(R.string.cancel),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                tint = palette.inkPrimary,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -607,25 +499,19 @@ fun QuickDimensionsEditSheet(
                         val isSelected = dTypeText.equals(preset, ignoreCase = true)
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(
-                                    if (isSelected) accentViolet.copy(alpha = if (isDarkTheme) 0.26f else 0.16f)
-                                    else if (isDarkTheme) Color(0x1EFFFFFF) else Color(0xFFE2E8F0)
-                                )
-                                .border(
-                                    width = if (isSelected) 1.1.dp else 0.8.dp,
-                                    color = if (isSelected) accentViolet else accentViolet.copy(alpha = 0.25f),
-                                    shape = RoundedCornerShape(10.dp)
-                                )
+                                .clip(RoundedCornerShape(50))
+                                .background(if (isSelected) palette.ctaBackground else palette.softSurface)
+                                .border(1.dp, palette.cardBorder, RoundedCornerShape(50))
                                 .clickable { dTypeText = if (isSelected) "" else preset }
-                                .padding(horizontal = 9.dp, vertical = 6.dp),
+                                .padding(horizontal = 11.dp, vertical = 6.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = preset,
                                 fontSize = 11.sp,
-                                fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.SemiBold,
-                                color = if (isSelected) accentViolet else MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontFamily = PlusJakartaSans,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                color = if (isSelected) palette.ctaContent else palette.inkSecondary,
                                 maxLines = 1
                             )
                         }
@@ -636,23 +522,10 @@ fun QuickDimensionsEditSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .then(
-                            if (useCustomGlass) {
-                                Modifier.liquidGlassSurface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    accentColor = accentEmerald,
-                                    isDarkTheme = isDarkTheme,
-                                    isInnerPanel = true,
-                                    cornerRadiusOverrideDp = 14.dp
-                                )
-                            } else {
-                                Modifier
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(accentEmerald.copy(alpha = if (isDarkTheme) 0.14f else 0.09f))
-                                    .border(1.dp, accentEmerald.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
-                            }
-                        )
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(palette.softSurface)
+                        .border(1.dp, palette.cardBorder, RoundedCornerShape(16.dp))
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -660,28 +533,30 @@ fun QuickDimensionsEditSheet(
                         Text(
                             text = stringResource(R.string.size),
                             fontSize = 10.5.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            fontFamily = PlusJakartaSans,
+                            color = palette.inkMuted
                         )
                         Text(
                             text = Individual.formatNumber(previewSize),
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Black,
-                            fontFamily = PlusJakartaSans,
-                            color = accentEmerald
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = PlayfairDisplay,
+                            color = palette.inkPrimary
                         )
                     }
                     Column(horizontalAlignment = Alignment.End) {
                         Text(
                             text = "BOOST",
                             fontSize = 10.5.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            fontFamily = PlusJakartaSans,
+                            color = palette.inkMuted
                         )
                         Text(
                             text = Individual.formatNumber(previewBoost),
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Black,
-                            fontFamily = PlusJakartaSans,
-                            color = accentCyan
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = PlayfairDisplay,
+                            color = accentEmerald
                         )
                     }
                 }
@@ -701,7 +576,7 @@ fun QuickDimensionsEditSheet(
                 ) {
                     GlassOutlinedButton(
                         onClick = onDismiss,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(50),
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp)
@@ -723,10 +598,10 @@ fun QuickDimensionsEditSheet(
                                 }
                             }
                         },
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(50),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = accentEmerald,
-                            contentColor = Color(0xFF04141F)
+                            containerColor = palette.ctaBackground,
+                            contentColor = palette.ctaContent
                         ),
                         modifier = Modifier
                             .weight(1.3f)
@@ -741,7 +616,7 @@ fun QuickDimensionsEditSheet(
                                 isFr -> "Enregistrer"
                                 else -> "Save"
                             },
-                            fontWeight = FontWeight.ExtraBold
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
@@ -760,6 +635,7 @@ private fun DimensionQuickRow(
     onTextChange: (String) -> Unit,
     onStep: (Double) -> Unit
 ) {
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -770,11 +646,11 @@ private fun DimensionQuickRow(
             modifier = Modifier
                 .minimumInteractiveComponentSize()
                 .size(48.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(if (isDarkTheme) Color(0x1EFFFFFF) else Color(0xFFE2E8F0))
-                .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                .clip(CircleShape)
+                .background(palette.softSurface)
+                .border(1.dp, palette.cardBorder, CircleShape)
         ) {
-            Icon(imageVector = Icons.Default.Remove, contentDescription = "-0.5", tint = accent)
+            Icon(imageVector = Icons.Default.Remove, contentDescription = "-0.5", tint = palette.inkPrimary)
         }
         OutlinedTextField(
             value = text,
@@ -792,9 +668,9 @@ private fun DimensionQuickRow(
             modifier = Modifier
                 .minimumInteractiveComponentSize()
                 .size(48.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(accent.copy(alpha = if (isDarkTheme) 0.18f else 0.12f))
-                .border(1.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+                .clip(CircleShape)
+                .background(palette.sagePillBg)
+                .border(1.dp, palette.cardBorder, CircleShape)
         ) {
             Icon(imageVector = Icons.Default.Add, contentDescription = "+0.5", tint = accent)
         }
@@ -817,19 +693,18 @@ fun QuickPhoneEditSheet(
 
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     val isAr = currentLang == "ar"
     val isFr = currentLang == "fr"
-    val accentCyan = if (isDarkTheme) NeonCyan else DayCyan
-    val accentEmerald = if (isDarkTheme) NeonEmerald else DayEmerald
-    val accentAmber = if (isDarkTheme) NeonAmber else DayOrange
-    val panelBg = if (isDarkTheme) Color(0xFA091121) else Color(0xFFFBFCFE)
+    val accentCyan = palette.sagePillText
+    val accentAmber = palette.amberAccent
 
     var phoneText by remember(individual.id) { mutableStateOf(individual.phoneNumber) }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = if (isDarkTheme) 0.68f else 0.45f))
+            .background(Color.Black.copy(alpha = if (isDarkTheme) 0.66f else 0.44f))
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -839,7 +714,6 @@ fun QuickPhoneEditSheet(
             .padding(18.dp),
         contentAlignment = Alignment.Center
     ) {
-        val useCustomGlass = com.example.ui.theme.LocalLiquidGlassConfig.current.customGlassEnabled
         Box(
             modifier = Modifier
                 .fillMaxWidth(0.94f)
@@ -849,25 +723,10 @@ fun QuickPhoneEditSheet(
                     indication = null,
                     onClick = {}
                 )
-                .then(
-                    if (useCustomGlass) {
-                        Modifier.liquidGlassSurface(
-                            accentColor = accentCyan,
-                            secondaryColor = accentEmerald,
-                            isDarkTheme = isDarkTheme
-                        )
-                    } else {
-                        Modifier
-                            .shadow(24.dp, RoundedCornerShape(24.dp))
-                            .clip(RoundedCornerShape(24.dp))
-                            .background(panelBg)
-                            .border(
-                                1.2.dp,
-                                Brush.linearGradient(listOf(accentCyan, accentEmerald)),
-                                RoundedCornerShape(24.dp)
-                            )
-                    }
-                )
+                .shadow(16.dp, RoundedCornerShape(24.dp))
+                .clip(RoundedCornerShape(24.dp))
+                .background(palette.cardBackground)
+                .border(1.dp, palette.cardBorder, RoundedCornerShape(24.dp))
                 .padding(18.dp)
                 .testTag("quick_phone_sheet")
         ) {
@@ -883,29 +742,16 @@ fun QuickPhoneEditSheet(
                     Box(
                         modifier = Modifier
                             .size(42.dp)
-                            .then(
-                                if (useCustomGlass) {
-                                    Modifier.liquidGlassSurface(
-                                        shape = RoundedCornerShape(13.dp),
-                                        accentColor = accentCyan,
-                                        isDarkTheme = isDarkTheme,
-                                        isInnerPanel = true,
-                                        cornerRadiusOverrideDp = 13.dp
-                                    )
-                                } else {
-                                    Modifier
-                                        .clip(RoundedCornerShape(13.dp))
-                                        .background(accentCyan.copy(alpha = 0.16f))
-                                        .border(1.dp, accentCyan.copy(alpha = 0.65f), RoundedCornerShape(13.dp))
-                                }
-                            ),
+                            .clip(CircleShape)
+                            .background(palette.sagePillBg)
+                            .border(1.dp, palette.cardBorder, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.Phone,
                             contentDescription = null,
                             tint = accentCyan,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(19.dp)
                         )
                     }
                     Column(modifier = Modifier.weight(1f)) {
@@ -915,14 +761,15 @@ fun QuickPhoneEditSheet(
                                 isFr -> "Téléphone & actions rapides"
                                 else -> "Phone & Quick Actions"
                             },
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontFamily = PlusJakartaSans,
-                            color = MaterialTheme.colorScheme.onSurface
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = PlayfairDisplay,
+                            color = palette.inkPrimary
                         )
                         Text(
                             text = individual.fullName,
                             fontSize = 11.5.sp,
+                            fontFamily = PlusJakartaSans,
                             fontWeight = FontWeight.SemiBold,
                             color = accentCyan,
                             maxLines = 1,
@@ -936,27 +783,15 @@ fun QuickPhoneEditSheet(
                         Box(
                             modifier = Modifier
                                 .size(38.dp)
-                                .then(
-                                    if (useCustomGlass) {
-                                        Modifier.liquidGlassSurface(
-                                            shape = CircleShape,
-                                            accentColor = accentCyan,
-                                            isDarkTheme = isDarkTheme,
-                                            isButton = true,
-                                            isInnerPanel = true
-                                        )
-                                    } else {
-                                        Modifier
-                                            .clip(CircleShape)
-                                            .background(if (isDarkTheme) Color(0x1EFFFFFF) else Color(0xFFE2E8F0))
-                                    }
-                                ),
+                                .clip(CircleShape)
+                                .background(palette.softSurface)
+                                .border(1.dp, palette.cardBorder, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = stringResource(R.string.cancel),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                tint = palette.inkPrimary,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -973,13 +808,12 @@ fun QuickPhoneEditSheet(
                                 HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                                 clipboard.setText(AnnotatedString(phoneText.trim()))
                             },
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, accentCyan.copy(alpha = 0.5f)),
+                            shape = RoundedCornerShape(50),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(48.dp)
                         ) {
-                            Icon(imageVector = Icons.Default.ContentCopy, contentDescription = null, tint = accentCyan, modifier = Modifier.size(16.dp))
+                            Icon(imageVector = Icons.Default.ContentCopy, contentDescription = null, tint = palette.inkPrimary, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = when {
@@ -996,8 +830,7 @@ fun QuickPhoneEditSheet(
                                 val dialIntent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${Uri.encode(phoneText.trim())}"))
                                 runCatching { context.startActivity(dialIntent) }
                             },
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, accentAmber.copy(alpha = 0.55f)),
+                            shape = RoundedCornerShape(50),
                             modifier = Modifier
                                 .weight(1f)
                                 .height(48.dp)
@@ -1010,7 +843,7 @@ fun QuickPhoneEditSheet(
                                     isFr -> "Appeler"
                                     else -> "Call"
                                 },
-                                color = accentAmber,
+                                color = palette.inkPrimary,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -1035,7 +868,7 @@ fun QuickPhoneEditSheet(
                 ) {
                     GlassOutlinedButton(
                         onClick = onDismiss,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(50),
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp)
@@ -1047,10 +880,10 @@ fun QuickPhoneEditSheet(
                             HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                             onSave(phoneText)
                         },
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(50),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = accentCyan,
-                            contentColor = Color(0xFF04141F)
+                            containerColor = palette.ctaBackground,
+                            contentColor = palette.ctaContent
                         ),
                         modifier = Modifier
                             .weight(1.3f)
@@ -1065,7 +898,7 @@ fun QuickPhoneEditSheet(
                                 isFr -> "Enregistrer"
                                 else -> "Save"
                             },
-                            fontWeight = FontWeight.ExtraBold
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }

@@ -53,32 +53,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.data.roadmap.RoadmapManager
+import androidx.compose.foundation.shape.CircleShape
 import com.example.data.roadmap.XpHistoryEntry
 import com.example.data.roadmap.XpSourceCategory
-import com.example.ui.components.ElectricMint
-import com.example.ui.components.LiquidGlassCard
-import com.example.ui.components.MilestoneGold
-import com.example.ui.components.NeonAqua
-import com.example.ui.components.RoadmapAmbientBackground
-import com.example.ui.components.WarmFireOrange
-import com.example.ui.components.liquidGlassSurface
-import com.example.ui.theme.DayCyan
-import com.example.ui.theme.DayEmerald
-import com.example.ui.theme.DayGlassSurface
-import com.example.ui.theme.DayGlassSurfaceElevated
-import com.example.ui.theme.DayOrange
-import com.example.ui.theme.DayPurple
-import com.example.ui.theme.DayRose
-import com.example.ui.theme.DayTextPrimary
-import com.example.ui.theme.DayTextSecondary
+import com.example.ui.theme.EditorialPillBadge
+import com.example.ui.theme.EditorialSectionCard
 import com.example.ui.theme.LocalAppDarkTheme
-import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.LocalScaffoldContentPadding
-import com.example.ui.theme.NeonCyan
-import com.example.ui.theme.NeonEmerald
-import com.example.ui.theme.NeonViolet
+import com.example.ui.theme.PlayfairDisplay
 import com.example.ui.theme.PlusJakartaSans
+import com.example.ui.theme.rememberEditorialProfilePalette
 import com.example.ui.viewmodel.IndividualViewModel
 import com.example.util.HapticHelper
 import java.text.NumberFormat
@@ -115,12 +99,10 @@ fun XpLogsContent(
         }
     }
 
-    val cyanTone = if (isDarkTheme) NeonCyan else DayCyan
-    val violetTone = if (isDarkTheme) NeonViolet else DayPurple
-    val emeraldTone = if (isDarkTheme) ElectricMint else DayEmerald
-    val orangeTone = if (isDarkTheme) WarmFireOrange else DayOrange
-    val descColor = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
-    val glassConfig = LocalLiquidGlassConfig.current
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
+    val cyanTone = palette.sagePillText
+    val emeraldTone = palette.verifiedEmerald
+    val descColor = palette.inkSecondary
 
     val scaffoldPadding = LocalScaffoldContentPadding.current
 
@@ -195,55 +177,30 @@ fun XpLogsContent(
             ) {
                 filters.forEach { (cat, label) ->
                     val isSelected = selectedCategory == cat
-                    val chipAccent = when (cat) {
-                        XpSourceCategory.TASK -> emeraldTone
-                        XpSourceCategory.STRIKE -> orangeTone
-                        XpSourceCategory.PERSON -> violetTone
-                        XpSourceCategory.DEFLAME -> cyanTone
-                        XpSourceCategory.GIRL -> if (isDarkTheme) Color(0xFFEC4899) else Color(0xFFBE185D)
-                        XpSourceCategory.SKIP_KEY -> if (isDarkTheme) MilestoneGold else DayOrange
-                        XpSourceCategory.RETROACTIVE -> cyanTone
-                        else -> violetTone
-                    }
                     Box(
                         modifier = Modifier
                             .minimumInteractiveComponentSize()
                             .heightIn(min = 48.dp)
-                            .then(
-                                if (glassConfig.customGlassEnabled) {
-                                    Modifier.liquidGlassSurface(
-                                        accentColor = chipAccent,
-                                        isDarkTheme = isDarkTheme,
-                                        isButton = true,
-                                        selected = isSelected,
-                                        cornerRadiusOverrideDp = 10.dp
-                                    )
-                                } else {
-                                    Modifier
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(
-                                            if (isSelected) chipAccent.copy(alpha = if (isDarkTheme) 0.22f else 0.14f)
-                                            else if (isDarkTheme) Color(0x33162033) else DayGlassSurface
-                                        )
-                                        .border(
-                                            width = if (isSelected) 1.2.dp else 1.dp,
-                                            color = if (isSelected) chipAccent else if (isDarkTheme) Color(0x26FFFFFF) else Color(0xFFCBD5E1),
-                                            shape = RoundedCornerShape(10.dp)
-                                        )
-                                }
+                            .clip(RoundedCornerShape(50))
+                            .background(if (isSelected) palette.ctaBackground else palette.cardBackground)
+                            .border(
+                                width = 1.dp,
+                                color = if (isSelected) palette.ctaBackground else palette.cardBorder,
+                                shape = RoundedCornerShape(50)
                             )
                             .clickable {
                                 HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                                 selectedCategory = cat
                             }
-                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = label,
-                            fontSize = 11.sp,
-                            fontWeight = if (isSelected) FontWeight.Black else FontWeight.Medium,
-                            color = if (isSelected) chipAccent else descColor,
+                            fontSize = 11.5.sp,
+                            fontFamily = PlusJakartaSans,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                            color = if (isSelected) palette.ctaContent else descColor,
                             maxLines = 1
                         )
                     }
@@ -257,18 +214,17 @@ fun XpLogsContent(
                     .weight(1f)
             ) {
                 if (filteredLogs.isEmpty()) {
-                    LiquidGlassCard(
+                    EditorialSectionCard(
+                        palette = palette,
+                        cornerRadius = 22.dp,
+                        contentPadding = 28.dp,
                         modifier = Modifier
                             .fillMaxWidth()
                             .align(Alignment.TopCenter)
-                            .padding(top = 12.dp),
-                        shape = RoundedCornerShape(16.dp),
-                        darkTheme = isDarkTheme
+                            .padding(top = 12.dp)
                     ) {
                         Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(28.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Icon(
@@ -284,9 +240,10 @@ fun XpLogsContent(
                                     isFr -> "Aucun journal XP enregistré ici pour l'instant."
                                     else -> "No XP gains logged here yet. Every XP earned and its reason will appear here."
                                 },
-                                fontSize = 13.sp,
+                                fontSize = 13.5.sp,
+                                fontFamily = PlayfairDisplay,
                                 fontWeight = FontWeight.Bold,
-                                color = descColor,
+                                color = palette.inkPrimary,
                                 textAlign = TextAlign.Center
                             )
                         }
@@ -325,42 +282,27 @@ private fun XpLogSummaryCard(
     isDarkTheme: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val glassConfig = LocalLiquidGlassConfig.current
-    val bgBrush = if (isDarkTheme) {
-        Brush.verticalGradient(listOf(accentColor.copy(alpha = 0.20f), Color(0xCC0D1525)))
-    } else {
-        Brush.verticalGradient(listOf(Color.White, DayGlassSurfaceElevated))
-    }
-    Column(
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
+    EditorialSectionCard(
+        palette = palette,
+        cornerRadius = 20.dp,
+        contentPadding = 14.dp,
         modifier = modifier
-            .then(
-                if (glassConfig.customGlassEnabled) {
-                    Modifier.liquidGlassSurface(
-                        accentColor = accentColor,
-                        isDarkTheme = isDarkTheme,
-                        cornerRadiusOverrideDp = 14.dp
-                    )
-                } else {
-                    Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(bgBrush)
-                        .border(1.dp, accentColor.copy(alpha = if (isDarkTheme) 0.45f else 0.5f), RoundedCornerShape(14.dp))
-                }
-            )
-            .padding(horizontal = 12.dp, vertical = 10.dp)
     ) {
         Text(
             text = value,
-            fontSize = 19.sp,
-            fontWeight = FontWeight.Black,
-            fontFamily = PlusJakartaSans,
+            fontSize = 22.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = PlayfairDisplay,
             color = accentColor
         )
+        Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = label,
             fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            color = if (isDarkTheme) Color(0xFFE2E8F0) else DayTextPrimary,
+            fontFamily = PlusJakartaSans,
+            fontWeight = FontWeight.SemiBold,
+            color = palette.inkSecondary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -374,15 +316,16 @@ private fun XpLogDetailCard(
     currentLang: String,
     isDarkTheme: Boolean
 ) {
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     val isAr = currentLang == "ar"
     val isFr = currentLang == "fr"
 
-    val emeraldTone = if (isDarkTheme) ElectricMint else DayEmerald
-    val cyanTone = if (isDarkTheme) NeonAqua else DayCyan
-    val violetTone = if (isDarkTheme) NeonViolet else DayPurple
-    val orangeTone = if (isDarkTheme) WarmFireOrange else DayOrange
-    val goldTone = if (isDarkTheme) MilestoneGold else DayOrange
-    val negColor = if (isDarkTheme) Color(0xFFF87171) else DayRose
+    val emeraldTone = palette.verifiedEmerald
+    val cyanTone = palette.sagePillText
+    val violetTone = palette.inkPrimary
+    val orangeTone = palette.amberAccent
+    val goldTone = palette.amberAccent
+    val negColor = palette.crimsonAccent
 
     val (icon, accent, categoryLabel) = when (entry.category) {
         XpSourceCategory.TASK -> Triple(
@@ -402,7 +345,7 @@ private fun XpLogDetailCard(
         )
         XpSourceCategory.GIRL -> Triple(
             Icons.Default.Female,
-            if (isDarkTheme) Color(0xFFFF66B2) else Color(0xFFDB2777),
+            if (isDarkTheme) Color(0xFFF472B6) else Color(0xFFBE185D),
             "Girl"
         )
         XpSourceCategory.STRIKE -> Triple(
@@ -417,12 +360,12 @@ private fun XpLogDetailCard(
         )
         XpSourceCategory.RETROACTIVE -> Triple(
             Icons.Default.History,
-            if (isDarkTheme) NeonCyan else DayCyan,
+            cyanTone,
             if (isAr) "مزامنة" else if (isFr) "Synchro" else "Sync"
         )
         XpSourceCategory.SYSTEM -> Triple(
             Icons.Default.AutoAwesome,
-            if (isDarkTheme) Color(0xFFCBD5E1) else DayTextSecondary,
+            palette.inkSecondary,
             if (isAr) "النظام" else if (isFr) "Système" else "System"
         )
     }
@@ -432,114 +375,95 @@ private fun XpLogDetailCard(
     val sourceText = entry.getLocalizedConcernedParty(currentLang)
     val reasonText = entry.getLocalizedDetail(currentLang)
 
-    val glassConfig = LocalLiquidGlassConfig.current
-    val cardBg = if (isDarkTheme) Color(0xAA131C30) else DayGlassSurface
-    val titleColor = if (isDarkTheme) Color(0xFFF8FAFC) else DayTextPrimary
-    val descColor = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(
-                if (glassConfig.customGlassEnabled) {
-                    Modifier.liquidGlassSurface(
-                        accentColor = accent,
-                        isDarkTheme = isDarkTheme,
-                        cornerRadiusOverrideDp = 14.dp
-                    )
-                } else {
-                    Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(cardBg)
-                        .border(1.dp, accent.copy(alpha = if (isDarkTheme) 0.32f else 0.4f), RoundedCornerShape(14.dp))
-                }
-            )
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    EditorialSectionCard(
+        palette = palette,
+        cornerRadius = 18.dp,
+        contentPadding = 12.dp,
+        modifier = Modifier.fillMaxWidth()
     ) {
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(accent.copy(alpha = if (isDarkTheme) 0.16f else 0.12f))
-                .border(1.dp, accent.copy(alpha = 0.5f), RoundedCornerShape(10.dp)),
-            contentAlignment = Alignment.Center
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = categoryLabel,
-                tint = accent,
-                modifier = Modifier.size(18.dp)
-            )
-        }
-
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(palette.softSurface)
+                    .border(1.dp, palette.cardBorder, CircleShape),
+                contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(5.dp))
-                        .background(accent.copy(alpha = 0.16f))
-                        .padding(horizontal = 6.dp, vertical = 1.5.dp)
+                Icon(
+                    imageVector = icon,
+                    contentDescription = categoryLabel,
+                    tint = accent,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text(
+                    EditorialPillBadge(
                         text = categoryLabel,
+                        palette = palette,
+                        backgroundColor = palette.sagePillBg,
+                        textColor = accent
+                    )
+                    Text(
+                        text = formattedTime,
                         fontSize = 9.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = accent
+                        fontFamily = PlusJakartaSans,
+                        color = palette.inkMuted,
+                        maxLines = 1
                     )
                 }
+
                 Text(
-                    text = formattedTime,
-                    fontSize = 9.5.sp,
-                    color = descColor,
+                    text = sourceText,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = PlayfairDisplay,
+                    color = palette.inkPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                if (reasonText.isNotBlank()) {
+                    Text(
+                        text = when {
+                            isAr -> "السبب: $reasonText"
+                            isFr -> "Raison : $reasonText"
+                            else -> "Reason: $reasonText"
+                        },
+                        fontSize = 11.sp,
+                        fontFamily = PlusJakartaSans,
+                        color = palette.inkSecondary,
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(amountColor.copy(alpha = 0.12f))
+                    .border(1.dp, amountColor.copy(alpha = 0.45f), RoundedCornerShape(50))
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+            ) {
+                Text(
+                    text = "$amountPrefix${entry.amount} XP",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = PlusJakartaSans,
+                    color = amountColor,
                     maxLines = 1
                 )
             }
-
-            Text(
-                text = sourceText,
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.Bold,
-                fontFamily = PlusJakartaSans,
-                color = titleColor,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-
-            if (reasonText.isNotBlank()) {
-                Text(
-                    text = when {
-                        isAr -> "السبب: $reasonText"
-                        isFr -> "Raison : $reasonText"
-                        else -> "Reason: $reasonText"
-                    },
-                    fontSize = 11.sp,
-                    color = descColor,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-
-        Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(50))
-                .background(amountColor.copy(alpha = if (isDarkTheme) 0.16f else 0.12f))
-                .border(1.dp, amountColor.copy(alpha = 0.55f), RoundedCornerShape(50))
-                .padding(horizontal = 9.dp, vertical = 4.dp)
-        ) {
-            Text(
-                text = "$amountPrefix${entry.amount} XP",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Black,
-                fontFamily = PlusJakartaSans,
-                color = amountColor,
-                maxLines = 1
-            )
         }
     }
 }

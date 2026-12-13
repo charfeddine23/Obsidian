@@ -137,50 +137,51 @@ fun StrikerStatusBadge(
     val infiniteTransition = rememberInfiniteTransition(label = "status_beacon")
     val beaconPulseScale by infiniteTransition.animateFloat(
         initialValue = 0.85f,
-        targetValue = 1.4f,
+        targetValue = 1.35f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1600, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "beacon_scale"
     )
     val beaconPulseAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 0.85f,
+        initialValue = 0.30f,
+        targetValue = 0.75f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1600, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 1800, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "beacon_alpha"
     )
 
+    val pillBg = if (darkTheme) Color(0xFF1B2228) else Color(0xFFFFFFFF)
+    val pillBorder = if (darkTheme) Color(0xFF263038) else Color(0xFFE4EAE6)
+    val pillText = if (darkTheme) Color(0xFFF5F7F6) else Color(0xFF181A1C)
+
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(palette.backgroundTint)
-            .border(1.dp, palette.borderTint, RoundedCornerShape(8.dp))
-            .padding(horizontal = 7.dp, vertical = 2.5.dp)
+            .clip(RoundedCornerShape(50))
+            .background(pillBg)
+            .border(1.dp, pillBorder, RoundedCornerShape(50))
+            .padding(horizontal = 9.dp, vertical = 4.dp)
             .testTag("status_badge_${status.name.lowercase()}")
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Animated Beacon Indicator Dot
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier.size(8.dp)
             ) {
-                // Expanding glowing halo
                 Box(
                     modifier = Modifier
                         .size(8.dp * beaconPulseScale)
                         .clip(CircleShape)
                         .background(palette.primary.copy(alpha = beaconPulseAlpha * 0.4f))
                 )
-                // Solid core center
                 Box(
                     modifier = Modifier
-                        .size(5.dp)
+                        .size(5.5.dp)
                         .clip(CircleShape)
                         .background(palette.primary)
                 )
@@ -190,135 +191,42 @@ fun StrikerStatusBadge(
 
             Text(
                 text = stringResource(status.stringRes),
-                fontSize = 10.5.sp,
-                fontWeight = FontWeight.Bold,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
                 fontFamily = PlusJakartaSans,
-                color = palette.primary,
+                color = pillText,
                 letterSpacing = 0.3.sp
             )
         }
     }
 }
 
-/**
- * Dynamic Animated Frame & Background Card Component
- * Wraps the person's profile with:
- * 1. A subtle rotating animated gradient border/frame tuned to their status color
- * 2. An organic breathing background gradient effect that makes the card feel alive
- */
 @Composable
 fun DynamicAnimatedProfileCard(
     status: StrikerStatus,
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(18.dp),
-    borderWidth: Dp = 1.25.dp,
+    shape: Shape = RoundedCornerShape(22.dp),
+    borderWidth: Dp = 1.dp,
     darkTheme: Boolean = LocalAppDarkTheme.current,
     onClick: (() -> Unit)? = null,
     testTag: String? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val palette = remember(status, darkTheme) { getStatusPalette(status, darkTheme) }
-
-    val infiniteTransition = rememberInfiniteTransition(label = "profile_card_anim")
-
-    // Smooth rotating angle for the border frame
-    val borderAngle by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 6500, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "border_angle"
-    )
-
-    // Breathing pulse for the background dynamic effect
-    val bgPulseAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.04f,
-        targetValue = 0.13f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "bg_pulse"
-    )
-
-    // Compute animated dynamic border brush
-    val angleRad = Math.toRadians(borderAngle.toDouble())
-    val dirX = cos(angleRad).toFloat()
-    val dirY = sin(angleRad).toFloat()
-
-    val animatedBorderBrush = Brush.linearGradient(
-        colors = listOf(
-            palette.primary.copy(alpha = if (darkTheme) 0.85f else 0.7f),
-            palette.secondary.copy(alpha = if (darkTheme) 0.35f else 0.25f),
-            Color.White.copy(alpha = if (darkTheme) 0.15f else 0.4f),
-            palette.primary.copy(alpha = if (darkTheme) 0.75f else 0.6f)
-        ),
-        start = Offset(250f * (1f - dirX), 250f * (1f - dirY)),
-        end = Offset(250f * (1f + dirX), 250f * (1f + dirY))
-    )
-
-    val glassConfig = LocalLiquidGlassConfig.current
-    val useCustomGlass = glassConfig.customGlassEnabled
-    val resolvedShape = if (useCustomGlass) RoundedCornerShape(glassConfig.cornerRadiusDp.dp) else shape
-    val shadowElevation = if (useCustomGlass) 0.dp else if (darkTheme) 5.dp else 8.dp
-    val shadowAmbient = if (darkTheme) Color.Transparent else Color(0x140284C7)
-    val shadowSpot = if (darkTheme) Color.Transparent else Color(0x180F172A)
-
-    val baseBgColor = if (darkTheme) Color(0xDD0D1629) else Color(0xF2FFFFFF)
+    val cardBg = if (darkTheme) Color(0xFF151B20) else Color(0xFFFFFFFF)
+    val borderColor = if (darkTheme) Color(0xFF263038) else Color(0xFFE4EAE6)
 
     val baseModifier = modifier
         .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
-        .then(
-            if (useCustomGlass) {
-                Modifier.liquidGlassSurface(
-                    shape = resolvedShape,
-                    accentColor = palette.primary,
-                    secondaryColor = palette.secondary,
-                    isDarkTheme = darkTheme
-                )
-            } else {
-                Modifier
-                    .shadow(
-                        elevation = shadowElevation,
-                        shape = resolvedShape,
-                        clip = false,
-                        ambientColor = shadowAmbient,
-                        spotColor = shadowSpot
-                    )
-                    .clip(resolvedShape)
-                    .background(baseBgColor)
-                    .drawBehind {
-                        val r = size.width * 0.8f
-                        if (size.minDimension >= 2f && r >= 1f) {
-                            // Dynamic breathing background effect (living radial aura from status badge origin)
-                            drawCircle(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(
-                                        palette.primary.copy(alpha = bgPulseAlpha),
-                                        palette.secondary.copy(alpha = bgPulseAlpha * 0.5f),
-                                        Color.Transparent
-                                    ),
-                                    center = Offset(size.width * 0.25f, size.height * 0.2f),
-                                    radius = r
-                                ),
-                                radius = r,
-                                center = Offset(size.width * 0.25f, size.height * 0.2f)
-                            )
-                        }
-
-                        // Specular top-light refraction edge
-                        drawLine(
-                            color = if (darkTheme) Color(0x2AFFFFFF) else Color(0x80FFFFFF),
-                            start = Offset(14.dp.toPx(), 1.dp.toPx()),
-                            end = Offset(size.width - 14.dp.toPx(), 1.dp.toPx()),
-                            strokeWidth = 1.2.dp.toPx()
-                        )
-                    }
-                    .border(borderWidth, animatedBorderBrush, resolvedShape)
-            }
+        .shadow(
+            elevation = 6.dp,
+            shape = shape,
+            clip = false,
+            ambientColor = Color(0x14000000),
+            spotColor = Color(0x18000000)
         )
+        .clip(shape)
+        .background(cardBg)
+        .border(borderWidth, borderColor, shape)
 
     val finalModifier = if (onClick != null) {
         baseModifier.clickable(onClick = onClick)

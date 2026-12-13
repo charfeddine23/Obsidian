@@ -36,7 +36,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.theme.LocalAppDarkTheme
+import com.example.ui.theme.PlayfairDisplay
 import com.example.ui.theme.PlusJakartaSans
+import com.example.ui.theme.rememberEditorialProfilePalette
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -593,98 +595,81 @@ fun RoadmapStageBannerPill(
     isDarkTheme: Boolean = LocalAppDarkTheme.current,
     modifier: Modifier = Modifier
 ) {
-    val (accent, icon, bgColors, textColor, label) = when (stationId) {
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
+    val (accent, icon, label) = when (stationId) {
         1 -> {
             val acc = if (isDarkTheme) GlacialNightCyan else GlacialDayDeepBlue
-            val bg = if (isDarkTheme) listOf(Color(0xE606233C), Color(0xE60B3558)) else listOf(Color(0xF5E0F2FE), Color(0xF5BAE6FD))
-            val txt = if (isDarkTheme) GlacialNightCrystal else GlacialDayText
             val lbl = when (currentLang) {
                 "ar" -> "المرحلة الجليدية • 1–175 (أعماق الجليد)"
                 "fr" -> "Ère Glaciaire • 1–175 (Givre Profond)"
                 else -> "Glacial Era • 1–175 (Deep Ice)"
             }
-            StagePillSpec(acc, Icons.Default.AcUnit, bg, txt, lbl)
+            Triple(acc, Icons.Default.AcUnit, lbl)
         }
         176 -> {
             val acc = if (isDarkTheme) RockyNightAmber else RockyDayAmber
-            val bg = if (isDarkTheme) listOf(Color(0xE6221C24), Color(0xE631251B)) else listOf(Color(0xF5FAF6F0), Color(0xF5EFE2CE))
-            val txt = if (isDarkTheme) Color(0xFFFEF3C7) else RockyDayText
             val lbl = when (currentLang) {
                 "ar" -> "المرحلة الصخرية • 176–350"
                 "fr" -> "Ère Rocheuse • 176–350"
                 else -> "Rocky Stage • 176–350"
             }
-            StagePillSpec(acc, Icons.Default.Landscape, bg, txt, lbl)
+            Triple(acc, Icons.Default.Landscape, lbl)
         }
         351 -> {
             val acc = if (isDarkTheme) ForestNightEmerald else ForestDayEmerald
-            val bg = if (isDarkTheme) listOf(Color(0xE6072217), Color(0xE60C3523)) else listOf(Color(0xF5ECFDF5), Color(0xF5D1FAE5))
-            val txt = if (isDarkTheme) ForestNightMint else ForestDayText
             val lbl = when (currentLang) {
                 "ar" -> "المرحلة الغابية • 351–525"
                 "fr" -> "Ère Forestière • 351–525"
                 else -> "Forest Stage • 351–525"
             }
-            StagePillSpec(acc, Icons.Default.Park, bg, txt, lbl)
+            Triple(acc, Icons.Default.Park, lbl)
         }
         700 -> {
             val acc = if (isDarkTheme) VolcanicNightGold else VolcanicDayMagma
-            val bg = if (isDarkTheme) listOf(Color(0xF0380B06), Color(0xF0541108)) else listOf(Color(0xF5FFE4D6), Color(0xF5FFC2A8))
-            val txt = if (isDarkTheme) Color(0xFFFFEDD5) else VolcanicDayText
             val lbl = when (currentLang) {
                 "ar" -> "أعماق الحمم البركانية • محطة 700 (20M XP)"
                 "fr" -> "Abysse Volcanique • Station 700 (20M XP)"
                 else -> "Volcanic Magma Abyss • LVL 700 (20M XP)"
             }
-            StagePillSpec(acc, Icons.Default.LocalFireDepartment, bg, txt, lbl)
+            Triple(acc, Icons.Default.LocalFireDepartment, lbl)
         }
         else -> { // 526
             val acc = if (isDarkTheme) VolcanicNightMagma else VolcanicDayMagma
-            val bg = if (isDarkTheme) listOf(Color(0xE62A0A08), Color(0xE6421109)) else listOf(Color(0xF5FFF1EB), Color(0xF5FFD8C7))
-            val txt = if (isDarkTheme) Color(0xFFFEE2E2) else VolcanicDayText
             val lbl = when (currentLang) {
                 "ar" -> "بداية الكارثة والمرحلة البركانية • 526–700"
                 "fr" -> "Cataclysme & Ère Volcanique • 526–700"
                 else -> "Cataclysm & Volcanic Era • 526–700"
             }
-            StagePillSpec(acc, Icons.Default.LocalFireDepartment, bg, txt, lbl)
+            Triple(acc, Icons.Default.LocalFireDepartment, lbl)
         }
     }
 
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(50))
-            .background(Brush.horizontalGradient(bgColors))
-            .border(1.1.dp, accent.copy(alpha = 0.85f), RoundedCornerShape(50))
-            .padding(horizontal = 10.dp, vertical = 3.dp)
+            .background(palette.cardBackground)
+            .border(1.dp, palette.cardBorder, RoundedCornerShape(50))
+            .padding(horizontal = 12.dp, vertical = 4.dp)
             .testTag("stage_banner_$stationId")
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = accent,
-                modifier = Modifier.size(12.dp)
+                modifier = Modifier.size(13.dp)
             )
             Text(
                 text = label,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Black,
-                fontFamily = PlusJakartaSans,
-                color = textColor,
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = PlayfairDisplay,
+                color = palette.inkPrimary,
                 maxLines = 1
             )
         }
     }
 }
-
-private data class StagePillSpec(
-    val accent: Color,
-    val icon: androidx.compose.ui.graphics.vector.ImageVector,
-    val bgColors: List<Color>,
-    val textColor: Color,
-    val label: String
-)

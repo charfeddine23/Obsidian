@@ -83,18 +83,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.model.Individual
 import com.example.ui.screens.SwipeableStrikeLogItem
-import com.example.ui.theme.DayCyan
-import com.example.ui.theme.DayEmerald
-import com.example.ui.theme.DayOrange
-import com.example.ui.theme.DayPurple
 import com.example.ui.theme.LocalAppDarkTheme
 import com.example.ui.theme.LocalScaffoldContentPadding
-import com.example.ui.theme.NeonAmber
-import com.example.ui.theme.NeonCyan
-import com.example.ui.theme.NeonEmerald
-import com.example.ui.theme.NeonRose
-import com.example.ui.theme.NeonViolet
+import com.example.ui.theme.PlayfairDisplay
 import com.example.ui.theme.PlusJakartaSans
+import com.example.ui.theme.rememberEditorialProfilePalette
 import com.example.ui.viewmodel.IndividualViewModel
 import com.example.ui.viewmodel.YearlyStrikeStat
 
@@ -140,13 +133,14 @@ fun RecordsDashboardExpandablePanel(
         }
     }
 
-    val dialogBg = if (isDarkTheme) Color(0xFF0B1324) else Color(0xFFF8FAFC)
-    val cardBg = if (isDarkTheme) Color(0xFF111C33) else Color(0xFFFFFFFF)
-    val accentCyan = if (isDarkTheme) NeonCyan else DayCyan
-    val accentEmerald = if (isDarkTheme) NeonEmerald else DayEmerald
-    val accentAmber = if (isDarkTheme) NeonAmber else DayOrange
-    val accentViolet = if (isDarkTheme) NeonViolet else DayPurple
-    val dialogBorder = if (isDarkTheme) lerp(dialogBg, accentCyan, 0.50f) else Color(0xFFCBD5E1)
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
+    val dialogBg = palette.pageBackground
+    val cardBg = palette.cardBackground
+    val accentCyan = palette.sagePillText
+    val accentEmerald = palette.verifiedEmerald
+    val accentAmber = palette.amberAccent
+    val accentViolet = palette.inkSecondary
+    val dialogBorder = palette.cardBorder
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val availableHeight = maxHeight
@@ -160,7 +154,7 @@ fun RecordsDashboardExpandablePanel(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = if (isDarkTheme) 0.42f else 0.22f))
+                    .background(Color.Black.copy(alpha = if (isDarkTheme) 0.56f else 0.30f))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -189,7 +183,7 @@ fun RecordsDashboardExpandablePanel(
                 .padding(top = topBarClearance, bottom = bottomBarClearance + 10.dp),
             label = "dashboard_dropdown_expand"
         ) {
-            val panelShape = RoundedCornerShape(22.dp)
+            val panelShape = RoundedCornerShape(24.dp)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -197,14 +191,14 @@ fun RecordsDashboardExpandablePanel(
                     .widthIn(max = 560.dp)
                     .heightIn(max = maxPanelHeight)
                     .shadow(
-                        elevation = if (isDarkTheme) 18.dp else 12.dp,
+                        elevation = 14.dp,
                         shape = panelShape,
-                        ambientColor = accentCyan.copy(alpha = 0.22f),
-                        spotColor = accentViolet.copy(alpha = 0.2f)
+                        ambientColor = Color(0x16000000),
+                        spotColor = Color(0x1E000000)
                     )
                     .clip(panelShape)
                     .background(dialogBg)
-                    .border(1.3.dp, dialogBorder, panelShape)
+                    .border(1.dp, dialogBorder, panelShape)
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -235,14 +229,14 @@ fun RecordsDashboardExpandablePanel(
                                     modifier = Modifier
                                         .size(38.dp)
                                         .clip(CircleShape)
-                                        .background(lerp(dialogBg, accentEmerald, if (isDarkTheme) 0.20f else 0.14f))
-                                        .border(1.dp, lerp(dialogBg, accentEmerald, 0.65f), CircleShape),
+                                        .background(palette.softSurface)
+                                        .border(1.dp, palette.cardBorder, CircleShape),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                         contentDescription = stringResource(R.string.cancel),
-                                        tint = accentEmerald,
+                                        tint = palette.inkPrimary,
                                         modifier = Modifier.size(18.dp)
                                     )
                                 }
@@ -250,17 +244,17 @@ fun RecordsDashboardExpandablePanel(
                         } else {
                             Box(
                                 modifier = Modifier
-                                    .size(38.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(lerp(dialogBg, accentCyan, if (isDarkTheme) 0.20f else 0.14f))
-                                    .border(1.dp, lerp(dialogBg, accentCyan, 0.65f), RoundedCornerShape(12.dp)),
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.sagePillBg)
+                                    .border(1.dp, palette.cardBorder, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Dashboard,
                                     contentDescription = null,
-                                    tint = accentCyan,
-                                    modifier = Modifier.size(20.dp)
+                                    tint = palette.sagePillText,
+                                    modifier = Modifier.size(19.dp)
                                 )
                             }
                         }
@@ -272,10 +266,10 @@ fun RecordsDashboardExpandablePanel(
                                 } else {
                                     stringResource(R.string.records_dashboard_window_title)
                                 },
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontFamily = PlusJakartaSans,
-                                color = MaterialTheme.colorScheme.onSurface,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = PlayfairDisplay,
+                                color = palette.inkPrimary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -286,7 +280,8 @@ fun RecordsDashboardExpandablePanel(
                                     stringResource(R.string.records_dashboard_banner_subtitle)
                                 },
                                 fontSize = 11.sp,
-                                color = if (showYearlyAnalytics) accentEmerald else MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontFamily = PlusJakartaSans,
+                                color = if (showYearlyAnalytics) accentEmerald else palette.inkSecondary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -301,16 +296,16 @@ fun RecordsDashboardExpandablePanel(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(36.dp)
+                                .size(38.dp)
                                 .clip(CircleShape)
-                                .background(if (isDarkTheme) Color(0xFF1A2742) else Color(0xFFE2E8F0))
-                                .border(1.dp, if (isDarkTheme) Color(0xFF2B3E63) else Color(0xFFCBD5E1), CircleShape),
+                                .background(palette.softSurface)
+                                .border(1.dp, palette.cardBorder, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = stringResource(R.string.cancel),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                tint = palette.inkPrimary,
                                 modifier = Modifier.size(18.dp)
                             )
                         }
@@ -430,25 +425,26 @@ fun RecordsDashboardExpandablePanel(
                                         Box(
                                             modifier = Modifier
                                                 .size(40.dp)
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .background(lerp(cardBg, accentEmerald, if (isDarkTheme) 0.22f else 0.16f))
-                                                .border(1.dp, accentEmerald, RoundedCornerShape(10.dp)),
+                                                .clip(CircleShape)
+                                                .background(palette.sagePillBg)
+                                                .border(1.dp, palette.cardBorder, CircleShape),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.Leaderboard,
                                                 contentDescription = null,
                                                 tint = accentEmerald,
-                                                modifier = Modifier.size(22.dp)
+                                                modifier = Modifier.size(20.dp)
                                             )
                                         }
                                         Spacer(modifier = Modifier.width(10.dp))
                                         Column {
                                             Text(
                                                 text = stringResource(R.string.yearly_dashboard_title),
-                                                style = MaterialTheme.typography.titleSmall,
+                                                fontSize = 15.sp,
+                                                fontFamily = PlayfairDisplay,
                                                 fontWeight = FontWeight.Bold,
-                                                color = MaterialTheme.colorScheme.onSurface
+                                                color = palette.inkPrimary
                                             )
                                             Text(
                                                 text = if (isAr) {
@@ -457,6 +453,7 @@ fun RecordsDashboardExpandablePanel(
                                                     "Yearly Analytics ($allTimeStrikes strikes) • Tap to view"
                                                 },
                                                 fontSize = 11.sp,
+                                                fontFamily = PlusJakartaSans,
                                                 color = accentEmerald
                                             )
                                         }
@@ -466,16 +463,16 @@ fun RecordsDashboardExpandablePanel(
 
                                     Box(
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(lerp(cardBg, accentCyan, if (isDarkTheme) 0.22f else 0.14f))
-                                            .border(1.dp, accentCyan, RoundedCornerShape(8.dp))
-                                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                                            .clip(RoundedCornerShape(50))
+                                            .background(palette.ctaBackground)
+                                            .padding(horizontal = 12.dp, vertical = 6.dp)
                                     ) {
                                         Text(
                                             text = if (isAr) "عرض اللوحة" else "View Board",
                                             fontSize = 11.sp,
+                                            fontFamily = PlusJakartaSans,
                                             fontWeight = FontWeight.Bold,
-                                            color = accentCyan
+                                            color = palette.ctaContent
                                         )
                                     }
                                 }
@@ -513,25 +510,26 @@ fun RecordsDashboardExpandablePanel(
                                             Box(
                                                 modifier = Modifier
                                                     .size(42.dp)
-                                                    .clip(RoundedCornerShape(12.dp))
-                                                    .background(lerp(cardBg, accentEmerald, if (isDarkTheme) 0.22f else 0.16f))
-                                                    .border(1.dp, accentEmerald, RoundedCornerShape(12.dp)),
+                                                    .clip(CircleShape)
+                                                    .background(palette.sagePillBg)
+                                                    .border(1.dp, palette.cardBorder, CircleShape),
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 Icon(
                                                     imageVector = Icons.Default.CalendarMonth,
                                                     contentDescription = null,
                                                     tint = accentEmerald,
-                                                    modifier = Modifier.size(24.dp)
+                                                    modifier = Modifier.size(20.dp)
                                                 )
                                             }
                                             Spacer(modifier = Modifier.width(12.dp))
                                             Column {
                                                 Text(
                                                     text = stringResource(R.string.yearly_analytics),
-                                                    style = MaterialTheme.typography.titleSmall,
-                                                    fontWeight = FontWeight.ExtraBold,
-                                                    color = MaterialTheme.colorScheme.onSurface
+                                                    fontSize = 15.sp,
+                                                    fontFamily = PlayfairDisplay,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = palette.inkPrimary
                                                 )
                                                 Text(
                                                     text = if (isAr) {
@@ -540,6 +538,7 @@ fun RecordsDashboardExpandablePanel(
                                                         "Strike statistics grouped by year"
                                                     },
                                                     fontSize = 11.sp,
+                                                    fontFamily = PlusJakartaSans,
                                                     color = accentEmerald
                                                 )
                                             }
@@ -549,13 +548,15 @@ fun RecordsDashboardExpandablePanel(
                                             Text(
                                                 text = "$allTimeStrikes",
                                                 fontSize = 24.sp,
-                                                fontWeight = FontWeight.Black,
-                                                color = accentEmerald
+                                                fontFamily = PlayfairDisplay,
+                                                fontWeight = FontWeight.Bold,
+                                                color = palette.inkPrimary
                                             )
                                             Text(
                                                 text = stringResource(R.string.all_time_strikes),
                                                 fontSize = 10.sp,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                fontFamily = PlusJakartaSans,
+                                                color = palette.inkMuted
                                             )
                                         }
                                     }
@@ -576,7 +577,7 @@ fun RecordsDashboardExpandablePanel(
                                             } else {
                                                 "No strikes recorded yet in the database."
                                             },
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            color = palette.inkSecondary,
                                             fontSize = 13.sp
                                         )
                                     }
@@ -613,23 +614,25 @@ fun RecordsDashboardExpandablePanel(
                                     ) {
                                         Text(
                                             text = if (isAr) "سجل الضربات التاريخي المفصّل" else "Detailed Historical Strike Log",
-                                            style = MaterialTheme.typography.titleSmall,
+                                            fontSize = 15.sp,
+                                            fontFamily = PlayfairDisplay,
                                             fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSurface,
+                                            color = palette.inkPrimary,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
                                             text = "(${nf.format(allStrikeEvents.size)} / 10,000)",
                                             fontSize = 11.sp,
+                                            fontFamily = PlusJakartaSans,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = accentCyan
+                                            color = palette.inkMuted
                                         )
                                     }
                                     Text(
                                         text = stringResource(R.string.swipe_to_delete_hint),
                                         fontSize = 11.sp,
-                                        color = NeonRose,
+                                        color = palette.crimsonAccent,
                                         fontWeight = FontWeight.Medium
                                     )
                                 }
@@ -684,21 +687,17 @@ fun YearlyStatCard(
     darkTheme: Boolean = LocalAppDarkTheme.current,
     isAr: Boolean = true
 ) {
-    val cardBg = if (darkTheme) Color(0xFF111C33) else Color(0xFFFFFFFF)
-    val yearBadgeBg = if (darkTheme) Color(0xFF0F2537) else lerp(cardBg, DayCyan, 0.14f)
-    val yearBadgeBorder = if (darkTheme) NeonCyan else DayCyan
-    val yearTextColor = if (darkTheme) NeonCyan else DayCyan
+    val palette = rememberEditorialProfilePalette(darkTheme)
+    val yearBadgeBg = palette.sagePillBg
+    val yearBadgeBorder = palette.cardBorder
+    val yearTextColor = palette.sagePillText
 
-    val topBadgeColor = if (darkTheme) NeonAmber else DayOrange
-    val topBadgeBg = lerp(cardBg, topBadgeColor, if (darkTheme) 0.20f else 0.14f)
-    val topBadgeBorder = if (darkTheme) NeonAmber else lerp(cardBg, DayOrange, 0.60f)
+    val topBadgeColor = palette.amberAccent
+    val topBadgeBg = palette.softSurface
+    val topBadgeBorder = palette.cardBorder
 
-    val trackColor = if (darkTheme) Color(0xFF1E293B) else Color(0xFFE2E8F0)
-    val progressBrush = if (darkTheme) {
-        Brush.horizontalGradient(listOf(NeonCyan, NeonEmerald))
-    } else {
-        Brush.horizontalGradient(listOf(DayCyan, DayEmerald))
-    }
+    val trackColor = palette.softSurface
+    val progressBrush = Brush.horizontalGradient(listOf(palette.ctaBackground, palette.verifiedEmerald))
 
     DashboardOpaqueCard(
         modifier = Modifier.fillMaxWidth(),
@@ -714,15 +713,15 @@ fun YearlyStatCard(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(50))
                             .background(yearBadgeBg)
-                            .border(1.5.dp, yearBadgeBorder, RoundedCornerShape(10.dp))
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                            .border(1.dp, yearBadgeBorder, RoundedCornerShape(50))
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
                     ) {
                         Text(
                             text = "${stat.year}",
-                            fontWeight = FontWeight.Black,
-                            fontFamily = PlusJakartaSans,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = PlayfairDisplay,
                             fontSize = 16.sp,
                             color = yearTextColor
                         )
@@ -730,10 +729,10 @@ fun YearlyStatCard(
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
                         text = if (isAr) "${stat.totalStrikes} ضربة" else "${stat.totalStrikes} strikes",
-                        fontWeight = FontWeight.ExtraBold,
+                        fontWeight = FontWeight.Bold,
                         fontFamily = PlusJakartaSans,
-                        fontSize = 16.sp,
-                        color = MaterialTheme.colorScheme.onSurface
+                        fontSize = 15.sp,
+                        color = palette.inkPrimary
                     )
                 }
 
@@ -747,10 +746,10 @@ fun YearlyStatCard(
                     modifier = Modifier
                         .width(128.dp)
                         .height(28.dp)
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(50))
                         .background(topBadgeBg)
-                        .border(1.dp, topBadgeBorder, RoundedCornerShape(8.dp))
-                        .padding(horizontal = 8.dp),
+                        .border(1.dp, topBadgeBorder, RoundedCornerShape(50))
+                        .padding(horizontal = 9.dp),
                     contentAlignment = Alignment.CenterStart
                 ) {
                     Row(
@@ -769,7 +768,7 @@ fun YearlyStatCard(
                             fontSize = 11.sp,
                             fontFamily = PlusJakartaSans,
                             fontWeight = FontWeight.Bold,
-                            color = topBadgeColor,
+                            color = palette.inkPrimary,
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Clip,
@@ -786,13 +785,13 @@ fun YearlyStatCard(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Glowing Progress Bar for the year proportion
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(8.dp)
                     .clip(CircleShape)
                     .background(trackColor)
+                    .border(0.6.dp, palette.cardBorder, CircleShape)
             ) {
                 Box(
                     modifier = Modifier
@@ -817,7 +816,7 @@ fun YearlyStatCard(
                     },
                     fontSize = 10.sp,
                     fontFamily = PlusJakartaSans,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = palette.inkMuted
                 )
                 Text(
                     text = if (isAr) {
@@ -827,7 +826,7 @@ fun YearlyStatCard(
                     },
                     fontSize = 10.sp,
                     fontFamily = PlusJakartaSans,
-                    color = if (darkTheme) NeonEmerald else DayEmerald,
+                    color = palette.verifiedEmerald,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -841,19 +840,20 @@ private fun TypeDistributionStackedBarCard(
     isDarkTheme: Boolean,
     isAr: Boolean
 ) {
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     val total = allList.size.coerceAtLeast(1)
     val segments = listOf(
-        Triple("M", allList.count { it.type == "M" }, if (isDarkTheme) NeonCyan else DayCyan),
-        Triple("G", allList.count { it.type == "G" }, if (isDarkTheme) NeonViolet else DayPurple),
-        Triple("TS", allList.count { it.type == "TS" }, if (isDarkTheme) NeonEmerald else DayEmerald),
-        Triple("FG", allList.count { it.type == "FG" }, if (isDarkTheme) NeonAmber else DayOrange)
+        Triple("M", allList.count { it.type == "M" }, palette.ctaBackground),
+        Triple("G", allList.count { it.type == "G" }, palette.inkSecondary),
+        Triple("TS", allList.count { it.type == "TS" }, palette.verifiedEmerald),
+        Triple("FG", allList.count { it.type == "FG" }, palette.amberAccent)
     )
 
     DashboardOpaqueCard(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("dashboard_type_distribution_card"),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
         darkTheme = isDarkTheme
     ) {
         Column(
@@ -867,16 +867,17 @@ private fun TypeDistributionStackedBarCard(
             ) {
                 Text(
                     text = if (isAr) "توزيع الأنواع" else "Type Distribution",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    fontSize = 15.sp,
+                    fontFamily = PlayfairDisplay,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.inkPrimary
                 )
                 Text(
                     text = "${allList.size}",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     fontFamily = PlusJakartaSans,
-                    color = if (isDarkTheme) NeonCyan else DayCyan
+                    color = palette.sagePillText
                 )
             }
 
@@ -886,7 +887,7 @@ private fun TypeDistributionStackedBarCard(
                     .fillMaxWidth()
                     .height(10.dp)
                     .clip(CircleShape)
-                    .background(if (isDarkTheme) Color(0xFF1E293B) else Color(0xFFE2E8F0)),
+                    .background(palette.softSurface),
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 segments.filter { it.second > 0 }.forEach { (_, count, color) ->
@@ -921,7 +922,7 @@ private fun TypeDistributionStackedBarCard(
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             fontFamily = PlusJakartaSans,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = palette.inkSecondary
                         )
                     }
                 }
@@ -936,18 +937,18 @@ private fun TopThreePodiumCard(
     isDarkTheme: Boolean,
     isAr: Boolean
 ) {
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     val rankColors = listOf(
-        if (isDarkTheme) NeonAmber else DayOrange,
-        if (isDarkTheme) NeonCyan else DayCyan,
-        if (isDarkTheme) NeonEmerald else DayEmerald
+        palette.amberAccent,
+        palette.sagePillText,
+        palette.verifiedEmerald
     )
 
-    val cardBg = if (isDarkTheme) Color(0xFF111C33) else Color(0xFFFFFFFF)
     DashboardOpaqueCard(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("dashboard_top3_podium_card"),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
         darkTheme = isDarkTheme
     ) {
         Column(
@@ -966,9 +967,10 @@ private fun TopThreePodiumCard(
                 )
                 Text(
                     text = if (isAr) "منصة المتصدرين Top 3" else "Top 3 Leaderboard Podium",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.onSurface
+                    fontSize = 15.sp,
+                    fontFamily = PlayfairDisplay,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.inkPrimary
                 )
             }
 
@@ -981,25 +983,26 @@ private fun TopThreePodiumCard(
                     Column(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(lerp(cardBg, color, if (isDarkTheme) 0.16f else 0.10f))
-                            .border(1.dp, lerp(cardBg, color, 0.55f), RoundedCornerShape(12.dp))
-                            .padding(horizontal = 8.dp, vertical = 8.dp),
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(palette.softSurface)
+                            .border(1.dp, palette.cardBorder, RoundedCornerShape(14.dp))
+                            .padding(horizontal = 8.dp, vertical = 9.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         Text(
                             text = "#${idx + 1}",
                             fontSize = 11.sp,
-                            fontWeight = FontWeight.Black,
-                            fontFamily = PlusJakartaSans,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = PlayfairDisplay,
                             color = color
                         )
                         Text(
                             text = person.fullName,
                             fontSize = 11.5.sp,
+                            fontFamily = PlusJakartaSans,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = palette.inkPrimary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             textAlign = TextAlign.Center
@@ -1009,7 +1012,7 @@ private fun TopThreePodiumCard(
                             fontSize = 9.5.sp,
                             fontFamily = PlusJakartaSans,
                             fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = palette.inkMuted,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -1026,18 +1029,19 @@ private fun YearlyDistributionBarChartCard(
     isDarkTheme: Boolean,
     isAr: Boolean
 ) {
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     val chronological = remember(yearlyStats) { yearlyStats.sortedBy { it.year }.takeLast(7) }
     if (chronological.isEmpty()) return
 
     val maxVal = remember(chronological) { chronological.maxOf { it.totalStrikes }.coerceAtLeast(1) }
-    val cyan = if (isDarkTheme) NeonCyan else DayCyan
-    val emerald = if (isDarkTheme) NeonEmerald else DayEmerald
+    val barTop = palette.ctaBackground
+    val barBottom = palette.verifiedEmerald
 
     DashboardOpaqueCard(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("dashboard_yearly_chart_card"),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
         darkTheme = isDarkTheme
     ) {
         Column(
@@ -1046,9 +1050,10 @@ private fun YearlyDistributionBarChartCard(
         ) {
             Text(
                 text = if (isAr) "المنحنى السنوي للضربات" else "Yearly Strikes Overview",
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.ExtraBold,
-                color = MaterialTheme.colorScheme.onSurface
+                fontSize = 15.sp,
+                fontFamily = PlayfairDisplay,
+                fontWeight = FontWeight.Bold,
+                color = palette.inkPrimary
             )
 
             Canvas(
@@ -1062,7 +1067,7 @@ private fun YearlyDistributionBarChartCard(
                 val chartH = size.height - 8.dp.toPx()
 
                 drawLine(
-                    color = if (isDarkTheme) Color(0xFF334155) else Color(0xFF94A3B8),
+                    color = palette.dividerColor,
                     start = Offset(0f, chartH),
                     end = Offset(size.width, chartH),
                     strokeWidth = 1.dp.toPx()
@@ -1073,7 +1078,7 @@ private fun YearlyDistributionBarChartCard(
                     val h = (chartH * frac).coerceAtLeast(4.dp.toPx())
                     val left = slotW * idx + (slotW - barW) / 2f
                     drawRoundRect(
-                        brush = Brush.verticalGradient(listOf(cyan, emerald)),
+                        brush = Brush.verticalGradient(listOf(barTop, barBottom)),
                         topLeft = Offset(left, chartH - h),
                         size = Size(barW, h),
                         cornerRadius = CornerRadius(5.dp.toPx(), 5.dp.toPx())
@@ -1090,14 +1095,15 @@ private fun YearlyDistributionBarChartCard(
                         Text(
                             text = "${stat.totalStrikes}",
                             fontSize = 10.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontWeight = FontWeight.Bold,
                             fontFamily = PlusJakartaSans,
-                            color = emerald
+                            color = palette.verifiedEmerald
                         )
                         Text(
                             text = "${stat.year}",
                             fontSize = 9.5.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            fontFamily = PlusJakartaSans,
+                            color = palette.inkMuted
                         )
                     }
                 }
@@ -1109,26 +1115,25 @@ private fun YearlyDistributionBarChartCard(
 @Composable
 private fun DashboardOpaqueCard(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(16.dp),
+    shape: Shape = RoundedCornerShape(18.dp),
     darkTheme: Boolean = LocalAppDarkTheme.current,
     testTag: String? = null,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val cardBg = if (darkTheme) Color(0xFF111C33) else Color(0xFFFFFFFF)
-    val cardBorder = if (darkTheme) Color(0xFF233554) else Color(0xFFCBD5E1)
+    val palette = rememberEditorialProfilePalette(darkTheme)
     Box(
         modifier = modifier
             .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
             .shadow(
-                elevation = if (darkTheme) 4.dp else 5.dp,
+                elevation = 6.dp,
                 shape = shape,
                 clip = false,
-                ambientColor = if (darkTheme) Color.Transparent else Color(0x140284C7),
-                spotColor = if (darkTheme) Color.Transparent else Color(0x180F172A)
+                ambientColor = Color(0x14000000),
+                spotColor = Color(0x18000000)
             )
             .clip(shape)
-            .background(cardBg)
-            .border(1.dp, cardBorder, shape)
+            .background(palette.cardBackground)
+            .border(1.dp, palette.cardBorder, shape)
             .padding(16.dp),
         content = content
     )
@@ -1144,10 +1149,10 @@ private fun DashboardOpaqueStatCard(
     testTag: String? = null,
     darkTheme: Boolean = LocalAppDarkTheme.current
 ) {
-    val cardBg = if (darkTheme) Color(0xFF111C33) else Color(0xFFFFFFFF)
+    val palette = rememberEditorialProfilePalette(darkTheme)
     DashboardOpaqueCard(
         modifier = modifier,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
         darkTheme = darkTheme,
         testTag = testTag
     ) {
@@ -1157,36 +1162,34 @@ private fun DashboardOpaqueStatCard(
         ) {
             Box(
                 modifier = Modifier
-                    .size(42.dp)
+                    .size(40.dp)
                     .clip(CircleShape)
-                    .background(lerp(cardBg, accentColor, if (darkTheme) 0.22f else 0.16f))
-                    .border(1.dp, lerp(cardBg, accentColor, 0.55f), CircleShape),
+                    .background(palette.sagePillBg)
+                    .border(1.dp, palette.cardBorder, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
                     tint = accentColor,
-                    modifier = Modifier.size(22.dp)
+                    modifier = Modifier.size(19.dp)
                 )
             }
             Spacer(modifier = Modifier.width(12.dp))
             Column {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = palette.inkMuted,
                     fontFamily = PlusJakartaSans,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
                     text = value,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    fontFamily = PlusJakartaSans,
-                    fontWeight = FontWeight.ExtraBold,
-                    fontSize = 16.sp
+                    color = palette.inkPrimary,
+                    fontFamily = PlayfairDisplay,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 17.sp
                 )
             }
         }

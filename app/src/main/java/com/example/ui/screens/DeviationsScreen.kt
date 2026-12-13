@@ -100,7 +100,6 @@ import com.example.data.deviations.DeviationsManager
 import com.example.ui.components.GlassButton
 import com.example.ui.components.LiquidGlassCard
 import com.example.ui.components.LuxuryGlassConfirmDialog
-import com.example.ui.components.liquidGlassSurface
 import com.example.ui.theme.LocalLiquidGlassConfig
 import com.example.ui.theme.CaveatHandwriting
 import com.example.ui.theme.DayCyan
@@ -109,6 +108,10 @@ import com.example.ui.theme.DayPurple
 import com.example.ui.theme.DayRose
 import com.example.ui.theme.DayTextPrimary
 import com.example.ui.theme.DayTextSecondary
+import com.example.ui.theme.EditorialInnerPanel
+import com.example.ui.theme.EditorialOutlinedCapsuleButton
+import com.example.ui.theme.EditorialPillBadge
+import com.example.ui.theme.EditorialSectionCard
 import com.example.ui.theme.LocalAppDarkTheme
 import com.example.ui.theme.LocalScaffoldContentPadding
 import com.example.ui.theme.NeonAmber
@@ -116,7 +119,9 @@ import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonEmerald
 import com.example.ui.theme.NeonRose
 import com.example.ui.theme.NeonViolet
+import com.example.ui.theme.PlayfairDisplay
 import com.example.ui.theme.PlusJakartaSans
+import com.example.ui.theme.rememberEditorialProfilePalette
 import com.example.ui.viewmodel.IndividualViewModel
 import com.example.util.HapticHelper
 import kotlinx.coroutines.launch
@@ -231,10 +236,11 @@ fun DeviationsScreen(
         label = "anim_score"
     )
 
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     val totalDnaAngle = ambientRot + manualAngleOffset.value
     val cyanAccent = if (isDarkTheme) NeonCyan else DayCyan
-    val roseAccent = if (isDarkTheme) NeonRose else DayRose
-    val amberAccent = if (isDarkTheme) NeonAmber else DayOrange
+    val roseAccent = palette.crimsonAccent
+    val amberAccent = palette.amberAccent
     val scaffoldPadding = LocalScaffoldContentPadding.current
 
     LazyColumn(
@@ -384,15 +390,12 @@ fun DeviationsScreen(
 
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    // LUXURY CELESTIAL / SHADOW TRANSMISSION BAR + INFO BUTTON (below 3D DNA)
                     val isSanctified = !isDarkTrack && flameScore >= 19990.0
                     val infoAccent = when {
                         isDarkTrack -> roseAccent
                         isSanctified -> if (isDarkTheme) Color(0xFFE0F2FE) else DayCyan
                         else -> cyanAccent
                     }
-                    val infoSecondaryAccent = if (isDarkTrack) amberAccent else if (isDarkTheme) NeonViolet else DayPurple
-                    val infoBtnShape = RoundedCornerShape(16.dp)
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -413,52 +416,13 @@ fun DeviationsScreen(
                             )
                         }
 
-                        // Luxury Glass Info Action Button
-                        val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
                         Box(
                             modifier = Modifier
                                 .size(50.dp)
                                 .minimumInteractiveComponentSize()
-                                .then(
-                                    if (useCustomGlass) {
-                                        Modifier.liquidGlassSurface(
-                                            shape = infoBtnShape,
-                                            accentColor = infoAccent,
-                                            secondaryColor = infoSecondaryAccent,
-                                            isDarkTheme = isDarkTheme,
-                                            isButton = true,
-                                            cornerRadiusOverrideDp = 18.dp
-                                        )
-                                    } else {
-                                        Modifier
-                                            .shadow(
-                                                elevation = if (isDarkTheme) 10.dp else 4.dp,
-                                                shape = infoBtnShape,
-                                                ambientColor = infoAccent.copy(alpha = 0.35f),
-                                                spotColor = infoSecondaryAccent.copy(alpha = 0.3f)
-                                            )
-                                            .clip(infoBtnShape)
-                                            .background(
-                                                Brush.linearGradient(
-                                                    listOf(
-                                                        if (isDarkTheme) Color(0xE60B1528) else Color(0xFAFFFFFF),
-                                                        infoAccent.copy(alpha = if (isDarkTheme) 0.22f else 0.14f)
-                                                    )
-                                                )
-                                            )
-                                            .border(
-                                                width = 1.3.dp,
-                                                brush = Brush.linearGradient(
-                                                    listOf(
-                                                        infoAccent.copy(alpha = 0.90f),
-                                                        infoSecondaryAccent.copy(alpha = 0.72f),
-                                                        infoAccent.copy(alpha = 0.45f)
-                                                    )
-                                                ),
-                                                shape = infoBtnShape
-                                            )
-                                    }
-                                )
+                                .clip(CircleShape)
+                                .background(palette.softSurface)
+                                .border(1.dp, palette.cardBorder, CircleShape)
                                 .clickable {
                                     HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                                     showInfoDialog = true
@@ -466,63 +430,24 @@ fun DeviationsScreen(
                                 .testTag("deviations_info_btn"),
                             contentAlignment = Alignment.Center
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(30.dp)
-                                    .then(
-                                        if (useCustomGlass) {
-                                            Modifier.liquidGlassSurface(
-                                                accentColor = infoAccent,
-                                                isDarkTheme = isDarkTheme,
-                                                isInnerPanel = true,
-                                                cornerRadiusOverrideDp = 10.dp
-                                            )
-                                        } else {
-                                            Modifier
-                                                .clip(RoundedCornerShape(10.dp))
-                                                .background(infoAccent.copy(alpha = if (isDarkTheme) 0.18f else 0.12f))
-                                                .border(0.8.dp, infoAccent.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
-                                        }
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Info,
-                                    contentDescription = if (isAr) "معلومات" else "Info",
-                                    tint = if (isDarkTheme && isSanctified) Color(0xFFFFFFFF) else infoAccent,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
+                            Icon(
+                                imageVector = Icons.Default.Info,
+                                contentDescription = if (isAr) "معلومات" else "Info",
+                                tint = palette.inkPrimary,
+                                modifier = Modifier.size(20.dp)
+                            )
                         }
                     }
 
                     Spacer(modifier = Modifier.height(12.dp))
 
-                    // ENTITY & RANK STATUS BADGE
-                    val statusUseCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .then(
-                                if (statusUseCustomGlass) {
-                                    Modifier.liquidGlassSurface(
-                                        accentColor = if (isDarkTrack) roseAccent else cyanAccent,
-                                        isDarkTheme = isDarkTheme,
-                                        isInnerPanel = true,
-                                        cornerRadiusOverrideDp = 14.dp
-                                    )
-                                } else {
-                                    Modifier
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(if (isDarkTheme) Color(0x221E293B) else Color(0xFFF1F5F9))
-                                        .border(
-                                            1.dp,
-                                            if (isDarkTheme) Color(0x3338BDF8) else Color(0x380284C7),
-                                            RoundedCornerShape(14.dp)
-                                        )
-                                }
-                            )
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(palette.softSurface)
+                            .border(1.dp, palette.cardBorder, RoundedCornerShape(18.dp))
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -538,16 +463,17 @@ fun DeviationsScreen(
                                     if (isAr) "الرتبة الملائكية الحالية:" else "Current Light Rank:"
                                 },
                                 fontSize = 11.sp,
-                                color = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary,
+                                fontFamily = PlusJakartaSans,
+                                color = palette.inkMuted,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = if (isDarkTrack) darkRank.title else lightRank.title,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Black,
+                                fontSize = 19.sp,
+                                fontWeight = FontWeight.Bold,
                                 color = if (isDarkTrack) roseAccent else cyanAccent,
-                                fontFamily = PlusJakartaSans,
+                                fontFamily = PlayfairDisplay,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -561,22 +487,24 @@ fun DeviationsScreen(
                                     stringResource(R.string.deviations_angel_status, (lightRank.approachProgress * 100).toInt())
                                 },
                                 fontSize = 11.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = if (isDarkTrack) roseAccent else if (isDarkTheme) Color.White else DayTextPrimary
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = PlusJakartaSans,
+                                color = if (isDarkTrack) roseAccent else palette.inkPrimary
                             )
 
-                            // Small Grip Progress Bar
+                            Spacer(modifier = Modifier.height(4.dp))
+
                             Box(
                                 modifier = Modifier
-                                    .width(90.dp)
-                                    .height(4.dp)
-                                    .clip(RoundedCornerShape(2.dp))
-                                    .background(if (isDarkTheme) Color(0x331E293B) else Color(0xFFCBD5E1))
+                                    .width(92.dp)
+                                    .height(5.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(palette.dividerColor)
                             ) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth(if (isDarkTrack) darkRank.gripProgress else lightRank.approachProgress)
-                                        .height(4.dp)
+                                        .height(5.dp)
                                         .background(if (isDarkTrack) roseAccent else cyanAccent)
                                 )
                             }
@@ -585,33 +513,19 @@ fun DeviationsScreen(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    // 20-Rank Dark & Light Ladder Quick Trigger
                     val ladderAccent = if (isDarkTrack) roseAccent else cyanAccent
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp)
-                            .then(
-                                if (statusUseCustomGlass) {
-                                    Modifier.liquidGlassSurface(
-                                        accentColor = ladderAccent,
-                                        isDarkTheme = isDarkTheme,
-                                        isInnerPanel = true,
-                                        isButton = true,
-                                        cornerRadiusOverrideDp = 14.dp
-                                    )
-                                } else {
-                                    Modifier
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(ladderAccent.copy(alpha = if (isDarkTheme) 0.14f else 0.10f))
-                                        .border(1.dp, ladderAccent.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
-                                }
-                            )
+                            .clip(RoundedCornerShape(50))
+                            .background(palette.softSurface)
+                            .border(1.dp, palette.cardBorder, RoundedCornerShape(50))
                             .clickable {
                                 HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                                 showRankLadderSheet = true
                             }
-                            .padding(horizontal = 14.dp)
+                            .padding(horizontal = 16.dp)
                             .testTag("deviations_20_rank_ladder_btn"),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
@@ -633,15 +547,15 @@ fun DeviationsScreen(
                                     else -> "20-Rank Dark & Light Ladder"
                                 },
                                 fontSize = 12.5.sp,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontWeight = FontWeight.Bold,
                                 fontFamily = PlusJakartaSans,
-                                color = if (isDarkTheme) Color.White else DayTextPrimary
+                                color = palette.inkPrimary
                             )
                         }
                         Text(
                             text = if (isDarkTrack) "#${darkRank.index}/20" else "#${lightRank.index}/20",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Black,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
                             fontFamily = PlusJakartaSans,
                             color = ladderAccent
                         )
@@ -652,16 +566,13 @@ fun DeviationsScreen(
 
         // 5. DYNAMIC BIOLOGICAL ENERGY GAUGE (ESTROGEN VS TESTOSTERONE)
         item {
-            LiquidGlassCard(
+            EditorialSectionCard(
+                palette = palette,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                darkTheme = isDarkTheme
+                cornerRadius = 24.dp,
+                contentPadding = 16.dp
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp)
-                ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -670,20 +581,21 @@ fun DeviationsScreen(
                         Text(
                             text = if (isAr) "مؤشر التوازن البيولوجي (الطاقة الحيوية)" else "Biological Energy Equilibrium Gauge",
                             fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp,
-                            color = if (isDarkTheme) Color.White else DayTextPrimary,
+                            fontSize = 15.5.sp,
+                            fontFamily = PlayfairDisplay,
+                            color = palette.inkPrimary,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier
                                 .weight(1f)
                                 .padding(end = 8.dp)
                         )
-                        Text(
+                        EditorialPillBadge(
                             text = stringResource(R.string.deviations_tier_label, bioTier.index),
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 11.sp,
-                            color = amberAccent,
-                            maxLines = 1
+                            palette = palette,
+                            backgroundColor = amberAccent.copy(alpha = if (isDarkTheme) 0.16f else 0.11f),
+                            textColor = amberAccent,
+                            borderColor = amberAccent.copy(alpha = 0.35f)
                         )
                     }
 
@@ -794,16 +706,10 @@ fun DeviationsScreen(
 
     // ALL 50 TIERS INSPECTION MODAL BOTTOM SHEET
     if (showAllTiersSheet) {
-        val tiersSheetCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
         ModalBottomSheet(
             onDismissRequest = { showAllTiersSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = when {
-                tiersSheetCustomGlass && isDarkTheme -> Color(0xEA081122)
-                tiersSheetCustomGlass -> Color(0xEBF1F6FD)
-                isDarkTheme -> Color(0xFF0F172A)
-                else -> Color(0xFFF8FAFC)
-            },
+            containerColor = palette.cardBackground,
             tonalElevation = 12.dp,
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
         ) {
@@ -821,10 +727,10 @@ fun DeviationsScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = stringResource(R.string.deviations_inspect_tiers),
-                            fontWeight = FontWeight.Black,
-                            fontFamily = PlusJakartaSans,
-                            fontSize = 18.sp,
-                            color = if (isDarkTheme) Color.White else DayTextPrimary
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = PlayfairDisplay,
+                            fontSize = 20.sp,
+                            color = palette.inkPrimary
                         )
                         Text(
                             text = if (isAr) {
@@ -832,8 +738,9 @@ fun DeviationsScreen(
                             } else {
                                 "Progression from Absolute Feminine (1) to Hercules (50)"
                             },
-                            fontSize = 11.sp,
-                            color = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
+                            fontSize = 11.5.sp,
+                            fontFamily = PlusJakartaSans,
+                            color = palette.inkMuted
                         )
                     }
 
@@ -841,11 +748,21 @@ fun DeviationsScreen(
                         onClick = { showAllTiersSheet = false },
                         modifier = Modifier.size(48.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = if (isAr) "إغلاق" else "Close",
-                            tint = if (isDarkTheme) Color.Gray else DayTextSecondary
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(palette.softSurface)
+                                .border(1.dp, palette.cardBorder, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = if (isAr) "إغلاق" else "Close",
+                                tint = palette.inkPrimary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
                     }
                 }
 
@@ -870,28 +787,12 @@ fun DeviationsScreen(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .then(
-                                    if (tiersSheetCustomGlass) {
-                                        Modifier.liquidGlassSurface(
-                                            accentColor = cyanAccent,
-                                            isDarkTheme = isDarkTheme,
-                                            selected = isCurrent,
-                                            isInnerPanel = !isCurrent,
-                                            cornerRadiusOverrideDp = 12.dp
-                                        )
-                                    } else {
-                                        Modifier
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(
-                                                if (isCurrent) cyanAccent.copy(alpha = if (isDarkTheme) 0.22f else 0.14f)
-                                                else if (isDarkTheme) Color(0x221E293B) else Color.White
-                                            )
-                                            .border(
-                                                1.dp,
-                                                if (isCurrent) cyanAccent else if (isDarkTheme) Color(0x15FFFFFF) else Color(0xFFCBD5E1),
-                                                RoundedCornerShape(12.dp)
-                                            )
-                                    }
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(if (isCurrent) palette.sagePillBg else palette.softSurface)
+                                .border(
+                                    if (isCurrent) 1.4.dp else 1.dp,
+                                    if (isCurrent) palette.verifiedEmerald else palette.cardBorder,
+                                    RoundedCornerShape(16.dp)
                                 )
                                 .padding(horizontal = 14.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -900,23 +801,18 @@ fun DeviationsScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(
                                     modifier = Modifier
-                                        .size(28.dp)
+                                        .size(30.dp)
                                         .clip(CircleShape)
-                                        .background(
-                                            if (isCurrent) cyanAccent
-                                            else if (isDarkTheme) Color(0x22FFFFFF) else Color(0xFFE2E8F0)
-                                        ),
+                                        .background(if (isCurrent) palette.ctaBackground else palette.cardBackground)
+                                        .border(1.dp, palette.cardBorder, CircleShape),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = "$tierNum",
                                         fontSize = 11.sp,
-                                        fontWeight = FontWeight.Black,
-                                        color = if (isCurrent) {
-                                            if (isDarkTheme) Color.Black else Color.White
-                                        } else {
-                                            if (isDarkTheme) Color.White else DayTextPrimary
-                                        }
+                                        fontWeight = FontWeight.Bold,
+                                        fontFamily = PlusJakartaSans,
+                                        color = if (isCurrent) palette.ctaContent else palette.inkPrimary
                                     )
                                 }
                                 Spacer(modifier = Modifier.width(12.dp))
@@ -924,32 +820,25 @@ fun DeviationsScreen(
                                     Text(
                                         text = name,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp,
-                                        color = if (isCurrent) cyanAccent else if (isDarkTheme) Color.White else DayTextPrimary
+                                        fontSize = 14.5.sp,
+                                        fontFamily = PlayfairDisplay,
+                                        color = palette.inkPrimary
                                     )
                                     Text(
                                         text = if (isAr) "$minSc - $maxSc نقطة" else "$minSc - $maxSc PTS",
-                                        fontSize = 10.sp,
-                                        color = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
+                                        fontSize = 10.5.sp,
+                                        fontFamily = PlusJakartaSans,
+                                        color = palette.inkMuted
                                     )
                                 }
                             }
 
                             if (isCurrent) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(cyanAccent.copy(alpha = 0.20f))
-                                        .border(1.dp, cyanAccent, RoundedCornerShape(6.dp))
-                                        .padding(horizontal = 8.dp, vertical = 2.dp)
-                                ) {
-                                    Text(
-                                        text = if (isAr) "المستوى الحالي" else "Current Tier",
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        color = cyanAccent
-                                    )
-                                }
+                                EditorialPillBadge(
+                                    text = if (isAr) "المستوى الحالي" else "Current Tier",
+                                    palette = palette,
+                                    dotColor = palette.verifiedEmerald
+                                )
                             }
                         }
                     }
@@ -960,16 +849,10 @@ fun DeviationsScreen(
 
     // 20-RANK DARK & LIGHT LADDER MODAL SHEET
     if (showRankLadderSheet) {
-        val ladderUseCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
         ModalBottomSheet(
             onDismissRequest = { showRankLadderSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-            containerColor = when {
-                ladderUseCustomGlass && isDarkTheme -> Color(0xEA081122)
-                ladderUseCustomGlass -> Color(0xEBF1F6FD)
-                isDarkTheme -> Color(0xFF0F172A)
-                else -> Color(0xFFF8FAFC)
-            },
+            containerColor = palette.cardBackground,
             tonalElevation = 12.dp,
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
         ) {
@@ -992,10 +875,10 @@ fun DeviationsScreen(
                                 "fr" -> "Hiérarchie double (20 + 20)"
                                 else -> "Dual Track 20-Rank Ladder"
                             },
-                            fontWeight = FontWeight.Black,
-                            fontFamily = PlusJakartaSans,
-                            fontSize = 18.sp,
-                            color = if (isDarkTheme) Color.White else DayTextPrimary
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = PlayfairDisplay,
+                            fontSize = 20.sp,
+                            color = palette.inkPrimary
                         )
                         Text(
                             text = when (currentLang) {
@@ -1003,19 +886,30 @@ fun DeviationsScreen(
                                 "fr" -> "Score actuel : ${flameScore.toInt()} • Prochain palier"
                                 else -> "Current Score: ${flameScore.toInt()} • Track threshold & delta"
                             },
-                            fontSize = 11.sp,
-                            color = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
+                            fontSize = 11.5.sp,
+                            fontFamily = PlusJakartaSans,
+                            color = palette.inkMuted
                         )
                     }
                     IconButton(
                         onClick = { showRankLadderSheet = false },
                         modifier = Modifier.size(48.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = if (isAr) "إغلاق" else "Close",
-                            tint = if (isDarkTheme) Color.Gray else DayTextSecondary
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(palette.softSurface)
+                                .border(1.dp, palette.cardBorder, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = if (isAr) "إغلاق" else "Close",
+                                tint = palette.inkPrimary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
                     }
                 }
 
@@ -1024,31 +918,16 @@ fun DeviationsScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    val darkBtnBg = if (showDarkTrackTab) roseAccent.copy(alpha = 0.22f)
-                    else if (isDarkTheme) Color(0x1E1E293B) else Color(0xFFF1F5F9)
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp)
-                            .then(
-                                if (ladderUseCustomGlass) {
-                                    Modifier.liquidGlassSurface(
-                                        accentColor = roseAccent,
-                                        isDarkTheme = isDarkTheme,
-                                        selected = showDarkTrackTab,
-                                        isButton = true,
-                                        cornerRadiusOverrideDp = 14.dp
-                                    )
-                                } else {
-                                    Modifier
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(darkBtnBg)
-                                        .border(
-                                            1.dp,
-                                            if (showDarkTrackTab) roseAccent else Color(0x3364748B),
-                                            RoundedCornerShape(14.dp)
-                                        )
-                                }
+                            .clip(RoundedCornerShape(50))
+                            .background(if (showDarkTrackTab) palette.ctaBackground else palette.softSurface)
+                            .border(
+                                1.dp,
+                                if (showDarkTrackTab) palette.ctaBackground else palette.cardBorder,
+                                RoundedCornerShape(50)
                             )
                             .clickable { showDarkTrackTab = true }
                             .testTag("ladder_tab_dark"),
@@ -1061,36 +940,22 @@ fun DeviationsScreen(
                                 else -> "Shadow (0 - 2K)"
                             },
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = if (showDarkTrackTab) roseAccent else if (isDarkTheme) Color(0xFFCBD5E1) else DayTextPrimary
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = PlusJakartaSans,
+                            color = if (showDarkTrackTab) palette.ctaContent else palette.inkSecondary
                         )
                     }
 
-                    val lightBtnBg = if (!showDarkTrackTab) cyanAccent.copy(alpha = 0.22f)
-                    else if (isDarkTheme) Color(0x1E1E293B) else Color(0xFFF1F5F9)
                     Box(
                         modifier = Modifier
                             .weight(1f)
                             .height(48.dp)
-                            .then(
-                                if (ladderUseCustomGlass) {
-                                    Modifier.liquidGlassSurface(
-                                        accentColor = cyanAccent,
-                                        isDarkTheme = isDarkTheme,
-                                        selected = !showDarkTrackTab,
-                                        isButton = true,
-                                        cornerRadiusOverrideDp = 14.dp
-                                    )
-                                } else {
-                                    Modifier
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(lightBtnBg)
-                                        .border(
-                                            1.dp,
-                                            if (!showDarkTrackTab) cyanAccent else Color(0x3364748B),
-                                            RoundedCornerShape(14.dp)
-                                        )
-                                }
+                            .clip(RoundedCornerShape(50))
+                            .background(if (!showDarkTrackTab) palette.ctaBackground else palette.softSurface)
+                            .border(
+                                1.dp,
+                                if (!showDarkTrackTab) palette.ctaBackground else palette.cardBorder,
+                                RoundedCornerShape(50)
                             )
                             .clickable { showDarkTrackTab = false }
                             .testTag("ladder_tab_light"),
@@ -1103,8 +968,9 @@ fun DeviationsScreen(
                                 else -> "Light (2K - 20K)"
                             },
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = if (!showDarkTrackTab) cyanAccent else if (isDarkTheme) Color(0xFFCBD5E1) else DayTextPrimary
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = PlusJakartaSans,
+                            color = if (!showDarkTrackTab) palette.ctaContent else palette.inkSecondary
                         )
                     }
                 }
@@ -1129,28 +995,12 @@ fun DeviationsScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .then(
-                                        if (ladderUseCustomGlass) {
-                                            Modifier.liquidGlassSurface(
-                                                accentColor = rowAccent,
-                                                isDarkTheme = isDarkTheme,
-                                                selected = isCurrent,
-                                                isInnerPanel = !isCurrent,
-                                                cornerRadiusOverrideDp = 12.dp
-                                            )
-                                        } else {
-                                            Modifier
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .background(
-                                                    if (isCurrent) rowAccent.copy(alpha = if (isDarkTheme) 0.22f else 0.14f)
-                                                    else if (isDarkTheme) Color(0x221E293B) else Color.White
-                                                )
-                                                .border(
-                                                    1.dp,
-                                                    if (isCurrent) rowAccent else if (isDarkTheme) Color(0x18FFFFFF) else Color(0xFFCBD5E1),
-                                                    RoundedCornerShape(12.dp)
-                                                )
-                                        }
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(if (isCurrent) palette.sagePillBg else palette.softSurface)
+                                    .border(
+                                        if (isCurrent) 1.4.dp else 1.dp,
+                                        if (isCurrent) rowAccent else palette.cardBorder,
+                                        RoundedCornerShape(16.dp)
                                     )
                                     .padding(horizontal = 14.dp, vertical = 10.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1159,16 +1009,18 @@ fun DeviationsScreen(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Box(
                                         modifier = Modifier
-                                            .size(28.dp)
+                                            .size(30.dp)
                                             .clip(CircleShape)
-                                            .background(if (isCurrent) rowAccent else if (isDarkTheme) Color(0x22FFFFFF) else Color(0xFFE2E8F0)),
+                                            .background(if (isCurrent) rowAccent else palette.cardBackground)
+                                            .border(1.dp, palette.cardBorder, CircleShape),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
                                             text = "$rankNum",
                                             fontSize = 11.sp,
-                                            fontWeight = FontWeight.Black,
-                                            color = if (isCurrent) Color.White else if (isDarkTheme) Color.White else DayTextPrimary
+                                            fontWeight = FontWeight.Bold,
+                                            fontFamily = PlusJakartaSans,
+                                            color = if (isCurrent) Color.White else palette.inkPrimary
                                         )
                                     }
                                     Spacer(modifier = Modifier.width(12.dp))
@@ -1176,13 +1028,15 @@ fun DeviationsScreen(
                                         Text(
                                             text = title,
                                             fontWeight = FontWeight.Bold,
-                                            fontSize = 14.sp,
-                                            color = if (isCurrent) rowAccent else if (isDarkTheme) Color.White else DayTextPrimary
+                                            fontSize = 14.5.sp,
+                                            fontFamily = PlayfairDisplay,
+                                            color = if (isCurrent) rowAccent else palette.inkPrimary
                                         )
                                         Text(
                                             text = if (isAr) "$minSc - $maxSc نقطة" else "$minSc - $maxSc PTS",
-                                            fontSize = 10.sp,
-                                            color = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
+                                            fontSize = 10.5.sp,
+                                            fontFamily = PlusJakartaSans,
+                                            color = palette.inkMuted
                                         )
                                     }
                                 }
@@ -1193,9 +1047,10 @@ fun DeviationsScreen(
                                         isDarkTrack && flameScore > maxSc -> if (isAr) "-$ptsDelta نقطة" else "-$ptsDelta pts"
                                         else -> if (isAr) "تم تجاوزه" else "Passed"
                                     },
-                                    fontSize = 10.sp,
+                                    fontSize = 10.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isCurrent) rowAccent else if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
+                                    fontFamily = PlusJakartaSans,
+                                    color = if (isCurrent) rowAccent else palette.inkSecondary
                                 )
                             }
                         }
@@ -1207,32 +1062,16 @@ fun DeviationsScreen(
                             val minSc = (2001.0 + idx * step).toInt()
                             val maxSc = (2001.0 + (idx + 1) * step).toInt()
                             val isCurrent = !isDarkTrack && rankNum == lightRank.index
-                            val rowAccent = cyanAccent
+                            val rowAccent = palette.verifiedEmerald
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .then(
-                                        if (ladderUseCustomGlass) {
-                                            Modifier.liquidGlassSurface(
-                                                accentColor = rowAccent,
-                                                isDarkTheme = isDarkTheme,
-                                                selected = isCurrent,
-                                                isInnerPanel = !isCurrent,
-                                                cornerRadiusOverrideDp = 12.dp
-                                            )
-                                        } else {
-                                            Modifier
-                                                .clip(RoundedCornerShape(12.dp))
-                                                .background(
-                                                    if (isCurrent) rowAccent.copy(alpha = if (isDarkTheme) 0.22f else 0.14f)
-                                                    else if (isDarkTheme) Color(0x221E293B) else Color.White
-                                                )
-                                                .border(
-                                                    1.dp,
-                                                    if (isCurrent) rowAccent else if (isDarkTheme) Color(0x18FFFFFF) else Color(0xFFCBD5E1),
-                                                    RoundedCornerShape(12.dp)
-                                                )
-                                        }
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(if (isCurrent) palette.sagePillBg else palette.softSurface)
+                                    .border(
+                                        if (isCurrent) 1.4.dp else 1.dp,
+                                        if (isCurrent) rowAccent else palette.cardBorder,
+                                        RoundedCornerShape(16.dp)
                                     )
                                     .padding(horizontal = 14.dp, vertical = 10.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1241,22 +1080,18 @@ fun DeviationsScreen(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Box(
                                         modifier = Modifier
-                                            .size(28.dp)
+                                            .size(30.dp)
                                             .clip(CircleShape)
-                                            .background(if (isCurrent) rowAccent else if (isDarkTheme) Color(0x22FFFFFF) else Color(0xFFE2E8F0)),
+                                            .background(if (isCurrent) palette.ctaBackground else palette.cardBackground)
+                                            .border(1.dp, palette.cardBorder, CircleShape),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
                                             text = "$rankNum",
                                             fontSize = 11.sp,
-                                            fontWeight = FontWeight.Black,
-                                            color = if (isCurrent) {
-                                                if (isDarkTheme) Color.Black else Color.White
-                                            } else if (isDarkTheme) {
-                                                Color.White
-                                            } else {
-                                                DayTextPrimary
-                                            }
+                                            fontWeight = FontWeight.Bold,
+                                            fontFamily = PlusJakartaSans,
+                                            color = if (isCurrent) palette.ctaContent else palette.inkPrimary
                                         )
                                     }
                                     Spacer(modifier = Modifier.width(12.dp))
@@ -1264,13 +1099,15 @@ fun DeviationsScreen(
                                         Text(
                                             text = title,
                                             fontWeight = FontWeight.Bold,
-                                            fontSize = 14.sp,
-                                            color = if (isCurrent) rowAccent else if (isDarkTheme) Color.White else DayTextPrimary
+                                            fontSize = 14.5.sp,
+                                            fontFamily = PlayfairDisplay,
+                                            color = palette.inkPrimary
                                         )
                                         Text(
                                             text = if (isAr) "$minSc - $maxSc نقطة" else "$minSc - $maxSc PTS",
-                                            fontSize = 10.sp,
-                                            color = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
+                                            fontSize = 10.5.sp,
+                                            fontFamily = PlusJakartaSans,
+                                            color = palette.inkMuted
                                         )
                                     }
                                 }
@@ -1281,9 +1118,10 @@ fun DeviationsScreen(
                                         flameScore < minSc -> if (isAr) "+$needPts نقطة" else "+$needPts pts"
                                         else -> "✓"
                                     },
-                                    fontSize = 10.sp,
+                                    fontSize = 10.5.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (isCurrent) rowAccent else if (flameScore >= minSc) NeonEmerald else if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
+                                    fontFamily = PlusJakartaSans,
+                                    color = if (isCurrent) rowAccent else if (flameScore >= minSc) palette.verifiedEmerald else palette.inkSecondary
                                 )
                             }
                         }
@@ -1335,18 +1173,14 @@ fun PulsingCyberWarningBar(
     isDarkTheme: Boolean = LocalAppDarkTheme.current,
     isAr: Boolean = false
 ) {
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     val isSanctified = !isDarkTrack && flameScore >= 19990.0
     val isOverload = isDarkTrack && flameScore <= 0.0
 
     val primaryAccent = when {
-        isDarkTrack -> if (isDarkTheme) NeonRose else DayRose
+        isDarkTrack -> palette.crimsonAccent
         isSanctified -> if (isDarkTheme) Color(0xFFE0F2FE) else DayCyan
-        else -> if (isDarkTheme) NeonCyan else DayCyan
-    }
-    val secondaryAccent = when {
-        isDarkTrack -> if (isDarkTheme) NeonAmber else DayOrange
-        isSanctified -> if (isDarkTheme) NeonCyan else DayPurple
-        else -> if (isDarkTheme) NeonViolet else DayPurple
+        else -> palette.verifiedEmerald
     }
 
     val statusTag = when {
@@ -1372,87 +1206,21 @@ fun PulsingCyberWarningBar(
     }
 
     val barShape = RoundedCornerShape(18.dp)
-    val cardBaseColor = if (isDarkTheme) {
-        when {
-            isDarkTrack -> Color(0xEB1B070E)
-            isSanctified -> Color(0xEB0A182D)
-            else -> Color(0xEB091426)
-        }
-    } else {
-        Color(0xFAFFFFFF)
-    }
-
-    val borderBrush = remember(isDarkTrack, isSanctified, strobe, isDarkTheme) {
-        Brush.linearGradient(
-            colors = listOf(
-                primaryAccent.copy(alpha = (0.55f + 0.45f * strobe).coerceIn(0f, 1f)),
-                secondaryAccent.copy(alpha = (0.45f + 0.40f * strobe).coerceIn(0f, 1f)),
-                primaryAccent.copy(alpha = 0.78f)
-            )
-        )
-    }
-
-    val barUseCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .then(
-                if (barUseCustomGlass) {
-                    Modifier.liquidGlassSurface(
-                        shape = barShape,
-                        accentColor = primaryAccent,
-                        secondaryColor = secondaryAccent,
-                        isDarkTheme = isDarkTheme,
-                        cornerRadiusOverrideDp = 18.dp
-                    )
-                } else {
-                    Modifier
-                        .shadow(
-                            elevation = if (isDarkTheme) 12.dp else 5.dp,
-                            shape = barShape,
-                            ambientColor = primaryAccent.copy(alpha = 0.30f),
-                            spotColor = secondaryAccent.copy(alpha = 0.25f)
-                        )
-                        .clip(barShape)
-                        .background(cardBaseColor)
-                        .drawWithCache {
-                            val glowCenter = Offset(size.width * 0.18f, size.height * 0.35f)
-                            val glowRadius = size.width * 0.78f
-                            val ambientGlow = if (size.minDimension >= 2f && glowRadius >= 1f) {
-                                Brush.radialGradient(
-                                    colors = listOf(
-                                        primaryAccent.copy(alpha = if (isSanctified) 0.22f else 0.16f),
-                                        secondaryAccent.copy(alpha = 0.08f),
-                                        Color.Transparent
-                                    ),
-                                    center = glowCenter,
-                                    radius = glowRadius
-                                )
-                            } else {
-                                null
-                            }
-                            val topHighlight = if (isDarkTheme) Color(0x55FFFFFF) else Color(0x99FFFFFF)
-                            val inset = 14.dp.toPx()
-                            val lineY = 1.dp.toPx()
-                            val lineWidth = 1.2.dp.toPx()
-                            onDrawBehind {
-                                if (ambientGlow != null) {
-                                    drawCircle(brush = ambientGlow, radius = glowRadius, center = glowCenter)
-                                }
-                                drawLine(
-                                    color = topHighlight,
-                                    start = Offset(inset, lineY),
-                                    end = Offset(size.width - inset, lineY),
-                                    strokeWidth = lineWidth
-                                )
-                            }
-                        }
-                        .border(
-                            width = if (isSanctified || (isDarkTrack && gripProgress > 0.8f)) 1.5.dp else 1.2.dp,
-                            brush = borderBrush,
-                            shape = barShape
-                        )
-                }
+            .shadow(
+                elevation = 4.dp,
+                shape = barShape,
+                ambientColor = Color(0x12000000),
+                spotColor = Color(0x16000000)
+            )
+            .clip(barShape)
+            .background(palette.cardBackground)
+            .border(
+                width = 1.dp,
+                color = primaryAccent.copy(alpha = (0.28f + 0.32f * strobe).coerceIn(0f, 1f)),
+                shape = barShape
             )
             .padding(horizontal = 13.dp, vertical = 11.dp)
             .testTag("deviations_warning_bar")
@@ -1461,30 +1229,18 @@ fun PulsingCyberWarningBar(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Jeweled Crest Emblem
             Box(
                 modifier = Modifier
                     .size(36.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                primaryAccent.copy(alpha = 0.28f * strobe + 0.10f),
-                                secondaryAccent.copy(alpha = 0.22f)
-                            )
-                        )
-                    )
-                    .border(
-                        1.1.dp,
-                        primaryAccent.copy(alpha = 0.75f),
-                        RoundedCornerShape(12.dp)
-                    ),
+                    .clip(CircleShape)
+                    .background(primaryAccent.copy(alpha = if (isDarkTheme) 0.18f else 0.12f))
+                    .border(1.dp, primaryAccent.copy(alpha = 0.45f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = if (isDarkTrack) Icons.Default.Warning else Icons.Default.AutoAwesome,
                     contentDescription = null,
-                    tint = if (isDarkTheme && isSanctified) Color.White else primaryAccent,
+                    tint = primaryAccent,
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -1494,10 +1250,10 @@ fun PulsingCyberWarningBar(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = statusTag,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Black,
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Bold,
                     fontFamily = PlusJakartaSans,
-                    letterSpacing = 1.1.sp,
+                    letterSpacing = 1.2.sp,
                     color = primaryAccent
                 )
                 Spacer(modifier = Modifier.height(2.dp))
@@ -1507,16 +1263,7 @@ fun PulsingCyberWarningBar(
                     lineHeight = 16.sp,
                     fontWeight = FontWeight.SemiBold,
                     fontFamily = PlusJakartaSans,
-                    color = if (isDarkTheme) {
-                        when {
-                            isSanctified -> Color(0xFFF8FAFC)
-                            isDarkTrack -> Color(0xFFFFF1F2)
-                            else -> Color(0xFFF0FDF4)
-                        }
-                    } else {
-                        DayTextPrimary
-                    },
-                    letterSpacing = 0.15.sp
+                    color = palette.inkPrimary
                 )
             }
         }
@@ -2150,102 +1897,52 @@ fun LuxuryCyberRankFrame(
     onInspectAllTiers: () -> Unit
 ) {
     val isAr = currentLang == "ar"
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     val cyanAccent = if (isDarkTheme) NeonCyan else DayCyan
-    val purpleAccent = if (isDarkTheme) Color(0xFFC084FC) else DayPurple
-    val useCustomGlass = LocalLiquidGlassConfig.current.customGlassEnabled
-    Box(
+    EditorialSectionCard(
+        palette = palette,
         modifier = Modifier
             .fillMaxWidth()
-            .then(
-                if (useCustomGlass) {
-                    Modifier.liquidGlassSurface(
-                        accentColor = cyanAccent,
-                        isDarkTheme = isDarkTheme,
-                        cornerRadiusOverrideDp = 22.dp
-                    )
-                } else {
-                    Modifier
-                        .clip(RoundedCornerShape(22.dp))
-                        .background(if (isDarkTheme) Color(0xD90B132B) else Color(0xFAFFFFFF))
-                        .border(
-                            1.5.dp,
-                            Brush.horizontalGradient(
-                                listOf(
-                                    cyanAccent,
-                                    if (isDarkTheme) Color(0xFF818CF8) else Color(0xFF4F46E5),
-                                    purpleAccent,
-                                    cyanAccent
-                                )
-                            ),
-                            RoundedCornerShape(22.dp)
-                        )
-                }
-            )
-            .padding(18.dp)
-            .testTag("cyber_rank_frame")
+            .testTag("cyber_rank_frame"),
+        cornerRadius = 24.dp,
+        contentPadding = 18.dp
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Top Tier Badge
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(cyanAccent.copy(alpha = 0.16f))
-                        .border(1.dp, cyanAccent, RoundedCornerShape(8.dp))
-                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = if (isAr) "المستوى ${tier.index} / 50" else "TIER ${tier.index} / 50",
-                        fontWeight = FontWeight.Black,
-                        fontSize = 11.sp,
-                        color = cyanAccent,
-                        letterSpacing = 1.sp
-                    )
-                }
+                EditorialPillBadge(
+                    text = if (isAr) "المستوى ${tier.index} / 50" else "TIER ${tier.index} / 50",
+                    palette = palette,
+                    dotColor = palette.verifiedEmerald
+                )
 
-                GlassButton(
+                EditorialOutlinedCapsuleButton(
+                    text = if (isAr) "كافة المستويات" else "All Tiers",
                     onClick = onInspectAllTiers,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isDarkTheme) Color(0x331E293B) else cyanAccent.copy(alpha = 0.12f)
-                    ),
-                    shape = RoundedCornerShape(10.dp),
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    modifier = Modifier.heightIn(min = 48.dp)
-                ) {
-                    val btnTint = if (useCustomGlass) LocalContentColor.current else cyanAccent
-                    Icon(imageVector = Icons.Default.Visibility, contentDescription = null, tint = btnTint, modifier = Modifier.size(14.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = if (isAr) "كافة المستويات" else "All Tiers",
-                        fontSize = 11.sp,
-                        color = btnTint,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
+                    icon = Icons.Default.Visibility,
+                    palette = palette
+                )
             }
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Large Majestic Rank Title
             Text(
                 text = tier.title,
-                fontSize = 32.sp,
-                fontWeight = FontWeight.Black,
-                fontFamily = CaveatHandwriting,
-                color = if (isDarkTheme) Color.White else DayTextPrimary,
+                fontSize = 28.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = PlayfairDisplay,
+                color = palette.inkPrimary,
                 textAlign = TextAlign.Center
             )
 
             Spacer(modifier = Modifier.height(6.dp))
 
-            // Score Range
             val nextScore = tier.maxScore
             val ptsToNext = (nextScore - currentScore).coerceAtLeast(0.0)
             Text(
@@ -2254,27 +1951,27 @@ fun LuxuryCyberRankFrame(
                 } else {
                     if (isAr) "وصلت إلى القمة المطلقة!" else "Absolute peak reached!"
                 },
-                fontSize = 11.sp,
-                color = if (isDarkTheme) Color(0xFF94A3B8) else DayTextSecondary
+                fontSize = 11.5.sp,
+                fontFamily = PlusJakartaSans,
+                color = palette.inkMuted
             )
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Tier Progress Bar
             val tierProgress = ((currentScore - tier.minScore) / (tier.maxScore - tier.minScore)).toFloat().coerceIn(0f, 1f)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(6.dp)
-                    .clip(RoundedCornerShape(3.dp))
-                    .background(if (isDarkTheme) Color(0x331E293B) else Color(0xFFE2E8F0))
+                    .clip(RoundedCornerShape(50))
+                    .background(palette.dividerColor)
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(tierProgress)
                         .height(6.dp)
                         .background(
-                            Brush.horizontalGradient(listOf(cyanAccent, purpleAccent))
+                            Brush.horizontalGradient(listOf(palette.verifiedEmerald, cyanAccent))
                         )
                 )
             }

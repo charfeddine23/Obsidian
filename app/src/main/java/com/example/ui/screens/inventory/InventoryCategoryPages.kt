@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,6 +43,7 @@ import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material.icons.filled.WaterDrop
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -56,6 +58,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -75,20 +78,20 @@ import com.example.data.profile.ProfileManager
 import com.example.data.profile.ProfileMasterInventory
 import com.example.data.profile.SkipKeyType
 import com.example.data.profile.TitleItem
-import com.example.ui.components.GlassButton
 import com.example.ui.components.getAvatarVector
-import com.example.ui.components.liquidGlassSurface
 import com.example.ui.theme.DayCyan
 import com.example.ui.theme.DayEmerald
 import com.example.ui.theme.DayOrange
 import com.example.ui.theme.DayPurple
-import com.example.ui.theme.LocalLiquidGlassConfig
+import com.example.ui.theme.EditorialPillBadge
 import com.example.ui.theme.LocalScaffoldContentPadding
 import com.example.ui.theme.NeonAmber
 import com.example.ui.theme.NeonCyan
 import com.example.ui.theme.NeonEmerald
 import com.example.ui.theme.NeonViolet
+import com.example.ui.theme.PlayfairDisplay
 import com.example.ui.theme.PlusJakartaSans
+import com.example.ui.theme.rememberEditorialProfilePalette
 import com.example.ui.viewmodel.IndividualViewModel
 import com.example.util.HapticHelper
 import kotlin.math.cos
@@ -217,9 +220,11 @@ fun ShieldsSubPage(
     }
 
     val scaffoldPadding = LocalScaffoldContentPadding.current
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
+            .background(palette.pageBackground)
             .testTag("inv_subpage_shields"),
         contentPadding = PaddingValues(
             start = 16.dp,
@@ -336,10 +341,12 @@ fun KeysSubPage(
     }
     val totalKeys = woodenKeys + bronzeKeys + silverKeys
     val scaffoldPadding = LocalScaffoldContentPadding.current
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
 
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
+            .background(palette.pageBackground)
             .testTag("inv_subpage_keys"),
         contentPadding = PaddingValues(
             start = 16.dp,
@@ -488,10 +495,12 @@ fun PotionsSubPage(
     }
     val ownedTotal = pulseElixirCount + shadowSerumCount + gabrielDropletCount + cryoInfusionCount + eternalRebirthCount
     val scaffoldPadding = LocalScaffoldContentPadding.current
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
 
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
+            .background(palette.pageBackground)
             .testTag("inv_subpage_potions"),
         contentPadding = PaddingValues(
             start = 16.dp,
@@ -737,10 +746,12 @@ fun TitlesSubPage(
     }
 
     val scaffoldPadding = LocalScaffoldContentPadding.current
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
 
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
+            .background(palette.pageBackground)
             .testTag("inv_subpage_titles"),
         contentPadding = PaddingValues(
             start = 16.dp,
@@ -839,39 +850,45 @@ private fun Luxury7DayAutoShieldCard(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
-            animation = tween(3600, easing = LinearEasing),
+            animation = tween(5200, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "sweep_angle"
     )
     val pulseWave by infiniteTransition.animateFloat(
-        initialValue = 0.55f,
+        initialValue = 0.65f,
         targetValue = 1.0f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1350, easing = FastOutSlowInEasing),
+            animation = tween(1600, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "pulse_wave"
     )
-    val goldColor = Color(0xFFFFD700)
-    val magentaGlow = Color(0xFFFF007A)
+    val champagneGold = Color(0xFFD9B65C)
+    val sageTint = Color(0xFFA9C3B4)
+    val emerald = Color(0xFF10B981)
     val rad = Math.toRadians(animAngle.toDouble())
     val dx = cos(rad).toFloat()
     val dy = sin(rad).toFloat()
 
     val luxuryBorder = Brush.linearGradient(
-        colors = listOf(goldColor, magentaGlow, NeonCyan, goldColor),
+        colors = listOf(champagneGold, sageTint, champagneGold),
         start = Offset(200f * (1f - dx), 100f * (1f - dy)),
         end = Offset(200f * (1f + dx), 100f * (1f + dy))
     )
 
-    val glassConfig = LocalLiquidGlassConfig.current
-    val effectiveShape = RoundedCornerShape(if (glassConfig.customGlassEnabled) glassConfig.cornerRadiusDp.dp else 20.dp)
+    val effectiveShape = RoundedCornerShape(22.dp)
     LongPressTooltipContainer(onLongPress1s = onLongPress1s, modifier = modifier) { isHolding, progress ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .heightIn(min = 186.dp)
+                .shadow(
+                    elevation = 6.dp,
+                    shape = effectiveShape,
+                    ambientColor = Color(0x14000000),
+                    spotColor = Color(0x18000000)
+                )
                 .clip(effectiveShape)
                 .drawBehind {
                     val r = size.width * 0.72f
@@ -879,8 +896,8 @@ private fun Luxury7DayAutoShieldCard(
                         drawCircle(
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    goldColor.copy(alpha = 0.24f * pulseWave),
-                                    magentaGlow.copy(alpha = 0.14f * pulseWave),
+                                    champagneGold.copy(alpha = 0.16f * pulseWave),
+                                    sageTint.copy(alpha = 0.08f * pulseWave),
                                     Color.Transparent
                                 ),
                                 center = Offset(size.width * 0.8f, size.height * 0.2f),
@@ -892,15 +909,14 @@ private fun Luxury7DayAutoShieldCard(
                     }
                 }
                 .background(
-                    Brush.linearGradient(
+                    Brush.verticalGradient(
                         listOf(
-                            Color(0xE81A1025),
-                            Color(0xE81E170A),
-                            Color(0xE80F172A)
+                            Color(0xFF1D2220),
+                            Color(0xFF161918)
                         )
                     )
                 )
-                .border(1.8.dp, luxuryBorder, effectiveShape)
+                .border(1.4.dp, luxuryBorder, effectiveShape)
                 .testTag("inv_shield_7day_luxury")
         ) {
             Column(
@@ -916,45 +932,33 @@ private fun Luxury7DayAutoShieldCard(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(42.dp)
+                            .size(40.dp)
                             .clip(CircleShape)
-                            .background(magentaGlow.copy(alpha = 0.18f))
-                            .drawBehind {
-                                val r = size.minDimension / 2f
-                                if (r >= 1f) {
-                                    drawCircle(
-                                        brush = Brush.radialGradient(
-                                            colors = listOf(goldColor.copy(alpha = 0.35f), magentaGlow.copy(alpha = 0.18f)),
-                                            center = center,
-                                            radius = r
-                                        ),
-                                        radius = r
-                                    )
-                                }
-                            }
-                            .border(1.6.dp, luxuryBorder, CircleShape),
+                            .background(Color(0xFF282E2B))
+                            .border(1.2.dp, champagneGold.copy(alpha = 0.8f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.VerifiedUser,
                             contentDescription = locText(currentLang, "درع الـ 7 أيام التلقائي", "Bouclier Auto 7j", "7-Day Auto Shield"),
-                            tint = goldColor,
-                            modifier = Modifier.size(22.dp)
+                            tint = champagneGold,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
 
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(goldColor.copy(alpha = 0.18f))
-                            .border(1.dp, goldColor.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(Color(0xFF282E2B))
+                            .border(1.dp, champagneGold.copy(alpha = 0.45f), RoundedCornerShape(50))
+                            .padding(horizontal = 9.dp, vertical = 4.dp)
                     ) {
                         Text(
                             text = "×$totalTriggeredCount",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Black,
-                            color = goldColor,
+                            fontSize = 10.5.sp,
+                            fontFamily = PlusJakartaSans,
+                            fontWeight = FontWeight.Bold,
+                            color = champagneGold,
                             maxLines = 1
                         )
                     }
@@ -965,13 +969,13 @@ private fun Luxury7DayAutoShieldCard(
                 Column {
                     Text(
                         text = locText(currentLang, "درع الـ 7 أيام التلقائي", "Bouclier Auto 7j", "7-Day Auto Shield"),
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Black,
-                        fontFamily = PlusJakartaSans,
-                        color = goldColor,
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = PlayfairDisplay,
+                        color = Color(0xFFF5F3EC),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        lineHeight = 17.sp
+                        lineHeight = 18.sp
                     )
                     Spacer(modifier = Modifier.height(3.dp))
                     Text(
@@ -982,8 +986,9 @@ private fun Luxury7DayAutoShieldCard(
                             "LUXURY AUTO • 3–5/Day"
                         ),
                         fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFFFDA4AF),
+                        fontFamily = PlusJakartaSans,
+                        fontWeight = FontWeight.SemiBold,
+                        color = champagneGold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -1005,7 +1010,8 @@ private fun Luxury7DayAutoShieldCard(
                             )
                         },
                         fontSize = 10.5.sp,
-                        color = if (isActiveNow) NeonEmerald else Color(0xFFE2E8F0),
+                        fontFamily = PlusJakartaSans,
+                        color = if (isActiveNow) emerald else Color(0xFFC2CBC5),
                         fontWeight = if (isActiveNow) FontWeight.Bold else FontWeight.Normal,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -1018,16 +1024,16 @@ private fun Luxury7DayAutoShieldCard(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(38.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .height(40.dp)
+                        .clip(RoundedCornerShape(50))
                         .background(
-                            if (isActiveNow) NeonEmerald.copy(alpha = 0.22f)
-                            else goldColor.copy(alpha = 0.16f)
+                            if (isActiveNow) emerald.copy(alpha = 0.2f)
+                            else Color(0xFF282E2B)
                         )
                         .border(
                             1.dp,
-                            if (isActiveNow) NeonEmerald else goldColor.copy(alpha = 0.7f),
-                            RoundedCornerShape(10.dp)
+                            if (isActiveNow) emerald else champagneGold.copy(alpha = 0.6f),
+                            RoundedCornerShape(50)
                         ),
                     contentAlignment = Alignment.Center
                 ) {
@@ -1038,8 +1044,9 @@ private fun Luxury7DayAutoShieldCard(
                             locText(currentLang, "تفعيل تلقائي", "Déclenchement Auto", "Auto Trigger")
                         },
                         fontSize = 11.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = if (isActiveNow) NeonEmerald else goldColor,
+                        fontFamily = PlusJakartaSans,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isActiveNow) emerald else champagneGold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -1052,7 +1059,7 @@ private fun Luxury7DayAutoShieldCard(
                         .align(Alignment.BottomStart)
                         .fillMaxWidth(progress)
                         .height(3.dp)
-                        .background(goldColor)
+                        .background(champagneGold)
                 )
             }
         }
@@ -1075,48 +1082,28 @@ private fun InventoryShieldCard(
     activateBtnTag: String,
     modifier: Modifier = Modifier
 ) {
-    val activeEmerald = if (isDarkTheme) NeonEmerald else DayEmerald
-    val buttonContentLuminance = accentColor.red * 0.299f + accentColor.green * 0.587f + accentColor.blue * 0.114f
-    val buttonContentColor = if (buttonContentLuminance > 0.55f) Color(0xFF03141F) else Color.White
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
+    val displayAccent = readableInventoryAccent(accentColor, isDarkTheme)
+    val activeEmerald = palette.verifiedEmerald
+    val cardShape = RoundedCornerShape(22.dp)
 
-    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
     LongPressTooltipContainer(onLongPress1s = onLongPress1s, modifier = modifier) { isHolding, progress ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .heightIn(min = 186.dp)
-                .then(
-                    if (customGlassEnabled) {
-                        Modifier.liquidGlassSurface(
-                            accentColor = if (isCurrentlyActive) activeEmerald else accentColor,
-                            isDarkTheme = isDarkTheme,
-                            selected = isCurrentlyActive,
-                            cornerRadiusOverrideDp = 20.dp
-                        )
-                    } else {
-                        Modifier
-                            .clip(RoundedCornerShape(20.dp))
-                            .drawBehind {
-                                val r = size.width * 0.65f
-                                if (size.minDimension >= 2f && r >= 1f) {
-                                    drawCircle(
-                                        brush = Brush.radialGradient(
-                                            colors = listOf(accentColor.copy(alpha = 0.16f), Color.Transparent),
-                                            center = Offset(size.width * 0.85f, size.height * 0.15f),
-                                            radius = r
-                                        ),
-                                        center = Offset(size.width * 0.85f, size.height * 0.15f),
-                                        radius = r
-                                    )
-                                }
-                            }
-                            .background(cardGlassBackground(isDarkTheme))
-                            .border(
-                                width = if (isCurrentlyActive) 1.8.dp else 1.2.dp,
-                                color = if (isCurrentlyActive) activeEmerald else accentColor.copy(alpha = 0.55f),
-                                shape = RoundedCornerShape(20.dp)
-                            )
-                    }
+                .shadow(
+                    elevation = 6.dp,
+                    shape = cardShape,
+                    ambientColor = Color(0x14000000),
+                    spotColor = Color(0x18000000)
+                )
+                .clip(cardShape)
+                .background(palette.cardBackground)
+                .border(
+                    width = if (isCurrentlyActive) 1.6.dp else 1.dp,
+                    color = if (isCurrentlyActive) activeEmerald else palette.cardBorder,
+                    shape = cardShape
                 )
                 .testTag(cardTag)
         ) {
@@ -1133,35 +1120,27 @@ private fun InventoryShieldCard(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(42.dp)
+                            .size(40.dp)
                             .clip(CircleShape)
-                            .background(accentColor.copy(alpha = 0.18f))
-                            .border(1.2.dp, accentColor.copy(alpha = 0.8f), CircleShape),
+                            .background(palette.softSurface)
+                            .border(1.dp, palette.cardBorder, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = icon,
                             contentDescription = title,
-                            tint = accentColor,
-                            modifier = Modifier.size(21.dp)
+                            tint = displayAccent,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
 
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(accentColor.copy(alpha = 0.16f))
-                            .border(1.dp, accentColor.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    ) {
-                        Text(
-                            text = "×$count",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Black,
-                            color = accentColor,
-                            maxLines = 1
-                        )
-                    }
+                    EditorialPillBadge(
+                        text = "×$count",
+                        palette = palette,
+                        backgroundColor = palette.sagePillBg,
+                        textColor = palette.sagePillText,
+                        borderColor = palette.cardBorder
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
@@ -1169,19 +1148,21 @@ private fun InventoryShieldCard(
                 Column {
                     Text(
                         text = title,
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = cardPrimaryTextColor(isDarkTheme),
+                        fontSize = 14.5.sp,
+                        fontFamily = PlayfairDisplay,
+                        fontWeight = FontWeight.Bold,
+                        color = palette.inkPrimary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        lineHeight = 17.sp
+                        lineHeight = 18.sp
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = rarity,
                         fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = accentColor,
+                        fontFamily = PlusJakartaSans,
+                        fontWeight = FontWeight.SemiBold,
+                        color = palette.inkMuted,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -1190,7 +1171,8 @@ private fun InventoryShieldCard(
                         Text(
                             text = locText(currentLang, "• نشط الآن", "• Actif", "• Active Now"),
                             fontSize = 10.5.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontFamily = PlusJakartaSans,
+                            fontWeight = FontWeight.Bold,
                             color = activeEmerald,
                             maxLines = 1
                         )
@@ -1199,16 +1181,17 @@ private fun InventoryShieldCard(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                GlassButton(
+                Button(
                     onClick = onActivate,
                     enabled = count > 0,
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    shape = RoundedCornerShape(50),
+                    border = if (count > 0) null else BorderStroke(1.dp, palette.cardBorder),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = accentColor,
-                        contentColor = buttonContentColor,
-                        disabledContainerColor = accentColor.copy(alpha = 0.16f),
-                        disabledContentColor = cardSecondaryTextColor(isDarkTheme)
+                        containerColor = palette.ctaBackground,
+                        contentColor = palette.ctaContent,
+                        disabledContainerColor = palette.softSurface,
+                        disabledContentColor = palette.inkMuted
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1218,8 +1201,9 @@ private fun InventoryShieldCard(
                 ) {
                     Text(
                         locText(currentLang, "تفعيل", "Activer", "Activate"),
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 12.sp,
+                        fontFamily = PlusJakartaSans,
+                        fontWeight = FontWeight.Bold,
                         maxLines = 1
                     )
                 }
@@ -1231,7 +1215,7 @@ private fun InventoryShieldCard(
                         .align(Alignment.BottomStart)
                         .fillMaxWidth(progress)
                         .height(3.dp)
-                        .background(accentColor)
+                        .background(palette.ctaBackground)
                 )
             }
         }
@@ -1250,40 +1234,24 @@ private fun InventoryKeyCard(
     testTag: String,
     modifier: Modifier = Modifier
 ) {
-    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
+    val displayAccent = readableInventoryAccent(accentColor, isDarkTheme)
+    val cardShape = RoundedCornerShape(22.dp)
+
     LongPressTooltipContainer(onLongPress1s = onLongPress1s, modifier = modifier) { isHolding, progress ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .heightIn(min = 152.dp)
-                .then(
-                    if (customGlassEnabled) {
-                        Modifier.liquidGlassSurface(
-                            accentColor = accentColor,
-                            isDarkTheme = isDarkTheme,
-                            cornerRadiusOverrideDp = 20.dp
-                        )
-                    } else {
-                        Modifier
-                            .clip(RoundedCornerShape(20.dp))
-                            .drawBehind {
-                                val r = size.width * 0.65f
-                                if (size.minDimension >= 2f && r >= 1f) {
-                                    drawCircle(
-                                        brush = Brush.radialGradient(
-                                            colors = listOf(accentColor.copy(alpha = 0.16f), Color.Transparent),
-                                            center = Offset(size.width * 0.85f, size.height * 0.18f),
-                                            radius = r
-                                        ),
-                                        center = Offset(size.width * 0.85f, size.height * 0.18f),
-                                        radius = r
-                                    )
-                                }
-                            }
-                            .background(cardGlassBackground(isDarkTheme))
-                            .border(1.3.dp, accentColor.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
-                    }
+                .shadow(
+                    elevation = 6.dp,
+                    shape = cardShape,
+                    ambientColor = Color(0x14000000),
+                    spotColor = Color(0x18000000)
                 )
+                .clip(cardShape)
+                .background(palette.cardBackground)
+                .border(1.dp, palette.cardBorder, cardShape)
                 .testTag(testTag)
         ) {
             Column(
@@ -1299,35 +1267,27 @@ private fun InventoryKeyCard(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(44.dp)
+                            .size(40.dp)
                             .clip(CircleShape)
-                            .background(accentColor.copy(alpha = 0.2f))
-                            .border(1.3.dp, accentColor, CircleShape),
+                            .background(palette.softSurface)
+                            .border(1.dp, palette.cardBorder, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.VpnKey,
                             contentDescription = title,
-                            tint = accentColor,
-                            modifier = Modifier.size(21.dp)
+                            tint = displayAccent,
+                            modifier = Modifier.size(19.dp)
                         )
                     }
 
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(9.dp))
-                            .background(accentColor.copy(alpha = 0.16f))
-                            .border(1.dp, accentColor.copy(alpha = 0.55f), RoundedCornerShape(9.dp))
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    ) {
-                        Text(
-                            text = "$count / 30",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Black,
-                            color = accentColor,
-                            maxLines = 1
-                        )
-                    }
+                    EditorialPillBadge(
+                        text = "$count / 30",
+                        palette = palette,
+                        backgroundColor = palette.sagePillBg,
+                        textColor = palette.sagePillText,
+                        borderColor = palette.cardBorder
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -1335,9 +1295,10 @@ private fun InventoryKeyCard(
                 Column {
                     Text(
                         text = title,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = cardPrimaryTextColor(isDarkTheme),
+                        fontSize = 15.sp,
+                        fontFamily = PlayfairDisplay,
+                        fontWeight = FontWeight.Bold,
+                        color = palette.inkPrimary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         lineHeight = 18.sp
@@ -1346,7 +1307,8 @@ private fun InventoryKeyCard(
                     Text(
                         text = rarity,
                         fontSize = 10.sp,
-                        color = accentColor,
+                        fontFamily = PlusJakartaSans,
+                        color = displayAccent,
                         fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -1354,8 +1316,9 @@ private fun InventoryKeyCard(
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = usesLabel,
-                        fontSize = 10.5.sp,
-                        color = cardSecondaryTextColor(isDarkTheme),
+                        fontSize = 11.sp,
+                        fontFamily = PlusJakartaSans,
+                        color = palette.inkSecondary,
                         fontWeight = FontWeight.Medium,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -1370,7 +1333,7 @@ private fun InventoryKeyCard(
                         .align(Alignment.BottomStart)
                         .fillMaxWidth(progress)
                         .height(3.dp)
-                        .background(accentColor)
+                        .background(palette.ctaBackground)
                 )
             }
         }
@@ -1395,44 +1358,29 @@ private fun InventoryPotionCard(
     activateBtnTag: String,
     modifier: Modifier = Modifier
 ) {
-    val activeEmerald = if (isDarkTheme) NeonEmerald else DayEmerald
-    val buttonContentLuminance = accentColor.red * 0.299f + accentColor.green * 0.587f + accentColor.blue * 0.114f
-    val buttonContentColor = if (buttonContentLuminance > 0.55f) Color(0xFF03141F) else Color.White
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
+    val displayAccent = readableInventoryAccent(accentColor, isDarkTheme)
+    val activeEmerald = palette.verifiedEmerald
+    val hasActiveStatus = !statusBadge.isNullOrBlank()
+    val cardShape = RoundedCornerShape(22.dp)
 
-    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
     LongPressTooltipContainer(onLongPress1s = onLongPress1s, modifier = modifier) { isHolding, progress ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .heightIn(min = 186.dp)
-                .then(
-                    if (customGlassEnabled) {
-                        Modifier.liquidGlassSurface(
-                            accentColor = if (!statusBadge.isNullOrBlank()) activeEmerald else accentColor,
-                            isDarkTheme = isDarkTheme,
-                            selected = !statusBadge.isNullOrBlank(),
-                            cornerRadiusOverrideDp = 20.dp
-                        )
-                    } else {
-                        Modifier
-                            .clip(RoundedCornerShape(20.dp))
-                            .drawBehind {
-                                val r = size.width * 0.68f
-                                if (size.minDimension >= 2f && r >= 1f) {
-                                    drawCircle(
-                                        brush = Brush.radialGradient(
-                                            colors = listOf(accentColor.copy(alpha = 0.16f), Color.Transparent),
-                                            center = Offset(size.width * 0.85f, size.height * 0.16f),
-                                            radius = r
-                                        ),
-                                        center = Offset(size.width * 0.85f, size.height * 0.16f),
-                                        radius = r
-                                    )
-                                }
-                            }
-                            .background(cardGlassBackground(isDarkTheme))
-                            .border(1.2.dp, accentColor.copy(alpha = 0.55f), RoundedCornerShape(20.dp))
-                    }
+                .shadow(
+                    elevation = 6.dp,
+                    shape = cardShape,
+                    ambientColor = Color(0x14000000),
+                    spotColor = Color(0x18000000)
+                )
+                .clip(cardShape)
+                .background(palette.cardBackground)
+                .border(
+                    width = if (hasActiveStatus) 1.6.dp else 1.dp,
+                    color = if (hasActiveStatus) activeEmerald else palette.cardBorder,
+                    shape = cardShape
                 )
                 .testTag(cardTag)
         ) {
@@ -1449,35 +1397,27 @@ private fun InventoryPotionCard(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(42.dp)
+                            .size(40.dp)
                             .clip(CircleShape)
-                            .background(accentColor.copy(alpha = 0.2f))
-                            .border(1.3.dp, accentColor, CircleShape),
+                            .background(palette.softSurface)
+                            .border(1.dp, palette.cardBorder, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = icon,
                             contentDescription = title,
-                            tint = accentColor,
-                            modifier = Modifier.size(21.dp)
+                            tint = displayAccent,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
 
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(accentColor.copy(alpha = 0.16f))
-                            .border(1.dp, accentColor.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    ) {
-                        Text(
-                            text = "$count / 3",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Black,
-                            color = accentColor,
-                            maxLines = 1
-                        )
-                    }
+                    EditorialPillBadge(
+                        text = "$count / 3",
+                        palette = palette,
+                        backgroundColor = palette.sagePillBg,
+                        textColor = palette.sagePillText,
+                        borderColor = palette.cardBorder
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
@@ -1485,27 +1425,30 @@ private fun InventoryPotionCard(
                 Column {
                     Text(
                         text = title,
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = cardPrimaryTextColor(isDarkTheme),
+                        fontSize = 14.5.sp,
+                        fontFamily = PlayfairDisplay,
+                        fontWeight = FontWeight.Bold,
+                        color = palette.inkPrimary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        lineHeight = 17.sp
+                        lineHeight = 18.sp
                     )
                     Spacer(modifier = Modifier.height(3.dp))
                     Text(
                         text = "$subtitle • $rarity",
                         fontSize = 10.sp,
-                        color = accentColor,
-                        fontWeight = FontWeight.Bold,
+                        fontFamily = PlusJakartaSans,
+                        color = palette.inkMuted,
+                        fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    if (!statusBadge.isNullOrBlank()) {
+                    if (hasActiveStatus) {
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = statusBadge,
+                            text = statusBadge!!,
                             fontSize = 10.5.sp,
+                            fontFamily = PlusJakartaSans,
                             fontWeight = FontWeight.Bold,
                             color = activeEmerald,
                             maxLines = 1,
@@ -1517,13 +1460,13 @@ private fun InventoryPotionCard(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 if (canActivate) {
-                    GlassButton(
+                    Button(
                         onClick = onActivate,
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        shape = RoundedCornerShape(50),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = accentColor,
-                            contentColor = buttonContentColor
+                            containerColor = palette.ctaBackground,
+                            contentColor = palette.ctaContent
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1533,8 +1476,9 @@ private fun InventoryPotionCard(
                     ) {
                         Text(
                             locText(currentLang, "تفعيل", "Activer", "Activate"),
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 12.sp,
+                            fontFamily = PlusJakartaSans,
+                            fontWeight = FontWeight.Bold,
                             maxLines = 1
                         )
                     }
@@ -1542,25 +1486,26 @@ private fun InventoryPotionCard(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(38.dp)
-                            .clip(RoundedCornerShape(10.dp))
+                            .height(40.dp)
+                            .clip(RoundedCornerShape(50))
                             .background(
-                                if (!statusBadge.isNullOrBlank()) activeEmerald.copy(alpha = 0.14f)
-                                else accentColor.copy(alpha = 0.10f)
+                                if (hasActiveStatus) activeEmerald.copy(alpha = 0.14f)
+                                else palette.softSurface
                             )
                             .border(
                                 1.dp,
-                                if (!statusBadge.isNullOrBlank()) activeEmerald.copy(alpha = 0.5f)
-                                else accentColor.copy(alpha = 0.3f),
-                                RoundedCornerShape(10.dp)
+                                if (hasActiveStatus) activeEmerald.copy(alpha = 0.5f)
+                                else palette.cardBorder,
+                                RoundedCornerShape(50)
                             ),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = statusBadge ?: locText(currentLang, "جاهز", "Prêt", "Ready"),
                             fontSize = 10.5.sp,
+                            fontFamily = PlusJakartaSans,
                             fontWeight = FontWeight.Bold,
-                            color = if (!statusBadge.isNullOrBlank()) activeEmerald else accentColor,
+                            color = if (hasActiveStatus) activeEmerald else palette.inkSecondary,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -1574,7 +1519,7 @@ private fun InventoryPotionCard(
                         .align(Alignment.BottomStart)
                         .fillMaxWidth(progress)
                         .height(3.dp)
-                        .background(accentColor)
+                        .background(palette.ctaBackground)
                 )
             }
         }
@@ -1595,41 +1540,45 @@ private fun EternalResurgenceLegendaryCard(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
-            animation = tween(3600, easing = LinearEasing),
+            animation = tween(5200, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "sweep_angle"
     )
     val pulseWave by infiniteTransition.animateFloat(
-        initialValue = 0.55f,
+        initialValue = 0.65f,
         targetValue = 1.0f,
         animationSpec = infiniteRepeatable(
-            animation = tween(1350, easing = FastOutSlowInEasing),
+            animation = tween(1600, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
         label = "pulse_wave"
     )
-    val crimsonMagenta = Color(0xFFFF007A)
-    val gold = Color(0xFFFFD700)
-    val violet = Color(0xFFD946EF)
+    val champagneGold = Color(0xFFD9B65C)
+    val roseAmber = Color(0xFFE5989B)
 
     val rad = Math.toRadians(animAngle.toDouble())
     val dx = cos(rad).toFloat()
     val dy = sin(rad).toFloat()
 
     val ultraLuxuryBrush = Brush.linearGradient(
-        colors = listOf(crimsonMagenta, gold, violet, crimsonMagenta),
+        colors = listOf(champagneGold, roseAmber, champagneGold),
         start = Offset(220f * (1f - dx), 120f * (1f - dy)),
         end = Offset(220f * (1f + dx), 120f * (1f + dy))
     )
 
-    val glassConfig = LocalLiquidGlassConfig.current
-    val effectiveShape = RoundedCornerShape(if (glassConfig.customGlassEnabled) glassConfig.cornerRadiusDp.dp else 20.dp)
+    val effectiveShape = RoundedCornerShape(22.dp)
     LongPressTooltipContainer(onLongPress1s = onLongPress1s, modifier = modifier) { isHolding, progress ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .heightIn(min = 186.dp)
+                .shadow(
+                    elevation = 6.dp,
+                    shape = effectiveShape,
+                    ambientColor = Color(0x14000000),
+                    spotColor = Color(0x18000000)
+                )
                 .clip(effectiveShape)
                 .drawBehind {
                     val r = size.width * 0.72f
@@ -1637,8 +1586,8 @@ private fun EternalResurgenceLegendaryCard(
                         drawCircle(
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    crimsonMagenta.copy(alpha = 0.38f * pulseWave),
-                                    gold.copy(alpha = 0.20f * pulseWave),
+                                    champagneGold.copy(alpha = 0.16f * pulseWave),
+                                    roseAmber.copy(alpha = 0.10f * pulseWave),
                                     Color.Transparent
                                 ),
                                 center = center,
@@ -1651,13 +1600,12 @@ private fun EternalResurgenceLegendaryCard(
                 .background(
                     Brush.verticalGradient(
                         listOf(
-                            Color(0xEE2B0921),
-                            Color(0xEE18081C),
-                            Color(0xEE0C1021)
+                            Color(0xFF211A1E),
+                            Color(0xFF171416)
                         )
                     )
                 )
-                .border(2.dp, ultraLuxuryBrush, effectiveShape)
+                .border(1.5.dp, ultraLuxuryBrush, effectiveShape)
                 .testTag("inv_potion_eternal_resurgence")
         ) {
             Column(
@@ -1673,48 +1621,36 @@ private fun EternalResurgenceLegendaryCard(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(44.dp)
-                            .scale(0.96f + pulseWave * 0.05f)
+                            .size(40.dp)
+                            .scale(0.97f + pulseWave * 0.03f)
                             .clip(CircleShape)
-                            .background(crimsonMagenta.copy(alpha = 0.25f))
-                            .drawBehind {
-                                val r = size.minDimension / 2f
-                                if (r >= 1f) {
-                                    drawCircle(
-                                        brush = Brush.radialGradient(
-                                            colors = listOf(crimsonMagenta.copy(alpha = 0.45f), gold.copy(alpha = 0.25f)),
-                                            center = center,
-                                            radius = r
-                                        ),
-                                        radius = r
-                                    )
-                                }
-                            }
-                            .border(1.8.dp, ultraLuxuryBrush, CircleShape),
+                            .background(Color(0xFF2C2328))
+                            .border(1.4.dp, ultraLuxuryBrush, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Default.AutoAwesome,
                             contentDescription = PotionType.ETERNAL_REBIRTH_ELIXIR.getLocalizedName(currentLang),
-                            tint = gold,
-                            modifier = Modifier.size(22.dp)
+                            tint = champagneGold,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
 
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(crimsonMagenta.copy(alpha = 0.25f))
-                            .border(1.dp, gold.copy(alpha = 0.8f), RoundedCornerShape(8.dp))
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(Color(0xFF2C2328))
+                            .border(1.dp, champagneGold.copy(alpha = 0.5f), RoundedCornerShape(50))
+                            .padding(horizontal = 9.dp, vertical = 4.dp)
                     ) {
                         Text(
                             text = if (isActiveImmunity) {
                                 locText(currentLang, "أبدي ✓", "Éternel ✓", "Eternal ✓")
                             } else "$count / 3",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Black,
-                            color = gold,
+                            fontSize = 10.5.sp,
+                            fontFamily = PlusJakartaSans,
+                            fontWeight = FontWeight.Bold,
+                            color = champagneGold,
                             maxLines = 1
                         )
                     }
@@ -1725,28 +1661,30 @@ private fun EternalResurgenceLegendaryCard(
                 Column {
                     Text(
                         text = PotionType.ETERNAL_REBIRTH_ELIXIR.getLocalizedName(currentLang),
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.Black,
-                        fontFamily = PlusJakartaSans,
-                        color = Color.White,
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = PlayfairDisplay,
+                        color = Color(0xFFF5F3EC),
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        lineHeight = 17.sp
+                        lineHeight = 18.sp
                     )
                     Spacer(modifier = Modifier.height(3.dp))
                     Text(
                         text = locText(currentLang, "أسطوري • الفئة 5", "LÉGENDAIRE 5", "LEGENDARY TIER 5"),
                         fontSize = 9.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = gold,
+                        fontFamily = PlusJakartaSans,
+                        fontWeight = FontWeight.Bold,
+                        color = champagneGold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = PotionType.ETERNAL_REBIRTH_ELIXIR.getLocalizedDescription(currentLang),
-                        fontSize = 10.sp,
-                        color = Color(0xFFFBCFE8),
+                        fontSize = 10.5.sp,
+                        fontFamily = PlusJakartaSans,
+                        color = Color(0xFFD6CEC8),
                         lineHeight = 14.sp,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
@@ -1756,18 +1694,18 @@ private fun EternalResurgenceLegendaryCard(
                 Spacer(modifier = Modifier.height(10.dp))
 
                 if (count > 0 && !isActiveImmunity) {
-                    GlassButton(
+                    Button(
                         onClick = onActivate,
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .minimumInteractiveComponentSize()
                             .heightIn(min = 48.dp)
                             .testTag("inv_activate_potion_eternal"),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(50),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = crimsonMagenta,
-                            contentColor = Color.White
+                            containerColor = champagneGold,
+                            contentColor = Color(0xFF181A1C)
                         )
                     ) {
                         Icon(
@@ -1778,8 +1716,9 @@ private fun EternalResurgenceLegendaryCard(
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             locText(currentLang, "تفعيل الأبدي", "Activer Éternel", "Activate"),
-                            fontWeight = FontWeight.Black,
-                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = PlusJakartaSans,
+                            fontSize = 11.5.sp,
                             maxLines = 1
                         )
                     }
@@ -1787,10 +1726,10 @@ private fun EternalResurgenceLegendaryCard(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(38.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(gold.copy(alpha = 0.16f))
-                            .border(1.dp, gold.copy(alpha = 0.7f), RoundedCornerShape(10.dp)),
+                            .height(40.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(Color(0xFF2C2328))
+                            .border(1.dp, champagneGold.copy(alpha = 0.6f), RoundedCornerShape(50)),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -1800,8 +1739,9 @@ private fun EternalResurgenceLegendaryCard(
                                 locText(currentLang, "مناعة أبدية", "Immunité", "Immunity")
                             },
                             fontSize = 10.5.sp,
-                            fontWeight = FontWeight.Black,
-                            color = gold,
+                            fontFamily = PlusJakartaSans,
+                            fontWeight = FontWeight.Bold,
+                            color = champagneGold,
                             maxLines = 1
                         )
                     }
@@ -1814,7 +1754,7 @@ private fun EternalResurgenceLegendaryCard(
                         .align(Alignment.BottomStart)
                         .fillMaxWidth(progress)
                         .height(3.dp)
-                        .background(gold)
+                        .background(champagneGold)
                 )
             }
         }
@@ -1832,10 +1772,9 @@ private fun InventoryTitleCard(
     onLongPress1s: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val accentColor = title.rarity.adaptiveColor(isDarkTheme)
-    val activeEmerald = if (isDarkTheme) NeonEmerald else DayEmerald
-    val buttonContentLuminance = accentColor.red * 0.299f + accentColor.green * 0.587f + accentColor.blue * 0.114f
-    val buttonContentColor = if (buttonContentLuminance > 0.55f) Color(0xFF03141F) else Color.White
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
+    val accentColor = readableInventoryAccent(title.rarity.adaptiveColor(isDarkTheme), isDarkTheme)
+    val activeEmerald = palette.verifiedEmerald
     val rarityLabel = when (currentLang) {
         "ar" -> title.rarity.labelAr
         else -> title.rarity.labelEn
@@ -1858,37 +1797,24 @@ private fun InventoryTitleCard(
         else -> locText(currentLang, "مقفل", "Verrouillé", "Locked")
     }
 
-    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
+    val cardShape = RoundedCornerShape(22.dp)
     LongPressTooltipContainer(onLongPress1s = onLongPress1s, modifier = modifier) { isHolding, progress ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .heightIn(min = 172.dp)
-                .then(
-                    if (customGlassEnabled) {
-                        Modifier.liquidGlassSurface(
-                            accentColor = if (isUnlocked) accentColor else Color(0xFF64748B),
-                            isDarkTheme = isDarkTheme,
-                            selected = isEquipped,
-                            cornerRadiusOverrideDp = 18.dp
-                        )
-                    } else {
-                        Modifier
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(
-                                if (isEquipped) accentColor.copy(alpha = if (isDarkTheme) 0.18f else 0.12f)
-                                else cardGlassBackground(isDarkTheme)
-                            )
-                            .border(
-                                width = if (isEquipped) 1.8.dp else 1.1.dp,
-                                color = when {
-                                    isEquipped -> accentColor
-                                    isUnlocked -> accentColor.copy(alpha = 0.55f)
-                                    else -> Color(0x4464748B)
-                                },
-                                shape = RoundedCornerShape(18.dp)
-                            )
-                    }
+                .shadow(
+                    elevation = 6.dp,
+                    shape = cardShape,
+                    ambientColor = Color(0x14000000),
+                    spotColor = Color(0x18000000)
+                )
+                .clip(cardShape)
+                .background(palette.cardBackground)
+                .border(
+                    width = if (isEquipped) 1.6.dp else 1.dp,
+                    color = if (isEquipped) activeEmerald else palette.cardBorder,
+                    shape = cardShape
                 )
                 .testTag("inv_title_card_${title.id}")
         ) {
@@ -1907,39 +1833,25 @@ private fun InventoryTitleCard(
                         modifier = Modifier
                             .size(38.dp)
                             .clip(CircleShape)
-                            .background(
-                                if (isUnlocked) accentColor.copy(alpha = 0.18f)
-                                else Color(0x2264748B)
-                            )
-                            .border(
-                                1.2.dp,
-                                if (isUnlocked) accentColor else Color(0x6664748B),
-                                CircleShape
-                            ),
+                            .background(if (isUnlocked) palette.sagePillBg else palette.softSurface)
+                            .border(1.dp, palette.cardBorder, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = if (isUnlocked) Icons.Default.MilitaryTech else Icons.Default.Lock,
                             contentDescription = title.getLocalizedTitle(currentLang),
-                            tint = if (isUnlocked) accentColor else Color(0xFF64748B),
-                            modifier = Modifier.size(19.dp)
+                            tint = if (isUnlocked) accentColor else palette.inkMuted,
+                            modifier = Modifier.size(18.dp)
                         )
                     }
 
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(7.dp))
-                            .background(accentColor.copy(alpha = if (isUnlocked) 0.18f else 0.08f))
-                            .padding(horizontal = 7.dp, vertical = 3.dp)
-                    ) {
-                        Text(
-                            text = rarityLabel,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isUnlocked) accentColor else Color(0xFF64748B),
-                            maxLines = 1
-                        )
-                    }
+                    EditorialPillBadge(
+                        text = rarityLabel,
+                        palette = palette,
+                        backgroundColor = if (isUnlocked) palette.sagePillBg else palette.softSurface,
+                        textColor = if (isUnlocked) accentColor else palette.inkMuted,
+                        borderColor = palette.cardBorder
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
@@ -1947,22 +1859,24 @@ private fun InventoryTitleCard(
                 Column {
                     Text(
                         text = title.getLocalizedTitle(currentLang),
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = if (isUnlocked) cardPrimaryTextColor(isDarkTheme) else Color(0xFF64748B),
+                        fontSize = 14.5.sp,
+                        fontFamily = PlayfairDisplay,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isUnlocked) palette.inkPrimary else palette.inkMuted,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        lineHeight = 17.sp
+                        lineHeight = 18.sp
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = statusText,
                         fontSize = 10.5.sp,
+                        fontFamily = PlusJakartaSans,
                         fontWeight = if (isEquipped) FontWeight.Bold else FontWeight.Medium,
                         color = when {
-                            isEquipped -> accentColor
-                            isUnlocked -> activeEmerald
-                            else -> cardSecondaryTextColor(isDarkTheme)
+                            isEquipped -> activeEmerald
+                            isUnlocked -> palette.inkSecondary
+                            else -> palette.inkMuted
                         },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -1978,37 +1892,38 @@ private fun InventoryTitleCard(
                             horizontalArrangement = Arrangement.Center,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(38.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(accentColor.copy(alpha = 0.22f))
-                                .border(1.2.dp, accentColor, RoundedCornerShape(10.dp))
+                                .height(40.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(palette.sagePillBg)
+                                .border(1.2.dp, activeEmerald, RoundedCornerShape(50))
                                 .testTag("inv_title_active_${title.id}")
                         ) {
                             Icon(
                                 imageVector = Icons.Default.CheckCircle,
                                 contentDescription = null,
-                                tint = accentColor,
+                                tint = activeEmerald,
                                 modifier = Modifier.size(14.dp)
                             )
-                            Spacer(modifier = Modifier.width(4.dp))
+                            Spacer(modifier = Modifier.width(5.dp))
                             Text(
                                 text = locText(currentLang, "مفعّل", "Actif", "Active"),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Black,
-                                color = accentColor,
+                                fontSize = 11.5.sp,
+                                fontFamily = PlusJakartaSans,
+                                fontWeight = FontWeight.Bold,
+                                color = activeEmerald,
                                 maxLines = 1
                             )
                         }
                     }
 
                     isUnlocked -> {
-                        GlassButton(
+                        Button(
                             onClick = onActivate,
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(50),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = accentColor,
-                                contentColor = buttonContentColor
+                                containerColor = palette.ctaBackground,
+                                contentColor = palette.ctaContent
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -2018,8 +1933,9 @@ private fun InventoryTitleCard(
                         ) {
                             Text(
                                 text = locText(currentLang, "تفعيل", "Activer", "Activate"),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 11.5.sp,
+                                fontFamily = PlusJakartaSans,
+                                fontWeight = FontWeight.Bold,
                                 maxLines = 1
                             )
                         }
@@ -2029,18 +1945,19 @@ private fun InventoryTitleCard(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(38.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(Color(0x1864748B))
-                                .border(1.dp, Color(0x4464748B), RoundedCornerShape(10.dp))
+                                .height(40.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(palette.softSurface)
+                                .border(1.dp, palette.cardBorder, RoundedCornerShape(50))
                                 .testTag("inv_title_locked_${title.id}"),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = locText(currentLang, "مقفل", "Verrouillé", "Locked"),
                                 fontSize = 10.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF64748B),
+                                fontFamily = PlusJakartaSans,
+                                fontWeight = FontWeight.SemiBold,
+                                color = palette.inkMuted,
                                 maxLines = 1
                             )
                         }
@@ -2054,7 +1971,7 @@ private fun InventoryTitleCard(
                         .align(Alignment.BottomStart)
                         .fillMaxWidth(progress)
                         .height(3.dp)
-                        .background(accentColor)
+                        .background(palette.ctaBackground)
                 )
             }
         }
@@ -2084,12 +2001,14 @@ fun AvatarsSubPage(
         }
     }
     val scaffoldPadding = LocalScaffoldContentPadding.current
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
 
-    val avatarPinkAccent = if (isDarkTheme) Color(0xFFEC4899) else Color(0xFFBE185D)
+    val avatarPinkAccent = if (isDarkTheme) Color(0xFFF472B6) else Color(0xFFBE185D)
 
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
+            .background(palette.pageBackground)
             .testTag("inv_subpage_avatars"),
         contentPadding = PaddingValues(
             start = 16.dp,
@@ -2185,10 +2104,9 @@ private fun InventoryAvatarCard(
     onLongPress1s: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val accentColor = avatar.rarity.adaptiveColor(isDarkTheme)
-    val activeEmerald = if (isDarkTheme) NeonEmerald else DayEmerald
-    val buttonContentLuminance = accentColor.red * 0.299f + accentColor.green * 0.587f + accentColor.blue * 0.114f
-    val buttonContentColor = if (buttonContentLuminance > 0.55f) Color(0xFF03141F) else Color.White
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
+    val accentColor = readableInventoryAccent(avatar.rarity.adaptiveColor(isDarkTheme), isDarkTheme)
+    val activeEmerald = palette.verifiedEmerald
     val rarityLabel = avatar.rarity.getLocalizedLabel(currentLang)
     val statusText = when {
         isEquipped -> locText(currentLang, "مفعّل بملفك", "Équipé", "Equipped")
@@ -2201,37 +2119,24 @@ private fun InventoryAvatarCard(
         )
     }
 
-    val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
+    val cardShape = RoundedCornerShape(22.dp)
     LongPressTooltipContainer(onLongPress1s = onLongPress1s, modifier = modifier) { isHolding, progress ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .heightIn(min = 172.dp)
-                .then(
-                    if (customGlassEnabled) {
-                        Modifier.liquidGlassSurface(
-                            accentColor = if (isUnlocked) accentColor else Color(0xFF64748B),
-                            isDarkTheme = isDarkTheme,
-                            selected = isEquipped,
-                            cornerRadiusOverrideDp = 18.dp
-                        )
-                    } else {
-                        Modifier
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(
-                                if (isEquipped) accentColor.copy(alpha = if (isDarkTheme) 0.18f else 0.12f)
-                                else cardGlassBackground(isDarkTheme)
-                            )
-                            .border(
-                                width = if (isEquipped) 1.8.dp else 1.1.dp,
-                                color = when {
-                                    isEquipped -> accentColor
-                                    isUnlocked -> accentColor.copy(alpha = 0.55f)
-                                    else -> Color(0x4464748B)
-                                },
-                                shape = RoundedCornerShape(18.dp)
-                            )
-                    }
+                .shadow(
+                    elevation = 6.dp,
+                    shape = cardShape,
+                    ambientColor = Color(0x14000000),
+                    spotColor = Color(0x18000000)
+                )
+                .clip(cardShape)
+                .background(palette.cardBackground)
+                .border(
+                    width = if (isEquipped) 1.6.dp else 1.dp,
+                    color = if (isEquipped) activeEmerald else palette.cardBorder,
+                    shape = cardShape
                 )
                 .testTag("inv_avatar_card_${avatar.id}")
         ) {
@@ -2250,39 +2155,25 @@ private fun InventoryAvatarCard(
                         modifier = Modifier
                             .size(40.dp)
                             .clip(CircleShape)
-                            .background(
-                                if (isUnlocked) accentColor.copy(alpha = 0.18f)
-                                else Color(0x2264748B)
-                            )
-                            .border(
-                                1.3.dp,
-                                if (isUnlocked) accentColor else Color(0x6664748B),
-                                CircleShape
-                            ),
+                            .background(if (isUnlocked) palette.sagePillBg else palette.softSurface)
+                            .border(1.dp, palette.cardBorder, CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = getAvatarVector(avatar.badgeIconName),
                             contentDescription = avatar.getLocalizedName(currentLang),
-                            tint = if (isUnlocked) accentColor else Color(0xFF64748B),
-                            modifier = Modifier.size(20.dp)
+                            tint = if (isUnlocked) accentColor else palette.inkMuted,
+                            modifier = Modifier.size(19.dp)
                         )
                     }
 
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(7.dp))
-                            .background(accentColor.copy(alpha = if (isUnlocked) 0.18f else 0.08f))
-                            .padding(horizontal = 7.dp, vertical = 3.dp)
-                    ) {
-                        Text(
-                            text = rarityLabel,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isUnlocked) accentColor else Color(0xFF64748B),
-                            maxLines = 1
-                        )
-                    }
+                    EditorialPillBadge(
+                        text = rarityLabel,
+                        palette = palette,
+                        backgroundColor = if (isUnlocked) palette.sagePillBg else palette.softSurface,
+                        textColor = if (isUnlocked) accentColor else palette.inkMuted,
+                        borderColor = palette.cardBorder
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
@@ -2290,22 +2181,24 @@ private fun InventoryAvatarCard(
                 Column {
                     Text(
                         text = avatar.getLocalizedName(currentLang),
-                        fontSize = 13.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = if (isUnlocked) cardPrimaryTextColor(isDarkTheme) else Color(0xFF64748B),
+                        fontSize = 14.5.sp,
+                        fontFamily = PlayfairDisplay,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isUnlocked) palette.inkPrimary else palette.inkMuted,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
-                        lineHeight = 17.sp
+                        lineHeight = 18.sp
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = statusText,
                         fontSize = 10.5.sp,
+                        fontFamily = PlusJakartaSans,
                         fontWeight = if (isEquipped) FontWeight.Bold else FontWeight.Medium,
                         color = when {
-                            isEquipped -> accentColor
-                            isUnlocked -> activeEmerald
-                            else -> cardSecondaryTextColor(isDarkTheme)
+                            isEquipped -> activeEmerald
+                            isUnlocked -> palette.inkSecondary
+                            else -> palette.inkMuted
                         },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -2321,37 +2214,38 @@ private fun InventoryAvatarCard(
                             horizontalArrangement = Arrangement.Center,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(38.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(accentColor.copy(alpha = 0.22f))
-                                .border(1.2.dp, accentColor, RoundedCornerShape(10.dp))
+                                .height(40.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(palette.sagePillBg)
+                                .border(1.2.dp, activeEmerald, RoundedCornerShape(50))
                                 .testTag("inv_avatar_active_${avatar.id}")
                         ) {
                             Icon(
                                 imageVector = Icons.Default.CheckCircle,
                                 contentDescription = null,
-                                tint = accentColor,
+                                tint = activeEmerald,
                                 modifier = Modifier.size(14.dp)
                             )
-                            Spacer(modifier = Modifier.width(4.dp))
+                            Spacer(modifier = Modifier.width(5.dp))
                             Text(
                                 text = locText(currentLang, "مفعّل", "Actif", "Active"),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Black,
-                                color = accentColor,
+                                fontSize = 11.5.sp,
+                                fontFamily = PlusJakartaSans,
+                                fontWeight = FontWeight.Bold,
+                                color = activeEmerald,
                                 maxLines = 1
                             )
                         }
                     }
 
                     isUnlocked -> {
-                        GlassButton(
+                        Button(
                             onClick = onActivate,
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                            shape = RoundedCornerShape(10.dp),
+                            shape = RoundedCornerShape(50),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = accentColor,
-                                contentColor = buttonContentColor
+                                containerColor = palette.ctaBackground,
+                                contentColor = palette.ctaContent
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -2361,8 +2255,9 @@ private fun InventoryAvatarCard(
                         ) {
                             Text(
                                 text = locText(currentLang, "تفعيل", "Activer", "Activate"),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 11.5.sp,
+                                fontFamily = PlusJakartaSans,
+                                fontWeight = FontWeight.Bold,
                                 maxLines = 1
                             )
                         }
@@ -2374,24 +2269,25 @@ private fun InventoryAvatarCard(
                             horizontalArrangement = Arrangement.Center,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(38.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(Color(0x1864748B))
-                                .border(1.dp, Color(0x4464748B), RoundedCornerShape(10.dp))
+                                .height(40.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(palette.softSurface)
+                                .border(1.dp, palette.cardBorder, RoundedCornerShape(50))
                                 .testTag("inv_avatar_locked_${avatar.id}")
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Lock,
                                 contentDescription = null,
-                                tint = Color(0xFF64748B),
+                                tint = palette.inkMuted,
                                 modifier = Modifier.size(12.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text(
                                 text = locText(currentLang, "مقفل", "Verrouillé", "Locked"),
                                 fontSize = 10.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF64748B),
+                                fontFamily = PlusJakartaSans,
+                                fontWeight = FontWeight.SemiBold,
+                                color = palette.inkMuted,
                                 maxLines = 1
                             )
                         }
@@ -2405,7 +2301,7 @@ private fun InventoryAvatarCard(
                         .align(Alignment.BottomStart)
                         .fillMaxWidth(progress)
                         .height(3.dp)
-                        .background(accentColor)
+                        .background(palette.ctaBackground)
                 )
             }
         }
@@ -2423,6 +2319,7 @@ private fun InventoryUnlockFilterRow(
     unlockedCount: Int,
     tagPrefix: String
 ) {
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
     val lockedCount = (allCount - unlockedCount).coerceAtLeast(0)
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -2433,7 +2330,6 @@ private fun InventoryUnlockFilterRow(
             InventoryUnlockFilter.UNLOCKED to locText(currentLang, "المفتوح ($unlockedCount)", "Débloqués ($unlockedCount)", "Unlocked ($unlockedCount)"),
             InventoryUnlockFilter.LOCKED to locText(currentLang, "المقفل ($lockedCount)", "Verrouillés ($lockedCount)", "Locked ($lockedCount)")
         )
-        val customGlassEnabled = LocalLiquidGlassConfig.current.customGlassEnabled
         options.forEach { (filter, label) ->
             val isSel = selected == filter
             Box(
@@ -2441,29 +2337,12 @@ private fun InventoryUnlockFilterRow(
                     .weight(1f)
                     .minimumInteractiveComponentSize()
                     .heightIn(min = 48.dp)
-                    .then(
-                        if (customGlassEnabled) {
-                            Modifier.liquidGlassSurface(
-                                accentColor = accentColor,
-                                isDarkTheme = isDarkTheme,
-                                isButton = true,
-                                selected = isSel,
-                                isInnerPanel = true,
-                                cornerRadiusOverrideDp = 10.dp
-                            )
-                        } else {
-                            Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(
-                                    if (isSel) accentColor.copy(alpha = if (isDarkTheme) 0.22f else 0.16f)
-                                    else if (isDarkTheme) Color(0x181E293B) else Color(0xFFF1F5F9)
-                                )
-                                .border(
-                                    1.dp,
-                                    if (isSel) accentColor else if (isDarkTheme) Color(0x28FFFFFF) else Color(0xFFCBD5E1),
-                                    RoundedCornerShape(10.dp)
-                                )
-                        }
+                    .clip(RoundedCornerShape(50))
+                    .background(if (isSel) palette.ctaBackground else palette.cardBackground)
+                    .border(
+                        1.dp,
+                        if (isSel) palette.ctaBackground else palette.cardBorder,
+                        RoundedCornerShape(50)
                     )
                     .clickable { onSelect(filter) }
                     .testTag("${tagPrefix}_${filter.name}"),
@@ -2472,8 +2351,9 @@ private fun InventoryUnlockFilterRow(
                 Text(
                     text = label,
                     fontSize = 11.sp,
-                    fontWeight = if (isSel) FontWeight.ExtraBold else FontWeight.SemiBold,
-                    color = if (isSel) accentColor else cardSecondaryTextColor(isDarkTheme),
+                    fontFamily = PlusJakartaSans,
+                    fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                    color = if (isSel) palette.ctaContent else palette.inkSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
