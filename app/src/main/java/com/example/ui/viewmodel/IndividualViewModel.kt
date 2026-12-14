@@ -1128,6 +1128,47 @@ class IndividualViewModel(
         scheduleSubsystemsCloudSync()
     }
 
+    fun addKnowledgeGraphSwapStrike(
+        personA: Individual,
+        personB: Individual,
+        label: String = "",
+        strikeCount: Int = 1
+    ): Boolean {
+        if (personA.id == personB.id) {
+            viewModelScope.launch {
+                val msg = when (currentLanguage.value) {
+                    "ar" -> "اختر شخصين مختلفين لتسجيل الضربتين المتبادلتين"
+                    "fr" -> "Sélectionnez deux personnes distinctes pour un échange"
+                    else -> "Select two distinct individuals for a mutual Swap"
+                }
+                emitMessage(msg)
+            }
+            return false
+        }
+        val created = KnowledgeGraphManager.addOrUpdateSwapStrike(
+            context = getApplication(),
+            personA = personA,
+            personB = personB,
+            label = label,
+            strikeCount = strikeCount
+        ) ?: return false
+        scheduleSubsystemsCloudSync()
+        viewModelScope.launch {
+            val msg = when (currentLanguage.value) {
+                "ar" -> "ضربتان متبادلتان: ${personA.fullName} ⇄ ${personB.fullName} (×${created.strikeCount})"
+                "fr" -> "Échange : ${personA.fullName} ⇄ ${personB.fullName} (×${created.strikeCount})"
+                else -> "Mutual Swap: ${personA.fullName} ⇄ ${personB.fullName} (×${created.strikeCount})"
+            }
+            emitMessage(msg)
+        }
+        return true
+    }
+
+    fun removeKnowledgeGraphSwapStrike(swapStrikeId: String) {
+        KnowledgeGraphManager.removeSwapStrike(getApplication(), swapStrikeId)
+        scheduleSubsystemsCloudSync()
+    }
+
     fun saveKnowledgeGraphNodePosition(nodeKey: String, x: Float, y: Float) {
         KnowledgeGraphManager.saveNodePosition(getApplication(), nodeKey, x, y)
     }

@@ -149,6 +149,28 @@ class KnowledgeGraphTest {
         assertEquals(200.0, savedSource.size, 0.01)
         assertEquals(92.0, savedSource.boost, 0.01)
 
+        // Swap constraints: any two distinct individuals can exchange mutual strikes
+        val swapLink = KnowledgeGraphManager.addOrUpdateSwapStrike(
+            ctx,
+            personA = receiverG,
+            personB = strikerM,
+            label = "Mutual Exchange",
+            strikeCount = 2
+        )
+        assertNotNull(swapLink)
+        assertEquals(1L, swapLink!!.personAId)
+        assertEquals(3L, swapLink.personBId)
+        // Updating symmetric swap in reverse order updates same record without duplicating
+        val swapUpdated = KnowledgeGraphManager.addOrUpdateSwapStrike(
+            ctx,
+            personA = strikerM,
+            personB = receiverG,
+            label = "Mutual Updated",
+            strikeCount = 4
+        )
+        assertEquals(swapLink.id, swapUpdated!!.id)
+        assertNull(KnowledgeGraphManager.addOrUpdateSwapStrike(ctx, strikerM, strikerM))
+
         val snapshot = KnowledgeGraphManager.exportSnapshot(ctx)
         KnowledgeGraphManager.resetForTesting(ctx)
         KnowledgeGraphManager.restoreSnapshot(ctx, snapshot, replaceExisting = true)
@@ -165,6 +187,10 @@ class KnowledgeGraphTest {
         assertEquals(2L, restored.doubleStrikes.first().strikerBId)
         assertEquals(3L, restored.doubleStrikes.first().targetGId)
         assertEquals(2, restored.doubleStrikes.first().strikeCount)
+        assertEquals(1, restored.swapStrikes.size)
+        assertEquals(1L, restored.swapStrikes.first().personAId)
+        assertEquals(3L, restored.swapStrikes.first().personBId)
+        assertEquals(4, restored.swapStrikes.first().strikeCount)
     }
 
     @Test
@@ -246,12 +272,13 @@ class KnowledgeGraphTest {
         composeRule.onNodeWithTag("home_knowledge_graph_btn").performClick()
         composeRule.waitForIdle()
 
-        // Verify full-screen Knowledge Graph container with ONLY Link & x2 buttons + Source G node
+        // Verify full-screen Knowledge Graph container with Link, x2 & Swap buttons + Source G node
         composeRule.onNodeWithTag("knowledge_graph_screen").assertIsDisplayed()
         composeRule.onNodeWithTag("kg_graph_canvas").assertIsDisplayed()
         composeRule.onNodeWithTag("kg_node_source_g").assertIsDisplayed()
         composeRule.onNodeWithTag("kg_open_link_dialog_btn").assertIsDisplayed()
         composeRule.onNodeWithTag("kg_open_double_strike_btn").assertIsDisplayed()
+        composeRule.onNodeWithTag("kg_open_swap_dialog_btn").assertIsDisplayed()
 
         // Verify removed surrounding chrome does NOT exist
         assertTrue(composeRule.onAllNodesWithTag("kg_search_input").fetchSemanticsNodes().isEmpty())
@@ -276,12 +303,36 @@ class KnowledgeGraphTest {
         assertEquals("Central Hub G", KnowledgeGraphManager.state.value.sourceG.name)
         assertEquals("Struck by all members", KnowledgeGraphManager.state.value.sourceG.notes)
 
-        // Open Link dialog and create Striker -> G link
+        // Open 3-slot Link dialog and pick Striker & Receiver from searchable all-category popups
         composeRule.onNodeWithTag("kg_open_link_dialog_btn").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("kg_link_dialog").assertIsDisplayed()
-        composeRule.onNodeWithTag("kg_pick_striker_$strikerId").performClick()
-        composeRule.onNodeWithTag("kg_pick_receiver_$gId").performClick()
+        composeRule.onNodeWithTag("kg_slot_striker").assertIsDisplayed()
+        composeRule.onNodeWithTag("kg_slot_receiver").assertIsDisplayed()
+        composeRule.onNodeWithTag("kg_slot_x2").assertIsDisplayed()
+
+        // Pick Striker via popup + search bar
+        composeRule.onNodeWithTag("kg_slot_striker").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("kg_picker_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("kg_picker_cat_ALL").assertIsDisplayed()
+        composeRule.onNodeWithTag("kg_picker_cat_M").assertIsDisplayed()
+        composeRule.onNodeWithTag("kg_picker_cat_TS").assertIsDisplayed()
+        composeRule.onNodeWithTag("kg_picker_cat_G").assertIsDisplayed()
+        composeRule.onNodeWithTag("kg_picker_search_input").performTextReplacement("Karim")
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("kg_picker_item_$strikerId").performClick()
+        composeRule.waitForIdle()
+
+        // Pick Receiver via popup + search bar
+        composeRule.onNodeWithTag("kg_slot_receiver").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("kg_picker_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("kg_picker_search_input").performTextReplacement("Nadia")
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("kg_picker_item_$gId").performClick()
+        composeRule.waitForIdle()
+
         composeRule.onNodeWithTag("kg_link_confirm_btn").performClick()
         composeRule.waitForIdle()
 
@@ -292,15 +343,23 @@ class KnowledgeGraphTest {
             }
         )
 
-        // Open Link dialog again and link two individuals from the SAME category (M <-> M)
+        // Link two individuals from the SAME category (M <-> M) using Striker & Receiver slots
         composeRule.onNodeWithTag("kg_open_link_dialog_btn").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("kg_link_mode_same_category").performClick()
+        composeRule.onNodeWithTag("kg_slot_striker").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("kg_same_cat_pill_M").performClick()
+        composeRule.onNodeWithTag("kg_picker_cat_M").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("kg_same_pick_a_$striker2Id").performClick()
-        composeRule.onNodeWithTag("kg_same_pick_b_$striker3Id").performClick()
+        composeRule.onNodeWithTag("kg_picker_item_$striker2Id").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("kg_slot_receiver").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("kg_picker_cat_M").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("kg_picker_item_$striker3Id").performClick()
+        composeRule.waitForIdle()
+
         composeRule.onNodeWithTag("kg_link_confirm_btn").performClick()
         composeRule.waitForIdle()
 
@@ -313,14 +372,24 @@ class KnowledgeGraphTest {
             }
         )
 
-        // Open Double Strike (x2) dialog and pair two strikers hitting G together
-        composeRule.onNodeWithTag("kg_open_double_strike_btn").performClick()
+        // Use x2 slot inside Link dialog to select 2 strikers hitting G together
+        composeRule.onNodeWithTag("kg_open_link_dialog_btn").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("kg_double_strike_dialog").assertIsDisplayed()
-        composeRule.onNodeWithTag("kg_ds_striker1_$strikerId").performClick()
-        composeRule.onNodeWithTag("kg_ds_striker2_$striker2Id").performClick()
-        composeRule.onNodeWithTag("kg_ds_target_g_$gId").performClick()
-        composeRule.onNodeWithTag("kg_ds_confirm_btn").performClick()
+        composeRule.onNodeWithTag("kg_slot_x2").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("kg_picker_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("kg_picker_pair_counter").assertIsDisplayed()
+        composeRule.onNodeWithTag("kg_picker_item_$strikerId").performClick()
+        composeRule.onNodeWithTag("kg_picker_item_$striker2Id").performClick()
+        composeRule.onNodeWithTag("kg_picker_confirm_pair_btn").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("kg_slot_receiver").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("kg_picker_item_$gId").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("kg_link_confirm_btn").performClick()
         composeRule.waitForIdle()
 
         val doubleStrikes = KnowledgeGraphManager.state.value.doubleStrikes
@@ -328,6 +397,25 @@ class KnowledgeGraphTest {
         assertEquals(minOf(strikerId, striker2Id), doubleStrikes.first().strikerAId)
         assertEquals(maxOf(strikerId, striker2Id), doubleStrikes.first().strikerBId)
         assertEquals(gId, doubleStrikes.first().targetGId)
+
+        // Open Swap dialog from bottom bar and pair two individuals with mutual strikes
+        composeRule.onNodeWithTag("kg_open_swap_dialog_btn").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("kg_swap_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("kg_swap_slot_pair").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("kg_picker_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("kg_picker_item_$strikerId").performClick()
+        composeRule.onNodeWithTag("kg_picker_item_$gId").performClick()
+        composeRule.onNodeWithTag("kg_picker_confirm_pair_btn").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("kg_swap_confirm_btn").performClick()
+        composeRule.waitForIdle()
+
+        val swapStrikes = KnowledgeGraphManager.state.value.swapStrikes
+        assertEquals(1, swapStrikes.size)
+        assertEquals(minOf(strikerId, gId), swapStrikes.first().personAId)
+        assertEquals(maxOf(strikerId, gId), swapStrikes.first().personBId)
 
         // Pinch zoom out toward 10% on full-screen canvas and verify controls remain usable
         composeRule.onNodeWithTag("knowledge_graph_screen").performTouchInput {
@@ -341,6 +429,7 @@ class KnowledgeGraphTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("kg_open_link_dialog_btn").assertIsDisplayed()
         composeRule.onNodeWithTag("kg_open_double_strike_btn").assertIsDisplayed()
+        composeRule.onNodeWithTag("kg_open_swap_dialog_btn").assertIsDisplayed()
 
         // Navigate back via system Back button
         composeRule.runOnUiThread {

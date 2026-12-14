@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddLink
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -110,6 +111,9 @@ fun KnowledgeGraphScreen(
     var showDoubleStrikeDialog by remember { mutableStateOf(false) }
     var doubleStrikeInitialStrikerAId by remember { mutableStateOf<Long?>(null) }
     var doubleStrikeInitialTargetGId by remember { mutableStateOf<Long?>(null) }
+    var showSwapDialog by remember { mutableStateOf(false) }
+    var swapInitialPersonAId by remember { mutableStateOf<Long?>(null) }
+    var swapInitialPersonBId by remember { mutableStateOf<Long?>(null) }
 
     val transientDragOffsets = remember { mutableStateMapOf<String, Offset>() }
 
@@ -125,6 +129,9 @@ fun KnowledgeGraphScreen(
                 (it.targetGId == null || it.targetGId in validIds)
         }
     }
+    val validSwapStrikes = remember(graphState.swapStrikes, validIds) {
+        graphState.swapStrikes.filter { it.personAId in validIds && it.personBId in validIds }
+    }
 
     val sourceGDisplay = graphState.sourceG.displayName(isAr)
 
@@ -135,9 +142,9 @@ fun KnowledgeGraphScreen(
     val amberGold = if (isDarkTheme) Color(0xFFF6BA59) else Color(0xFFC68B2C)
     val emeraldG = if (isDarkTheme) Color(0xFF22C58A) else Color(0xFF0E9B75)
     val sourceGColor = if (isDarkTheme) Color(0xFFFF8C42) else Color(0xFFD96B27)
-    val lavenderEdge = if (isDarkTheme) Color(0xFF8F7FF7) else Color(0xFF6D5BD0)
-    val sameCatEdge = if (isDarkTheme) Color(0xFF38BDF8) else Color(0xFF0284C7)
-    val doubleCoral = if (isDarkTheme) Color(0xFFFF5A6E) else Color(0xFFD63B52)
+    val strikerPurple = if (isDarkTheme) Color(0xFFA855F7) else Color(0xFF7E22CE)
+    val doubleRed = if (isDarkTheme) Color(0xFFEF4444) else Color(0xFFDC2626)
+    val swapGreen = if (isDarkTheme) Color(0xFF22C55E) else Color(0xFF16A34A)
     val canvasCenterGlow = if (isDarkTheme) Color(0xFF0F192B) else Color(0xFFFCFBF8)
     val canvasEdgeBg = if (isDarkTheme) Color(0xFF070A10) else Color(0xFFF1EFE8)
     val dotGridColor = if (isDarkTheme) Color(0xFF212B3D) else Color(0xFFD6D3C9)
@@ -216,27 +223,29 @@ fun KnowledgeGraphScreen(
                 gx += gridSpacing
             }
 
-            // 1) Central Hub Edges: Everyone in list -> Source G
+            // 1) Central Hub Edges: Everyone in list -> Source G (ultra-thin hairline purple so vision stays clear)
             individuals.forEachIndexed { idx, ind ->
                 val nodeKey = KnowledgeGraphManager.individualNodeKey(ind.id)
                 val indScreen = centerPx + (getNodeWorldPx(nodeKey) * zoom)
                 val isHighlighted = isSourceGSelected || selectedNodeKey == nodeKey
-                val edgeColor = if (isHighlighted) {
-                    sourceGColor.copy(alpha = 0.85f)
-                } else {
-                    lavenderEdge.copy(alpha = if (isDarkTheme) 0.24f else 0.18f)
-                }
+                val edgeColor = strikerPurple.copy(
+                    alpha = when {
+                        isHighlighted -> 0.48f
+                        isDarkTheme -> 0.14f
+                        else -> 0.10f
+                    }
+                )
                 drawCurvedGraphEdge(
                     from = indScreen,
                     to = sourceGScreen,
                     curveSign = if (idx % 2 == 0) 1f else -1f,
                     curveMagnitude = 16.dp.toPx() * zoom,
                     color = edgeColor,
-                    strokeWidth = if (isHighlighted) 2.dp.toPx() else 1.2.dp.toPx()
+                    strokeWidth = if (isHighlighted) 1.05.dp.toPx() else 0.5.dp.toPx().coerceAtLeast(1f)
                 )
             }
 
-            // 2) Person-to-Person Links: Striker -> G Receiver OR Same-Category Pair
+            // 2) Person-to-Person Links: All Striker links are purple regardless of category
             validLinks.forEachIndexed { idx, link ->
                 val first = individualsById[link.strikerId]
                 val second = individualsById[link.receiverId]
@@ -247,12 +256,7 @@ fun KnowledgeGraphScreen(
                 val fromScreen = centerPx + (getNodeWorldPx(strikerKey) * zoom)
                 val toScreen = centerPx + (getNodeWorldPx(receiverKey) * zoom)
                 val isHighlighted = selectedNodeKey == strikerKey || selectedNodeKey == receiverKey
-                val edgeColor = when {
-                    isSameCat && isHighlighted -> sameCatEdge
-                    isSameCat -> sameCatEdge.copy(alpha = 0.85f)
-                    isHighlighted -> amberGold.copy(alpha = 0.95f)
-                    else -> lavenderEdge.copy(alpha = 0.82f)
-                }
+                val edgeColor = if (isHighlighted) strikerPurple else strikerPurple.copy(alpha = 0.88f)
                 drawCurvedGraphEdge(
                     from = fromScreen,
                     to = toScreen,
@@ -264,7 +268,7 @@ fun KnowledgeGraphScreen(
                 )
             }
 
-            // 3) Double Strike Links: Striker A <-> Striker B (+ dashed vector toward G target)
+            // 3) Double Strike Links (x2): Red twin curved strands (+ dashed ray toward G target)
             validDoubleStrikes.forEachIndexed { idx, ds ->
                 val aKey = KnowledgeGraphManager.individualNodeKey(ds.strikerAId)
                 val bKey = KnowledgeGraphManager.individualNodeKey(ds.strikerBId)
@@ -281,15 +285,80 @@ fun KnowledgeGraphScreen(
                     curveSign = if (idx % 2 == 0) -1f else 1f,
                     curveMagnitude = 32.dp.toPx() * zoom,
                     strandGap = 3.2.dp.toPx() * zoom.coerceIn(0.45f, 1.2f),
-                    color = if (isHighlighted) doubleCoral else doubleCoral.copy(alpha = 0.86f),
+                    color = if (isHighlighted) doubleRed else doubleRed.copy(alpha = 0.88f),
                     strokeWidth = if (isHighlighted) 2.2.dp.toPx() else 1.6.dp.toPx()
                 )
                 val targetScreen = centerPx + (getNodeWorldPx(targetKey) * zoom)
                 drawDashedTargetRay(
                     from = curveApex,
                     to = targetScreen,
-                    color = doubleCoral.copy(alpha = if (isHighlighted) 0.72f else 0.30f),
+                    color = doubleRed.copy(alpha = if (isHighlighted) 0.72f else 0.30f),
                     strokeWidth = 1.5.dp.toPx()
+                )
+            }
+
+            // 4) Mutual Swap Links: Same twin curved style as x2, in Green
+            validSwapStrikes.forEachIndexed { idx, sw ->
+                val aKey = KnowledgeGraphManager.individualNodeKey(sw.personAId)
+                val bKey = KnowledgeGraphManager.individualNodeKey(sw.personBId)
+                val aScreen = centerPx + (getNodeWorldPx(aKey) * zoom)
+                val bScreen = centerPx + (getNodeWorldPx(bKey) * zoom)
+                val isHighlighted = selectedNodeKey == aKey || selectedNodeKey == bKey
+                drawDoubleStrikeTwinEdge(
+                    from = aScreen,
+                    to = bScreen,
+                    curveSign = if (idx % 2 == 0) 1f else -1f,
+                    curveMagnitude = 32.dp.toPx() * zoom,
+                    strandGap = 3.2.dp.toPx() * zoom.coerceIn(0.45f, 1.2f),
+                    color = if (isHighlighted) swapGreen else swapGreen.copy(alpha = 0.88f),
+                    strokeWidth = if (isHighlighted) 2.2.dp.toPx() else 1.6.dp.toPx()
+                )
+            }
+        }
+
+        // Midpoint ⇄ badges for Mutual Swap links (same curved apex style as x2, in green)
+        validSwapStrikes.forEachIndexed { idx, sw ->
+            val aScreen = centerPx + (getNodeWorldPx(KnowledgeGraphManager.individualNodeKey(sw.personAId)) * zoom)
+            val bScreen = centerPx + (getNodeWorldPx(KnowledgeGraphManager.individualNodeKey(sw.personBId)) * zoom)
+            val apex = computeCurvedMidpoint(
+                from = aScreen,
+                to = bScreen,
+                curveSign = if (idx % 2 == 0) 1f else -1f,
+                curveMagnitude = with(density) { 32.dp.toPx() * zoom }
+            )
+            val halfBadgePx = with(density) { 14.dp.toPx() }
+            val badgeScale = zoom.coerceIn(0.35f, 1.25f)
+            Box(
+                modifier = Modifier
+                    .offset {
+                        IntOffset(
+                            x = (apex.x - halfBadgePx).roundToInt(),
+                            y = (apex.y - halfBadgePx).roundToInt()
+                        )
+                    }
+                    .graphicsLayer {
+                        scaleX = badgeScale
+                        scaleY = badgeScale
+                    }
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .background(cardBg.copy(alpha = 0.94f))
+                    .border(1.4.dp, swapGreen, CircleShape)
+                    .clickable {
+                        HapticHelper.triggerActionHaptic(context, isHapticEnabled)
+                        swapInitialPersonAId = sw.personAId
+                        swapInitialPersonBId = sw.personBId
+                        showSwapDialog = true
+                    }
+                    .testTag("kg_swap_badge_${sw.personAId}_${sw.personBId}"),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "⇄",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontFamily = PlusJakartaSans,
+                    color = swapGreen
                 )
             }
         }
@@ -321,7 +390,7 @@ fun KnowledgeGraphScreen(
                     .size(28.dp)
                     .clip(CircleShape)
                     .background(cardBg.copy(alpha = 0.94f))
-                    .border(1.4.dp, doubleCoral, CircleShape)
+                    .border(1.4.dp, doubleRed, CircleShape)
                     .clickable {
                         HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                         doubleStrikeInitialStrikerAId = ds.strikerAId
@@ -336,7 +405,7 @@ fun KnowledgeGraphScreen(
                     fontSize = 9.5.sp,
                     fontWeight = FontWeight.ExtraBold,
                     fontFamily = PlusJakartaSans,
-                    color = doubleCoral
+                    color = doubleRed
                 )
             }
         }
@@ -412,17 +481,17 @@ fun KnowledgeGraphScreen(
             )
         }
 
-        // ONLY Link and x2 buttons inside the bottom of the Knowledge Graph container
+        // Link, x2, and Swap buttons inside the bottom of the Knowledge Graph container
         Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
-                .padding(bottom = 18.dp, start = 20.dp, end = 20.dp)
+                .padding(bottom = 18.dp, start = 16.dp, end = 16.dp)
                 .clip(RoundedCornerShape(50))
                 .background(cardBg.copy(alpha = 0.92f))
                 .border(1.dp, borderCol, RoundedCornerShape(50))
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Button(
@@ -438,10 +507,10 @@ fun KnowledgeGraphScreen(
                 },
                 shape = RoundedCornerShape(50),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = lavenderEdge,
+                    containerColor = strikerPurple,
                     contentColor = Color.White
                 ),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                 modifier = Modifier
                     .height(48.dp)
                     .testTag("kg_open_link_dialog_btn")
@@ -449,12 +518,12 @@ fun KnowledgeGraphScreen(
                 Icon(
                     imageVector = Icons.Default.AddLink,
                     contentDescription = "Link",
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(17.dp)
                 )
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(5.dp))
                 Text(
                     text = "Link",
-                    fontSize = 14.sp,
+                    fontSize = 13.5.sp,
                     fontWeight = FontWeight.Bold,
                     fontFamily = PlusJakartaSans,
                     maxLines = 1
@@ -474,11 +543,11 @@ fun KnowledgeGraphScreen(
                 },
                 shape = RoundedCornerShape(50),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = doubleCoral,
+                    containerColor = doubleRed,
                     contentColor = Color.White
                 ),
-                border = BorderStroke(1.dp, doubleCoral.copy(alpha = 0.55f)),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
+                border = BorderStroke(1.dp, doubleRed.copy(alpha = 0.55f)),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                 modifier = Modifier
                     .height(48.dp)
                     .testTag("kg_open_double_strike_btn")
@@ -486,12 +555,45 @@ fun KnowledgeGraphScreen(
                 Icon(
                     imageVector = Icons.Default.Bolt,
                     contentDescription = "x2",
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(17.dp)
                 )
-                Spacer(modifier = Modifier.width(6.dp))
+                Spacer(modifier = Modifier.width(5.dp))
                 Text(
                     text = "x2",
-                    fontSize = 14.sp,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    fontFamily = PlusJakartaSans,
+                    maxLines = 1
+                )
+            }
+
+            Button(
+                onClick = {
+                    HapticHelper.triggerActionHaptic(context, isHapticEnabled)
+                    swapInitialPersonAId = null
+                    swapInitialPersonBId = null
+                    showSwapDialog = true
+                },
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = swapGreen,
+                    contentColor = Color.White
+                ),
+                border = BorderStroke(1.dp, swapGreen.copy(alpha = 0.55f)),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                modifier = Modifier
+                    .height(48.dp)
+                    .testTag("kg_open_swap_dialog_btn")
+            ) {
+                Icon(
+                    imageVector = Icons.Default.SwapHoriz,
+                    contentDescription = "Swap",
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(5.dp))
+                Text(
+                    text = "Swap",
+                    fontSize = 13.5.sp,
                     fontWeight = FontWeight.ExtraBold,
                     fontFamily = PlusJakartaSans,
                     maxLines = 1
@@ -517,6 +619,7 @@ fun KnowledgeGraphScreen(
     if (showLinkDialog) {
         LinkPersonToGDialog(
             individuals = individuals,
+            sourceGDisplayName = sourceGDisplay,
             initialStrikerId = linkDialogInitialStrikerId,
             initialReceiverId = linkDialogInitialReceiverId,
             currentLang = currentLang,
@@ -528,6 +631,12 @@ fun KnowledgeGraphScreen(
                 if (viewModel.addKnowledgeGraphLink(first, second, label, weight)) {
                     showLinkDialog = false
                     selectedNodeKey = KnowledgeGraphManager.individualNodeKey(second.id)
+                }
+            },
+            onConfirmDoubleStrike = { strikerA, strikerB, targetG, label, strikeCount ->
+                if (viewModel.addKnowledgeGraphDoubleStrike(strikerA, strikerB, targetG, label, strikeCount)) {
+                    showLinkDialog = false
+                    selectedNodeKey = KnowledgeGraphManager.individualNodeKey(strikerA.id)
                 }
             }
         )
@@ -548,6 +657,25 @@ fun KnowledgeGraphScreen(
                 if (viewModel.addKnowledgeGraphDoubleStrike(strikerA, strikerB, targetG, label, strikeCount)) {
                     showDoubleStrikeDialog = false
                     selectedNodeKey = KnowledgeGraphManager.individualNodeKey(strikerA.id)
+                }
+            }
+        )
+    }
+
+    if (showSwapDialog) {
+        SwapStrikeLinkDialog(
+            individuals = individuals,
+            initialPersonAId = swapInitialPersonAId,
+            initialPersonBId = swapInitialPersonBId,
+            currentLang = currentLang,
+            isDarkTheme = isDarkTheme,
+            existingSwapStrikes = validSwapStrikes,
+            onRemoveSwapStrike = { swapId -> viewModel.removeKnowledgeGraphSwapStrike(swapId) },
+            onDismiss = { showSwapDialog = false },
+            onConfirmSwapStrike = { personA, personB, label, strikeCount ->
+                if (viewModel.addKnowledgeGraphSwapStrike(personA, personB, label, strikeCount)) {
+                    showSwapDialog = false
+                    selectedNodeKey = KnowledgeGraphManager.individualNodeKey(personA.id)
                 }
             }
         )

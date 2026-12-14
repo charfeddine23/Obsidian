@@ -59,6 +59,16 @@ data class DoubleStrikeLink(
 )
 
 @Immutable
+data class SwapStrikeLink(
+    val id: String,
+    val personAId: Long,
+    val personBId: Long,
+    val label: String = "",
+    val strikeCount: Int = 1,
+    val createdAtMillis: Long = System.currentTimeMillis()
+)
+
+@Immutable
 data class GraphNodeOffset(
     val x: Float,
     val y: Float
@@ -69,6 +79,7 @@ data class KnowledgeGraphState(
     val sourceG: SourceGProfile = SourceGProfile(),
     val links: List<GraphPersonLink> = emptyList(),
     val doubleStrikes: List<DoubleStrikeLink> = emptyList(),
+    val swapStrikes: List<SwapStrikeLink> = emptyList(),
     val nodePositions: Map<String, GraphNodeOffset> = emptyMap()
 )
 
@@ -289,6 +300,65 @@ object KnowledgeGraphManager {
         }
     }
 
+    /**
+     * Links two distinct individuals who exchanged mutual strikes (Swap).
+     */
+    fun addOrUpdateSwapStrike(
+        context: Context,
+        personA: Individual,
+        personB: Individual,
+        label: String = "",
+        strikeCount: Int = 1
+    ): SwapStrikeLink? {
+        if (personA.id <= 0L || personB.id <= 0L || personA.id == personB.id) return null
+        val firstId = minOf(personA.id, personB.id)
+        val secondId = maxOf(personA.id, personB.id)
+
+        ensureInitialized(context)
+        synchronized(stateLock) {
+            val current = _state.value
+            val cleanCount = strikeCount.coerceIn(1, 999)
+            val cleanLabel = label.trim()
+            val existingIndex = current.swapStrikes.indexOfFirst {
+                it.personAId == firstId && it.personBId == secondId
+            }
+            val resulting = if (existingIndex >= 0) {
+                current.swapStrikes[existingIndex].copy(
+                    label = cleanLabel,
+                    strikeCount = cleanCount
+                )
+            } else {
+                SwapStrikeLink(
+                    id = UUID.randomUUID().toString(),
+                    personAId = firstId,
+                    personBId = secondId,
+                    label = cleanLabel,
+                    strikeCount = cleanCount,
+                    createdAtMillis = System.currentTimeMillis()
+                )
+            }
+            val updatedList = current.swapStrikes.toMutableList()
+            if (existingIndex >= 0) {
+                updatedList[existingIndex] = resulting
+            } else {
+                updatedList.add(0, resulting)
+            }
+            persistLocked(context, current.copy(swapStrikes = updatedList))
+            return resulting
+        }
+    }
+
+    fun removeSwapStrike(context: Context, swapStrikeId: String) {
+        ensureInitialized(context)
+        synchronized(stateLock) {
+            val current = _state.value
+            val updated = current.swapStrikes.filterNot { it.id == swapStrikeId }
+            if (updated.size != current.swapStrikes.size) {
+                persistLocked(context, current.copy(swapStrikes = updated))
+            }
+        }
+    }
+
     fun saveNodePosition(context: Context, nodeKey: String, x: Float, y: Float) {
         if (!x.isFinite() || !y.isFinite()) return
         ensureInitialized(context)
@@ -327,6 +397,9 @@ object KnowledgeGraphManager {
                 val mergedDoubleStrikes = (cur.doubleStrikes + incoming.doubleStrikes).distinctBy {
                     Triple(it.strikerAId, it.strikerBId, it.targetGId)
                 }
+                val mergedSwaps = (cur.swapStrikes + incoming.swapStrikes).distinctBy {
+                    it.personAId to it.personBId
+                }
                 val mergedPositions = incoming.nodePositions + cur.nodePositions
                 val mergedSourceG = if (cur.sourceG.updatedAtMillis >= incoming.sourceG.updatedAtMillis) {
                     cur.sourceG
@@ -339,6 +412,7 @@ object KnowledgeGraphManager {
                         sourceG = mergedSourceG,
                         links = mergedLinks,
                         doubleStrikes = mergedDoubleStrikes,
+                        swapStrikes = mergedSwaps,
                         nodePositions = mergedPositions
                     )
                 )
@@ -404,6 +478,21 @@ object KnowledgeGraphManager {
             )
         }
         root.put("doubleStrikes", dsArr)
+
+        val swapArr = JSONArray()
+        state.swapStrikes.forEach { sw ->
+            swapArr.put(
+                JSONObject().apply {
+                    put("id", sw.id)
+                    put("personAId", sw.personAId)
+                    put("personBId", sw.personBId)
+                    put("label", sw.label)
+                    put("strikeCount", sw.strikeCount)
+                    put("createdAtMillis", sw.createdAtMillis)
+                }
+            )
+        }
+        root.put("swapStrikes", swapArr)
 
         val posObj = JSONObject()
         state.nodePositions.forEach { (key, offset) ->
@@ -487,6 +576,27 @@ object KnowledgeGraphManager {
             }
         }
 
+        val swapStrikes = mutableListOf<SwapStrikeLink>()
+        val swapArr = json.optJSONArray("swapStrikes")
+        if (swapArr != null) {
+            for (i in 0 until swapArr.length()) {
+                val item = swapArr.optJSONObject(i) ?: continue
+                val aId = item.optLong("personAId", -1L)
+                val bId = item.optLong("personBId", -1L)
+                if (aId <= 0L || bId <= 0L || aId == bId) continue
+                swapStrikes.add(
+                    SwapStrikeLink(
+                        id = item.optString("id").ifBlank { UUID.randomUUID().toString() },
+                        personAId = minOf(aId, bId),
+                        personBId = maxOf(aId, bId),
+                        label = item.optString("label", ""),
+                        strikeCount = item.optInt("strikeCount", 1).coerceIn(1, 999),
+                        createdAtMillis = item.optLong("createdAtMillis", System.currentTimeMillis())
+                    )
+                )
+            }
+        }
+
         val positions = linkedMapOf<String, GraphNodeOffset>()
         val posObj = json.optJSONObject("nodePositions")
         if (posObj != null) {
@@ -506,6 +616,7 @@ object KnowledgeGraphManager {
             sourceG = sourceG,
             links = links,
             doubleStrikes = doubleStrikes,
+            swapStrikes = swapStrikes,
             nodePositions = positions
         )
     }
