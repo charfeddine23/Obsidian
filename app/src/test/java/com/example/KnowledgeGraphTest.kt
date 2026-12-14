@@ -468,7 +468,7 @@ class KnowledgeGraphTest {
         assertEquals(minOf(strikerId, gId), swapStrikes.first().personAId)
         assertEquals(maxOf(strikerId, gId), swapStrikes.first().personBId)
 
-        // Pinch zoom out toward 10% on full-screen canvas and verify controls remain usable
+        // Pinch zoom out toward 10% on full-screen canvas and verify controls & 1:1 node dragging remain accurate
         composeRule.onNodeWithTag("knowledge_graph_screen").performTouchInput {
             pinch(
                 start0 = Offset(centerX - 180f, centerY),
@@ -481,6 +481,26 @@ class KnowledgeGraphTest {
         composeRule.onNodeWithTag("kg_open_link_dialog_btn").assertIsDisplayed()
         composeRule.onNodeWithTag("kg_open_double_strike_btn").assertIsDisplayed()
         composeRule.onNodeWithTag("kg_open_swap_dialog_btn").assertIsDisplayed()
+
+        // Drag a zoomed-out node and verify its visual center tracks the finger 1:1 in screen pixels
+        val startBounds = composeRule.onNodeWithTag("kg_node_$strikerId").fetchSemanticsNode().boundsInRoot
+        composeRule.onNodeWithTag("kg_node_$strikerId").performTouchInput {
+            down(center)
+            moveBy(Offset(140f, 80f))
+            up()
+        }
+        composeRule.waitForIdle()
+        val endBounds = composeRule.onNodeWithTag("kg_node_$strikerId").fetchSemanticsNode().boundsInRoot
+        val movedX = endBounds.center.x - startBounds.center.x
+        val movedY = endBounds.center.y - startBounds.center.y
+        assertTrue(
+            "Expected zoomed drag X ~112..145px, was $movedX",
+            movedX in 105f..145f
+        )
+        assertTrue(
+            "Expected zoomed drag Y ~55..85px, was $movedY",
+            movedY in 55f..85f
+        )
 
         // Navigate back via system Back button
         composeRule.runOnUiThread {

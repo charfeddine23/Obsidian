@@ -18,7 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,11 +33,13 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,12 +57,14 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -102,6 +106,7 @@ fun KnowledgeGraphScreen(
 
     var selectedNodeKey by remember { mutableStateOf<String?>(null) }
     var zoom by remember { mutableFloatStateOf(1f) }
+    val currentZoom by rememberUpdatedState(zoom)
     var panOffset by remember { mutableStateOf(Offset.Zero) }
 
     var showSourceGDialog by remember { mutableStateOf(false) }
@@ -191,16 +196,20 @@ fun KnowledgeGraphScreen(
         val viewportW = constraints.maxWidth.toFloat()
         val viewportH = constraints.maxHeight.toFloat()
         val centerPx = Offset(viewportW / 2f, viewportH / 2f) + panOffset
+        val outerLayoutDirection = LocalLayoutDirection.current
 
         val sourceGWorld = getNodeWorldPx(KnowledgeGraphManager.SOURCE_G_NODE_KEY)
         val sourceGScreen = centerPx + (sourceGWorld * zoom)
 
-        // Dotted grid + edges layer
-        Canvas(
-            modifier = Modifier
-                .fillMaxSize()
-                .testTag("kg_graph_canvas")
-        ) {
+        // World-space graph layer pinned to physical LTR top-left origin so Canvas, badges, nodes, and pointer gestures always align 1:1
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                // Dotted grid + edges layer
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag("kg_graph_canvas")
+                ) {
             val minGridPx = 10.dp.toPx().coerceAtLeast(12f)
             val maxGridPx = 64.dp.toPx().coerceAtLeast(minGridPx + 1f)
             val gridSpacing = (22.dp.toPx() * zoom).coerceIn(minGridPx, maxGridPx)
@@ -328,7 +337,7 @@ fun KnowledgeGraphScreen(
             val badgeScale = zoom.coerceIn(0.35f, 1.25f)
             Box(
                 modifier = Modifier
-                    .offset {
+                    .absoluteOffset {
                         IntOffset(
                             x = (apex.x - halfBadgePx).roundToInt(),
                             y = (apex.y - halfBadgePx).roundToInt()
@@ -375,7 +384,7 @@ fun KnowledgeGraphScreen(
             val badgeScale = zoom.coerceIn(0.35f, 1.25f)
             Box(
                 modifier = Modifier
-                    .offset {
+                    .absoluteOffset {
                         IntOffset(
                             x = (apex.x - halfBadgePx).roundToInt(),
                             y = (apex.y - halfBadgePx).roundToInt()
@@ -420,15 +429,17 @@ fun KnowledgeGraphScreen(
             zoom = zoom,
             isDarkTheme = isDarkTheme,
             inkPrimary = inkPrimary,
+            innerLayoutDirection = outerLayoutDirection,
             onTap = {
                 HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                 selectedNodeKey = KnowledgeGraphManager.SOURCE_G_NODE_KEY
                 showSourceGDialog = true
             },
             onDragDelta = { dragDeltaScreen ->
+                val activeZoom = currentZoom.coerceAtLeast(KG_MIN_ZOOM)
                 val current = getNodeWorldPx(KnowledgeGraphManager.SOURCE_G_NODE_KEY)
                 transientDragOffsets[KnowledgeGraphManager.SOURCE_G_NODE_KEY] =
-                    current + (dragDeltaScreen / zoom)
+                    current + (dragDeltaScreen / activeZoom)
             },
             onDragEnd = {
                 transientDragOffsets[KnowledgeGraphManager.SOURCE_G_NODE_KEY]?.let { finalPos ->
@@ -458,6 +469,7 @@ fun KnowledgeGraphScreen(
                 zoom = zoom,
                 isDarkTheme = isDarkTheme,
                 inkPrimary = inkPrimary,
+                innerLayoutDirection = outerLayoutDirection,
                 onTap = {
                     HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                     if (selectedNodeKey == nodeKey) {
@@ -467,8 +479,9 @@ fun KnowledgeGraphScreen(
                     }
                 },
                 onDragDelta = { dragDeltaScreen ->
+                    val activeZoom = currentZoom.coerceAtLeast(KG_MIN_ZOOM)
                     val current = getNodeWorldPx(nodeKey)
-                    transientDragOffsets[nodeKey] = current + (dragDeltaScreen / zoom)
+                    transientDragOffsets[nodeKey] = current + (dragDeltaScreen / activeZoom)
                 },
                 onDragEnd = {
                     transientDragOffsets[nodeKey]?.let { finalPos ->
@@ -477,6 +490,8 @@ fun KnowledgeGraphScreen(
                 },
                 modifier = Modifier.testTag("kg_node_${ind.id}")
             )
+        }
+            }
         }
 
         // Link, x2, and Swap buttons inside the bottom of the Knowledge Graph container
@@ -819,6 +834,7 @@ private fun GraphNodeChip(
     zoom: Float,
     isDarkTheme: Boolean,
     inkPrimary: Color,
+    innerLayoutDirection: LayoutDirection,
     onTap: () -> Unit,
     onDragDelta: (Offset) -> Unit,
     onDragEnd: () -> Unit,
@@ -836,30 +852,35 @@ private fun GraphNodeChip(
     val halfWidthPx = with(density) { 58.dp.toPx() }
     val coreCenterOffsetPx = with(density) { (haloSize / 2).toPx() }
     val chipScale = zoom.coerceIn(0.22f, 1.35f)
+    val currentChipScale by rememberUpdatedState(chipScale)
+    val currentOnDragDelta by rememberUpdatedState(onDragDelta)
+    val currentOnDragEnd by rememberUpdatedState(onDragEnd)
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
             .width(116.dp)
-            .offset {
+            .absoluteOffset {
                 IntOffset(
                     x = (screenPos.x - halfWidthPx).roundToInt(),
                     y = (screenPos.y - coreCenterOffsetPx).roundToInt()
                 )
             }
             .graphicsLayer {
+                val pivotY = (coreCenterOffsetPx / size.height.coerceAtLeast(1f)).coerceIn(0f, 1f)
                 scaleX = chipScale
                 scaleY = chipScale
-                transformOrigin = TransformOrigin(0.5f, 0.25f)
+                transformOrigin = TransformOrigin(0.5f, pivotY)
             }
             .semantics { contentDescription = "$label ($badgeLabel)" }
             .pointerInput(nodeKey) {
                 detectDragGestures(
                     onDrag = { change, dragAmount ->
                         change.consume()
-                        onDragDelta(dragAmount)
+                        currentOnDragDelta(dragAmount * currentChipScale)
                     },
-                    onDragEnd = { onDragEnd() }
+                    onDragEnd = { currentOnDragEnd() },
+                    onDragCancel = { currentOnDragEnd() }
                 )
             }
             .clickable(onClick = onTap)
@@ -900,33 +921,35 @@ private fun GraphNodeChip(
 
         Spacer(modifier = Modifier.height(3.dp))
 
-        Row(
-            modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .background(pillBg)
-                .border(1.dp, pillBorder, RoundedCornerShape(8.dp))
-                .padding(horizontal = 6.dp, vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Text(
-                text = label,
-                fontSize = 10.5.sp,
-                fontWeight = if (isCenterHub || isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                fontFamily = PlusJakartaSans,
-                color = inkPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false)
-            )
-            if (!isCenterHub) {
+        CompositionLocalProvider(LocalLayoutDirection provides innerLayoutDirection) {
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(pillBg)
+                    .border(1.dp, pillBorder, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
                 Text(
-                    text = badgeLabel,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold,
+                    text = label,
+                    fontSize = 10.5.sp,
+                    fontWeight = if (isCenterHub || isSelected) FontWeight.Bold else FontWeight.SemiBold,
                     fontFamily = PlusJakartaSans,
-                    color = dotColor
+                    color = inkPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
                 )
+                if (!isCenterHub) {
+                    Text(
+                        text = badgeLabel,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = PlusJakartaSans,
+                        color = dotColor
+                    )
+                }
             }
         }
     }
