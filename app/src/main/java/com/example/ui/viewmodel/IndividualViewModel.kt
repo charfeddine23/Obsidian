@@ -1018,9 +1018,9 @@ class IndividualViewModel(
         if (!KnowledgeGraphManager.canLinkIndividuals(striker, receiver)) {
             viewModelScope.launch {
                 val msg = when (currentLanguage.value) {
-                    "ar" -> "يمكن ربط ضارب بفئة G أو ربط شخصين مختلفين من نفس الصنف"
-                    "fr" -> "Liez un frappeur à G ou deux personnes de la même catégorie"
-                    else -> "Link a striker to G or two people from the same category"
+                    "ar" -> "اختر شخصين مختلفين لإنشاء الرابط"
+                    "fr" -> "Sélectionnez deux personnes distinctes pour créer un lien"
+                    else -> "Select two distinct individuals to create a link"
                 }
                 emitMessage(msg)
             }
@@ -1077,25 +1077,23 @@ class IndividualViewModel(
             }
             return false
         }
-        if (!KnowledgeGraphManager.isStrikerCategory(strikerA.type) ||
-            !KnowledgeGraphManager.isStrikerCategory(strikerB.type)
-        ) {
-            viewModelScope.launch {
-                val msg = when (currentLanguage.value) {
-                    "ar" -> "الضربة المزدوجة تربط ضاربين من باقي الفئات (غير فئة G)"
-                    "fr" -> "La double frappe associe deux frappeurs (hors catégorie G)"
-                    else -> "Double Strike pairs two strikers from non-G categories"
-                }
-                emitMessage(msg)
-            }
-            return false
-        }
         if (targetG != null && !KnowledgeGraphManager.isReceiverCategoryG(targetG.type)) {
             viewModelScope.launch {
                 val msg = when (currentLanguage.value) {
                     "ar" -> "الهدف المستلم للضربة المزدوجة يجب أن يكون من فئة G أو G المصدر"
                     "fr" -> "La cible doit être de catégorie G ou G Source"
                     else -> "Double Strike target must be category G or Source G"
+                }
+                emitMessage(msg)
+            }
+            return false
+        }
+        if (targetG != null && (targetG.id == strikerA.id || targetG.id == strikerB.id)) {
+            viewModelScope.launch {
+                val msg = when (currentLanguage.value) {
+                    "ar" -> "اختر مستقبلاً من فئة G مختلفاً عن الضاربين"
+                    "fr" -> "Choisissez une cible G distincte des deux frappeurs"
+                    else -> "Select a G receiver distinct from the two strikers"
                 }
                 emitMessage(msg)
             }

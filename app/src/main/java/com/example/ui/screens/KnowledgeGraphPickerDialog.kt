@@ -130,9 +130,11 @@ fun GraphIndividualPickerDialog(
         else -> sourceGColor
     }
 
-    val orderedCategories = remember(individuals) {
+    val orderedCategories = remember(individuals, onlyGReceivers) {
         val preferredOrder = listOf("M", "TS", "FG", "G")
-        val present = individuals.map { it.type.trim().uppercase() }
+        val present = individuals
+            .filter { !onlyGReceivers || KnowledgeGraphManager.isReceiverCategoryG(it.type) }
+            .map { it.type.trim().uppercase() }
             .filter { it.isNotEmpty() }
             .distinct()
         val head = preferredOrder.filter { it in present }
@@ -141,32 +143,23 @@ fun GraphIndividualPickerDialog(
     }
 
     val normalizedQuery = searchQuery.trim().lowercase()
-    val filteredIndividuals = remember(individuals, selectedCategory, normalizedQuery) {
+    val filteredIndividuals = remember(individuals, selectedCategory, normalizedQuery, onlyGReceivers) {
         individuals.filter { person ->
+            val gOnlyMatch = !onlyGReceivers || KnowledgeGraphManager.isReceiverCategoryG(person.type)
             val catMatch = selectedCategory == "ALL" ||
                 person.type.trim().equals(selectedCategory, ignoreCase = true)
             val queryMatch = normalizedQuery.isEmpty() ||
                 person.fullName.lowercase().contains(normalizedQuery) ||
                 person.type.lowercase().contains(normalizedQuery) ||
                 person.phoneNumber.lowercase().contains(normalizedQuery)
-            catMatch && queryMatch
+            gOnlyMatch && catMatch && queryMatch
         }
     }
 
-    val groupedByCategory = remember(filteredIndividuals, orderedCategories, onlyGReceivers, lockedPartner, mode) {
+    val groupedByCategory = remember(filteredIndividuals, orderedCategories) {
         val byCat = filteredIndividuals.groupBy { it.type.trim().uppercase().ifBlank { "OTHER" } }
         val keys = (orderedCategories + byCat.keys).distinct().filter { byCat.containsKey(it) }
-        val mapped = keys.map { cat -> cat to (byCat[cat] ?: emptyList()) }
-        if (onlyGReceivers) {
-            mapped.sortedByDescending { (cat, _) -> KnowledgeGraphManager.isReceiverCategoryG(cat) }
-        } else if (lockedPartner != null) {
-            mapped.sortedByDescending { (cat, _) ->
-                KnowledgeGraphManager.isReceiverCategoryG(cat) ||
-                    KnowledgeGraphManager.isSameCategory(lockedPartner.type, cat)
-            }
-        } else {
-            mapped
-        }
+        keys.map { cat -> cat to (byCat[cat] ?: emptyList()) }
     }
 
     fun isEligible(person: Individual): Boolean = when (mode) {
@@ -180,9 +173,7 @@ fun GraphIndividualPickerDialog(
                 lockedPartner == null || KnowledgeGraphManager.canLinkIndividuals(lockedPartner, person)
             }
         }
-        GraphPickerMode.DOUBLE_STRIKER_PAIR -> {
-            KnowledgeGraphManager.isStrikerCategory(person.type)
-        }
+        GraphPickerMode.DOUBLE_STRIKER_PAIR -> true
         GraphPickerMode.SWAP_PAIR -> true
     }
 
@@ -194,16 +185,12 @@ fun GraphIndividualPickerDialog(
                 if (mode == GraphPickerMode.SINGLE_RECEIVER && onlyGReceivers) {
                     if (isAr) "فئة G فقط" else "G only"
                 } else if (lockedPartner != null && person.id == lockedPartner.id) {
-                    if (isAr) "نفس الشخص" else "Selected"
-                } else if (lockedPartner != null) {
-                    if (isAr) "G أو ${lockedPartner.type}" else "G or ${lockedPartner.type}"
+                    if (isAr) "مختار بالفعل" else "Selected"
                 } else {
                     null
                 }
             }
-            GraphPickerMode.DOUBLE_STRIKER_PAIR -> {
-                if (isAr) "هدف G" else "Target G"
-            }
+            GraphPickerMode.DOUBLE_STRIKER_PAIR,
             GraphPickerMode.SWAP_PAIR -> null
         }
     }

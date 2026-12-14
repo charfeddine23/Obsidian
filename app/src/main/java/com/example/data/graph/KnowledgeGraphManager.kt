@@ -102,10 +102,7 @@ object KnowledgeGraphManager {
     }
 
     fun canLinkIndividuals(first: Individual, second: Individual): Boolean {
-        if (first.id <= 0L || second.id <= 0L || first.id == second.id) return false
-        val strikerToG = isStrikerCategory(first.type) && isReceiverCategoryG(second.type)
-        val sameCategory = isSameCategory(first.type, second.type)
-        return strikerToG || sameCategory
+        return first.id > 0L && second.id > 0L && first.id != second.id
     }
 
     private val stateLock = Any()
@@ -156,10 +153,8 @@ object KnowledgeGraphManager {
     }
 
     /**
-     * Links either:
-     * 1) A striker (non-G category) to a receiver (category "G"), OR
-     * 2) Two distinct individuals from the SAME category (e.g. G <-> G, M <-> M, TS <-> TS, FG <-> FG).
-     * Returns null if constraints are violated or IDs match.
+     * Links any two distinct individuals across all categories (ignoring category type).
+     * Returns null only if IDs are invalid or identical.
      */
     fun addOrUpdateLink(
         context: Context,
@@ -235,7 +230,7 @@ object KnowledgeGraphManager {
     }
 
     /**
-     * Creates or updates a Double Strike pairing two distinct strikers (both non-G)
+     * Creates or updates a Double Strike pairing any two distinct individuals (any category)
      * who struck a G target together (either a specific G individual or Source G when targetG == null).
      */
     fun addOrUpdateDoubleStrike(
@@ -247,8 +242,8 @@ object KnowledgeGraphManager {
         strikeCount: Int = 1
     ): DoubleStrikeLink? {
         if (strikerA.id <= 0L || strikerB.id <= 0L || strikerA.id == strikerB.id) return null
-        if (!isStrikerCategory(strikerA.type) || !isStrikerCategory(strikerB.type)) return null
         if (targetG != null && (targetG.id <= 0L || !isReceiverCategoryG(targetG.type))) return null
+        if (targetG != null && (targetG.id == strikerA.id || targetG.id == strikerB.id)) return null
 
         val firstId = minOf(strikerA.id, strikerB.id)
         val secondId = maxOf(strikerA.id, strikerB.id)

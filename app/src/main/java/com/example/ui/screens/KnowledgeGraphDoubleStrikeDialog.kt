@@ -80,24 +80,12 @@ fun DoubleStrikeLinkDialog(
     val isFr = currentLang == "fr"
 
     val individualsById = remember(individuals) { individuals.associateBy { it.id } }
-    val strikers = remember(individuals) {
-        individuals.filter { KnowledgeGraphManager.isStrikerCategory(it.type) }
-    }
     val gReceivers = remember(individuals) {
         individuals.filter { KnowledgeGraphManager.isReceiverCategoryG(it.type) }
     }
 
-    var selectedStrikerAId by remember(strikers, initialStrikerAId) {
-        mutableStateOf(
-            initialStrikerAId?.takeIf { id -> strikers.any { it.id == id } }
-                ?: strikers.firstOrNull()?.id
-        )
-    }
-    var selectedStrikerBId by remember(strikers, initialStrikerAId) {
-        mutableStateOf(
-            strikers.firstOrNull { it.id != selectedStrikerAId }?.id
-        )
-    }
+    var selectedStrikerAId by remember { mutableStateOf<Long?>(null) }
+    var selectedStrikerBId by remember { mutableStateOf<Long?>(null) }
     var selectedTargetGId by remember(gReceivers, initialTargetGId) {
         mutableStateOf(
             initialTargetGId?.takeIf { id -> gReceivers.any { it.id == id } }
@@ -105,22 +93,23 @@ fun DoubleStrikeLinkDialog(
     }
 
     var activePickerMode by remember { mutableStateOf<GraphPickerMode?>(null) }
-    var strikeCount by remember { mutableIntStateOf(1) }
-    var noteLabel by remember { mutableStateOf("") }
+    var showExistingDoubleLinksDialog by remember { mutableStateOf(false) }
 
     val cardBg = if (isDarkTheme) Color(0xFF0E131D) else Color(0xFFFFFFFF)
     val softBg = if (isDarkTheme) Color(0xFF151C29) else Color(0xFFF6F5F1)
     val borderCol = if (isDarkTheme) Color(0xFF253042) else Color(0xFFE5E3DB)
     val inkPrimary = if (isDarkTheme) Color(0xFFF4F6FA) else Color(0xFF161819)
     val inkMuted = if (isDarkTheme) Color(0xFF8E99AD) else Color(0xFF6B736E)
-    val doubleCoral = if (isDarkTheme) Color(0xFFEF4444) else Color(0xFFDC2626)
+    val doubleRed = if (isDarkTheme) Color(0xFFEF4444) else Color(0xFFDC2626)
     val emeraldAccent = if (isDarkTheme) Color(0xFF22C58A) else Color(0xFF0E9B75)
     val sourceGColor = if (isDarkTheme) Color(0xFFFF8C42) else Color(0xFFD96B27)
 
-    val strikerA = selectedStrikerAId?.let { individualsById[it] }?.takeIf { KnowledgeGraphManager.isStrikerCategory(it.type) }
-    val strikerB = selectedStrikerBId?.let { if (it != selectedStrikerAId) individualsById[it] else null }?.takeIf { KnowledgeGraphManager.isStrikerCategory(it.type) }
+    val strikerA = selectedStrikerAId?.let { individualsById[it] }
+    val strikerB = selectedStrikerBId?.let { if (it != selectedStrikerAId) individualsById[it] else null }
     val targetG = selectedTargetGId?.let { id -> gReceivers.find { it.id == id } }
-    val canConfirm = strikerA != null && strikerB != null
+    val canConfirm = strikerA != null &&
+        strikerB != null &&
+        (targetG == null || (targetG.id != strikerA.id && targetG.id != strikerB.id))
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -138,7 +127,6 @@ fun DoubleStrikeLinkDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 680.dp)
                     .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -155,46 +143,32 @@ fun DoubleStrikeLinkDialog(
                             modifier = Modifier
                                 .size(42.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(doubleCoral.copy(alpha = 0.16f))
-                                .border(1.dp, doubleCoral.copy(alpha = 0.45f), RoundedCornerShape(12.dp)),
+                                .background(doubleRed.copy(alpha = 0.16f))
+                                .border(1.dp, doubleRed.copy(alpha = 0.45f), RoundedCornerShape(12.dp)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Bolt,
                                 contentDescription = null,
-                                tint = doubleCoral,
+                                tint = doubleRed,
                                 modifier = Modifier.size(22.dp)
                             )
                         }
                         Spacer(modifier = Modifier.width(10.dp))
-                        Column {
-                            Text(
-                                text = when {
-                                    isAr -> "الضربة المزدوجة (2×)"
-                                    isFr -> "Double Frappe (2×)"
-                                    else -> "Double Strike (2×)"
-                                },
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = PlayfairDisplay,
-                                color = inkPrimary
-                            )
-                            Text(
-                                text = when {
-                                    isAr -> "ربط شخصين يضربان G مع بعض"
-                                    isFr -> "Associer deux frappeurs visant un G"
-                                    else -> "Pair two strikers who strike G together"
-                                },
-                                fontSize = 11.5.sp,
-                                fontFamily = PlusJakartaSans,
-                                color = inkMuted
-                            )
-                        }
+                        Text(
+                            text = "Double Strike (2×)",
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = PlayfairDisplay,
+                            color = inkPrimary
+                        )
                     }
 
                     IconButton(
                         onClick = onDismiss,
-                        modifier = Modifier.size(48.dp)
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("kg_ds_dialog_close_btn")
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
@@ -204,290 +178,104 @@ fun DoubleStrikeLinkDialog(
                     }
                 }
 
-                Column(
+                // 1) 2x Strikers (starts empty; allows all categories)
+                GraphSlotSelectorCard(
+                    slotTitle = "2x Strikers",
+                    valueText = if (strikerA != null && strikerB != null) {
+                        "${strikerA.fullName} (${strikerA.type}) ⚡ ${strikerB.fullName} (${strikerB.type})"
+                    } else {
+                        if (isAr) "فارغ — اختر فردين من جميع الأصناف" else "Empty — Tap to select 2 (all categories)"
+                    },
+                    badgeText = "2×",
+                    accentColor = doubleRed,
+                    isActive = strikerA != null && strikerB != null,
+                    softBg = softBg,
+                    borderCol = borderCol,
+                    inkPrimary = inkPrimary,
+                    inkMuted = inkMuted,
+                    onClick = { activePickerMode = GraphPickerMode.DOUBLE_STRIKER_PAIR },
+                    modifier = Modifier.testTag("kg_ds_slot_pair")
+                )
+
+                // 2) Receiver (G category only or Source G)
+                GraphSlotSelectorCard(
+                    slotTitle = "Receiver (G)",
+                    valueText = targetG?.let { "${it.fullName} (G)" }
+                        ?: "$sourceGDisplayName (${if (isAr) "فئة G فقط" else "Source G • G only"})",
+                    badgeText = "G",
+                    accentColor = if (targetG != null) emeraldAccent else sourceGColor,
+                    isActive = true,
+                    softBg = softBg,
+                    borderCol = borderCol,
+                    inkPrimary = inkPrimary,
+                    inkMuted = inkMuted,
+                    onClick = { activePickerMode = GraphPickerMode.SINGLE_RECEIVER },
+                    modifier = Modifier.testTag("kg_ds_slot_target")
+                )
+
+                // 3) Create 2x Link
+                Button(
+                    onClick = {
+                        if (strikerA != null && strikerB != null) {
+                            onConfirmDoubleStrike(strikerA, strikerB, targetG, "", 1)
+                        }
+                    },
+                    enabled = canConfirm,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = doubleRed,
+                        contentColor = Color.White,
+                        disabledContainerColor = borderCol,
+                        disabledContentColor = inkMuted
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f, fill = false)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                        .height(52.dp)
+                        .testTag("kg_ds_confirm_btn")
                 ) {
-                    if (strikers.size < 2) {
-                        Text(
-                            text = when {
-                                isAr -> "يلزم وجود ضاربين اثنين على الأقل (M / TS / FG) لإنشاء ضربة مزدوجة."
-                                isFr -> "Au moins deux frappeurs (M / TS / FG) sont requis."
-                                else -> "At least two strikers (M / TS / FG) are required for a Double Strike."
-                            },
-                            fontSize = 12.5.sp,
-                            fontFamily = PlusJakartaSans,
-                            color = inkMuted,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(softBg)
-                                .padding(14.dp)
-                        )
-                    } else {
-                        GraphSlotSelectorCard(
-                            slotTitle = if (isAr) "الضاربان (x2)" else "2× Strikers",
-                            valueText = if (strikerA != null && strikerB != null) {
-                                "${strikerA.fullName} (${strikerA.type}) ⚡ ${strikerB.fullName} (${strikerB.type})"
-                            } else {
-                                if (isAr) "اضغط لاختيار فردين من القائمة" else "Tap to choose 2 strikers"
-                            },
-                            badgeText = "2×",
-                            accentColor = doubleCoral,
-                            isActive = strikerA != null && strikerB != null,
-                            softBg = softBg,
-                            borderCol = borderCol,
-                            inkPrimary = inkPrimary,
-                            inkMuted = inkMuted,
-                            onClick = { activePickerMode = GraphPickerMode.DOUBLE_STRIKER_PAIR },
-                            modifier = Modifier.testTag("kg_ds_slot_pair")
-                        )
-
-                        GraphSlotSelectorCard(
-                            slotTitle = "Receiver",
-                            valueText = targetG?.let { "${it.fullName} (G)" }
-                                ?: "$sourceGDisplayName (${if (isAr) "الهدف الرئيسي" else "Source G"})",
-                            badgeText = "G",
-                            accentColor = if (targetG != null) emeraldAccent else sourceGColor,
-                            isActive = true,
-                            softBg = softBg,
-                            borderCol = borderCol,
-                            inkPrimary = inkPrimary,
-                            inkMuted = inkMuted,
-                            onClick = { activePickerMode = GraphPickerMode.SINGLE_RECEIVER },
-                            modifier = Modifier.testTag("kg_ds_slot_target")
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(softBg)
-                            .border(1.dp, borderCol, RoundedCornerShape(14.dp))
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = if (isAr) "تكرار الضربة المزدوجة" else "Double Strike Count",
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            fontFamily = PlusJakartaSans,
-                            color = inkPrimary
-                        )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(
-                                onClick = { if (strikeCount > 1) strikeCount-- },
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(CircleShape)
-                                    .background(cardBg)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Remove,
-                                    contentDescription = if (isAr) "إنقاص" else "Decrease",
-                                    tint = inkPrimary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                            Text(
-                                text = "2×$strikeCount",
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = PlusJakartaSans,
-                                color = doubleCoral,
-                                modifier = Modifier.padding(horizontal = 12.dp)
-                            )
-                            IconButton(
-                                onClick = { if (strikeCount < 99) strikeCount++ },
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(CircleShape)
-                                    .background(cardBg)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Add,
-                                    contentDescription = if (isAr) "زيادة" else "Increase",
-                                    tint = inkPrimary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    OutlinedTextField(
-                        value = noteLabel,
-                        onValueChange = { noteLabel = it },
-                        label = { Text(if (isAr) "وصف الضربة المزدوجة (اختياري)" else "Double Strike Note (Optional)") },
-                        singleLine = true,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = doubleCoral,
-                            unfocusedBorderColor = borderCol,
-                            focusedLabelColor = doubleCoral,
-                            unfocusedLabelColor = inkMuted,
-                            focusedTextColor = inkPrimary,
-                            unfocusedTextColor = inkPrimary
-                        ),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth()
+                    Text(
+                        text = if (isAr) "إنشاء ضربة مزدوجة" else if (isFr) "Créer Double 2×" else "Create 2× Link",
+                        fontSize = 15.sp,
+                        fontFamily = PlusJakartaSans,
+                        fontWeight = FontWeight.Bold
                     )
-
-                    if (strikerA != null && strikerB != null) {
-                        val targetName = targetG?.fullName ?: sourceGDisplayName
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(doubleCoral.copy(alpha = 0.12f))
-                                .border(1.dp, doubleCoral.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Text(
-                                text = "${strikerA.fullName} ⚡ ${strikerB.fullName}",
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = doubleCoral,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                contentDescription = null,
-                                tint = inkMuted,
-                                modifier = Modifier.size(14.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = targetName,
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (targetG != null) emeraldAccent else sourceGColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-
-                    if (existingDoubleStrikes.isNotEmpty()) {
-                        Text(
-                            text = if (isAr) "الضربات المزدوجة الحالية (${existingDoubleStrikes.size})" else "Active 2× Strikes (${existingDoubleStrikes.size})",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = PlusJakartaSans,
-                            color = inkMuted
-                        )
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(softBg)
-                                .border(1.dp, borderCol, RoundedCornerShape(14.dp))
-                                .padding(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            existingDoubleStrikes.forEach { ds ->
-                                val a = individualsById[ds.strikerAId]
-                                val b = individualsById[ds.strikerBId]
-                                val target = ds.targetGId?.let { id -> individualsById[id]?.fullName } ?: sourceGDisplayName
-                                if (a != null && b != null) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(cardBg)
-                                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Text(
-                                            text = "⚡ ${a.fullName} + ${b.fullName} → $target (2×${ds.strikeCount})",
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontFamily = PlusJakartaSans,
-                                            color = doubleCoral,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        IconButton(
-                                            onClick = { onRemoveDoubleStrike(ds.id) },
-                                            modifier = Modifier
-                                                .size(40.dp)
-                                                .testTag("kg_remove_ds_${ds.id}")
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.LinkOff,
-                                                contentDescription = if (isAr) "حذف" else "Remove",
-                                                tint = doubleCoral,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                // 4) Links (opens existing 2x links list with cancel/delete)
+                OutlinedButton(
+                    onClick = { showExistingDoubleLinksDialog = true },
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.2.dp, borderCol),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                        .testTag("kg_ds_open_existing_btn")
                 ) {
-                    OutlinedButton(
-                        onClick = onDismiss,
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, borderCol),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = when {
-                                isAr -> "إلغاء"
-                                isFr -> "Annuler"
-                                else -> "Cancel"
-                            },
+                            text = "Links",
+                            fontSize = 15.sp,
                             color = inkPrimary,
-                            fontFamily = PlusJakartaSans,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-
-                    Button(
-                        onClick = {
-                            if (strikerA != null && strikerB != null) {
-                                onConfirmDoubleStrike(strikerA, strikerB, targetG, noteLabel.trim(), strikeCount)
-                            }
-                        },
-                        enabled = canConfirm,
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = doubleCoral,
-                            contentColor = Color.White,
-                            disabledContainerColor = borderCol,
-                            disabledContentColor = inkMuted
-                        ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("kg_ds_confirm_btn")
-                    ) {
-                        Text(
-                            text = when {
-                                isAr -> "ربط الضربة المزدوجة"
-                                isFr -> "Créer Double"
-                                else -> "Link 2× Strike"
-                            },
                             fontFamily = PlusJakartaSans,
                             fontWeight = FontWeight.Bold
                         )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(doubleRed.copy(alpha = 0.16f))
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = "${existingDoubleStrikes.size}",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontFamily = PlusJakartaSans,
+                                color = doubleRed
+                            )
+                        }
                     }
                 }
             }
@@ -521,8 +309,185 @@ fun DoubleStrikeLinkDialog(
             onConfirmPair = { first, second ->
                 selectedStrikerAId = first.id
                 selectedStrikerBId = second.id
+                if (selectedTargetGId == first.id || selectedTargetGId == second.id) {
+                    selectedTargetGId = null
+                }
                 activePickerMode = null
             }
         )
+    }
+
+    if (showExistingDoubleLinksDialog) {
+        ExistingDoubleStrikesDialog(
+            individualsById = individualsById,
+            sourceGDisplayName = sourceGDisplayName,
+            existingDoubleStrikes = existingDoubleStrikes,
+            currentLang = currentLang,
+            isDarkTheme = isDarkTheme,
+            onRemoveDoubleStrike = onRemoveDoubleStrike,
+            onDismiss = { showExistingDoubleLinksDialog = false }
+        )
+    }
+}
+
+@Composable
+private fun ExistingDoubleStrikesDialog(
+    individualsById: Map<Long, Individual>,
+    sourceGDisplayName: String,
+    existingDoubleStrikes: List<DoubleStrikeLink>,
+    currentLang: String,
+    isDarkTheme: Boolean,
+    onRemoveDoubleStrike: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val isAr = currentLang == "ar"
+    val isFr = currentLang == "fr"
+
+    val cardBg = if (isDarkTheme) Color(0xFF0E131D) else Color(0xFFFFFFFF)
+    val softBg = if (isDarkTheme) Color(0xFF151C29) else Color(0xFFF6F5F1)
+    val borderCol = if (isDarkTheme) Color(0xFF253042) else Color(0xFFE5E3DB)
+    val inkPrimary = if (isDarkTheme) Color(0xFFF4F6FA) else Color(0xFF161819)
+    val inkMuted = if (isDarkTheme) Color(0xFF8E99AD) else Color(0xFF6B736E)
+    val doubleRed = if (isDarkTheme) Color(0xFFEF4444) else Color(0xFFDC2626)
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 24.dp)
+                .testTag("kg_existing_ds_dialog"),
+            shape = RoundedCornerShape(26.dp),
+            color = cardBg,
+            border = BorderStroke(1.dp, borderCol)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 620.dp)
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = if (isAr) "الضربات المزدوجة (${existingDoubleStrikes.size})" else "Double Links (${existingDoubleStrikes.size})",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = PlayfairDisplay,
+                        color = inkPrimary
+                    )
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = if (isAr) "إغلاق" else "Close",
+                            tint = inkMuted
+                        )
+                    }
+                }
+
+                if (existingDoubleStrikes.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(softBg)
+                            .border(1.dp, borderCol, RoundedCornerShape(16.dp))
+                            .padding(24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = when {
+                                isAr -> "لا توجد ضربات مزدوجة حالياً."
+                                isFr -> "Aucune double frappe active."
+                                else -> "No active double strikes."
+                            },
+                            fontSize = 13.5.sp,
+                            fontFamily = PlusJakartaSans,
+                            color = inkMuted
+                        )
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f, fill = false)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        existingDoubleStrikes.forEach { ds ->
+                            val a = individualsById[ds.strikerAId]
+                            val b = individualsById[ds.strikerBId]
+                            val target = ds.targetGId?.let { id -> individualsById[id]?.fullName } ?: sourceGDisplayName
+                            if (a != null && b != null) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(softBg)
+                                        .border(1.dp, borderCol, RoundedCornerShape(14.dp))
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "⚡ ${a.fullName} (${a.type}) + ${b.fullName} (${b.type}) → $target",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontFamily = PlusJakartaSans,
+                                        color = doubleRed,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    IconButton(
+                                        onClick = { onRemoveDoubleStrike(ds.id) },
+                                        modifier = Modifier
+                                            .size(44.dp)
+                                            .testTag("kg_remove_ds_${ds.id}")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.LinkOff,
+                                            contentDescription = if (isAr) "إلغاء الضربة" else "Remove Double Strike",
+                                            tint = doubleRed,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                OutlinedButton(
+                    onClick = onDismiss,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, borderCol),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("kg_existing_ds_close_btn")
+                ) {
+                    Text(
+                        text = when {
+                            isAr -> "رجوع"
+                            isFr -> "Retour"
+                            else -> "Back"
+                        },
+                        color = inkPrimary,
+                        fontFamily = PlusJakartaSans,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
     }
 }

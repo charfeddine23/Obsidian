@@ -426,80 +426,36 @@ fun SourceGEditorDialog(
 @Composable
 fun LinkPersonToGDialog(
     individuals: List<Individual>,
-    sourceGDisplayName: String = "Source G",
-    initialStrikerId: Long?,
-    initialReceiverId: Long?,
     currentLang: String,
     isDarkTheme: Boolean,
     existingLinks: List<GraphPersonLink> = emptyList(),
     onRemoveLink: (String) -> Unit = {},
     onDismiss: () -> Unit,
-    onConfirmLink: (striker: Individual, receiver: Individual, label: String, weight: Int) -> Unit,
-    onConfirmDoubleStrike: (
-        strikerA: Individual,
-        strikerB: Individual,
-        targetG: Individual?,
-        label: String,
-        strikeCount: Int
-    ) -> Unit = { _, _, _, _, _ -> }
+    onConfirmLink: (striker: Individual, receiver: Individual, label: String, weight: Int) -> Unit
 ) {
     val isAr = currentLang == "ar"
-    val isFr = currentLang == "fr"
 
     val individualsById = remember(individuals) { individuals.associateBy { it.id } }
 
-    var selectedStrikerId by remember(individuals, initialStrikerId) {
-        mutableStateOf(
-            initialStrikerId?.takeIf { individualsById.containsKey(it) }
-                ?: individuals.firstOrNull { KnowledgeGraphManager.isStrikerCategory(it.type) }?.id
-        )
-    }
-    var selectedReceiverId by remember(individuals, initialReceiverId) {
-        mutableStateOf(
-            initialReceiverId?.takeIf { individualsById.containsKey(it) }
-                ?: individuals.firstOrNull { KnowledgeGraphManager.isReceiverCategoryG(it.type) }?.id
-        )
-    }
-
-    var isDoubleStrikeMode by remember { mutableStateOf(false) }
-    var doubleStrikerAId by remember { mutableStateOf<Long?>(null) }
-    var doubleStrikerBId by remember { mutableStateOf<Long?>(null) }
-
+    var selectedStrikerId by remember { mutableStateOf<Long?>(null) }
+    var selectedReceiverId by remember { mutableStateOf<Long?>(null) }
     var activePickerMode by remember { mutableStateOf<GraphPickerMode?>(null) }
-
-    var weight by remember { mutableIntStateOf(1) }
-    var noteLabel by remember { mutableStateOf("") }
+    var showExistingLinksDialog by remember { mutableStateOf(false) }
 
     val cardBg = if (isDarkTheme) Color(0xFF0E131D) else Color(0xFFFFFFFF)
     val softBg = if (isDarkTheme) Color(0xFF151C29) else Color(0xFFF6F5F1)
     val borderCol = if (isDarkTheme) Color(0xFF253042) else Color(0xFFE5E3DB)
     val inkPrimary = if (isDarkTheme) Color(0xFFF4F6FA) else Color(0xFF161819)
     val inkMuted = if (isDarkTheme) Color(0xFF8E99AD) else Color(0xFF6B736E)
-    val amberAccent = if (isDarkTheme) Color(0xFFF6BA59) else Color(0xFFC68B2C)
     val emeraldAccent = if (isDarkTheme) Color(0xFF22C58A) else Color(0xFF0E9B75)
-    val lavenderAccent = if (isDarkTheme) Color(0xFFA855F7) else Color(0xFF7E22CE)
-    val doubleCoral = if (isDarkTheme) Color(0xFFEF4444) else Color(0xFFDC2626)
-    val sourceGColor = if (isDarkTheme) Color(0xFFFF8C42) else Color(0xFFD96B27)
+    val strikerPurple = if (isDarkTheme) Color(0xFFA855F7) else Color(0xFF7E22CE)
 
     val selectedStriker = selectedStrikerId?.let { individualsById[it] }
     val selectedReceiver = selectedReceiverId?.let { individualsById[it] }
-    val doubleA = doubleStrikerAId?.let { individualsById[it] }
-    val doubleB = doubleStrikerBId?.let { individualsById[it] }
 
-    val isSameCatLink = !isDoubleStrikeMode &&
-        selectedStriker != null &&
+    val canConfirm = selectedStriker != null &&
         selectedReceiver != null &&
-        KnowledgeGraphManager.isSameCategory(selectedStriker.type, selectedReceiver.type)
-
-    val canConfirm = if (isDoubleStrikeMode) {
-        doubleA != null && doubleB != null && doubleA.id != doubleB.id
-    } else {
-        selectedStriker != null &&
-            selectedReceiver != null &&
-            KnowledgeGraphManager.canLinkIndividuals(selectedStriker, selectedReceiver)
-    }
-
-    val headerAccent = if (isDoubleStrikeMode) doubleCoral else lavenderAccent
+        KnowledgeGraphManager.canLinkIndividuals(selectedStriker, selectedReceiver)
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -517,7 +473,6 @@ fun LinkPersonToGDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 680.dp)
                     .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -534,50 +489,32 @@ fun LinkPersonToGDialog(
                             modifier = Modifier
                                 .size(42.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(headerAccent.copy(alpha = 0.16f))
-                                .border(1.dp, headerAccent.copy(alpha = 0.45f), RoundedCornerShape(12.dp)),
+                                .background(strikerPurple.copy(alpha = 0.16f))
+                                .border(1.dp, strikerPurple.copy(alpha = 0.45f), RoundedCornerShape(12.dp)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.AddLink,
                                 contentDescription = null,
-                                tint = headerAccent,
+                                tint = strikerPurple,
                                 modifier = Modifier.size(22.dp)
                             )
                         }
                         Spacer(modifier = Modifier.width(10.dp))
-                        Column {
-                            Text(
-                                text = when {
-                                    isDoubleStrikeMode && isAr -> "الضربة المزدوجة (x2)"
-                                    isDoubleStrikeMode -> "Double Strike (x2)"
-                                    isSameCatLink && isAr -> "ربط نفس الصنف"
-                                    isSameCatLink -> "Link Same Category"
-                                    isAr -> "ربط Striker ← Receiver"
-                                    isFr -> "Lier Striker → Receiver"
-                                    else -> "Link Striker → Receiver"
-                                },
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = PlayfairDisplay,
-                                color = inkPrimary
-                            )
-                            Text(
-                                text = when {
-                                    isAr -> "اختر الضارب والمستلم أو اضغط x2 لاختيار فردين"
-                                    isFr -> "Choisissez Striker, Receiver ou x2 pour deux"
-                                    else -> "Tap Striker, Receiver, or x2 to pick a pair"
-                                },
-                                fontSize = 11.5.sp,
-                                fontFamily = PlusJakartaSans,
-                                color = inkMuted
-                            )
-                        }
+                        Text(
+                            text = "Link Striker",
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = PlayfairDisplay,
+                            color = inkPrimary
+                        )
                     }
 
                     IconButton(
                         onClick = onDismiss,
-                        modifier = Modifier.size(48.dp)
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("kg_link_dialog_close_btn")
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
@@ -587,344 +524,101 @@ fun LinkPersonToGDialog(
                     }
                 }
 
-                Column(
+                // 1) Striker (starts empty so user chooses)
+                GraphSlotSelectorCard(
+                    slotTitle = "Striker",
+                    valueText = selectedStriker?.let { "${it.fullName} (${it.type})" }
+                        ?: if (isAr) "فارغ — اضغط لاختيار الضارب" else "Empty — Tap to select",
+                    badgeText = selectedStriker?.type ?: "1",
+                    accentColor = strikerPurple,
+                    isActive = selectedStriker != null,
+                    softBg = softBg,
+                    borderCol = borderCol,
+                    inkPrimary = inkPrimary,
+                    inkMuted = inkMuted,
+                    onClick = { activePickerMode = GraphPickerMode.SINGLE_STRIKER },
+                    modifier = Modifier.testTag("kg_slot_striker")
+                )
+
+                // 2) Receiver
+                GraphSlotSelectorCard(
+                    slotTitle = "Receiver",
+                    valueText = selectedReceiver?.let { "${it.fullName} (${it.type})" }
+                        ?: if (isAr) "فارغ — اضغط لاختيار المستقبل" else "Empty — Tap to select",
+                    badgeText = selectedReceiver?.type ?: "2",
+                    accentColor = emeraldAccent,
+                    isActive = selectedReceiver != null,
+                    softBg = softBg,
+                    borderCol = borderCol,
+                    inkPrimary = inkPrimary,
+                    inkMuted = inkMuted,
+                    onClick = { activePickerMode = GraphPickerMode.SINGLE_RECEIVER },
+                    modifier = Modifier.testTag("kg_slot_receiver")
+                )
+
+                // 3) Create Link
+                Button(
+                    onClick = {
+                        if (selectedStriker != null && selectedReceiver != null) {
+                            onConfirmLink(selectedStriker, selectedReceiver, "", 1)
+                        }
+                    },
+                    enabled = canConfirm,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = strikerPurple,
+                        contentColor = Color.White,
+                        disabledContainerColor = borderCol,
+                        disabledContentColor = inkMuted
+                    ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f, fill = false)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                        .height(52.dp)
+                        .testTag("kg_link_confirm_btn")
                 ) {
-                    // Slot 1: Striker
-                    GraphSlotSelectorCard(
-                        slotTitle = "Striker",
-                        valueText = when {
-                            !isDoubleStrikeMode && selectedStriker != null ->
-                                "${selectedStriker.fullName} (${selectedStriker.type})"
-                            isDoubleStrikeMode && doubleA != null && doubleB != null ->
-                                if (isAr) "تم التفعيل عبر x2 (${doubleA.fullName} و ${doubleB.fullName})"
-                                else "Paired via x2 (${doubleA.fullName} & ${doubleB.fullName})"
-                            else -> if (isAr) "اضغط لاختيار الضارب من جميع الأصناف" else "Tap to choose Striker (all categories)"
-                        },
-                        badgeText = if (!isDoubleStrikeMode && selectedStriker != null) selectedStriker.type else "1",
-                        accentColor = lavenderAccent,
-                        isActive = !isDoubleStrikeMode && selectedStriker != null,
-                        softBg = softBg,
-                        borderCol = borderCol,
-                        inkPrimary = inkPrimary,
-                        inkMuted = inkMuted,
-                        onClick = { activePickerMode = GraphPickerMode.SINGLE_STRIKER },
-                        modifier = Modifier.testTag("kg_slot_striker")
+                    Text(
+                        text = "Create Link",
+                        fontSize = 15.sp,
+                        fontFamily = PlusJakartaSans,
+                        fontWeight = FontWeight.Bold
                     )
-
-                    // Slot 2: Receiver
-                    GraphSlotSelectorCard(
-                        slotTitle = "Receiver",
-                        valueText = when {
-                            selectedReceiver != null -> "${selectedReceiver.fullName} (${selectedReceiver.type})"
-                            isDoubleStrikeMode -> "$sourceGDisplayName (${if (isAr) "الهدف الرئيسي" else "Source G"})"
-                            else -> if (isAr) "اضغط لاختيار المستقبل" else "Tap to choose Receiver"
-                        },
-                        badgeText = selectedReceiver?.type ?: if (isDoubleStrikeMode) "G" else "2",
-                        accentColor = if (isSameCatLink) lavenderAccent else if (isDoubleStrikeMode && selectedReceiver == null) sourceGColor else emeraldAccent,
-                        isActive = selectedReceiver != null || isDoubleStrikeMode,
-                        softBg = softBg,
-                        borderCol = borderCol,
-                        inkPrimary = inkPrimary,
-                        inkMuted = inkMuted,
-                        onClick = { activePickerMode = GraphPickerMode.SINGLE_RECEIVER },
-                        modifier = Modifier.testTag("kg_slot_receiver")
-                    )
-
-                    // Slot 3: x2 (Choose 2 individuals)
-                    GraphSlotSelectorCard(
-                        slotTitle = "x2",
-                        valueText = when {
-                            isDoubleStrikeMode && doubleA != null && doubleB != null ->
-                                "${doubleA.fullName} (${doubleA.type}) ⚡ ${doubleB.fullName} (${doubleB.type})"
-                            else -> if (isAr) "اضغط لاختيار فردين لضربة مزدوجة" else "Tap to select 2 individuals"
-                        },
-                        badgeText = "2×",
-                        accentColor = doubleCoral,
-                        isActive = isDoubleStrikeMode && doubleA != null && doubleB != null,
-                        softBg = softBg,
-                        borderCol = borderCol,
-                        inkPrimary = inkPrimary,
-                        inkMuted = inkMuted,
-                        onClick = { activePickerMode = GraphPickerMode.DOUBLE_STRIKER_PAIR },
-                        modifier = Modifier.testTag("kg_slot_x2")
-                    )
-
-                    // Weight / Count stepper
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(softBg)
-                            .border(1.dp, borderCol, RoundedCornerShape(14.dp))
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = if (isDoubleStrikeMode) {
-                                if (isAr) "تكرار الضربة المزدوجة" else "Double Strike Count"
-                            } else {
-                                if (isAr) "قوة / وزن الرابط" else "Link Weight"
-                            },
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            fontFamily = PlusJakartaSans,
-                            color = inkPrimary
-                        )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(
-                                onClick = { if (weight > 1) weight-- },
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(CircleShape)
-                                    .background(cardBg)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Remove,
-                                    contentDescription = if (isAr) "إنقاص" else "Decrease",
-                                    tint = inkPrimary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                            Text(
-                                text = if (isDoubleStrikeMode) "2×$weight" else "×$weight",
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = PlusJakartaSans,
-                                color = headerAccent,
-                                modifier = Modifier.padding(horizontal = 12.dp)
-                            )
-                            IconButton(
-                                onClick = { if (weight < 99) weight++ },
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(CircleShape)
-                                    .background(cardBg)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Add,
-                                    contentDescription = if (isAr) "زيادة" else "Increase",
-                                    tint = inkPrimary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    OutlinedTextField(
-                        value = noteLabel,
-                        onValueChange = { noteLabel = it },
-                        label = { Text(if (isAr) "وصف الرابط (اختياري)" else "Link Note (Optional)") },
-                        singleLine = true,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = headerAccent,
-                            unfocusedBorderColor = borderCol,
-                            focusedLabelColor = headerAccent,
-                            unfocusedLabelColor = inkMuted,
-                            focusedTextColor = inkPrimary,
-                            unfocusedTextColor = inkPrimary
-                        ),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    if (canConfirm) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(headerAccent.copy(alpha = 0.12f))
-                                .border(1.dp, headerAccent.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            if (isDoubleStrikeMode && doubleA != null && doubleB != null) {
-                                val targetLabel = selectedReceiver?.fullName ?: sourceGDisplayName
-                                Text(
-                                    text = "${doubleA.fullName} ⚡ ${doubleB.fullName}",
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = doubleCoral,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                    contentDescription = null,
-                                    tint = inkMuted,
-                                    modifier = Modifier.size(14.dp)
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = targetLabel,
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (selectedReceiver != null) emeraldAccent else sourceGColor,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            } else if (selectedStriker != null && selectedReceiver != null) {
-                                Text(
-                                    text = "${selectedStriker.fullName} (${selectedStriker.type})",
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = lavenderAccent,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                if (isSameCatLink) {
-                                    Text(
-                                        text = "↔",
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = lavenderAccent
-                                    )
-                                } else {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                                        contentDescription = null,
-                                        tint = lavenderAccent,
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = "${selectedReceiver.fullName} (${selectedReceiver.type})",
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isSameCatLink) lavenderAccent else emeraldAccent,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                        }
-                    }
-
-                    if (existingLinks.isNotEmpty()) {
-                        Text(
-                            text = if (isAr) "الروابط الحالية (${existingLinks.size})" else "Active Links (${existingLinks.size})",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = PlusJakartaSans,
-                            color = inkMuted
-                        )
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(softBg)
-                                .border(1.dp, borderCol, RoundedCornerShape(14.dp))
-                                .padding(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            existingLinks.forEach { link ->
-                                val p1 = individualsById[link.strikerId]
-                                val p2 = individualsById[link.receiverId]
-                                if (p1 != null && p2 != null) {
-                                    val same = KnowledgeGraphManager.isSameCategory(p1.type, p2.type)
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(cardBg)
-                                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Text(
-                                            text = "${p1.fullName} (${p1.type}) ${if (same) "↔" else "→"} ${p2.fullName} (${p2.type}) ×${link.strikeWeight}",
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontFamily = PlusJakartaSans,
-                                            color = lavenderAccent,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        IconButton(
-                                            onClick = { onRemoveLink(link.id) },
-                                            modifier = Modifier
-                                                .size(40.dp)
-                                                .testTag("kg_remove_link_${link.id}")
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.LinkOff,
-                                                contentDescription = if (isAr) "حذف الرابط" else "Remove Link",
-                                                tint = Color(0xFFF05252),
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                // 4) Links (opens active links list with option to cancel/remove)
+                OutlinedButton(
+                    onClick = { showExistingLinksDialog = true },
+                    shape = RoundedCornerShape(16.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.2.dp, borderCol),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                        .testTag("kg_open_existing_links_btn")
                 ) {
-                    OutlinedButton(
-                        onClick = onDismiss,
-                        shape = RoundedCornerShape(14.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, borderCol),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = when {
-                                isAr -> "إلغاء"
-                                isFr -> "Annuler"
-                                else -> "Cancel"
-                            },
+                            text = "Links",
+                            fontSize = 15.sp,
                             color = inkPrimary,
-                            fontFamily = PlusJakartaSans,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-
-                    Button(
-                        onClick = {
-                            if (isDoubleStrikeMode && doubleA != null && doubleB != null) {
-                                onConfirmDoubleStrike(doubleA, doubleB, selectedReceiver, noteLabel.trim(), weight)
-                            } else if (selectedStriker != null && selectedReceiver != null) {
-                                onConfirmLink(selectedStriker, selectedReceiver, noteLabel.trim(), weight)
-                            }
-                        },
-                        enabled = canConfirm,
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (isDoubleStrikeMode) doubleCoral else lavenderAccent,
-                            contentColor = Color.White,
-                            disabledContainerColor = borderCol,
-                            disabledContentColor = inkMuted
-                        ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("kg_link_confirm_btn")
-                    ) {
-                        Text(
-                            text = when {
-                                isDoubleStrikeMode && isAr -> "ربط x2"
-                                isDoubleStrikeMode -> "Link x2"
-                                isAr -> "تأكيد الربط"
-                                isFr -> "Lier"
-                                else -> "Create Link"
-                            },
                             fontFamily = PlusJakartaSans,
                             fontWeight = FontWeight.Bold
                         )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(strikerPurple.copy(alpha = 0.16f))
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = "${existingLinks.size}",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontFamily = PlusJakartaSans,
+                                color = strikerPurple
+                            )
+                        }
                     }
                 }
             }
@@ -937,26 +631,21 @@ fun LinkPersonToGDialog(
             individuals = individuals,
             currentLang = currentLang,
             isDarkTheme = isDarkTheme,
-            sourceGDisplayName = sourceGDisplayName,
-            allowSourceG = pickerMode == GraphPickerMode.SINGLE_RECEIVER && isDoubleStrikeMode,
-            isSourceGSelected = isDoubleStrikeMode && selectedReceiverId == null,
             initialSelectedIds = when (pickerMode) {
                 GraphPickerMode.SINGLE_STRIKER -> listOfNotNull(selectedStrikerId)
                 GraphPickerMode.SINGLE_RECEIVER -> listOfNotNull(selectedReceiverId)
                 GraphPickerMode.DOUBLE_STRIKER_PAIR,
-                GraphPickerMode.SWAP_PAIR -> listOfNotNull(doubleStrikerAId, doubleStrikerBId)
+                GraphPickerMode.SWAP_PAIR -> emptyList()
             },
-            lockedPartner = if (pickerMode == GraphPickerMode.SINGLE_RECEIVER && !isDoubleStrikeMode) {
-                selectedStriker
-            } else {
-                null
+            lockedPartner = when (pickerMode) {
+                GraphPickerMode.SINGLE_STRIKER -> selectedReceiver
+                GraphPickerMode.SINGLE_RECEIVER -> selectedStriker
+                else -> null
             },
-            onlyGReceivers = pickerMode == GraphPickerMode.SINGLE_RECEIVER && isDoubleStrikeMode,
             onDismiss = { activePickerMode = null },
             onSelectSingle = { picked ->
                 when (pickerMode) {
                     GraphPickerMode.SINGLE_STRIKER -> {
-                        isDoubleStrikeMode = false
                         selectedStrikerId = picked.id
                         val curRec = selectedReceiverId?.let { individualsById[it] }
                         if (curRec != null && !KnowledgeGraphManager.canLinkIndividuals(picked, curRec)) {
@@ -970,22 +659,181 @@ fun LinkPersonToGDialog(
                     GraphPickerMode.SWAP_PAIR -> Unit
                 }
                 activePickerMode = null
-            },
-            onSelectSourceG = {
-                selectedReceiverId = null
-                activePickerMode = null
-            },
-            onConfirmPair = { first, second ->
-                isDoubleStrikeMode = true
-                doubleStrikerAId = first.id
-                doubleStrikerBId = second.id
-                val curRec = selectedReceiverId?.let { individualsById[it] }
-                if (curRec != null && !KnowledgeGraphManager.isReceiverCategoryG(curRec.type)) {
-                    selectedReceiverId = null
-                }
-                activePickerMode = null
             }
         )
+    }
+
+    if (showExistingLinksDialog) {
+        ExistingLinksDialog(
+            individualsById = individualsById,
+            existingLinks = existingLinks,
+            currentLang = currentLang,
+            isDarkTheme = isDarkTheme,
+            onRemoveLink = onRemoveLink,
+            onDismiss = { showExistingLinksDialog = false }
+        )
+    }
+}
+
+@Composable
+private fun ExistingLinksDialog(
+    individualsById: Map<Long, Individual>,
+    existingLinks: List<GraphPersonLink>,
+    currentLang: String,
+    isDarkTheme: Boolean,
+    onRemoveLink: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val isAr = currentLang == "ar"
+    val isFr = currentLang == "fr"
+
+    val cardBg = if (isDarkTheme) Color(0xFF0E131D) else Color(0xFFFFFFFF)
+    val softBg = if (isDarkTheme) Color(0xFF151C29) else Color(0xFFF6F5F1)
+    val borderCol = if (isDarkTheme) Color(0xFF253042) else Color(0xFFE5E3DB)
+    val inkPrimary = if (isDarkTheme) Color(0xFFF4F6FA) else Color(0xFF161819)
+    val inkMuted = if (isDarkTheme) Color(0xFF8E99AD) else Color(0xFF6B736E)
+    val strikerPurple = if (isDarkTheme) Color(0xFFA855F7) else Color(0xFF7E22CE)
+    val dangerRed = if (isDarkTheme) Color(0xFFEF4444) else Color(0xFFDC2626)
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 24.dp)
+                .testTag("kg_existing_links_dialog"),
+            shape = RoundedCornerShape(26.dp),
+            color = cardBg,
+            border = androidx.compose.foundation.BorderStroke(1.dp, borderCol)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 620.dp)
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = if (isAr) "الروابط الموجودة (${existingLinks.size})" else "Links (${existingLinks.size})",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = PlayfairDisplay,
+                        color = inkPrimary
+                    )
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = if (isAr) "إغلاق" else "Close",
+                            tint = inkMuted
+                        )
+                    }
+                }
+
+                if (existingLinks.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(softBg)
+                            .border(1.dp, borderCol, RoundedCornerShape(16.dp))
+                            .padding(24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = when {
+                                isAr -> "لا توجد روابط حالياً."
+                                isFr -> "Aucun lien actif."
+                                else -> "No active links."
+                            },
+                            fontSize = 13.5.sp,
+                            fontFamily = PlusJakartaSans,
+                            color = inkMuted
+                        )
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f, fill = false)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        existingLinks.forEach { link ->
+                            val p1 = individualsById[link.strikerId]
+                            val p2 = individualsById[link.receiverId]
+                            if (p1 != null && p2 != null) {
+                                val same = KnowledgeGraphManager.isSameCategory(p1.type, p2.type)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(softBg)
+                                        .border(1.dp, borderCol, RoundedCornerShape(14.dp))
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "${p1.fullName} (${p1.type}) ${if (same) "↔" else "→"} ${p2.fullName} (${p2.type})",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontFamily = PlusJakartaSans,
+                                        color = strikerPurple,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    IconButton(
+                                        onClick = { onRemoveLink(link.id) },
+                                        modifier = Modifier
+                                            .size(44.dp)
+                                            .testTag("kg_remove_link_${link.id}")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.LinkOff,
+                                            contentDescription = if (isAr) "إلغاء الرابط" else "Cancel Link",
+                                            tint = dangerRed,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                OutlinedButton(
+                    onClick = onDismiss,
+                    shape = RoundedCornerShape(14.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, borderCol),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("kg_existing_links_close_btn")
+                ) {
+                    Text(
+                        text = when {
+                            isAr -> "رجوع"
+                            isFr -> "Retour"
+                            else -> "Back"
+                        },
+                        color = inkPrimary,
+                        fontFamily = PlusJakartaSans,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
     }
 }
 

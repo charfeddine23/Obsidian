@@ -106,8 +106,6 @@ fun KnowledgeGraphScreen(
 
     var showSourceGDialog by remember { mutableStateOf(false) }
     var showLinkDialog by remember { mutableStateOf(false) }
-    var linkDialogInitialStrikerId by remember { mutableStateOf<Long?>(null) }
-    var linkDialogInitialReceiverId by remember { mutableStateOf<Long?>(null) }
     var showDoubleStrikeDialog by remember { mutableStateOf(false) }
     var doubleStrikeInitialStrikerAId by remember { mutableStateOf<Long?>(null) }
     var doubleStrikeInitialTargetGId by remember { mutableStateOf<Long?>(null) }
@@ -497,12 +495,6 @@ fun KnowledgeGraphScreen(
             Button(
                 onClick = {
                     HapticHelper.triggerActionHaptic(context, isHapticEnabled)
-                    linkDialogInitialStrikerId = selectedIndividual?.takeIf {
-                        KnowledgeGraphManager.isStrikerCategory(it.type)
-                    }?.id
-                    linkDialogInitialReceiverId = selectedIndividual?.takeIf {
-                        KnowledgeGraphManager.isReceiverCategoryG(it.type)
-                    }?.id
                     showLinkDialog = true
                 },
                 shape = RoundedCornerShape(50),
@@ -619,9 +611,6 @@ fun KnowledgeGraphScreen(
     if (showLinkDialog) {
         LinkPersonToGDialog(
             individuals = individuals,
-            sourceGDisplayName = sourceGDisplay,
-            initialStrikerId = linkDialogInitialStrikerId,
-            initialReceiverId = linkDialogInitialReceiverId,
             currentLang = currentLang,
             isDarkTheme = isDarkTheme,
             existingLinks = validLinks,
@@ -631,12 +620,6 @@ fun KnowledgeGraphScreen(
                 if (viewModel.addKnowledgeGraphLink(first, second, label, weight)) {
                     showLinkDialog = false
                     selectedNodeKey = KnowledgeGraphManager.individualNodeKey(second.id)
-                }
-            },
-            onConfirmDoubleStrike = { strikerA, strikerB, targetG, label, strikeCount ->
-                if (viewModel.addKnowledgeGraphDoubleStrike(strikerA, strikerB, targetG, label, strikeCount)) {
-                    showLinkDialog = false
-                    selectedNodeKey = KnowledgeGraphManager.individualNodeKey(strikerA.id)
                 }
             }
         )

@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Looper
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -108,9 +109,11 @@ class KnowledgeGraphTest {
         assertEquals(1L, sameMLinkUpdated.strikerId)
         assertEquals(5L, sameMLinkUpdated.receiverId)
 
-        // Invalid: cross-category non-G (M -> TS), G -> non-G (G -> M), self-link
-        assertNull(KnowledgeGraphManager.addOrUpdateLink(ctx, strikerM, strikerTS))
-        assertNull(KnowledgeGraphManager.addOrUpdateLink(ctx, receiverG, strikerM))
+        // Cross-category & reversed links succeed across ALL categories; self-link is rejected
+        val crossLink = KnowledgeGraphManager.addOrUpdateLink(ctx, strikerM, strikerTS, label = "M to TS", strikeWeight = 2)
+        assertNotNull(crossLink)
+        val reversedGLink = KnowledgeGraphManager.addOrUpdateLink(ctx, receiverG, strikerM, label = "G to M", strikeWeight = 1)
+        assertNotNull(reversedGLink)
         assertNull(KnowledgeGraphManager.addOrUpdateLink(ctx, receiverG, receiverG))
 
         // Double Strike constraints: two distinct non-G strikers can pair targeting G or Source G
@@ -127,9 +130,12 @@ class KnowledgeGraphTest {
         assertEquals(2L, dsWithTarget.strikerBId)
         assertEquals(3L, dsWithTarget.targetGId)
 
-        // Reject invalid Double Strikes: self-pair, G as striker, non-G as target
+        // Double Strike constraints: any category for 2x Strikers, G-only for targetG; reject self-pair & non-G target
+        assertNotNull(KnowledgeGraphManager.addOrUpdateDoubleStrike(ctx, strikerM, receiverG2, targetG = receiverG))
+        KnowledgeGraphManager.state.value.doubleStrikes
+            .firstOrNull { it.strikerAId == 1L && it.strikerBId == 4L }
+            ?.let { KnowledgeGraphManager.removeDoubleStrike(ctx, it.id) }
         assertNull(KnowledgeGraphManager.addOrUpdateDoubleStrike(ctx, strikerM, strikerM))
-        assertNull(KnowledgeGraphManager.addOrUpdateDoubleStrike(ctx, strikerM, receiverG))
         assertNull(KnowledgeGraphManager.addOrUpdateDoubleStrike(ctx, strikerM, strikerTS, targetG = strikerM))
 
         // Save Source G profile and test JSON snapshot round-trip
@@ -178,10 +184,12 @@ class KnowledgeGraphTest {
         val restored = KnowledgeGraphManager.state.value
         assertEquals("Origin G", restored.sourceG.name)
         assertEquals("Central hub target", restored.sourceG.notes)
-        assertEquals(3, restored.links.size)
+        assertEquals(5, restored.links.size)
         assertTrue(restored.links.any { it.strikerId == 1L && it.receiverId == 3L && it.strikeWeight == 3 })
         assertTrue(restored.links.any { it.strikerId == 3L && it.receiverId == 4L && it.strikeWeight == 2 })
         assertTrue(restored.links.any { it.strikerId == 1L && it.receiverId == 5L && it.strikeWeight == 5 })
+        assertTrue(restored.links.any { it.strikerId == 1L && it.receiverId == 2L && it.strikeWeight == 2 })
+        assertTrue(restored.links.any { it.strikerId == 3L && it.receiverId == 1L && it.strikeWeight == 1 })
         assertEquals(1, restored.doubleStrikes.size)
         assertEquals(1L, restored.doubleStrikes.first().strikerAId)
         assertEquals(2L, restored.doubleStrikes.first().strikerBId)
@@ -303,13 +311,16 @@ class KnowledgeGraphTest {
         assertEquals("Central Hub G", KnowledgeGraphManager.state.value.sourceG.name)
         assertEquals("Struck by all members", KnowledgeGraphManager.state.value.sourceG.notes)
 
-        // Open 3-slot Link dialog and pick Striker & Receiver from searchable all-category popups
+        // Open 4-button Link dialog: Striker starts empty, Create Link is disabled initially
         composeRule.onNodeWithTag("kg_open_link_dialog_btn").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("kg_link_dialog").assertIsDisplayed()
         composeRule.onNodeWithTag("kg_slot_striker").assertIsDisplayed()
         composeRule.onNodeWithTag("kg_slot_receiver").assertIsDisplayed()
-        composeRule.onNodeWithTag("kg_slot_x2").assertIsDisplayed()
+        composeRule.onNodeWithTag("kg_link_confirm_btn").assertIsDisplayed()
+        composeRule.onNodeWithTag("kg_link_confirm_btn").assertIsNotEnabled()
+        composeRule.onNodeWithTag("kg_open_existing_links_btn").assertIsDisplayed()
+        composeRule.onNodeWithTag("kg_slot_x2").assertDoesNotExist()
 
         // Pick Striker via popup + search bar
         composeRule.onNodeWithTag("kg_slot_striker").performClick()
@@ -343,39 +354,72 @@ class KnowledgeGraphTest {
             }
         )
 
-        // Link two individuals from the SAME category (M <-> M) using Striker & Receiver slots
+        // Link any two individuals ignoring categories (TS -> M) via the 4-button Link dialog
         composeRule.onNodeWithTag("kg_open_link_dialog_btn").performClick()
         composeRule.waitForIdle()
+        composeRule.onNodeWithTag("kg_link_confirm_btn").assertIsNotEnabled()
         composeRule.onNodeWithTag("kg_slot_striker").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("kg_picker_cat_M").performClick()
+        composeRule.onNodeWithTag("kg_picker_cat_TS").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("kg_picker_item_$striker2Id").performClick()
+        composeRule.onNodeWithTag("kg_picker_item_$strikerId").performClick()
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("kg_slot_receiver").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("kg_picker_cat_M").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("kg_picker_item_$striker3Id").performClick()
+        composeRule.onNodeWithTag("kg_picker_item_$striker2Id").performClick()
         composeRule.waitForIdle()
 
         composeRule.onNodeWithTag("kg_link_confirm_btn").performClick()
         composeRule.waitForIdle()
 
-        val linksAfterSame = KnowledgeGraphManager.state.value.links
-        assertEquals(2, linksAfterSame.size)
+        val linksAfterCross = KnowledgeGraphManager.state.value.links
+        assertEquals(2, linksAfterCross.size)
         assertTrue(
-            linksAfterSame.any {
-                it.strikerId == minOf(striker2Id, striker3Id) &&
-                    it.receiverId == maxOf(striker2Id, striker3Id)
+            linksAfterCross.any {
+                it.strikerId == strikerId && it.receiverId == striker2Id
             }
         )
 
-        // Use x2 slot inside Link dialog to select 2 strikers hitting G together
+        // Open Links button inside Link dialog to view existing links and cancel one
         composeRule.onNodeWithTag("kg_open_link_dialog_btn").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("kg_slot_x2").performClick()
+        composeRule.onNodeWithTag("kg_open_existing_links_btn").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("kg_existing_links_dialog").assertIsDisplayed()
+        val linkToCancel = KnowledgeGraphManager.state.value.links.first {
+            it.strikerId == strikerId && it.receiverId == striker2Id
+        }
+        composeRule.onNodeWithTag("kg_remove_link_${linkToCancel.id}").performClick()
+        composeRule.waitForIdle()
+        assertEquals(1, KnowledgeGraphManager.state.value.links.size)
+        composeRule.onNodeWithTag("kg_existing_links_close_btn").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("kg_link_dialog_close_btn").performClick()
+        composeRule.waitForIdle()
+
+        // Open dedicated 4-button x2 dialog from bottom bar:
+        // 2x Strikers starts empty (confirm disabled), allows any category; Receiver shows G only
+        composeRule.onNodeWithTag("kg_open_double_strike_btn").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("kg_double_strike_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("kg_ds_slot_pair").assertIsDisplayed()
+        composeRule.onNodeWithTag("kg_ds_slot_target").assertIsDisplayed()
+        composeRule.onNodeWithTag("kg_ds_confirm_btn").assertIsNotEnabled()
+        composeRule.onNodeWithTag("kg_ds_open_existing_btn").assertIsDisplayed()
+
+        // Receiver popup only shows G category + Source G
+        composeRule.onNodeWithTag("kg_ds_slot_target").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("kg_picker_item_$gId").assertIsDisplayed()
+        composeRule.onNodeWithTag("kg_picker_item_$strikerId").assertDoesNotExist()
+        composeRule.onNodeWithTag("kg_picker_item_$gId").performClick()
+        composeRule.waitForIdle()
+
+        // 2x Strikers allows choosing any category (e.g., TS + M)
+        composeRule.onNodeWithTag("kg_ds_slot_pair").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("kg_picker_dialog").assertIsDisplayed()
         composeRule.onNodeWithTag("kg_picker_pair_counter").assertIsDisplayed()
@@ -384,12 +428,7 @@ class KnowledgeGraphTest {
         composeRule.onNodeWithTag("kg_picker_confirm_pair_btn").performClick()
         composeRule.waitForIdle()
 
-        composeRule.onNodeWithTag("kg_slot_receiver").performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("kg_picker_item_$gId").performClick()
-        composeRule.waitForIdle()
-
-        composeRule.onNodeWithTag("kg_link_confirm_btn").performClick()
+        composeRule.onNodeWithTag("kg_ds_confirm_btn").performClick()
         composeRule.waitForIdle()
 
         val doubleStrikes = KnowledgeGraphManager.state.value.doubleStrikes
@@ -397,6 +436,18 @@ class KnowledgeGraphTest {
         assertEquals(minOf(strikerId, striker2Id), doubleStrikes.first().strikerAId)
         assertEquals(maxOf(strikerId, striker2Id), doubleStrikes.first().strikerBId)
         assertEquals(gId, doubleStrikes.first().targetGId)
+
+        // Open Double Strike Links dialog and verify active double strike is listed
+        composeRule.onNodeWithTag("kg_open_double_strike_btn").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("kg_ds_open_existing_btn").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("kg_existing_ds_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("kg_remove_ds_${doubleStrikes.first().id}").assertIsDisplayed()
+        composeRule.onNodeWithTag("kg_existing_ds_close_btn").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("kg_ds_dialog_close_btn").performClick()
+        composeRule.waitForIdle()
 
         // Open Swap dialog from bottom bar and pair two individuals with mutual strikes
         composeRule.onNodeWithTag("kg_open_swap_dialog_btn").performClick()
