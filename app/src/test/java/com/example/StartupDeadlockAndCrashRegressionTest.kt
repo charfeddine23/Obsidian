@@ -27,10 +27,8 @@ import com.example.data.roadmap.RoadmapManager
 import com.example.data.roadmap.TaskPeriod
 import com.example.data.roadmap.XpCalculationEngine
 import com.example.ui.components.CosmicStrikeButton
-import com.example.ui.components.DnaHeaderIcon
 import com.example.ui.components.DynamicStreakShieldHeaderButton
 import com.example.ui.components.FullscreenFingerprintUnlockScreen
-import com.example.ui.components.GlowingFlameHeaderIcon
 import com.example.ui.components.LiquidGlassBackground
 import com.example.ui.components.LuxurySettingsMenuButton
 import com.example.ui.theme.LiquidGlassConfig
@@ -125,8 +123,6 @@ class StartupComponentsAndConcurrencyRegressionTest {
                 Box(modifier = Modifier.size(0.dp)) {
                     LiquidGlassBackground(darkTheme = true) {}
                     CosmicStrikeButton(onClick = {}, strikeCount = 0, modifier = Modifier.size(0.dp))
-                    GlowingFlameHeaderIcon(flameScore = 15_000.0, onClick = {}, iconSize = 0.dp)
-                    DnaHeaderIcon(onClick = {}, iconSize = 0.dp)
                     DynamicStreakShieldHeaderButton(isShieldActive = true, onClick = {}, modifier = Modifier.size(0.dp))
                     DynamicStreakShieldHeaderButton(isShieldActive = false, onClick = {}, modifier = Modifier.size(0.dp))
                     LuxurySettingsMenuButton(onClick = {}, modifier = Modifier.size(0.dp))

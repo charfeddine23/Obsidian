@@ -319,10 +319,16 @@ fun GraphIndividualPickerDialog(
                                     } else {
                                         "All categories • ${individuals.size} individuals"
                                     }
-                                    GraphPickerMode.SINGLE_RECEIVER -> if (isAr) {
+                                    GraphPickerMode.SINGLE_RECEIVER -> if (onlyGReceivers) {
+                                        if (isAr) {
+                                            "فئة G فقط أو G المصدر"
+                                        } else {
+                                            "Category G or Source G only"
+                                        }
+                                    } else if (isAr) {
                                         "اختر المستلم من جميع الأصناف (${individuals.size})"
                                     } else {
-                                        "Pick receiver from categories (${individuals.size})"
+                                        "Pick receiver from all categories (${individuals.size})"
                                     }
                                     GraphPickerMode.DOUBLE_STRIKER_PAIR -> if (isAr) {
                                         "اختر فردين معاً من القائمة لتكوين ضربة مزدوجة"

@@ -5,6 +5,7 @@ import android.net.Uri
 import android.util.Log
 import com.example.BuildConfig
 import com.example.data.flame.FlameManager
+import com.example.data.graph.KnowledgeGraphManager
 import com.example.data.local.SecurityPreferences
 import com.example.data.model.Individual
 import com.example.data.model.StrikeEvent
@@ -60,6 +61,7 @@ class BackupManager(private val repository: IndividualRepository) {
             val roadmapSnapshot = RoadmapManager.exportSnapshot(context)
             val xpEngineSnapshot = XpCalculationEngine.exportSnapshot(context)
             val profileSnapshot = ProfileManager.exportSnapshot(context)
+            val knowledgeGraphSnapshot = KnowledgeGraphManager.exportSnapshot(context)
             val prefsSnapshot = SecurityPreferences(context).exportSnapshot()
 
             val rootJson = JSONObject().apply {
@@ -138,6 +140,7 @@ class BackupManager(private val repository: IndividualRepository) {
                 put("roadmap_state", roadmapSnapshot)
                 put("xp_engine_state", xpEngineSnapshot)
                 put("profile_state", profileSnapshot)
+                put("knowledge_graph_state", knowledgeGraphSnapshot)
                 put("preferences_state", prefsSnapshot)
             }
 
@@ -228,9 +231,15 @@ class BackupManager(private val repository: IndividualRepository) {
             val roadmapState = rootJson.optJSONObject("roadmap_state")
             val xpEngineState = rootJson.optJSONObject("xp_engine_state")
             val profileState = rootJson.optJSONObject("profile_state")
+            val knowledgeGraphState = rootJson.optJSONObject("knowledge_graph_state")
             val prefsState = rootJson.optJSONObject("preferences_state")
 
-            val hasFullState = flameState != null || roadmapState != null || xpEngineState != null || profileState != null || prefsState != null
+            val hasFullState = flameState != null ||
+                roadmapState != null ||
+                xpEngineState != null ||
+                profileState != null ||
+                knowledgeGraphState != null ||
+                prefsState != null
             if (individualsJson.length() == 0 && eventsJson.length() == 0 && !hasFullState) {
                 return@withContext BackupResult(
                     success = false,
@@ -325,6 +334,7 @@ class BackupManager(private val repository: IndividualRepository) {
             flameState?.let { FlameManager.restoreSnapshot(context, it, replaceExisting) }
             roadmapState?.let { RoadmapManager.restoreSnapshot(context, it, replaceExisting) }
             xpEngineState?.let { XpCalculationEngine.restoreSnapshot(context, it, replaceExisting) }
+            knowledgeGraphState?.let { KnowledgeGraphManager.restoreSnapshot(context, it, replaceExisting) }
             if (replaceExisting && prefsState != null) {
                 SecurityPreferences(context).restoreSnapshot(prefsState)
             }

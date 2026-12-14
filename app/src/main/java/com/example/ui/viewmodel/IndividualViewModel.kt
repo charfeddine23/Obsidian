@@ -1171,10 +1171,6 @@ class IndividualViewModel(
         KnowledgeGraphManager.saveNodePosition(getApplication(), nodeKey, x, y)
     }
 
-    fun resetKnowledgeGraphPositions() {
-        KnowledgeGraphManager.clearNodePositions(getApplication())
-    }
-
     fun setFlameScore(score: Double) {
         if (FlameManager.isSimulating.value) {
             FlameManager.previewSimulatedScore(getApplication(), score)

@@ -468,6 +468,18 @@ class KnowledgeGraphTest {
         assertEquals(minOf(strikerId, gId), swapStrikes.first().personAId)
         assertEquals(maxOf(strikerId, gId), swapStrikes.first().personBId)
 
+        // Open Swap Links dialog and verify active swap is listed
+        composeRule.onNodeWithTag("kg_open_swap_dialog_btn").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("kg_swap_open_existing_btn").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("kg_existing_swap_dialog").assertIsDisplayed()
+        composeRule.onNodeWithTag("kg_remove_swap_${swapStrikes.first().id}").assertIsDisplayed()
+        composeRule.onNodeWithTag("kg_existing_swap_close_btn").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("kg_swap_dialog_close_btn").performClick()
+        composeRule.waitForIdle()
+
         // Pinch zoom out toward 10% on full-screen canvas and verify controls & 1:1 node dragging remain accurate
         composeRule.onNodeWithTag("knowledge_graph_screen").performTouchInput {
             pinch(

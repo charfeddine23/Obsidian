@@ -7,6 +7,8 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.data.backup.BackupManager
 import com.example.data.flame.ActiveShieldType
 import com.example.data.flame.FlameManager
+import com.example.data.graph.KnowledgeGraphManager
+import com.example.data.graph.SourceGProfile
 import com.example.data.local.AppDatabase
 import com.example.data.local.SecurityPreferences
 import com.example.data.model.Individual
@@ -66,11 +68,13 @@ class FullBackupRestoreTest {
         app.getSharedPreferences("strikepulse_profile_prefs", Application.MODE_PRIVATE).edit().clear().commit()
         app.getSharedPreferences("strikepulse_security_prefs", Application.MODE_PRIVATE).edit().clear().commit()
         app.getSharedPreferences("strikepulse_xp_engine_prefs", Application.MODE_PRIVATE).edit().clear().commit()
+        app.getSharedPreferences("strikepulse_knowledge_graph_prefs", Application.MODE_PRIVATE).edit().clear().commit()
 
         ProfileManager.resetForTesting(app)
         FlameManager.resetForTesting(app)
         XpCalculationEngine.resetForTesting(app)
         RoadmapManager.resetForTesting(app)
+        KnowledgeGraphManager.resetForTesting(app)
     }
 
     @Test
@@ -196,6 +200,25 @@ class FullBackupRestoreTest {
         secPrefs.isAutoUpdateEnabled = false
         secPrefs.isFingerprintLockEnabled = true
 
+        // 5b. Populate KnowledgeGraphManager
+        KnowledgeGraphManager.updateSourceG(
+            app,
+            SourceGProfile(
+                name = "Origin Zero",
+                phoneNumber = "+15550999",
+                length = 20.0,
+                width = 10.0,
+                sScore = 50.0,
+                fScore = 40.0,
+                cScore = 30.0,
+                notes = "Primary hub"
+            )
+        )
+        KnowledgeGraphManager.addOrUpdateLink(app, person1, person2, label = "Primary Link", strikeWeight = 3)
+        KnowledgeGraphManager.addOrUpdateDoubleStrike(app, person1, person2, targetG = null, label = "Dual")
+        KnowledgeGraphManager.addOrUpdateSwapStrike(app, person1, person2, label = "Mutual")
+        KnowledgeGraphManager.saveNodePosition(app, KnowledgeGraphManager.individualNodeKey(1L), 145f, -80f)
+
         // Snapshot expected flame state after all mutations (including station claim shield activations)
         val expectedFlameScore = FlameManager.flameScore.value
         val expectedFlamePeak = FlameManager.peakScore.value
@@ -230,6 +253,9 @@ class FullBackupRestoreTest {
         assertEquals("Cyber Striker", ProfileManager.userName.value)
         assertEquals(0, ProfileManager.eternalRebirthCount.value)
         assertEquals("ar", SecurityPreferences(app).selectedLanguage)
+        assertEquals(0, KnowledgeGraphManager.state.value.links.size)
+        assertEquals(0, KnowledgeGraphManager.state.value.doubleStrikes.size)
+        assertEquals(0, KnowledgeGraphManager.state.value.swapStrikes.size)
 
         // 8. Import & Restore with replaceExisting = true
         val importRes = backupManager.importBackup(app, fileUri, replaceExisting = true, lang = "en")
@@ -291,6 +317,14 @@ class FullBackupRestoreTest {
         val exportedSnapshot = restoredSec.exportSnapshot()
         assertFalse(exportedSnapshot.has("savedPattern"))
         assertFalse(exportedSnapshot.has("isPatternLockEnabled"))
+
+        val restoredKg = KnowledgeGraphManager.state.value
+        assertEquals("Origin Zero", restoredKg.sourceG.name)
+        assertEquals(1, restoredKg.links.size)
+        assertEquals(1, restoredKg.doubleStrikes.size)
+        assertEquals(1, restoredKg.swapStrikes.size)
+        val restoredNodePos = restoredKg.nodePositions[KnowledgeGraphManager.individualNodeKey(1L)]
+        assertTrue(restoredNodePos != null && kotlin.math.abs(restoredNodePos.x - 145f) < 0.01f)
     }
 
     @Test

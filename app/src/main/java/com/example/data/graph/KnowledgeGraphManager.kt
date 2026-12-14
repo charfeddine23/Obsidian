@@ -216,19 +216,6 @@ object KnowledgeGraphManager {
         }
     }
 
-    fun removeLinkBetween(context: Context, strikerId: Long, receiverId: Long) {
-        ensureInitialized(context)
-        synchronized(stateLock) {
-            val current = _state.value
-            val updated = current.links.filterNot {
-                it.strikerId == strikerId && it.receiverId == receiverId
-            }
-            if (updated.size != current.links.size) {
-                persistLocked(context, current.copy(links = updated))
-            }
-        }
-    }
-
     /**
      * Creates or updates a Double Strike pairing any two distinct individuals (any category)
      * who struck a G target together (either a specific G individual or Source G when targetG == null).
@@ -362,16 +349,6 @@ object KnowledgeGraphManager {
             val updated = current.nodePositions.toMutableMap()
             updated[nodeKey] = GraphNodeOffset(x = x, y = y)
             persistLocked(context, current.copy(nodePositions = updated))
-        }
-    }
-
-    fun clearNodePositions(context: Context) {
-        ensureInitialized(context)
-        synchronized(stateLock) {
-            val current = _state.value
-            if (current.nodePositions.isNotEmpty()) {
-                persistLocked(context, current.copy(nodePositions = emptyMap()))
-            }
         }
     }
 

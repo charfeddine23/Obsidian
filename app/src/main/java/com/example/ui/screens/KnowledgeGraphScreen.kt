@@ -113,6 +113,7 @@ fun KnowledgeGraphScreen(
     var showLinkDialog by remember { mutableStateOf(false) }
     var showDoubleStrikeDialog by remember { mutableStateOf(false) }
     var doubleStrikeInitialStrikerAId by remember { mutableStateOf<Long?>(null) }
+    var doubleStrikeInitialStrikerBId by remember { mutableStateOf<Long?>(null) }
     var doubleStrikeInitialTargetGId by remember { mutableStateOf<Long?>(null) }
     var showSwapDialog by remember { mutableStateOf(false) }
     var swapInitialPersonAId by remember { mutableStateOf<Long?>(null) }
@@ -401,6 +402,7 @@ fun KnowledgeGraphScreen(
                     .clickable {
                         HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                         doubleStrikeInitialStrikerAId = ds.strikerAId
+                        doubleStrikeInitialStrikerBId = ds.strikerBId
                         doubleStrikeInitialTargetGId = ds.targetGId
                         showDoubleStrikeDialog = true
                     }
@@ -540,12 +542,9 @@ fun KnowledgeGraphScreen(
             Button(
                 onClick = {
                     HapticHelper.triggerActionHaptic(context, isHapticEnabled)
-                    doubleStrikeInitialStrikerAId = selectedIndividual?.takeIf {
-                        KnowledgeGraphManager.isStrikerCategory(it.type)
-                    }?.id
-                    doubleStrikeInitialTargetGId = selectedIndividual?.takeIf {
-                        KnowledgeGraphManager.isReceiverCategoryG(it.type)
-                    }?.id
+                    doubleStrikeInitialStrikerAId = null
+                    doubleStrikeInitialStrikerBId = null
+                    doubleStrikeInitialTargetGId = null
                     showDoubleStrikeDialog = true
                 },
                 shape = RoundedCornerShape(50),
@@ -645,6 +644,7 @@ fun KnowledgeGraphScreen(
             individuals = individuals,
             sourceGDisplayName = sourceGDisplay,
             initialStrikerAId = doubleStrikeInitialStrikerAId,
+            initialStrikerBId = doubleStrikeInitialStrikerBId,
             initialTargetGId = doubleStrikeInitialTargetGId,
             currentLang = currentLang,
             isDarkTheme = isDarkTheme,

@@ -172,12 +172,6 @@ fun roadmapBiomeStateForStation(continuousStation: Float): RoadmapBiomeState {
     )
 }
 
-/**
- * Legacy helper kept for compatibility: returns glacial ice submersion `[0f..1f]` at [stationId].
- */
-fun glacialDepthForStation(stationId: Int): Float =
-    roadmapBiomeStateForStation(stationId.toFloat()).iceSubmersion
-
 fun blendBiomeColor(
     glacial: Color,
     rocky: Color,

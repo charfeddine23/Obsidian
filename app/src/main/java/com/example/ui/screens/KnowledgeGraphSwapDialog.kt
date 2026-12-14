@@ -15,27 +15,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.LinkOff
-import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -58,7 +52,7 @@ import com.example.ui.theme.PlusJakartaSans
 @Composable
 fun SwapStrikeLinkDialog(
     individuals: List<Individual>,
-    initialPersonAId: Long?,
+    initialPersonAId: Long? = null,
     initialPersonBId: Long? = null,
     currentLang: String,
     isDarkTheme: Boolean,
@@ -77,22 +71,21 @@ fun SwapStrikeLinkDialog(
             initialPersonAId?.takeIf { individualsById.containsKey(it) }
         )
     }
-    var selectedPersonBId by remember(individuals, initialPersonBId) {
+    var selectedPersonBId by remember(individuals, initialPersonAId, initialPersonBId) {
         mutableStateOf(
             initialPersonBId?.takeIf { it != initialPersonAId && individualsById.containsKey(it) }
         )
     }
 
     var showPairPicker by remember { mutableStateOf(false) }
-    var strikeCount by remember { mutableIntStateOf(1) }
-    var noteLabel by remember { mutableStateOf("") }
+    var showExistingSwapDialog by remember { mutableStateOf(false) }
 
     val cardBg = if (isDarkTheme) Color(0xFF0E131D) else Color(0xFFFFFFFF)
     val softBg = if (isDarkTheme) Color(0xFF151C29) else Color(0xFFF6F5F1)
     val borderCol = if (isDarkTheme) Color(0xFF253042) else Color(0xFFE5E3DB)
     val inkPrimary = if (isDarkTheme) Color(0xFFF4F6FA) else Color(0xFF161819)
     val inkMuted = if (isDarkTheme) Color(0xFF8E99AD) else Color(0xFF6B736E)
-    val swapTeal = if (isDarkTheme) Color(0xFF22C55E) else Color(0xFF16A34A)
+    val swapGreen = if (isDarkTheme) Color(0xFF22C55E) else Color(0xFF16A34A)
 
     val personA = selectedPersonAId?.let { individualsById[it] }
     val personB = selectedPersonBId?.let { if (it != selectedPersonAId) individualsById[it] else null }
@@ -114,7 +107,6 @@ fun SwapStrikeLinkDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 680.dp)
                     .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -131,46 +123,32 @@ fun SwapStrikeLinkDialog(
                             modifier = Modifier
                                 .size(42.dp)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(swapTeal.copy(alpha = 0.16f))
-                                .border(1.dp, swapTeal.copy(alpha = 0.45f), RoundedCornerShape(12.dp)),
+                                .background(swapGreen.copy(alpha = 0.16f))
+                                .border(1.dp, swapGreen.copy(alpha = 0.45f), RoundedCornerShape(12.dp)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.SwapHoriz,
                                 contentDescription = null,
-                                tint = swapTeal,
+                                tint = swapGreen,
                                 modifier = Modifier.size(22.dp)
                             )
                         }
                         Spacer(modifier = Modifier.width(10.dp))
-                        Column {
-                            Text(
-                                text = when {
-                                    isAr -> "ضربتان متبادلتان (Swap)"
-                                    isFr -> "Échange mutuel (Swap)"
-                                    else -> "Mutual Strike Swap"
-                                },
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = PlayfairDisplay,
-                                color = inkPrimary
-                            )
-                            Text(
-                                text = when {
-                                    isAr -> "ربط شخصين أخذا ضربتين متبادلتين بينهما"
-                                    isFr -> "Relier deux personnes ayant échangé des coups"
-                                    else -> "Link two people who exchanged mutual strikes"
-                                },
-                                fontSize = 11.5.sp,
-                                fontFamily = PlusJakartaSans,
-                                color = inkMuted
-                            )
-                        }
+                        Text(
+                            text = "Swap (⇄)",
+                            fontSize = 19.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = PlayfairDisplay,
+                            color = inkPrimary
+                        )
                     }
 
                     IconButton(
                         onClick = onDismiss,
-                        modifier = Modifier.size(48.dp)
+                        modifier = Modifier
+                            .size(48.dp)
+                            .testTag("kg_swap_dialog_close_btn")
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
@@ -180,256 +158,110 @@ fun SwapStrikeLinkDialog(
                     }
                 }
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f, fill = false)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    if (individuals.size < 2) {
-                        Text(
-                            text = when {
-                                isAr -> "يلزم وجود شخصين على الأقل في السجل لإنشاء ربط Swap."
-                                else -> "At least two individuals are required for a Swap link."
-                            },
-                            fontSize = 12.5.sp,
-                            fontFamily = PlusJakartaSans,
-                            color = inkMuted,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(softBg)
-                                .padding(14.dp)
-                        )
-                    } else {
-                        GraphSlotSelectorCard(
-                            slotTitle = if (isAr) "الشخصان المتبادلان (Swap)" else "Mutual Pair (Swap)",
-                            valueText = if (personA != null && personB != null) {
-                                "${personA.fullName} (${personA.type}) ⇄ ${personB.fullName} (${personB.type})"
-                            } else {
-                                if (isAr) "اضغط لاختيار الشخصين من جميع الأصناف" else "Tap to choose 2 individuals"
-                            },
-                            badgeText = "⇄",
-                            accentColor = swapTeal,
-                            isActive = personA != null && personB != null,
-                            softBg = softBg,
-                            borderCol = borderCol,
-                            inkPrimary = inkPrimary,
-                            inkMuted = inkMuted,
-                            onClick = { showPairPicker = true },
-                            modifier = Modifier.testTag("kg_swap_slot_pair")
-                        )
-                    }
-
-                    Row(
+                // 1) Swap Pair (starts empty; allows all categories)
+                if (individuals.size < 2) {
+                    Text(
+                        text = if (isAr) {
+                            "يلزم وجود شخصين على الأقل في السجل لإنشاء ربط Swap."
+                        } else {
+                            "At least two individuals are required for a Swap link."
+                        },
+                        fontSize = 12.5.sp,
+                        fontFamily = PlusJakartaSans,
+                        color = inkMuted,
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(14.dp))
                             .background(softBg)
-                            .border(1.dp, borderCol, RoundedCornerShape(14.dp))
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = if (isAr) "عدد الضربات المتبادلة" else "Mutual Exchanges",
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            fontFamily = PlusJakartaSans,
-                            color = inkPrimary
-                        )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(
-                                onClick = { if (strikeCount > 1) strikeCount-- },
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(CircleShape)
-                                    .background(cardBg)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Remove,
-                                    contentDescription = if (isAr) "إنقاص" else "Decrease",
-                                    tint = inkPrimary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                            Text(
-                                text = "⇄×$strikeCount",
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
-                                fontFamily = PlusJakartaSans,
-                                color = swapTeal,
-                                modifier = Modifier.padding(horizontal = 12.dp)
-                            )
-                            IconButton(
-                                onClick = { if (strikeCount < 99) strikeCount++ },
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(CircleShape)
-                                    .background(cardBg)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Add,
-                                    contentDescription = if (isAr) "زيادة" else "Increase",
-                                    tint = inkPrimary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    OutlinedTextField(
-                        value = noteLabel,
-                        onValueChange = { noteLabel = it },
-                        label = { Text(if (isAr) "ملاحظة التبادل (اختياري)" else "Swap Note (Optional)") },
-                        singleLine = true,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = swapTeal,
-                            unfocusedBorderColor = borderCol,
-                            focusedLabelColor = swapTeal,
-                            unfocusedLabelColor = inkMuted,
-                            focusedTextColor = inkPrimary,
-                            unfocusedTextColor = inkPrimary
-                        ),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth()
+                            .padding(14.dp)
                     )
-
-                    if (personA != null && personB != null) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(swapTeal.copy(alpha = 0.12f))
-                                .border(1.dp, swapTeal.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Text(
-                                text = "${personA.fullName} (${personA.type}) ⇄ ${personB.fullName} (${personB.type})",
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = swapTeal,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-
-                    if (existingSwapStrikes.isNotEmpty()) {
-                        Text(
-                            text = if (isAr) "الروابط المتبادلة الحالية (${existingSwapStrikes.size})" else "Active Swaps (${existingSwapStrikes.size})",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = PlusJakartaSans,
-                            color = inkMuted
-                        )
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(softBg)
-                                .border(1.dp, borderCol, RoundedCornerShape(14.dp))
-                                .padding(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            existingSwapStrikes.forEach { sw ->
-                                val a = individualsById[sw.personAId]
-                                val b = individualsById[sw.personBId]
-                                if (a != null && b != null) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(cardBg)
-                                            .padding(horizontal = 10.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Text(
-                                            text = "⇄ ${a.fullName} (${a.type}) + ${b.fullName} (${b.type}) ×${sw.strikeCount}",
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            fontFamily = PlusJakartaSans,
-                                            color = swapTeal,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        IconButton(
-                                            onClick = { onRemoveSwapStrike(sw.id) },
-                                            modifier = Modifier
-                                                .size(40.dp)
-                                                .testTag("kg_remove_swap_${sw.id}")
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.LinkOff,
-                                                contentDescription = if (isAr) "حذف" else "Remove",
-                                                tint = swapTeal,
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
+                } else {
+                    GraphSlotSelectorCard(
+                        slotTitle = "Swap Pair",
+                        valueText = if (personA != null && personB != null) {
+                            "${personA.fullName} (${personA.type}) ⇄ ${personB.fullName} (${personB.type})"
+                        } else {
+                            if (isAr) "فارغ — اختر الشخصين من جميع الأصناف" else "Empty — Tap to select 2 (all categories)"
+                        },
+                        badgeText = "⇄",
+                        accentColor = swapGreen,
+                        isActive = personA != null && personB != null,
+                        softBg = softBg,
+                        borderCol = borderCol,
+                        inkPrimary = inkPrimary,
+                        inkMuted = inkMuted,
+                        onClick = { showPairPicker = true },
+                        modifier = Modifier.testTag("kg_swap_slot_pair")
+                    )
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                // 2) Create Swap
+                Button(
+                    onClick = {
+                        if (personA != null && personB != null) {
+                            onConfirmSwapStrike(personA, personB, "", 1)
+                        }
+                    },
+                    enabled = canConfirm,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = swapGreen,
+                        contentColor = Color.White,
+                        disabledContainerColor = borderCol,
+                        disabledContentColor = inkMuted
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                        .testTag("kg_swap_confirm_btn")
                 ) {
-                    OutlinedButton(
-                        onClick = onDismiss,
-                        shape = RoundedCornerShape(14.dp),
-                        border = BorderStroke(1.dp, borderCol),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                    ) {
-                        Text(
-                            text = when {
-                                isAr -> "إلغاء"
-                                isFr -> "Annuler"
-                                else -> "Cancel"
-                            },
-                            color = inkPrimary,
-                            fontFamily = PlusJakartaSans,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-
-                    Button(
-                        onClick = {
-                            if (personA != null && personB != null) {
-                                onConfirmSwapStrike(personA, personB, noteLabel.trim(), strikeCount)
-                            }
+                    Text(
+                        text = when {
+                            isAr -> "إنشاء Swap"
+                            isFr -> "Créer Swap"
+                            else -> "Create Swap"
                         },
-                        enabled = canConfirm,
-                        shape = RoundedCornerShape(14.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = swapTeal,
-                            contentColor = Color.White,
-                            disabledContainerColor = borderCol,
-                            disabledContentColor = inkMuted
-                        ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .testTag("kg_swap_confirm_btn")
+                        fontSize = 15.sp,
+                        fontFamily = PlusJakartaSans,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                // 3) Links (opens active Swap links list with cancel/delete)
+                OutlinedButton(
+                    onClick = { showExistingSwapDialog = true },
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.2.dp, borderCol),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                        .testTag("kg_swap_open_existing_btn")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = when {
-                                isAr -> "تأكيد Swap"
-                                isFr -> "Lier Swap"
-                                else -> "Link Swap"
-                            },
+                            text = "Links",
+                            fontSize = 15.sp,
+                            color = inkPrimary,
                             fontFamily = PlusJakartaSans,
                             fontWeight = FontWeight.Bold
                         )
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(swapGreen.copy(alpha = 0.16f))
+                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = "${existingSwapStrikes.size}",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontFamily = PlusJakartaSans,
+                                color = swapGreen
+                            )
+                        }
                     }
                 }
             }
@@ -450,5 +282,176 @@ fun SwapStrikeLinkDialog(
                 showPairPicker = false
             }
         )
+    }
+
+    if (showExistingSwapDialog) {
+        ExistingSwapStrikesDialog(
+            individualsById = individualsById,
+            existingSwapStrikes = existingSwapStrikes,
+            currentLang = currentLang,
+            isDarkTheme = isDarkTheme,
+            onRemoveSwapStrike = onRemoveSwapStrike,
+            onDismiss = { showExistingSwapDialog = false }
+        )
+    }
+}
+
+@Composable
+private fun ExistingSwapStrikesDialog(
+    individualsById: Map<Long, Individual>,
+    existingSwapStrikes: List<SwapStrikeLink>,
+    currentLang: String,
+    isDarkTheme: Boolean,
+    onRemoveSwapStrike: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val isAr = currentLang == "ar"
+    val isFr = currentLang == "fr"
+
+    val cardBg = if (isDarkTheme) Color(0xFF0E131D) else Color(0xFFFFFFFF)
+    val softBg = if (isDarkTheme) Color(0xFF151C29) else Color(0xFFF6F5F1)
+    val borderCol = if (isDarkTheme) Color(0xFF253042) else Color(0xFFE5E3DB)
+    val inkPrimary = if (isDarkTheme) Color(0xFFF4F6FA) else Color(0xFF161819)
+    val inkMuted = if (isDarkTheme) Color(0xFF8E99AD) else Color(0xFF6B736E)
+    val swapGreen = if (isDarkTheme) Color(0xFF22C55E) else Color(0xFF16A34A)
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 24.dp)
+                .testTag("kg_existing_swap_dialog"),
+            shape = RoundedCornerShape(26.dp),
+            color = cardBg,
+            border = BorderStroke(1.dp, borderCol)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 620.dp)
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = if (isAr) "روابط Swap (${existingSwapStrikes.size})" else "Swap Links (${existingSwapStrikes.size})",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = PlayfairDisplay,
+                        color = inkPrimary
+                    )
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.size(48.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = if (isAr) "إغلاق" else "Close",
+                            tint = inkMuted
+                        )
+                    }
+                }
+
+                if (existingSwapStrikes.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(softBg)
+                            .border(1.dp, borderCol, RoundedCornerShape(16.dp))
+                            .padding(24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = when {
+                                isAr -> "لا توجد روابط Swap حالياً."
+                                isFr -> "Aucun lien Swap actif."
+                                else -> "No active Swap links."
+                            },
+                            fontSize = 13.5.sp,
+                            fontFamily = PlusJakartaSans,
+                            color = inkMuted
+                        )
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f, fill = false)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        existingSwapStrikes.forEach { sw ->
+                            val a = individualsById[sw.personAId]
+                            val b = individualsById[sw.personBId]
+                            if (a != null && b != null) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(softBg)
+                                        .border(1.dp, borderCol, RoundedCornerShape(14.dp))
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "⇄ ${a.fullName} (${a.type}) ⇄ ${b.fullName} (${b.type})",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontFamily = PlusJakartaSans,
+                                        color = swapGreen,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    IconButton(
+                                        onClick = { onRemoveSwapStrike(sw.id) },
+                                        modifier = Modifier
+                                            .size(44.dp)
+                                            .testTag("kg_remove_swap_${sw.id}")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.LinkOff,
+                                            contentDescription = if (isAr) "إلغاء Swap" else "Remove Swap",
+                                            tint = swapGreen,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                OutlinedButton(
+                    onClick = onDismiss,
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, borderCol),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .testTag("kg_existing_swap_close_btn")
+                ) {
+                    Text(
+                        text = when {
+                            isAr -> "رجوع"
+                            isFr -> "Retour"
+                            else -> "Back"
+                        },
+                        color = inkPrimary,
+                        fontFamily = PlusJakartaSans,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        }
     }
 }

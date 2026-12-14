@@ -538,11 +538,27 @@ fun HomeScreen(
                     Brush.horizontalGradient(listOf(palette.cardBackground, palette.softSurface))
                 }
                 val sourceGLabel = knowledgeGraphState.sourceG.displayName(isAr)
-                val totalKgLinks = knowledgeGraphState.links.size + knowledgeGraphState.doubleStrikes.size
+                val validNodeIds = remember(allIndividuals) {
+                    allIndividuals.mapTo(hashSetOf()) { it.id }
+                }
+                val validKgLinksCount = remember(knowledgeGraphState, validNodeIds) {
+                    val direct = knowledgeGraphState.links.count {
+                        it.strikerId in validNodeIds && it.receiverId in validNodeIds
+                    }
+                    val doubles = knowledgeGraphState.doubleStrikes.count {
+                        it.strikerAId in validNodeIds &&
+                            it.strikerBId in validNodeIds &&
+                            (it.targetGId == null || it.targetGId in validNodeIds)
+                    }
+                    val swaps = knowledgeGraphState.swapStrikes.count {
+                        it.personAId in validNodeIds && it.personBId in validNodeIds
+                    }
+                    direct + doubles + swaps
+                }
                 val kgSummary = when {
-                    isAr -> "$sourceGLabel • ${allIndividuals.size + 1} عقدة • $totalKgLinks رابط"
-                    isFr -> "$sourceGLabel • ${allIndividuals.size + 1} nœuds • $totalKgLinks liens"
-                    else -> "$sourceGLabel • ${allIndividuals.size + 1} nodes • $totalKgLinks links"
+                    isAr -> "$sourceGLabel • ${allIndividuals.size + 1} عقدة • $validKgLinksCount رابط"
+                    isFr -> "$sourceGLabel • ${allIndividuals.size + 1} nœuds • $validKgLinksCount liens"
+                    else -> "$sourceGLabel • ${allIndividuals.size + 1} nodes • $validKgLinksCount links"
                 }
 
                 HomeWideActionCard(

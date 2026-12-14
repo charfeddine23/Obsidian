@@ -15,28 +15,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.LinkOff
-import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -61,8 +54,9 @@ import com.example.ui.theme.PlusJakartaSans
 fun DoubleStrikeLinkDialog(
     individuals: List<Individual>,
     sourceGDisplayName: String,
-    initialStrikerAId: Long?,
-    initialTargetGId: Long?,
+    initialStrikerAId: Long? = null,
+    initialStrikerBId: Long? = null,
+    initialTargetGId: Long? = null,
     currentLang: String,
     isDarkTheme: Boolean,
     existingDoubleStrikes: List<DoubleStrikeLink> = emptyList(),
@@ -84,8 +78,16 @@ fun DoubleStrikeLinkDialog(
         individuals.filter { KnowledgeGraphManager.isReceiverCategoryG(it.type) }
     }
 
-    var selectedStrikerAId by remember { mutableStateOf<Long?>(null) }
-    var selectedStrikerBId by remember { mutableStateOf<Long?>(null) }
+    var selectedStrikerAId by remember(individuals, initialStrikerAId) {
+        mutableStateOf(
+            initialStrikerAId?.takeIf { individualsById.containsKey(it) }
+        )
+    }
+    var selectedStrikerBId by remember(individuals, initialStrikerAId, initialStrikerBId) {
+        mutableStateOf(
+            initialStrikerBId?.takeIf { it != initialStrikerAId && individualsById.containsKey(it) }
+        )
+    }
     var selectedTargetGId by remember(gReceivers, initialTargetGId) {
         mutableStateOf(
             initialTargetGId?.takeIf { id -> gReceivers.any { it.id == id } }
