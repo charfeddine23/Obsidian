@@ -574,10 +574,10 @@ class RoadmapAndThemeEnhancementsTest {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val db = AppDatabase.getDatabase(ctx)
 
-        // 1. Fresh state (0 XP): Home shows LVL 0 / 700 and Roadmap hides level card while map YOU sits on Origin 0
+        // 1. Fresh state (0 XP): Home header bar shows LVL 0 • ... and Roadmap hides level card while map YOU sits on Origin 0
         enterMainAppFromHeatmap()
         composeRule.onNodeWithTag("home_roadmap_level_badge", useUnmergedTree = true)
-            .assertTextContains("LVL 0 / 700", substring = false)
+            .assertTextContains("LVL 0 •", substring = true)
 
         composeRule.onNodeWithTag("nav_tab_roadmap").performClick()
         composeRule.waitForIdle()
@@ -623,11 +623,11 @@ class RoadmapAndThemeEnhancementsTest {
             useUnmergedTree = true
         ).assertIsDisplayed()
 
-        // Navigate back to Home and confirm Roadmap Level matches YOU indicator identically
+        // Navigate back to Home and confirm Profile Header Level Progress Bar matches YOU indicator identically
         composeRule.onNodeWithTag("nav_tab_home").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("home_roadmap_level_badge", useUnmergedTree = true)
-            .assertTextContains("LVL $expectedLevel / 700", substring = false)
+            .assertTextContains("LVL $expectedLevel •", substring = true)
     }
 
     @Test

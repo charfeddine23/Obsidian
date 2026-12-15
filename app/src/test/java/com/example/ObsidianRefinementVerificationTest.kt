@@ -278,18 +278,22 @@ class ObsidianRefinementVerificationTest {
     fun topAndBottomBars_maintainTransparentOuterContainerAndFadeInBlurAcrossAllPages() {
         enterMainAppFromHeatmap()
 
-        // Home -> Flame & DNA frameless duo above Roadmap Level, then Records (Dashboard)
+        // Home -> Profile Header & Level Bar -> Flame & DNA frameless duo -> Comparison, then Records (Dashboard)
         composeRule.onNodeWithTag("home_screen").assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithTag("home_roadmap_level_card").fetchSemanticsNodes().size)
+        val homeLevelBarBounds = composeRule.onNodeWithTag("home_level_progress_bar").assertIsDisplayed().getBoundsInRoot()
         val homeFlameBounds = composeRule.onNodeWithTag("header_flame_btn").assertIsDisplayed().getBoundsInRoot()
         val homeDnaBounds = composeRule.onNodeWithTag("dna_header_icon").assertIsDisplayed().getBoundsInRoot()
-        val homeRoadmapBounds = composeRule.onNodeWithTag("home_roadmap_level_card").assertIsDisplayed().getBoundsInRoot()
-        assertTrue(homeRoadmapBounds.top >= homeFlameBounds.bottom)
-        assertTrue(homeRoadmapBounds.top >= homeDnaBounds.bottom)
+        val homeComparisonBounds = composeRule.onNodeWithTag("home_comparison_btn").assertIsDisplayed().getBoundsInRoot()
+        assertTrue(homeFlameBounds.top >= homeLevelBarBounds.bottom)
+        assertTrue(homeDnaBounds.top >= homeLevelBarBounds.bottom)
+        assertTrue(homeComparisonBounds.top >= homeFlameBounds.bottom)
+        assertTrue(homeComparisonBounds.top >= homeDnaBounds.bottom)
         assertTrue(
             "Flame and DNA must sit side-by-side horizontally",
             homeFlameBounds.right <= homeDnaBounds.left || homeDnaBounds.right <= homeFlameBounds.left
         )
-        composeRule.onNodeWithTag("home_records_btn").performClick()
+        composeRule.onNodeWithTag("home_records_btn").performScrollTo().performClick()
         composeRule.waitForIdle()
         val dashTopBarBounds = composeRule.onNodeWithTag("top_bar_outer_container").assertIsDisplayed().getBoundsInRoot()
         val dashBottomBarBounds = composeRule.onNodeWithTag("bottom_bar_outer_container").assertIsDisplayed().getBoundsInRoot()

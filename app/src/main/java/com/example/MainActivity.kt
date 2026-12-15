@@ -996,6 +996,7 @@ fun LiquidGlassApp(
                         onOpenAddStrike = { currentScreen = AppScreen.STRIKE },
                         onOpenRoadmap = { currentScreen = AppScreen.ROADMAP },
                         onOpenKnowledgeGraph = { currentScreen = AppScreen.KNOWLEDGE_GRAPH },
+                        onOpenProfile = { currentScreen = AppScreen.PROFILE },
                         isDarkTheme = isDarkTheme
                     )
 

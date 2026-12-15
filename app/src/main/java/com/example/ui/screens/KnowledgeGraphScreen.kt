@@ -48,11 +48,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -79,7 +75,6 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
-import kotlin.math.sqrt
 
 private const val KG_MIN_ZOOM = 0.10f
 private const val KG_MAX_ZOOM = 3.00f
@@ -135,6 +130,13 @@ fun KnowledgeGraphScreen(
     }
     val validSwapStrikes = remember(graphState.swapStrikes, validIds) {
         graphState.swapStrikes.filter { it.personAId in validIds && it.personBId in validIds }
+    }
+    val edgeLaneDpMap = remember(validLinks, validDoubleStrikes, validSwapStrikes) {
+        computeGraphPairEdgeLanes(
+            links = validLinks,
+            doubleStrikes = validDoubleStrikes,
+            swapStrikes = validSwapStrikes
+        )
     }
 
     val sourceGDisplay = graphState.sourceG.displayName(isAr)
@@ -243,18 +245,19 @@ fun KnowledgeGraphScreen(
                         else -> 0.10f
                     }
                 )
-                drawCurvedGraphEdge(
-                    from = indScreen,
-                    to = sourceGScreen,
-                    curveSign = if (idx % 2 == 0) 1f else -1f,
-                    curveMagnitude = 16.dp.toPx() * zoom,
+                drawCanonicalCurvedGraphEdge(
+                    posA = indScreen,
+                    posB = sourceGScreen,
+                    idA = ind.id,
+                    idB = -1L,
+                    signedCurveOffsetPx = (if (idx % 2 == 0) 1f else -1f) * 16.dp.toPx() * zoom,
                     color = edgeColor,
                     strokeWidth = if (isHighlighted) 1.05.dp.toPx() else 0.5.dp.toPx().coerceAtLeast(1f)
                 )
             }
 
             // 2) Person-to-Person Links: All Striker links are purple regardless of category
-            validLinks.forEachIndexed { idx, link ->
+            validLinks.forEach { link ->
                 val first = individualsById[link.strikerId]
                 val second = individualsById[link.receiverId]
                 val isSameCat = first != null && second != null &&
@@ -265,11 +268,13 @@ fun KnowledgeGraphScreen(
                 val toScreen = centerPx + (getNodeWorldPx(receiverKey) * zoom)
                 val isHighlighted = selectedNodeKey == strikerKey || selectedNodeKey == receiverKey
                 val edgeColor = if (isHighlighted) strikerPurple else strikerPurple.copy(alpha = 0.88f)
-                drawCurvedGraphEdge(
-                    from = fromScreen,
-                    to = toScreen,
-                    curveSign = if (idx % 2 == 0) 1f else -1f,
-                    curveMagnitude = 28.dp.toPx() * zoom,
+                val curveDp = edgeLaneDpMap[personLinkEdgeKey(link.id)] ?: 28f
+                drawCanonicalCurvedGraphEdge(
+                    posA = fromScreen,
+                    posB = toScreen,
+                    idA = link.strikerId,
+                    idB = link.receiverId,
+                    signedCurveOffsetPx = curveDp.dp.toPx() * zoom,
                     color = edgeColor,
                     strokeWidth = if (isHighlighted) 2.6.dp.toPx() else 1.9.dp.toPx(),
                     dashed = isSameCat
@@ -277,7 +282,7 @@ fun KnowledgeGraphScreen(
             }
 
             // 3) Double Strike Links (x2): Red twin curved strands (+ dashed ray toward G target)
-            validDoubleStrikes.forEachIndexed { idx, ds ->
+            validDoubleStrikes.forEach { ds ->
                 val aKey = KnowledgeGraphManager.individualNodeKey(ds.strikerAId)
                 val bKey = KnowledgeGraphManager.individualNodeKey(ds.strikerBId)
                 val targetKey = ds.targetGId?.let { KnowledgeGraphManager.individualNodeKey(it) }
@@ -287,11 +292,13 @@ fun KnowledgeGraphScreen(
                 val isHighlighted = selectedNodeKey == aKey ||
                     selectedNodeKey == bKey ||
                     selectedNodeKey == targetKey
-                val curveApex = drawDoubleStrikeTwinEdge(
-                    from = aScreen,
-                    to = bScreen,
-                    curveSign = if (idx % 2 == 0) -1f else 1f,
-                    curveMagnitude = 32.dp.toPx() * zoom,
+                val curveDp = edgeLaneDpMap[doubleStrikeEdgeKey(ds.id)] ?: 32f
+                val curveApex = drawCanonicalDoubleStrikeTwinEdge(
+                    posA = aScreen,
+                    posB = bScreen,
+                    idA = ds.strikerAId,
+                    idB = ds.strikerBId,
+                    signedCurveOffsetPx = curveDp.dp.toPx() * zoom,
                     strandGap = 3.2.dp.toPx() * zoom.coerceIn(0.45f, 1.2f),
                     color = if (isHighlighted) doubleRed else doubleRed.copy(alpha = 0.88f),
                     strokeWidth = if (isHighlighted) 2.2.dp.toPx() else 1.6.dp.toPx()
@@ -306,17 +313,19 @@ fun KnowledgeGraphScreen(
             }
 
             // 4) Mutual Swap Links: Same twin curved style as x2, in Green
-            validSwapStrikes.forEachIndexed { idx, sw ->
+            validSwapStrikes.forEach { sw ->
                 val aKey = KnowledgeGraphManager.individualNodeKey(sw.personAId)
                 val bKey = KnowledgeGraphManager.individualNodeKey(sw.personBId)
                 val aScreen = centerPx + (getNodeWorldPx(aKey) * zoom)
                 val bScreen = centerPx + (getNodeWorldPx(bKey) * zoom)
                 val isHighlighted = selectedNodeKey == aKey || selectedNodeKey == bKey
-                drawDoubleStrikeTwinEdge(
-                    from = aScreen,
-                    to = bScreen,
-                    curveSign = if (idx % 2 == 0) 1f else -1f,
-                    curveMagnitude = 32.dp.toPx() * zoom,
+                val curveDp = edgeLaneDpMap[swapStrikeEdgeKey(sw.id)] ?: 32f
+                drawCanonicalDoubleStrikeTwinEdge(
+                    posA = aScreen,
+                    posB = bScreen,
+                    idA = sw.personAId,
+                    idB = sw.personBId,
+                    signedCurveOffsetPx = curveDp.dp.toPx() * zoom,
                     strandGap = 3.2.dp.toPx() * zoom.coerceIn(0.45f, 1.2f),
                     color = if (isHighlighted) swapGreen else swapGreen.copy(alpha = 0.88f),
                     strokeWidth = if (isHighlighted) 2.2.dp.toPx() else 1.6.dp.toPx()
@@ -325,17 +334,19 @@ fun KnowledgeGraphScreen(
         }
 
         // Midpoint ⇄ badges for Mutual Swap links (same curved apex style as x2, in green)
-        validSwapStrikes.forEachIndexed { idx, sw ->
+        validSwapStrikes.forEach { sw ->
             val aScreen = centerPx + (getNodeWorldPx(KnowledgeGraphManager.individualNodeKey(sw.personAId)) * zoom)
             val bScreen = centerPx + (getNodeWorldPx(KnowledgeGraphManager.individualNodeKey(sw.personBId)) * zoom)
-            val apex = computeCurvedMidpoint(
-                from = aScreen,
-                to = bScreen,
-                curveSign = if (idx % 2 == 0) 1f else -1f,
-                curveMagnitude = with(density) { 32.dp.toPx() * zoom }
+            val curveDp = edgeLaneDpMap[swapStrikeEdgeKey(sw.id)] ?: 32f
+            val apex = computeCanonicalCurvedMidpoint(
+                posA = aScreen,
+                posB = bScreen,
+                idA = sw.personAId,
+                idB = sw.personBId,
+                signedCurveOffsetPx = with(density) { curveDp.dp.toPx() * zoom }
             )
             val halfBadgePx = with(density) { 14.dp.toPx() }
-            val badgeScale = zoom.coerceIn(0.35f, 1.25f)
+            val badgeScale = zoom.coerceIn(0.28f, 1.25f)
             Box(
                 modifier = Modifier
                     .absoluteOffset {
@@ -372,17 +383,19 @@ fun KnowledgeGraphScreen(
         }
 
         // Midpoint 2× badges for Double Strike links
-        validDoubleStrikes.forEachIndexed { idx, ds ->
+        validDoubleStrikes.forEach { ds ->
             val aScreen = centerPx + (getNodeWorldPx(KnowledgeGraphManager.individualNodeKey(ds.strikerAId)) * zoom)
             val bScreen = centerPx + (getNodeWorldPx(KnowledgeGraphManager.individualNodeKey(ds.strikerBId)) * zoom)
-            val apex = computeCurvedMidpoint(
-                from = aScreen,
-                to = bScreen,
-                curveSign = if (idx % 2 == 0) -1f else 1f,
-                curveMagnitude = with(density) { 32.dp.toPx() * zoom }
+            val curveDp = edgeLaneDpMap[doubleStrikeEdgeKey(ds.id)] ?: 32f
+            val apex = computeCanonicalCurvedMidpoint(
+                posA = aScreen,
+                posB = bScreen,
+                idA = ds.strikerAId,
+                idB = ds.strikerBId,
+                signedCurveOffsetPx = with(density) { curveDp.dp.toPx() * zoom }
             )
             val halfBadgePx = with(density) { 14.dp.toPx() }
-            val badgeScale = zoom.coerceIn(0.35f, 1.25f)
+            val badgeScale = zoom.coerceIn(0.28f, 1.25f)
             Box(
                 modifier = Modifier
                     .absoluteOffset {
@@ -678,109 +691,6 @@ fun KnowledgeGraphScreen(
             }
         )
     }
-}
-
-private fun computeCurvedMidpoint(
-    from: Offset,
-    to: Offset,
-    curveSign: Float,
-    curveMagnitude: Float
-): Offset {
-    val dx = to.x - from.x
-    val dy = to.y - from.y
-    val dist = sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
-    val mid = Offset((from.x + to.x) * 0.5f, (from.y + to.y) * 0.5f)
-    val perp = Offset(-dy / dist, dx / dist)
-    val control = mid + (perp * curveSign * curveMagnitude)
-    return Offset(
-        x = 0.25f * from.x + 0.5f * control.x + 0.25f * to.x,
-        y = 0.25f * from.y + 0.5f * control.y + 0.25f * to.y
-    )
-}
-
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDoubleStrikeTwinEdge(
-    from: Offset,
-    to: Offset,
-    curveSign: Float,
-    curveMagnitude: Float,
-    strandGap: Float,
-    color: Color,
-    strokeWidth: Float
-): Offset {
-    val dx = to.x - from.x
-    val dy = to.y - from.y
-    val dist = sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
-    val mid = Offset((from.x + to.x) * 0.5f, (from.y + to.y) * 0.5f)
-    val perp = Offset(-dy / dist, dx / dist)
-    val control = mid + (perp * curveSign * curveMagnitude)
-    val shift = perp * strandGap
-
-    val strand1 = Path().apply {
-        moveTo(from.x + shift.x, from.y + shift.y)
-        quadraticTo(control.x + shift.x, control.y + shift.y, to.x + shift.x, to.y + shift.y)
-    }
-    val strand2 = Path().apply {
-        moveTo(from.x - shift.x, from.y - shift.y)
-        quadraticTo(control.x - shift.x, control.y - shift.y, to.x - shift.x, to.y - shift.y)
-    }
-    drawPath(path = strand1, color = color, style = Stroke(width = strokeWidth, cap = StrokeCap.Round))
-    drawPath(path = strand2, color = color.copy(alpha = 0.72f), style = Stroke(width = strokeWidth, cap = StrokeCap.Round))
-
-    return Offset(
-        x = 0.25f * from.x + 0.5f * control.x + 0.25f * to.x,
-        y = 0.25f * from.y + 0.5f * control.y + 0.25f * to.y
-    )
-}
-
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawDashedTargetRay(
-    from: Offset,
-    to: Offset,
-    color: Color,
-    strokeWidth: Float
-) {
-    val path = Path().apply {
-        moveTo(from.x, from.y)
-        lineTo(to.x, to.y)
-    }
-    drawPath(
-        path = path,
-        color = color,
-        style = Stroke(
-            width = strokeWidth,
-            cap = StrokeCap.Round,
-            pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 10f), 0f)
-        )
-    )
-}
-
-private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawCurvedGraphEdge(
-    from: Offset,
-    to: Offset,
-    curveSign: Float,
-    curveMagnitude: Float,
-    color: Color,
-    strokeWidth: Float,
-    dashed: Boolean = false
-) {
-    val dx = to.x - from.x
-    val dy = to.y - from.y
-    val dist = sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
-    val mid = Offset((from.x + to.x) * 0.5f, (from.y + to.y) * 0.5f)
-    val perp = Offset(-dy / dist, dx / dist)
-    val control = mid + (perp * curveSign * curveMagnitude)
-    val path = Path().apply {
-        moveTo(from.x, from.y)
-        quadraticTo(control.x, control.y, to.x, to.y)
-    }
-    drawPath(
-        path = path,
-        color = color,
-        style = Stroke(
-            width = strokeWidth,
-            cap = StrokeCap.Round,
-            pathEffect = if (dashed) PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f) else null
-        )
-    )
 }
 
 private fun computeKnowledgeGraphWorldLayout(

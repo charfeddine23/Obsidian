@@ -1,0 +1,193 @@
+package com.example
+
+import android.content.Context
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
+import com.example.data.flame.FlameManager
+import com.example.data.local.AppDatabase
+import com.example.data.profile.ProfileManager
+import com.example.data.remote.CloudSyncStatus
+import com.example.data.roadmap.RoadmapManager
+import com.example.data.roadmap.XpCalculationEngine
+import com.example.ui.screens.HomeCloudSyncVisualState
+import com.example.ui.screens.resolveHomeCloudSyncVisualState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.RuleChain
+import org.junit.rules.TestWatcher
+import org.junit.runner.Description
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import kotlin.math.abs
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], qualifiers = "w412dp-h915dp-xxhdpi")
+class HomeScreenRedesignTest {
+
+    private val composeRule = createAndroidComposeRule<MainActivity>()
+
+    @get:Rule
+    val ruleChain: RuleChain = RuleChain.outerRule(object : TestWatcher() {
+        override fun starting(description: Description) = resetAllState()
+        override fun finished(description: Description) = resetAllState()
+
+        private fun resetAllState() {
+            val ctx = ApplicationProvider.getApplicationContext<Context>()
+            ctx.getSharedPreferences("strikepulse_security_prefs", Context.MODE_PRIVATE).edit().clear().commit()
+            ctx.getSharedPreferences("strikepulse_flame_prefs", Context.MODE_PRIVATE).edit().clear().commit()
+            ctx.getSharedPreferences("strikepulse_roadmap_prefs", Context.MODE_PRIVATE).edit().clear().commit()
+            ctx.getSharedPreferences("strikepulse_profile_prefs", Context.MODE_PRIVATE).edit().clear().commit()
+            ctx.getSharedPreferences("strikepulse_xp_engine_prefs", Context.MODE_PRIVATE).edit().clear().commit()
+            FlameManager.resetForTesting(ctx)
+            ProfileManager.resetForTesting(ctx)
+            XpCalculationEngine.resetForTesting(ctx)
+            RoadmapManager.resetForTesting(ctx)
+            runBlocking(Dispatchers.IO) {
+                AppDatabase.getDatabase(ctx).clearAllTables()
+            }
+        }
+    }).around(composeRule)
+
+    private fun enterHomeFromHeatmap() {
+        composeRule.waitForIdle()
+        if (composeRule.onAllNodesWithTag("heatmap_swipe_up_hide_btn").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithTag("heatmap_swipe_up_hide_btn").performClick()
+            composeRule.waitForIdle()
+        }
+    }
+
+    @Test
+    fun cloudSyncBadgeResolver_mapsSyncedSyncingAndOfflineStatesAccurately() {
+        assertEquals(
+            HomeCloudSyncVisualState.SYNCED,
+            resolveHomeCloudSyncVisualState(CloudSyncStatus.Synced(syncedAtMillis = 1_000L), isNetworkOnline = true)
+        )
+        assertEquals(
+            HomeCloudSyncVisualState.OFFLINE,
+            resolveHomeCloudSyncVisualState(CloudSyncStatus.Synced(syncedAtMillis = 1_000L), isNetworkOnline = false)
+        )
+        assertEquals(
+            HomeCloudSyncVisualState.SYNCING,
+            resolveHomeCloudSyncVisualState(CloudSyncStatus.Syncing("Uploading…"), isNetworkOnline = true)
+        )
+        assertEquals(
+            HomeCloudSyncVisualState.OFFLINE,
+            resolveHomeCloudSyncVisualState(CloudSyncStatus.Idle, isNetworkOnline = true)
+        )
+        assertEquals(
+            HomeCloudSyncVisualState.OFFLINE,
+            resolveHomeCloudSyncVisualState(CloudSyncStatus.Error("Network error"), isNetworkOnline = true)
+        )
+    }
+
+    @Test
+    fun homeRedesign_displaysCenteredProfileHeaderIconOnlyCloudBadgeAndExactCardHierarchy() {
+        enterHomeFromHeatmap()
+        composeRule.onNodeWithTag("home_screen").assertIsDisplayed()
+
+        // 1. Top bar intact & standalone ROADMAP LEVEL card completely removed
+        val topBarBounds = composeRule.onNodeWithTag("top_bar_outer_container").assertIsDisplayed().getBoundsInRoot()
+        assertEquals(0, composeRule.onAllNodesWithTag("home_roadmap_level_card").fetchSemanticsNodes().size)
+
+        // 2. Centered Profile Header: large circular avatar -> centered name + icon-only cloud badge -> subtitle -> level progress bar
+        val avatarBounds = composeRule.onNodeWithTag("home_profile_avatar").assertIsDisplayed().getBoundsInRoot()
+        val nameBounds = composeRule.onNodeWithTag("home_profile_name").assertIsDisplayed().getBoundsInRoot()
+        val cloudBadgeNode = composeRule.onNodeWithTag("home_cloud_sync_badge", useUnmergedTree = true).assertIsDisplayed()
+        val cloudBadgeBounds = cloudBadgeNode.getBoundsInRoot()
+        val subtitleBounds = composeRule.onNodeWithTag("home_profile_subtitle").assertIsDisplayed().getBoundsInRoot()
+        val levelBarBounds = composeRule.onNodeWithTag("home_level_progress_bar").assertIsDisplayed().getBoundsInRoot()
+
+        assertTrue("Profile avatar must sit cleanly below TopBar", avatarBounds.top >= topBarBounds.bottom)
+        assertTrue(
+            "Profile avatar must be prominent (~104-112dp), was width=${avatarBounds.right - avatarBounds.left}",
+            (avatarBounds.right - avatarBounds.left) in 100.dp..116.dp
+        )
+        assertTrue("Name must sit below avatar", nameBounds.top >= avatarBounds.bottom)
+        val badgeBesideName = cloudBadgeBounds.left >= nameBounds.right - 2.dp ||
+            cloudBadgeBounds.right <= nameBounds.left + 2.dp
+        assertTrue(
+            "Cloud badge must sit immediately beside name (name=$nameBounds, badge=$cloudBadgeBounds)",
+            badgeBesideName
+        )
+        assertTrue("Subtitle must sit below name", subtitleBounds.top >= nameBounds.bottom)
+        assertTrue("Level progress bar must sit below subtitle", levelBarBounds.top >= subtitleBounds.bottom)
+
+        // Verify cloud badge has NO text label (strictly icon-only)
+        val cloudBadgeSemantics = cloudBadgeNode.fetchSemanticsNode()
+        assertTrue(
+            "Cloud badge must be icon-only with no text label",
+            !cloudBadgeSemantics.config.contains(SemanticsProperties.Text)
+        )
+
+        // Avatar center X matches Home header center X
+        val headerBounds = composeRule.onNodeWithTag("home_profile_header").getBoundsInRoot()
+        val headerCenterX = (headerBounds.left + headerBounds.right).value / 2f
+        val avatarCenterX = (avatarBounds.left + avatarBounds.right).value / 2f
+        assertTrue(
+            "Avatar must be horizontally centered ($avatarCenterX vs $headerCenterX)",
+            abs(avatarCenterX - headerCenterX) <= 2f
+        )
+
+        // Level Progress Bar labels
+        composeRule.onNodeWithTag("home_roadmap_level_badge", useUnmergedTree = true)
+            .assertIsDisplayed()
+            .assertTextContains("LVL 0 •", substring = true)
+        composeRule.onNodeWithTag("home_level_total_xp", useUnmergedTree = true)
+            .assertIsDisplayed()
+            .assertTextContains("XP Total", substring = true)
+
+        // 3. Verify 5-row card order and zero overlap with bottom navigation bar
+        val flameBounds = composeRule.onNodeWithTag("header_flame_btn").assertIsDisplayed().getBoundsInRoot()
+        val dnaBounds = composeRule.onNodeWithTag("dna_header_icon").assertIsDisplayed().getBoundsInRoot()
+        val compBounds = composeRule.onNodeWithTag("home_comparison_btn").assertIsDisplayed().getBoundsInRoot()
+
+        assertTrue(flameBounds.top >= levelBarBounds.bottom)
+        assertTrue(dnaBounds.top >= levelBarBounds.bottom)
+        assertTrue(compBounds.top >= flameBounds.bottom)
+
+        composeRule.onNodeWithTag("home_lazy_list").performScrollToNode(hasTestTag("home_knowledge_graph_btn"))
+        composeRule.onNodeWithTag("home_lazy_list").performTouchInput { swipeUp() }
+        composeRule.waitForIdle()
+
+        val heatmapBounds = composeRule.onNodeWithTag("home_heatmap_card").assertIsDisplayed().getBoundsInRoot()
+        val recordsBounds = composeRule.onNodeWithTag("home_records_btn").assertIsDisplayed().getBoundsInRoot()
+        val addStrikeBounds = composeRule.onNodeWithTag("home_add_strike_btn").assertIsDisplayed().getBoundsInRoot()
+        val kgBounds = composeRule.onNodeWithTag("home_knowledge_graph_btn").assertIsDisplayed().getBoundsInRoot()
+        val bottomBarBounds = composeRule.onNodeWithTag("bottom_bar_outer_container").assertIsDisplayed().getBoundsInRoot()
+
+        assertTrue(addStrikeBounds.top >= heatmapBounds.bottom)
+        assertTrue(addStrikeBounds.top >= recordsBounds.bottom)
+        assertTrue("Knowledge Graph card must sit directly beneath Add Strike", kgBounds.top >= addStrikeBounds.bottom)
+        assertTrue(
+            "Knowledge Graph card bottom (${kgBounds.bottom}) must stay clear above BottomBar (${bottomBarBounds.top})",
+            kgBounds.bottom <= bottomBarBounds.top
+        )
+
+        // 4. Tapping centered avatar navigates to ProfileScreen
+        composeRule.onNodeWithTag("home_lazy_list").performScrollToNode(hasTestTag("home_profile_avatar"))
+        composeRule.onNodeWithTag("home_lazy_list").performTouchInput { swipeDown() }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("home_profile_avatar").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("profile_lazy_list").assertIsDisplayed()
+    }
+}

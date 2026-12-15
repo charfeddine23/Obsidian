@@ -17,14 +17,23 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.flame.FlameManager
+import com.example.data.graph.DoubleStrikeLink
+import com.example.data.graph.GraphPersonLink
 import com.example.data.graph.KnowledgeGraphManager
 import com.example.data.graph.SourceGProfile
+import com.example.data.graph.SwapStrikeLink
 import com.example.data.local.AppDatabase
 import com.example.data.model.Individual
 import com.example.data.profile.ProfileManager
 import com.example.data.repository.IndividualRepository
 import com.example.data.roadmap.RoadmapManager
 import com.example.data.roadmap.XpCalculationEngine
+import com.example.ui.screens.computeCanonicalCurvedMidpoint
+import com.example.ui.screens.computeGraphPairEdgeLanes
+import com.example.ui.screens.doubleStrikeEdgeKey
+import com.example.ui.screens.personLinkEdgeKey
+import com.example.ui.screens.swapStrikeEdgeKey
+import kotlin.math.hypot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -520,5 +529,98 @@ class KnowledgeGraphTest {
         }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("home_screen").assertIsDisplayed()
+    }
+
+    @Test
+    fun edgeRouting_separatesMultipleLinksBetweenSamePair_acrossReversedLinksDoubleStrikesAndSwap() {
+        val linkForward = GraphPersonLink(id = "l_fwd", strikerId = 1L, receiverId = 2L)
+        val linkReverse = GraphPersonLink(id = "l_rev", strikerId = 2L, receiverId = 1L)
+        val ds1 = DoubleStrikeLink(id = "ds_1", strikerAId = 1L, strikerBId = 2L, targetGId = 3L)
+        val ds2 = DoubleStrikeLink(id = "ds_2", strikerAId = 1L, strikerBId = 2L, targetGId = 4L)
+        val swap = SwapStrikeLink(id = "sw_1", personAId = 1L, personBId = 2L)
+
+        val lanes = computeGraphPairEdgeLanes(
+            links = listOf(linkForward, linkReverse),
+            doubleStrikes = listOf(ds1, ds2),
+            swapStrikes = listOf(swap)
+        )
+
+        val laneValues = listOf(
+            lanes.getValue(personLinkEdgeKey(linkForward.id)),
+            lanes.getValue(personLinkEdgeKey(linkReverse.id)),
+            lanes.getValue(doubleStrikeEdgeKey(ds1.id)),
+            lanes.getValue(doubleStrikeEdgeKey(ds2.id)),
+            lanes.getValue(swapStrikeEdgeKey(swap.id))
+        ).sorted()
+
+        assertEquals(listOf(-160f, -80f, 0f, 80f, 160f), laneValues)
+
+        val pos1 = Offset(100f, 200f)
+        val pos2 = Offset(400f, 320f)
+        // Reversed link passes (pos2, pos1, 2L, 1L) — canonical geometry must prevent sign cancellation
+        val midpoints = listOf(
+            computeCanonicalCurvedMidpoint(pos1, pos2, 1L, 2L, lanes.getValue(personLinkEdgeKey(linkForward.id))),
+            computeCanonicalCurvedMidpoint(pos2, pos1, 2L, 1L, lanes.getValue(personLinkEdgeKey(linkReverse.id))),
+            computeCanonicalCurvedMidpoint(pos1, pos2, 1L, 2L, lanes.getValue(doubleStrikeEdgeKey(ds1.id))),
+            computeCanonicalCurvedMidpoint(pos1, pos2, 1L, 2L, lanes.getValue(doubleStrikeEdgeKey(ds2.id))),
+            computeCanonicalCurvedMidpoint(pos1, pos2, 1L, 2L, lanes.getValue(swapStrikeEdgeKey(swap.id)))
+        )
+
+        for (i in midpoints.indices) {
+            for (j in i + 1 until midpoints.size) {
+                val dist = hypot(midpoints[i].x - midpoints[j].x, midpoints[i].y - midpoints[j].y)
+                assertTrue("Expected edge midpoints $i and $j separated >= 39f, got $dist", dist >= 39f)
+            }
+        }
+    }
+
+    @Test
+    fun multiLinkSamePair_displaysSeparatedDoubleStrikeAndSwapBadgesOnGraph() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val db = AppDatabase.getDatabase(ctx)
+        val repo = IndividualRepository(db.individualDao(), db.strikeEventDao())
+
+        val (id1, id2, idG) = runBlocking(Dispatchers.IO) {
+            val a = repo.save(testPerson(0L, "Alpha M", "M"))
+            val b = repo.save(testPerson(0L, "Beta TS", "TS"))
+            val g = repo.save(testPerson(0L, "Gamma G", "G"))
+            listOf(a, b, g)
+        }
+
+        val p1 = testPerson(id1, "Alpha M", "M")
+        val p2 = testPerson(id2, "Beta TS", "TS")
+        val pG = testPerson(idG, "Gamma G", "G")
+
+        assertNotNull(KnowledgeGraphManager.addOrUpdateLink(ctx, p1, p2, label = "Fwd", strikeWeight = 1))
+        assertNotNull(KnowledgeGraphManager.addOrUpdateLink(ctx, p2, p1, label = "Rev", strikeWeight = 1))
+        assertNotNull(KnowledgeGraphManager.addOrUpdateDoubleStrike(ctx, p1, p2, targetG = pG, label = "Combo"))
+        assertNotNull(KnowledgeGraphManager.addOrUpdateSwapStrike(ctx, p1, p2, label = "Swap"))
+
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+        if (composeRule.onAllNodesWithTag("heatmap_swipe_up_hide_btn").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithTag("heatmap_swipe_up_hide_btn").performClick()
+            composeRule.waitForIdle()
+        }
+
+        composeRule.onNodeWithTag("home_lazy_list").performScrollToNode(hasTestTag("home_knowledge_graph_btn"))
+        composeRule.onNodeWithTag("home_knowledge_graph_btn").performClick()
+        composeRule.waitForIdle()
+
+        val minId = minOf(id1, id2)
+        val maxId = maxOf(id1, id2)
+        val dsBadge = composeRule.onNodeWithTag("kg_ds_badge_${minId}_${maxId}")
+        val swapBadge = composeRule.onNodeWithTag("kg_swap_badge_${minId}_${maxId}")
+
+        dsBadge.assertIsDisplayed()
+        swapBadge.assertIsDisplayed()
+
+        val dsCenter = dsBadge.fetchSemanticsNode().boundsInRoot.center
+        val swapCenter = swapBadge.fetchSemanticsNode().boundsInRoot.center
+        val badgeDistance = hypot(dsCenter.x - swapCenter.x, dsCenter.y - swapCenter.y)
+        assertTrue(
+            "Expected x2 and Swap badges on same pair to not overlap (dist >= 40px), got $badgeDistance",
+            badgeDistance >= 40f
+        )
     }
 }

@@ -5,6 +5,7 @@ import android.view.WindowManager
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
@@ -310,32 +312,45 @@ class NavigationAndRoadmapTabsTest {
         enterMainAppFromHeatmap()
         composeRule.onNodeWithTag("home_screen").assertIsDisplayed()
 
+        // Standalone ROADMAP LEVEL card must be removed
+        assertEquals(0, composeRule.onAllNodesWithTag("home_roadmap_level_card").fetchSemanticsNodes().size)
+
         val topBarBounds = composeRule.onNodeWithTag("top_bar_outer_container").assertIsDisplayed().getBoundsInRoot()
+        val profileHeaderBounds = composeRule.onNodeWithTag("home_profile_header").assertIsDisplayed().getBoundsInRoot()
+        val levelBarBounds = composeRule.onNodeWithTag("home_level_progress_bar").assertIsDisplayed().getBoundsInRoot()
         val flameBounds = composeRule.onNodeWithTag("header_flame_btn").assertIsDisplayed().getBoundsInRoot()
         val dnaBounds = composeRule.onNodeWithTag("dna_header_icon").assertIsDisplayed().getBoundsInRoot()
-        val roadmapBounds = composeRule.onNodeWithTag("home_roadmap_level_card").assertIsDisplayed().getBoundsInRoot()
         val comparisonBounds = composeRule.onNodeWithTag("home_comparison_btn").assertIsDisplayed().getBoundsInRoot()
 
-        // Top section vertical order: TopBar -> (Flame & DNA side-by-side) -> Roadmap Level -> Comparison
-        assertTrue(flameBounds.top >= topBarBounds.bottom)
-        assertTrue(dnaBounds.top >= topBarBounds.bottom)
+        // Top section vertical order: TopBar -> Profile Header & Level Bar -> (Flame & DNA side-by-side) -> Comparison
+        assertTrue(profileHeaderBounds.top >= topBarBounds.bottom)
+        assertTrue(flameBounds.top >= levelBarBounds.bottom)
+        assertTrue(dnaBounds.top >= levelBarBounds.bottom)
         assertTrue(
             "Flame and DNA must sit side-by-side horizontally",
             flameBounds.right <= dnaBounds.left || dnaBounds.right <= flameBounds.left
         )
-        assertTrue(roadmapBounds.top >= flameBounds.bottom)
-        assertTrue(roadmapBounds.top >= dnaBounds.bottom)
-        assertTrue(comparisonBounds.top >= roadmapBounds.bottom)
+        assertTrue(comparisonBounds.top >= flameBounds.bottom)
+        assertTrue(comparisonBounds.top >= dnaBounds.bottom)
 
-        // Scroll to lower section & verify Comparison -> (Heatmap & Records side-by-side) -> Add Strike
-        val addStrikeBounds = composeRule.onNodeWithTag("home_add_strike_btn").performScrollTo().assertIsDisplayed().getBoundsInRoot()
-        val comparisonLowerBounds = composeRule.onNodeWithTag("home_comparison_btn").getBoundsInRoot()
-        val heatmapBounds = composeRule.onNodeWithTag("home_heatmap_card").getBoundsInRoot()
-        val recordsBounds = composeRule.onNodeWithTag("home_records_btn").getBoundsInRoot()
+        // Scroll to bottom card first so Add Strike & Knowledge Graph are measured in the same viewport
+        composeRule.onNodeWithTag("home_lazy_list").performScrollToNode(hasTestTag("home_knowledge_graph_btn"))
+        composeRule.onNodeWithTag("home_lazy_list").performTouchInput { swipeUp() }
+        composeRule.waitForIdle()
+        val addStrikeBounds = composeRule.onNodeWithTag("home_add_strike_btn").assertIsDisplayed().getBoundsInRoot()
+        val kgBounds = composeRule.onNodeWithTag("home_knowledge_graph_btn").assertIsDisplayed().getBoundsInRoot()
+        val bottomBarBounds = composeRule.onNodeWithTag("bottom_bar_outer_container").assertIsDisplayed().getBoundsInRoot()
+        assertTrue(kgBounds.top >= addStrikeBounds.bottom)
+        assertTrue(
+            "Bottom Knowledge Graph card (${kgBounds.bottom}) must stay cleanly above BottomBar (${bottomBarBounds.top})",
+            kgBounds.bottom <= bottomBarBounds.top
+        )
+
+        val comparisonLowerBounds = composeRule.onNodeWithTag("home_comparison_btn").performScrollTo().getBoundsInRoot()
+        val heatmapBounds = composeRule.onNodeWithTag("home_heatmap_card").performScrollTo().getBoundsInRoot()
+        val recordsBounds = composeRule.onNodeWithTag("home_records_btn").performScrollTo().getBoundsInRoot()
         assertTrue(heatmapBounds.top >= comparisonLowerBounds.bottom)
         assertTrue(recordsBounds.top >= comparisonLowerBounds.bottom)
-        assertTrue(addStrikeBounds.top >= heatmapBounds.bottom)
-        assertTrue(addStrikeBounds.top >= recordsBounds.bottom)
         assertTrue(
             "Heatmap and Records must sit side-by-side horizontally",
             heatmapBounds.right <= recordsBounds.left || recordsBounds.right <= heatmapBounds.left
@@ -375,8 +390,8 @@ class NavigationAndRoadmapTabsTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("home_screen").assertIsDisplayed()
 
-        // 4. Tap Roadmap Level card -> opens RoadmapScreen
-        composeRule.onNodeWithTag("home_roadmap_level_card").performScrollTo().performClick()
+        // 4. Tap Header Level Progress Bar -> opens RoadmapScreen
+        composeRule.onNodeWithTag("home_level_progress_bar").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("roadmap_screen").assertIsDisplayed()
     }
