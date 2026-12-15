@@ -273,13 +273,13 @@
     "CloudStateDoc": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "CloudStateDoc",
-      "description": "Native structured snapshot of Flame, Profile, Roadmap, XP Engine, or Preferences state",
+      "description": "Native structured snapshot of Flame, Profile, Roadmap, XP Engine, Preferences, or Knowledge Graph state",
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "stateType": {
           "type": "string",
-          "enum": ["flame_state", "profile_state", "roadmap_state", "xp_engine_state", "preferences_state"]
+          "enum": ["flame_state", "profile_state", "roadmap_state", "xp_engine_state", "preferences_state", "knowledge_graph_state"]
         },
         "schemaVersion": {
           "type": "integer",
@@ -321,7 +321,7 @@
     },
     "/users/{userId}/cloud_states/{stateDocId}": {
       "schema": { "$ref": "#/entities/CloudStateDoc" },
-      "description": "Per-user structured state documents (flame, profile, roadmap, xp_engine, preferences)"
+      "description": "Per-user structured state documents (flame, profile, roadmap, xp_engine, preferences, knowledge_graph)"
     }
   }
 }

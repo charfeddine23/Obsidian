@@ -215,7 +215,7 @@ service cloud.firestore {
           'updatedAt'
         ]) &&
         data.stateType is string &&
-        data.stateType in ['flame_state', 'profile_state', 'roadmap_state', 'xp_engine_state', 'preferences_state'] &&
+        data.stateType in ['flame_state', 'profile_state', 'roadmap_state', 'xp_engine_state', 'preferences_state', 'knowledge_graph_state'] &&
         data.stateType == stateDocId &&
         data.schemaVersion is int && data.schemaVersion >= 1 && data.schemaVersion <= 100 &&
         data.clientUpdatedAt is int && data.clientUpdatedAt >= 0 &&

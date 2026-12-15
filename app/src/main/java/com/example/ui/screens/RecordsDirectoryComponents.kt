@@ -37,10 +37,12 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -135,7 +137,13 @@ internal fun EditorialContactRowCard(
     val currentOnEdit by rememberUpdatedState(onEdit)
     val cardShape = RoundedCornerShape(22.dp)
     val dossierPalette = rememberEditorialProfilePalette(isDarkTheme)
-    val rimBrush = rememberEditorialSpecularRimBrush(dossierPalette, isDarkTheme)
+    val glassSurfaceBrush = rememberObsidianGlassSurfaceBrush(isDarkTheme)
+    val rimBrush = rememberObsidianGlassRimBrush(dossierPalette, isDarkTheme)
+    val statusGlow = when (status) {
+        StrikerStatus.ACTIVE -> if (isDarkTheme) Color(0xFF14B88A) else dossierPalette.verifiedEmerald
+        StrikerStatus.STAND_BY -> dossierPalette.amberAccent
+        StrikerStatus.RETIRED -> dossierPalette.crimsonAccent
+    }
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
@@ -183,13 +191,27 @@ internal fun EditorialContactRowCard(
                 }
             }
             .shadow(
-                elevation = if (isDarkTheme) 4.dp else 7.dp,
+                elevation = if (isDarkTheme) 6.dp else 7.dp,
                 shape = cardShape,
-                ambientColor = Color(if (isDarkTheme) 0x2A000000 else 0x0E181D1A),
-                spotColor = Color(if (isDarkTheme) 0x32000000 else 0x12181D1A)
+                ambientColor = Color(if (isDarkTheme) 0x30000000 else 0x0E181D1A),
+                spotColor = Color(if (isDarkTheme) 0x38000000 else 0x12181D1A)
             )
             .clip(cardShape)
-            .background(palette.cardBackground)
+            .background(glassSurfaceBrush)
+            .drawBehind {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            statusGlow.copy(alpha = if (isDarkTheme) 0.08f else 0.04f),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.08f, size.height * 0.5f),
+                        radius = size.maxDimension * 0.45f
+                    ),
+                    radius = size.maxDimension * 0.45f,
+                    center = Offset(size.width * 0.08f, size.height * 0.5f)
+                )
+            }
             .border(1.dp, rimBrush, cardShape)
             .testTag("record_card_${individual.id}")
             .pointerInput(individual.id) {
@@ -333,7 +355,13 @@ internal fun EditorialContactGridCard(
 ) {
     val cardShape = RoundedCornerShape(22.dp)
     val dossierPalette = rememberEditorialProfilePalette(isDarkTheme)
-    val rimBrush = rememberEditorialSpecularRimBrush(dossierPalette, isDarkTheme)
+    val glassSurfaceBrush = rememberObsidianGlassSurfaceBrush(isDarkTheme)
+    val rimBrush = rememberObsidianGlassRimBrush(dossierPalette, isDarkTheme)
+    val statusGlow = when (status) {
+        StrikerStatus.ACTIVE -> if (isDarkTheme) Color(0xFF14B88A) else dossierPalette.verifiedEmerald
+        StrikerStatus.STAND_BY -> dossierPalette.amberAccent
+        StrikerStatus.RETIRED -> dossierPalette.crimsonAccent
+    }
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
@@ -354,13 +382,27 @@ internal fun EditorialContactGridCard(
                 }
             }
             .shadow(
-                elevation = if (isDarkTheme) 4.dp else 7.dp,
+                elevation = if (isDarkTheme) 6.dp else 7.dp,
                 shape = cardShape,
-                ambientColor = Color(if (isDarkTheme) 0x2A000000 else 0x0E181D1A),
-                spotColor = Color(if (isDarkTheme) 0x32000000 else 0x12181D1A)
+                ambientColor = Color(if (isDarkTheme) 0x30000000 else 0x0E181D1A),
+                spotColor = Color(if (isDarkTheme) 0x38000000 else 0x12181D1A)
             )
             .clip(cardShape)
-            .background(palette.cardBackground)
+            .background(glassSurfaceBrush)
+            .drawBehind {
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            statusGlow.copy(alpha = if (isDarkTheme) 0.08f else 0.04f),
+                            Color.Transparent
+                        ),
+                        center = Offset(size.width * 0.5f, size.height * 0.18f),
+                        radius = size.maxDimension * 0.52f
+                    ),
+                    radius = size.maxDimension * 0.52f,
+                    center = Offset(size.width * 0.5f, size.height * 0.18f)
+                )
+            }
             .border(1.dp, rimBrush, cardShape)
             .testTag("record_card_${individual.id}")
             .clickable(

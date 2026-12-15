@@ -245,10 +245,47 @@ test("owner CRUD on strike_events and cloud_states with native map payload", asy
     })
   );
 
-  // Mismatched stateType must fail
+  // Knowledge Graph cloud_state create + partial update (mirrors FirestoreCloudRepository.STATE_KNOWLEDGE_GRAPH)
+  const kgRef = doc(db, "users", "user_alice", "cloud_states", "knowledge_graph_state");
+  await assertSucceeds(
+    setDoc(kgRef, {
+      stateType: "knowledge_graph_state",
+      schemaVersion: 1,
+      clientUpdatedAt: 1700000003000,
+      payload: {
+        sourceG: "CHARF",
+        links: [{ id: 1, strikerId: 10, receiverId: 20 }],
+        doubleStrikes: [],
+        swapStrikes: [],
+      },
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    })
+  );
+  await assertSucceeds(
+    updateDoc(kgRef, {
+      stateType: "knowledge_graph_state",
+      schemaVersion: 1,
+      clientUpdatedAt: 1700000004000,
+      payload: { sourceG: "CHARF", links: [] },
+      updatedAt: serverTimestamp(),
+    })
+  );
+
+  // Mismatched or unknown stateType must fail
   await assertFails(
     setDoc(doc(db, "users", "user_alice", "cloud_states", "profile_state"), {
       stateType: "flame_state",
+      schemaVersion: 1,
+      clientUpdatedAt: 1700000002000,
+      payload: {},
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    })
+  );
+  await assertFails(
+    setDoc(doc(db, "users", "user_alice", "cloud_states", "unknown_state"), {
+      stateType: "unknown_state",
       schemaVersion: 1,
       clientUpdatedAt: 1700000002000,
       payload: {},

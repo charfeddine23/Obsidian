@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -35,8 +34,6 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -52,11 +49,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -65,10 +66,12 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.ui.components.StrikerStatus
+import com.example.ui.map.MapStyleHelper
 import com.example.ui.theme.LocalAppDarkTheme
 import com.example.ui.theme.LocalScaffoldContentPadding
 import com.example.ui.theme.PlayfairDisplay
 import com.example.ui.theme.PlusJakartaSans
+import com.example.ui.theme.rememberEditorialProfilePalette
 import com.example.ui.viewmodel.IndividualViewModel
 import com.example.ui.viewmodel.RecordStatusFilter
 import com.example.ui.viewmodel.SortOrder
@@ -104,20 +107,83 @@ fun DashboardScreen(
     val isFr = currentLang == "fr"
 
     val palette = rememberRecordsDirectoryPalette(isDarkTheme)
+    val dossierPalette = rememberEditorialProfilePalette(isDarkTheme)
+    val glassSurfaceBrush = rememberObsidianGlassSurfaceBrush(isDarkTheme)
+    val glassRimBrush = rememberObsidianGlassRimBrush(dossierPalette, isDarkTheme)
+    val tealAccent = if (isDarkTheme) Color(0xFF2DD4BF) else palette.emeraldAccent
+
     var isGridView by rememberSaveable { mutableStateOf(false) }
     var sortMenuExpanded by remember { mutableStateOf(false) }
+    var showFiltersSheet by rememberSaveable { mutableStateOf(false) }
 
     val listState = rememberLazyListState()
     val scaffoldPadding = LocalScaffoldContentPadding.current
 
     val sortLabel = remember(sortOrder, isAr, isFr) {
         when (sortOrder) {
-            SortOrder.NAME_ASC -> if (isAr) "أ-ي" else "A-Z"
+            SortOrder.NAME_ASC -> if (isAr) "أ-ي" else "A–Z"
             SortOrder.SCORE_DESC -> if (isAr) "النقاط" else "Score"
             SortOrder.STRIKES_DESC -> if (isAr) "الضربات" else "Strikes"
             SortOrder.BOOST_DESC -> if (isAr) "التعزيز" else "Boost"
             SortOrder.SIZE_DESC -> if (isAr) "الحجم" else "Size"
         }
+    }
+
+    val activeFilterCount = (if (filterType != "ALL") 1 else 0) +
+        (if (statusFilter != RecordStatusFilter.ALL) 1 else 0)
+
+    val typeCounts = remember(allList) {
+        listOf(
+            "ALL" to allList.size,
+            "M" to allList.count { it.type == "M" },
+            "G" to allList.count { it.type == "G" },
+            "TS" to allList.count { it.type == "TS" },
+            "FG" to allList.count { it.type == "FG" }
+        )
+    }
+
+    val statusCounts = remember(allList, lastStrikeMap, isAr, isFr, palette) {
+        val activeCount = allList.count { viewModel.getStatusForIndividual(it, lastStrikeMap) == StrikerStatus.ACTIVE }
+        val dormantCount = allList.count { viewModel.getStatusForIndividual(it, lastStrikeMap) != StrikerStatus.ACTIVE }
+        val unpinnedCount = allList.count { !it.hasFirstStrikeLocation }
+        listOf(
+            Triple(
+                RecordStatusFilter.ALL,
+                when {
+                    isAr -> "الكل (${allList.size})"
+                    isFr -> "Tous (${allList.size})"
+                    else -> "All (${allList.size})"
+                },
+                palette.emeraldAccent
+            ),
+            Triple(
+                RecordStatusFilter.ACTIVE,
+                when {
+                    isAr -> "نشط ($activeCount)"
+                    isFr -> "Actif ($activeCount)"
+                    else -> "Active ($activeCount)"
+                },
+                palette.emeraldAccent
+            ),
+            Triple(
+                RecordStatusFilter.DORMANT,
+                when {
+                    isAr -> "خامل ($dormantCount)"
+                    isFr -> "Inactif ($dormantCount)"
+                    else -> "Dormant ($dormantCount)"
+                },
+                Color(0xFFD97706)
+            ),
+            Triple(
+                RecordStatusFilter.UNPINNED,
+                when {
+                    isAr -> "بدون موقع ($unpinnedCount)"
+                    isFr -> "Sans carte ($unpinnedCount)"
+                    else -> "No Map ($unpinnedCount)"
+                },
+                Color(0xFFDC2626)
+            )
+        )
     }
 
     Box(
@@ -130,27 +196,28 @@ fun DashboardScreen(
             state = listState,
             modifier = Modifier
                 .widthIn(max = 680.dp)
-                .fillMaxSize(),
+                .fillMaxSize()
+                .testTag("records_lazy_list"),
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
                 top = scaffoldPadding.calculateTopPadding() + 8.dp,
-                bottom = scaffoldPadding.calculateBottomPadding() + 14.dp
+                bottom = scaffoldPadding.calculateBottomPadding() + 24.dp
             ),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // 1. Minimalist Directory Header Bar ([+] / Back  |  Records  |  Dashboard Avatar)
-            item {
+            // 1. Subheader + Search + Consolidated Single Toolbar Row
+            item(key = "records_header_and_controls") {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    // Preserved Subheader Row: (<- Home | Records | Overview button)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        // Start Action: Back button (when opened from Home) + Clean Square "+" Quick-Add
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -160,30 +227,30 @@ fun DashboardScreen(
                                     modifier = Modifier
                                         .minimumInteractiveComponentSize()
                                         .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(palette.cardBackground)
-                                        .border(1.dp, palette.cardBorder, RoundedCornerShape(12.dp))
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(glassSurfaceBrush)
+                                        .border(1.dp, glassRimBrush, RoundedCornerShape(14.dp))
                                         .clickable {
                                             HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
                                             onNavigateBack()
                                         }
-                                        .padding(horizontal = 10.dp)
+                                        .padding(horizontal = 12.dp)
                                         .testTag("records_back_to_home_btn"),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                             contentDescription = if (isAr) "العودة إلى Home" else "Back to Home",
                                             tint = palette.inkPrimary,
-                                            modifier = Modifier.size(17.dp)
+                                            modifier = Modifier.size(16.dp)
                                         )
                                         Text(
                                             text = "Home",
-                                            fontSize = 11.5.sp,
+                                            fontSize = 12.sp,
                                             fontWeight = FontWeight.SemiBold,
                                             fontFamily = PlusJakartaSans,
                                             color = palette.inkPrimary
@@ -195,7 +262,7 @@ fun DashboardScreen(
                                     modifier = Modifier
                                         .minimumInteractiveComponentSize()
                                         .size(48.dp)
-                                        .clip(RoundedCornerShape(12.dp))
+                                        .clip(RoundedCornerShape(14.dp))
                                         .clickable {
                                             HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
                                             viewModel.openDataEntryForNew()
@@ -205,16 +272,16 @@ fun DashboardScreen(
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .size(34.dp)
-                                            .clip(RoundedCornerShape(10.dp))
-                                            .background(palette.cardBackground)
-                                            .border(1.dp, palette.cardBorder, RoundedCornerShape(10.dp)),
+                                            .size(36.dp)
+                                            .clip(RoundedCornerShape(11.dp))
+                                            .background(glassSurfaceBrush)
+                                            .border(1.dp, glassRimBrush, RoundedCornerShape(11.dp)),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             imageVector = Icons.Default.Add,
                                             contentDescription = stringResource(R.string.nav_entry),
-                                            tint = palette.cobaltAccent,
+                                            tint = tealAccent,
                                             modifier = Modifier.size(18.dp)
                                         )
                                     }
@@ -232,7 +299,6 @@ fun DashboardScreen(
                             overflow = TextOverflow.Ellipsis
                         )
 
-                        // Trailing Circular Dashboard / Overview Avatar Trigger
                         Box(
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
@@ -250,26 +316,36 @@ fun DashboardScreen(
                                     .size(38.dp)
                                     .clip(CircleShape)
                                     .background(
-                                        if (isDashboardOpen) palette.cobaltTint else palette.cardBackground
+                                        if (isDashboardOpen) {
+                                            tealAccent.copy(alpha = if (isDarkTheme) 0.22f else 0.14f)
+                                        } else {
+                                            if (isDarkTheme) Color(0xCC131B22) else palette.cardBackground
+                                        }
                                     )
                                     .border(
-                                        1.2.dp,
-                                        if (isDashboardOpen) palette.cobaltAccent else palette.cardBorder,
-                                        CircleShape
+                                        width = 1.dp,
+                                        brush = if (isDashboardOpen) {
+                                            Brush.verticalGradient(listOf(tealAccent, tealAccent.copy(alpha = 0.5f)))
+                                        } else {
+                                            glassRimBrush
+                                        },
+                                        shape = CircleShape
                                     ),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Dashboard,
                                     contentDescription = stringResource(R.string.records_dashboard_window_title),
-                                    tint = if (isDashboardOpen) palette.cobaltAccent else palette.inkPrimary,
+                                    tint = if (isDashboardOpen) tealAccent else palette.inkPrimary,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
                     }
 
-                    // 2. Clean Search Field (keeps testTag("search_input") cleanly below TopBar)
+                    // 2. Dark Translucent Liquid Glass Search Field
+                    val searchContainerColor = if (isDarkTheme) Color(0xCC11181F) else palette.cardBackground
+                    val searchUnfocusedBorder = if (isDarkTheme) Color.White.copy(alpha = 0.12f) else palette.cardBorder
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { viewModel.setSearchQuery(it) },
@@ -281,14 +357,16 @@ fun DashboardScreen(
                                 text = stringResource(R.string.search_hint),
                                 color = palette.inkMuted,
                                 fontSize = 13.sp,
-                                fontFamily = PlusJakartaSans
+                                fontFamily = PlusJakartaSans,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         },
                         leadingIcon = {
                             Icon(
                                 imageVector = Icons.Default.Search,
                                 contentDescription = "Search",
-                                tint = palette.cobaltAccent,
+                                tint = tealAccent,
                                 modifier = Modifier.size(19.dp)
                             )
                         },
@@ -310,111 +388,136 @@ fun DashboardScreen(
                         singleLine = true,
                         shape = RoundedCornerShape(16.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = palette.inkPrimary,
-                            unfocusedBorderColor = palette.cardBorder,
-                            focusedContainerColor = palette.cardBackground,
-                            unfocusedContainerColor = palette.cardBackground,
+                            focusedBorderColor = tealAccent.copy(alpha = 0.72f),
+                            unfocusedBorderColor = searchUnfocusedBorder,
+                            focusedContainerColor = searchContainerColor,
+                            unfocusedContainerColor = searchContainerColor,
                             focusedTextColor = palette.inkPrimary,
                             unfocusedTextColor = palette.inkPrimary,
-                            cursorColor = palette.inkPrimary
+                            cursorColor = tealAccent
                         )
                     )
 
-                    // 3. Signature Reference Toolbar: [ Sort | A-Z v ]  ....  [ List | Grid ]
+                    // 3. Clean Unified Control Row: [ Sort: Score v ] [ Filters • N ] .... [ List | Grid ]
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        // Left: Segmented "Sort | Value v" Dropdown Trigger
-                        Box {
-                            Row(
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .heightIn(min = 48.dp)
-                                    .clip(RoundedCornerShape(11.dp))
-                                    .background(palette.cardBackground)
-                                    .border(1.dp, palette.cardBorder, RoundedCornerShape(11.dp))
-                                    .clickable {
-                                        HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
-                                        sortMenuExpanded = true
-                                    }
-                                    .padding(horizontal = 12.dp, vertical = 10.dp)
-                                    .testTag("records_sort_pill"),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Text(
-                                    text = if (isAr) "ترتيب" else if (isFr) "Trier" else "Sort",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    fontFamily = PlusJakartaSans,
-                                    color = palette.inkMuted
-                                )
-                                Box(
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            // Compact Sort Selector Pill
+                            Box(modifier = Modifier.weight(1f, fill = false)) {
+                                Row(
                                     modifier = Modifier
-                                        .width(1.dp)
-                                        .height(16.dp)
-                                        .background(palette.cardBorder)
-                                )
-                                Text(
-                                    text = sortLabel,
-                                    fontSize = 12.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontFamily = PlusJakartaSans,
-                                    color = palette.inkPrimary
-                                )
-                                Icon(
-                                    imageVector = Icons.Default.KeyboardArrowDown,
-                                    contentDescription = null,
-                                    tint = palette.inkSecondary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-
-                            DropdownMenu(
-                                expanded = sortMenuExpanded,
-                                onDismissRequest = { sortMenuExpanded = false }
-                            ) {
-                                val options = listOf(
-                                    SortOrder.NAME_ASC to (if (isAr) "الاسم (أ-ي)" else "Name (A–Z)"),
-                                    SortOrder.SCORE_DESC to (if (isAr) "أعلى نقاط" else "Highest Score"),
-                                    SortOrder.STRIKES_DESC to (if (isAr) "الأكثر ضربات" else "Most Strikes"),
-                                    SortOrder.BOOST_DESC to (if (isAr) "أعلى تعزيز" else "Highest Boost"),
-                                    SortOrder.SIZE_DESC to (if (isAr) "أكبر حجم" else "Largest Size")
-                                )
-                                options.forEach { (order, title) ->
-                                    DropdownMenuItem(
-                                        modifier = Modifier.testTag("sort_option_${order.name}"),
-                                        text = {
-                                            Text(
-                                                text = title,
-                                                fontWeight = if (sortOrder == order) FontWeight.Bold else FontWeight.Normal,
-                                                color = if (sortOrder == order) palette.cobaltAccent else palette.inkPrimary
-                                            )
-                                        },
-                                        onClick = {
-                                            viewModel.setSortOrder(order)
-                                            sortMenuExpanded = false
+                                        .minimumInteractiveComponentSize()
+                                        .heightIn(min = 48.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(glassSurfaceBrush)
+                                        .border(1.dp, glassRimBrush, RoundedCornerShape(12.dp))
+                                        .clickable {
+                                            HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                                            sortMenuExpanded = true
                                         }
+                                        .padding(horizontal = 10.dp, vertical = 10.dp)
+                                        .testTag("records_sort_pill"),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = when {
+                                            isAr -> "ترتيب:"
+                                            isFr -> "Tri:"
+                                            else -> "Sort:"
+                                        },
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        fontFamily = PlusJakartaSans,
+                                        color = palette.inkMuted,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                    Text(
+                                        text = sortLabel,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontFamily = PlusJakartaSans,
+                                        color = palette.inkPrimary,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Default.KeyboardArrowDown,
+                                        contentDescription = null,
+                                        tint = palette.inkSecondary,
+                                        modifier = Modifier.size(16.dp)
                                     )
                                 }
+
+                                DropdownMenu(
+                                    expanded = sortMenuExpanded,
+                                    onDismissRequest = { sortMenuExpanded = false }
+                                ) {
+                                    val options = listOf(
+                                        SortOrder.NAME_ASC to (if (isAr) "الاسم (أ-ي)" else "Name (A–Z)"),
+                                        SortOrder.SCORE_DESC to (if (isAr) "أعلى نقاط" else "Highest Score"),
+                                        SortOrder.STRIKES_DESC to (if (isAr) "الأكثر ضربات" else "Most Strikes"),
+                                        SortOrder.BOOST_DESC to (if (isAr) "أعلى تعزيز" else "Highest Boost"),
+                                        SortOrder.SIZE_DESC to (if (isAr) "أكبر حجم" else "Largest Size")
+                                    )
+                                    options.forEach { (order, title) ->
+                                        DropdownMenuItem(
+                                            modifier = Modifier.testTag("sort_option_${order.name}"),
+                                            text = {
+                                                Text(
+                                                    text = title,
+                                                    fontWeight = if (sortOrder == order) FontWeight.Bold else FontWeight.Normal,
+                                                    color = if (sortOrder == order) tealAccent else palette.inkPrimary
+                                                )
+                                            },
+                                            onClick = {
+                                                viewModel.setSortOrder(order)
+                                                sortMenuExpanded = false
+                                            }
+                                        )
+                                    }
+                                }
                             }
+
+                            // Single Unified Filters Liquid Glass Button
+                            RecordsUnifiedFilterButton(
+                                activeFilterCount = activeFilterCount,
+                                palette = palette,
+                                isDarkTheme = isDarkTheme,
+                                isAr = isAr,
+                                isFr = isFr,
+                                onClick = {
+                                    HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                                    showFiltersSheet = true
+                                }
+                            )
                         }
 
-                        // Right: Segmented List | Grid Layout Switcher
+                        Spacer(modifier = Modifier.width(8.dp))
+
+                        // Segmented List | Grid Layout Switcher
                         Row(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
-                                .background(palette.cardBackground)
-                                .border(1.dp, palette.cardBorder, RoundedCornerShape(50)),
+                                .background(glassSurfaceBrush)
+                                .border(1.dp, glassRimBrush, RoundedCornerShape(50)),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
+                            val activeToggleFill = tealAccent.copy(alpha = if (isDarkTheme) 0.18f else 0.12f)
                             Box(
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
                                     .size(48.dp)
-                                    .background(if (!isGridView) palette.cobaltTint else Color.Transparent)
+                                    .background(if (!isGridView) activeToggleFill else Color.Transparent)
                                     .clickable {
                                         HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
                                         isGridView = false
@@ -425,7 +528,7 @@ fun DashboardScreen(
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.FormatListBulleted,
                                     contentDescription = if (isAr) "عرض القائمة" else "List view",
-                                    tint = if (!isGridView) palette.inkPrimary else palette.inkMuted,
+                                    tint = if (!isGridView) tealAccent else palette.inkMuted,
                                     modifier = Modifier.size(19.dp)
                                 )
                             }
@@ -433,13 +536,13 @@ fun DashboardScreen(
                                 modifier = Modifier
                                     .width(1.dp)
                                     .height(24.dp)
-                                    .background(palette.cardBorder)
+                                    .background(if (isDarkTheme) Color.White.copy(alpha = 0.12f) else palette.cardBorder)
                             )
                             Box(
                                 modifier = Modifier
                                     .minimumInteractiveComponentSize()
                                     .size(48.dp)
-                                    .background(if (isGridView) palette.cobaltTint else Color.Transparent)
+                                    .background(if (isGridView) activeToggleFill else Color.Transparent)
                                     .clickable {
                                         HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
                                         isGridView = true
@@ -450,7 +553,7 @@ fun DashboardScreen(
                                 Icon(
                                     imageVector = Icons.Default.GridView,
                                     contentDescription = if (isAr) "عرض الشبكة" else "Grid view",
-                                    tint = if (isGridView) palette.inkPrimary else palette.inkMuted,
+                                    tint = if (isGridView) tealAccent else palette.inkMuted,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -459,164 +562,22 @@ fun DashboardScreen(
                 }
             }
 
-            // 4. Clean Minimalist Type & Status Filter Chips
-            item {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(7.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        val filterOptions = listOf(
-                            "ALL" to allList.size,
-                            "M" to allList.count { it.type == "M" },
-                            "G" to allList.count { it.type == "G" },
-                            "TS" to allList.count { it.type == "TS" },
-                            "FG" to allList.count { it.type == "FG" }
-                        )
-
-                        items(filterOptions) { (opt, count) ->
-                            val isSelected = filterType == opt
-                            Box(
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .minimumInteractiveComponentSize()
-                                    .clip(RoundedCornerShape(50))
-                                    .background(
-                                        if (isSelected) palette.cobaltAccent else palette.cardBackground
-                                    )
-                                    .border(
-                                        1.dp,
-                                        if (isSelected) palette.cobaltAccent else palette.cardBorder,
-                                        RoundedCornerShape(50)
-                                    )
-                                    .clickable {
-                                        viewModel.setFilterType(
-                                            if (isSelected && opt != "ALL") "ALL" else opt
-                                        )
-                                    }
-                                    .padding(horizontal = 14.dp, vertical = 9.dp)
-                                    .testTag("filter_chip_$opt"),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Text(
-                                        text = if (opt == "ALL") stringResource(R.string.filter_all) else opt,
-                                        color = if (isSelected) palette.cobaltContent else palette.inkPrimary,
-                                        fontFamily = PlusJakartaSans,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        fontSize = 12.5.sp
-                                    )
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(CircleShape)
-                                            .background(
-                                                if (isSelected) palette.cobaltContent.copy(alpha = 0.16f) else palette.pillBackground
-                                            )
-                                            .padding(horizontal = 6.dp, vertical = 1.dp)
-                                    ) {
-                                        Text(
-                                            text = "$count",
-                                            fontSize = 10.sp,
-                                            fontFamily = PlusJakartaSans,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (isSelected) palette.cobaltContent else palette.pillText
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    val activeCount = remember(allList, lastStrikeMap) {
-                        allList.count { viewModel.getStatusForIndividual(it, lastStrikeMap) == StrikerStatus.ACTIVE }
-                    }
-                    val dormantCount = remember(allList, lastStrikeMap) {
-                        allList.count { viewModel.getStatusForIndividual(it, lastStrikeMap) != StrikerStatus.ACTIVE }
-                    }
-                    val unpinnedCount = remember(allList) {
-                        allList.count { !it.hasFirstStrikeLocation }
-                    }
-                    val statusOptions = listOf(
-                        Triple(RecordStatusFilter.ALL, if (isAr) "الكل (${allList.size})" else "All (${allList.size})", palette.emeraldAccent),
-                        Triple(RecordStatusFilter.ACTIVE, if (isAr) "نشط ($activeCount)" else "Active ($activeCount)", palette.emeraldAccent),
-                        Triple(RecordStatusFilter.DORMANT, if (isAr) "خامل ($dormantCount)" else "Dormant ($dormantCount)", Color(0xFFD97706)),
-                        Triple(RecordStatusFilter.UNPINNED, if (isAr) "بدون موقع ($unpinnedCount)" else "No Map ($unpinnedCount)", Color(0xFFDC2626))
-                    )
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(7.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        items(statusOptions) { (opt, label, dotColor) ->
-                            val isSelected = statusFilter == opt
-                            Box(
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .minimumInteractiveComponentSize()
-                                    .clip(RoundedCornerShape(50))
-                                    .background(
-                                        if (isSelected) palette.cobaltTint else palette.cardBackground
-                                    )
-                                    .border(
-                                        1.dp,
-                                        if (isSelected) palette.pillText.copy(alpha = 0.45f) else palette.cardBorder,
-                                        RoundedCornerShape(50)
-                                    )
-                                    .clickable {
-                                        HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
-                                        viewModel.setStatusFilter(
-                                            if (isSelected && opt != RecordStatusFilter.ALL) RecordStatusFilter.ALL else opt
-                                        )
-                                    }
-                                    .padding(horizontal = 12.dp, vertical = 8.dp)
-                                    .testTag("status_filter_${opt.name}"),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(6.5.dp)
-                                            .clip(CircleShape)
-                                            .background(dotColor)
-                                    )
-                                    Text(
-                                        text = label,
-                                        color = if (isSelected) palette.inkPrimary else palette.inkSecondary,
-                                        fontFamily = PlusJakartaSans,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                        fontSize = 11.5.sp
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 5. Empty State (matches left mockup phone: "No contacts found?" + Royal Cobalt illustration)
+            // 4. Empty State / Filtered Mismatch / Records List & Grid
             if (allList.isEmpty()) {
-                item {
+                item(key = "empty_records_state") {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 24.dp)
+                            .padding(vertical = 20.dp)
                             .shadow(
-                                elevation = 4.dp,
-                                shape = RoundedCornerShape(20.dp),
-                                ambientColor = Color(0x0D000000),
-                                spotColor = Color(0x14000000)
+                                elevation = if (isDarkTheme) 6.dp else 4.dp,
+                                shape = RoundedCornerShape(22.dp),
+                                ambientColor = Color(0x18000000),
+                                spotColor = Color(0x22000000)
                             )
-                            .clip(RoundedCornerShape(20.dp))
-                            .background(palette.cardBackground)
-                            .border(1.dp, palette.cardBorder, RoundedCornerShape(20.dp))
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(glassSurfaceBrush)
+                            .border(1.dp, glassRimBrush, RoundedCornerShape(22.dp))
                             .padding(horizontal = 24.dp, vertical = 28.dp)
                             .testTag("empty_records_card"),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -647,14 +608,14 @@ fun DashboardScreen(
                     }
                 }
             } else if (individuals.isEmpty()) {
-                item {
+                item(key = "filter_mismatch_state") {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(vertical = 20.dp)
                             .clip(RoundedCornerShape(24.dp))
-                            .background(palette.cardBackground)
-                            .border(1.dp, palette.cardBorder, RoundedCornerShape(24.dp))
+                            .background(glassSurfaceBrush)
+                            .border(1.dp, glassRimBrush, RoundedCornerShape(24.dp))
                             .padding(24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -662,7 +623,7 @@ fun DashboardScreen(
                         Icon(
                             imageVector = Icons.Default.Search,
                             contentDescription = null,
-                            tint = palette.pillText,
+                            tint = tealAccent,
                             modifier = Modifier.size(38.dp)
                         )
                         Text(
@@ -688,15 +649,18 @@ fun DashboardScreen(
                                 .heightIn(min = 48.dp)
                                 .minimumInteractiveComponentSize()
                                 .clip(RoundedCornerShape(50))
-                                .background(palette.cobaltAccent)
-                                .clickable { viewModel.resetFilters() }
+                                .background(tealAccent)
+                                .clickable {
+                                    viewModel.clearSearch()
+                                    viewModel.resetFilters()
+                                }
                                 .padding(horizontal = 20.dp, vertical = 10.dp)
                                 .testTag("reset_search_mismatch_btn"),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = if (isAr) "إعادة ضبط التصفية والبحث" else "Reset Filters & Search",
-                                color = palette.cobaltContent,
+                                color = if (isDarkTheme) Color(0xFF071315) else Color.White,
                                 fontWeight = FontWeight.Bold,
                                 fontFamily = PlusJakartaSans,
                                 fontSize = 13.sp
@@ -706,7 +670,11 @@ fun DashboardScreen(
                 }
             } else if (isGridView) {
                 val rows = individuals.chunked(2)
-                items(rows, key = { chunk -> "grid_${chunk.joinToString("_") { it.id.toString() }}" }) { pair ->
+                items(
+                    items = rows,
+                    key = { chunk -> "grid_${chunk.joinToString("_") { it.id.toString() }}" },
+                    contentType = { "record_grid_row" }
+                ) { pair ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -732,10 +700,14 @@ fun DashboardScreen(
                     }
                 }
             } else {
-                items(individuals, key = { it.id }) { item ->
+                items(
+                    items = individuals,
+                    key = { it.id },
+                    contentType = { "record_list_card" }
+                ) { item ->
                     val status = viewModel.getStatusForIndividual(item, lastStrikeMap)
                     val mappedCount = remember(item, eventsByIndividual) {
-                        com.example.ui.map.MapStyleHelper.collectAllMappedPoints(
+                        MapStyleHelper.collectAllMappedPoints(
                             listOf(item),
                             eventsByIndividual[item.id].orEmpty()
                         ).size
@@ -759,13 +731,30 @@ fun DashboardScreen(
                 }
             }
 
-            item {
-                Spacer(modifier = Modifier.height(74.dp))
+            // Extra clearance so scrolling to the end clears BOTH the floating FAB and BottomBar
+            item(key = "records_fab_bottom_clearance") {
+                Spacer(modifier = Modifier.height(78.dp))
             }
         }
 
-        FloatingActionButton(
-            onClick = { viewModel.openDataEntryForNew() },
+        // Dark Obsidian Liquid Glass Floating Action Button (+)
+        val fabGlow = if (isDarkTheme) Color(0xFF2DD4BF) else palette.emeraldAccent
+        val fabSurface = remember(isDarkTheme) {
+            if (isDarkTheme) {
+                Brush.verticalGradient(listOf(Color(0xF017242C), Color(0xEE0C1319)))
+            } else {
+                Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFEDF3F0)))
+            }
+        }
+        val fabRim = remember(isDarkTheme, fabGlow) {
+            Brush.verticalGradient(
+                0.0f to Color.White.copy(alpha = if (isDarkTheme) 0.28f else 0.95f),
+                0.5f to fabGlow.copy(alpha = 0.52f),
+                1.0f to fabGlow.copy(alpha = 0.24f)
+            )
+        }
+
+        Box(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(
@@ -774,17 +763,67 @@ fun DashboardScreen(
                     end = 20.dp,
                     bottom = scaffoldPadding.calculateBottomPadding() + 16.dp
                 )
+                .size(58.dp)
+                .shadow(
+                    elevation = if (isDarkTheme) 12.dp else 10.dp,
+                    shape = CircleShape,
+                    ambientColor = fabGlow.copy(alpha = 0.28f),
+                    spotColor = Color.Black.copy(alpha = 0.45f)
+                )
+                .clip(CircleShape)
+                .background(fabSurface)
+                .drawBehind {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                fabGlow.copy(alpha = if (isDarkTheme) 0.20f else 0.12f),
+                                Color.Transparent
+                            ),
+                            center = center,
+                            radius = size.minDimension * 0.65f
+                        ),
+                        radius = size.minDimension * 0.65f,
+                        center = center
+                    )
+                }
+                .border(1.2.dp, fabRim, CircleShape)
+                .clickable(role = Role.Button) {
+                    HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                    viewModel.openDataEntryForNew()
+                }
                 .testTag("add_record_fab"),
-            containerColor = palette.cobaltAccent,
-            contentColor = palette.cobaltContent,
-            shape = CircleShape
+            contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = Icons.Default.Add,
                 contentDescription = stringResource(R.string.nav_entry),
+                tint = if (isDarkTheme) fabGlow else palette.inkPrimary,
                 modifier = Modifier.size(26.dp)
             )
         }
+    }
+
+    if (showFiltersSheet) {
+        RecordsFilterModalSheet(
+            currentFilterType = filterType,
+            currentStatusFilter = statusFilter,
+            typeCounts = typeCounts,
+            statusCounts = statusCounts,
+            isDarkTheme = isDarkTheme,
+            isAr = isAr,
+            isFr = isFr,
+            isHapticEnabled = isHapticFeedbackEnabled,
+            palette = palette,
+            onApply = { selectedType, selectedStatus ->
+                viewModel.setFilterType(selectedType)
+                viewModel.setStatusFilter(selectedStatus)
+                showFiltersSheet = false
+            },
+            onReset = {
+                viewModel.resetFilters()
+            },
+            onDismiss = { showFiltersSheet = false }
+        )
     }
 
     if (!hostDataEntryExternally && isDataEntryOpen) {
