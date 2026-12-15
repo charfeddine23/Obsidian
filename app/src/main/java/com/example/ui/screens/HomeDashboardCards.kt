@@ -20,10 +20,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AcUnit
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.LocalFireDepartment
@@ -40,9 +39,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -65,7 +61,6 @@ import com.example.ui.components.getFlameStage
 import com.example.ui.theme.EditorialPillBadge
 import com.example.ui.theme.EditorialProfilePalette
 import com.example.ui.theme.LocalAppDarkTheme
-import com.example.ui.theme.PlayfairDisplay
 import com.example.ui.theme.PlusJakartaSans
 import com.example.util.HapticHelper
 import kotlinx.coroutines.delay
@@ -78,15 +73,15 @@ internal fun rememberObsidianGlassSurfaceBrush(
     if (isDarkTheme) {
         Brush.verticalGradient(
             colors = listOf(
-                Color(0xDE161E26),
+                Color(0xD8141B22),
                 Color(0xCC0D1217)
             )
         )
     } else {
         Brush.verticalGradient(
             colors = listOf(
-                Color(0xF6FFFFFF),
-                Color(0xECF8F6F2)
+                Color(0xF8FFFFFF),
+                Color(0xF0F5F4F0)
             )
         )
     }
@@ -99,18 +94,18 @@ internal fun rememberObsidianGlassRimBrush(
 ): Brush = remember(palette, isDarkTheme) {
     if (isDarkTheme) {
         Brush.verticalGradient(
-            0.0f to Color.White.copy(alpha = 0.16f),
-            0.35f to Color(0xFF283440).copy(alpha = 0.90f),
-            1.0f to Color(0xFF19222B).copy(alpha = 0.70f)
+            0.0f to Color.White.copy(alpha = 0.11f),
+            1.0f to Color.White.copy(alpha = 0.04f)
         )
     } else {
         Brush.verticalGradient(
-            0.0f to Color.White.copy(alpha = 0.95f),
-            0.35f to palette.cardBorder.copy(alpha = 0.85f),
+            0.0f to Color.White.copy(alpha = 0.90f),
             1.0f to palette.cardBorder
         )
     }
 }
+
+private val CardCornerShape = RoundedCornerShape(18.dp)
 
 @Composable
 internal fun FlameHeroTile(
@@ -132,8 +127,8 @@ internal fun FlameHeroTile(
 
     var isHolding by remember { mutableStateOf(false) }
     val pressScale by animateFloatAsState(
-        targetValue = if (isHolding) 0.968f else 1f,
-        animationSpec = spring(dampingRatio = 0.68f, stiffness = 540f),
+        targetValue = if (isHolding) 0.972f else 1f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 540f),
         label = "flame_tile_scale"
     )
 
@@ -143,14 +138,12 @@ internal fun FlameHeroTile(
     } else {
         palette.amberAccent
     }
-    val goldPillBg = if (isDarkTheme) accentPrimary.copy(alpha = 0.14f) else palette.sagePillBg
-    val goldPillBorder = if (isDarkTheme) accentPrimary.copy(alpha = 0.34f) else palette.cardBorder
-    val goldPillText = if (isDarkTheme) accentPrimary else palette.sagePillText
+    val pillBg = if (isDarkTheme) Color(0xFF1A222B) else palette.sagePillBg
+    val pillBorder = if (isDarkTheme) Color.White.copy(alpha = 0.09f) else palette.cardBorder
 
-    val shape = RoundedCornerShape(24.dp)
     Box(
         modifier = modifier
-            .height(144.dp)
+            .height(98.dp)
             .minimumInteractiveComponentSize()
             .graphicsLayer {
                 if (pressScale != 1f) {
@@ -158,29 +151,9 @@ internal fun FlameHeroTile(
                     scaleY = pressScale
                 }
             }
-            .shadow(
-                elevation = if (isDarkTheme) 6.dp else 10.dp,
-                shape = shape,
-                ambientColor = Color(if (isDarkTheme) 0x30000000 else 0x10181D1A),
-                spotColor = Color(if (isDarkTheme) 0x38000000 else 0x14181D1A)
-            )
-            .clip(shape)
+            .clip(CardCornerShape)
             .background(bgBrush)
-            .drawBehind {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            accentPrimary.copy(alpha = if (isDarkTheme) 0.10f else 0.06f),
-                            Color.Transparent
-                        ),
-                        center = Offset(size.width * 0.85f, size.height * 0.22f),
-                        radius = size.maxDimension * 0.72f
-                    ),
-                    radius = size.maxDimension * 0.72f,
-                    center = Offset(size.width * 0.85f, size.height * 0.22f)
-                )
-            }
-            .border(1.dp, rimBrush, shape)
+            .border(1.dp, rimBrush, CardCornerShape)
             .semantics {
                 role = Role.Button
                 contentDescription = "Flame System"
@@ -211,7 +184,7 @@ internal fun FlameHeroTile(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(14.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
@@ -227,37 +200,36 @@ internal fun FlameHeroTile(
                     },
                     accent = accentPrimary,
                     palette = palette,
-                    size = 42.dp,
-                    isCircular = true
+                    size = 32.dp
                 )
                 EditorialPillBadge(
                     text = flameFormatted,
                     palette = palette,
-                    backgroundColor = goldPillBg,
-                    textColor = goldPillText,
-                    borderColor = goldPillBorder,
+                    backgroundColor = pillBg,
+                    textColor = if (isDarkTheme) Color(0xFFE2E8F0) else palette.sagePillText,
+                    borderColor = pillBorder,
                     dotColor = accentPrimary
                 )
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(
                     text = when {
                         isAr -> "شعلة الالتزام"
                         isFr -> "Flamme"
                         else -> "Flame Core"
                     },
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = PlayfairDisplay,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = PlusJakartaSans,
                     color = palette.inkPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = when {
-                        isAr -> "اضغط مطولاً ٢ث للتعديل"
-                        isFr -> "Maintenir 2s pour dater"
+                        isAr -> "اضغط ٢ث للتعديل"
+                        isFr -> "Maintenir 2s"
                         else -> "Hold 2s for start date"
                     },
                     fontSize = 11.sp,
@@ -290,15 +262,14 @@ internal fun DnaHeroTile(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.975f else 1f,
-        animationSpec = spring(dampingRatio = 0.68f, stiffness = 540f),
+        targetValue = if (isPressed) 0.978f else 1f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 540f),
         label = "dna_tile_press"
     )
 
-    val shape = RoundedCornerShape(24.dp)
     Box(
         modifier = modifier
-            .height(144.dp)
+            .height(98.dp)
             .minimumInteractiveComponentSize()
             .graphicsLayer {
                 if (pressScale != 1f) {
@@ -306,29 +277,9 @@ internal fun DnaHeroTile(
                     scaleY = pressScale
                 }
             }
-            .shadow(
-                elevation = if (isDarkTheme) 6.dp else 10.dp,
-                shape = shape,
-                ambientColor = Color(if (isDarkTheme) 0x30000000 else 0x10181D1A),
-                spotColor = Color(if (isDarkTheme) 0x38000000 else 0x14181D1A)
-            )
-            .clip(shape)
+            .clip(CardCornerShape)
             .background(bgBrush)
-            .drawBehind {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            sageAccent.copy(alpha = if (isDarkTheme) 0.09f else 0.05f),
-                            Color.Transparent
-                        ),
-                        center = Offset(size.width * 0.22f, size.height * 0.22f),
-                        radius = size.maxDimension * 0.72f
-                    ),
-                    radius = size.maxDimension * 0.72f,
-                    center = Offset(size.width * 0.22f, size.height * 0.22f)
-                )
-            }
-            .border(1.dp, rimBrush, shape)
+            .border(1.dp, rimBrush, CardCornerShape)
             .semantics {
                 role = Role.Button
                 contentDescription = "DNA Track & Deviations"
@@ -347,7 +298,7 @@ internal fun DnaHeroTile(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(14.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
@@ -359,40 +310,26 @@ internal fun DnaHeroTile(
                     icon = Icons.Default.Hub,
                     accent = sageAccent,
                     palette = palette,
-                    size = 42.dp,
-                    isCircular = true
+                    size = 32.dp
                 )
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .background(if (isDarkTheme) Color(0xFF1A232B) else palette.softSurface)
-                        .border(
-                            1.dp,
-                            if (isDarkTheme) Color.White.copy(alpha = 0.14f) else palette.cardBorder,
-                            CircleShape
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                        contentDescription = null,
-                        tint = palette.inkPrimary,
-                        modifier = Modifier.size(15.dp)
-                    )
-                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = palette.inkMuted,
+                    modifier = Modifier.size(18.dp)
+                )
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(
                     text = when {
                         isAr -> "سجل الانحرافات"
                         isFr -> "Piste ADN"
                         else -> "DNA & Track"
                     },
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = PlayfairDisplay,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = PlusJakartaSans,
                     color = palette.inkPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -416,23 +353,20 @@ internal fun DnaHeroTile(
 
 @Composable
 internal fun HomeCommandSurface(
-    accentPrimary: Color,
     palette: EditorialProfilePalette,
-    glowCenterFraction: Offset,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit
 ) {
     val isDarkTheme = LocalAppDarkTheme.current
-    val shape = RoundedCornerShape(24.dp)
     val surfaceBrush = rememberObsidianGlassSurfaceBrush(isDarkTheme)
     val rimBrush = rememberObsidianGlassRimBrush(palette, isDarkTheme)
 
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.978f else 1f,
-        animationSpec = spring(dampingRatio = 0.68f, stiffness = 540f),
+        targetValue = if (isPressed) 0.982f else 1f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 540f),
         label = "home_command_press"
     )
     Box(
@@ -444,33 +378,9 @@ internal fun HomeCommandSurface(
                     scaleY = pressScale
                 }
             }
-            .shadow(
-                elevation = if (isDarkTheme) 6.dp else 10.dp,
-                shape = shape,
-                ambientColor = Color(if (isDarkTheme) 0x30000000 else 0x10181D1A),
-                spotColor = Color(if (isDarkTheme) 0x38000000 else 0x14181D1A)
-            )
-            .clip(shape)
+            .clip(CardCornerShape)
             .background(surfaceBrush)
-            .drawBehind {
-                val glowCenter = Offset(
-                    x = size.width * glowCenterFraction.x,
-                    y = size.height * glowCenterFraction.y
-                )
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            accentPrimary.copy(alpha = if (isDarkTheme) 0.085f else 0.05f),
-                            Color.Transparent
-                        ),
-                        center = glowCenter,
-                        radius = size.maxDimension * 0.58f
-                    ),
-                    radius = size.maxDimension * 0.58f,
-                    center = glowCenter
-                )
-            }
-            .border(1.dp, rimBrush, shape)
+            .border(1.dp, rimBrush, CardCornerShape)
             .clickable(
                 interactionSource = interactionSource,
                 indication = ripple(),
@@ -487,30 +397,23 @@ internal fun HomeWideActionCard(
     subtitle: String,
     leadingIcon: ImageVector,
     leadingDescription: String,
-    accentPrimary: Color,
     palette: EditorialProfilePalette,
     leadingIconTint: Color = palette.inkPrimary,
+    isPrimaryCommand: Boolean = false,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val isDarkTheme = LocalAppDarkTheme.current
-    val iconCircleBg = if (isDarkTheme) Color(0xFF1A232B) else palette.softSurface
-    val iconCircleBorder = if (isDarkTheme) Color.White.copy(alpha = 0.14f) else palette.cardBorder
-    val actionBtnBg = if (isDarkTheme) Color(0xFF1A232B) else palette.ctaBackground
-    val actionBtnBorder = if (isDarkTheme) Color.White.copy(alpha = 0.14f) else palette.cardBorder
-    val actionBtnTint = if (isDarkTheme) palette.inkPrimary else palette.ctaContent
-
     HomeCommandSurface(
-        accentPrimary = accentPrimary,
         palette = palette,
-        glowCenterFraction = Offset(0.14f, 0.5f),
         onClick = onClick,
-        modifier = modifier.fillMaxWidth()
+        modifier = modifier
+            .fillMaxWidth()
+            .height(if (isPrimaryCommand) 62.dp else 58.dp)
     ) {
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 16.dp),
+                .fillMaxSize()
+                .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -518,67 +421,49 @@ internal fun HomeWideActionCard(
                 modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(46.dp)
-                        .clip(CircleShape)
-                        .background(iconCircleBg)
-                        .border(1.dp, iconCircleBorder, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = leadingIcon,
-                        contentDescription = leadingDescription,
-                        tint = leadingIconTint,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
+                HomeIconBadge(
+                    icon = leadingIcon,
+                    accent = leadingIconTint,
+                    palette = palette,
+                    size = 34.dp,
+                    contentDescription = leadingDescription
+                )
 
-                Spacer(modifier = Modifier.width(14.dp))
+                Spacer(modifier = Modifier.width(12.dp))
 
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                    verticalArrangement = Arrangement.spacedBy(1.dp)
                 ) {
                     Text(
                         text = title,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = PlayfairDisplay,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontFamily = PlusJakartaSans,
                         color = palette.inkPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = subtitle,
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Normal,
                         fontFamily = PlusJakartaSans,
                         color = palette.inkSecondary,
-                        maxLines = 2,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.width(10.dp))
+            Spacer(modifier = Modifier.width(8.dp))
 
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .clip(CircleShape)
-                    .background(actionBtnBg)
-                    .border(1.dp, actionBtnBorder, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = null,
-                    tint = actionBtnTint,
-                    modifier = Modifier.size(17.dp)
-                )
-            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+                tint = if (isPrimaryCommand) palette.inkPrimary else palette.inkMuted,
+                modifier = Modifier.size(20.dp)
+            )
         }
     }
 }
@@ -592,95 +477,84 @@ internal fun HomeCompactTile(
     iconDescription: String,
     metricIcon: ImageVector?,
     metricIconTint: Color,
-    accentPrimary: Color,
     palette: EditorialProfilePalette,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val isDarkTheme = LocalAppDarkTheme.current
-    val pillBg = if (isDarkTheme) Color(0xFF19222A) else palette.sagePillBg
-    val pillBorder = if (isDarkTheme) Color.White.copy(alpha = 0.12f) else palette.cardBorder
+    val pillBg = if (isDarkTheme) Color(0xFF1A222B) else palette.sagePillBg
+    val pillBorder = if (isDarkTheme) Color.White.copy(alpha = 0.09f) else palette.cardBorder
 
     HomeCommandSurface(
-        accentPrimary = accentPrimary,
         palette = palette,
-        glowCenterFraction = Offset(0.80f, 0.22f),
         onClick = onClick,
-        modifier = modifier.height(172.dp)
+        modifier = modifier.height(104.dp)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(14.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            HomeIconBadge(
-                icon = icon,
-                accent = palette.inkPrimary,
-                palette = palette,
-                size = 44.dp,
-                isCircular = true,
-                contentDescription = iconDescription
-            )
-
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = title,
-                    fontSize = 19.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = PlayfairDisplay,
-                    color = palette.inkPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = subtitle,
-                    fontSize = 11.5.sp,
-                    fontFamily = PlusJakartaSans,
-                    color = palette.inkSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(50))
-                    .background(pillBg)
-                    .border(1.dp, pillBorder, RoundedCornerShape(50))
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
+                HomeIconBadge(
+                    icon = icon,
+                    accent = palette.inkPrimary,
+                    palette = palette,
+                    size = 32.dp,
+                    contentDescription = iconDescription
+                )
+
                 Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(pillBg)
+                        .border(0.8.dp, pillBorder, RoundedCornerShape(50))
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    modifier = Modifier.weight(1f)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     if (metricIcon != null) {
                         Icon(
                             imageVector = metricIcon,
                             contentDescription = null,
                             tint = metricIconTint,
-                            modifier = Modifier.size(13.dp)
+                            modifier = Modifier.size(11.dp)
                         )
                     }
                     Text(
                         text = metricLabel,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Medium,
                         fontFamily = PlusJakartaSans,
-                        color = palette.sagePillText,
+                        color = if (isDarkTheme) Color(0xFFCBD5E1) else palette.sagePillText,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = null,
-                    tint = palette.sagePillText,
-                    modifier = Modifier.size(14.dp)
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(
+                    text = title,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = PlusJakartaSans,
+                    color = palette.inkPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = subtitle,
+                    fontSize = 11.sp,
+                    fontFamily = PlusJakartaSans,
+                    color = palette.inkMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -693,19 +567,18 @@ internal fun HomeIconBadge(
     accent: Color,
     palette: EditorialProfilePalette,
     size: Dp,
-    isCircular: Boolean,
     contentDescription: String? = null
 ) {
     val isDarkTheme = LocalAppDarkTheme.current
-    val badgeShape = if (isCircular) CircleShape else RoundedCornerShape(14.dp)
+    val badgeShape = RoundedCornerShape(10.dp)
     Box(
         modifier = Modifier
             .size(size)
             .clip(badgeShape)
-            .background(if (isDarkTheme) Color(0xFF1A232B) else palette.softSurface)
+            .background(if (isDarkTheme) Color(0xFF19212A) else palette.softSurface)
             .border(
-                1.dp,
-                if (isDarkTheme) Color.White.copy(alpha = 0.14f) else palette.cardBorder,
+                0.8.dp,
+                if (isDarkTheme) Color.White.copy(alpha = 0.08f) else palette.cardBorder,
                 badgeShape
             ),
         contentAlignment = Alignment.Center
@@ -714,7 +587,7 @@ internal fun HomeIconBadge(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = accent,
-            modifier = Modifier.size(size * 0.48f)
+            modifier = Modifier.size(size * 0.52f)
         )
     }
 }

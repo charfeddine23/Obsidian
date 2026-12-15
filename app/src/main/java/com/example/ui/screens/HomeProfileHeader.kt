@@ -5,7 +5,6 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
@@ -13,7 +12,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -49,12 +47,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -178,31 +172,11 @@ internal fun HomeProfileHeader(
         resolveHomeCloudSyncVisualState(cloudSyncStatus, isNetworkOnline)
     }
 
-    val infiniteTransition = rememberInfiniteTransition(label = "home_header_ambient")
-    val haloBreath by infiniteTransition.animateFloat(
-        initialValue = 0.92f,
-        targetValue = 1.06f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "home_avatar_halo_breath"
-    )
-    val ringSweepDeg by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 9000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "home_avatar_ring_sweep"
-    )
-
     val avatarInteraction = remember { MutableInteractionSource() }
     val avatarPressed by avatarInteraction.collectIsPressedAsState()
     val avatarScale by animateFloatAsState(
-        targetValue = if (avatarPressed) 0.95f else 1f,
-        animationSpec = spring(dampingRatio = 0.65f, stiffness = 540f),
+        targetValue = if (avatarPressed) 0.96f else 1f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 540f),
         label = "home_avatar_press"
     )
 
@@ -223,14 +197,35 @@ internal fun HomeProfileHeader(
         }
     }
 
+    val outerRingColor = if (isDarkTheme) {
+        Color.White.copy(alpha = 0.14f)
+    } else {
+        palette.cardBorder
+    }
+    val innerRimBrush = remember(isDarkTheme, palette) {
+        Brush.verticalGradient(
+            colors = if (isDarkTheme) {
+                listOf(
+                    Color.White.copy(alpha = 0.18f),
+                    Color.White.copy(alpha = 0.05f)
+                )
+            } else {
+                listOf(
+                    Color.White.copy(alpha = 0.95f),
+                    palette.cardBorder
+                )
+            }
+        )
+    }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(top = 6.dp, bottom = 4.dp)
+            .padding(top = 4.dp, bottom = 2.dp)
             .testTag("home_profile_header"),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // 1. Centered Large Circular Liquid Glass Avatar (108.dp) with soft ambient halo
+        // 1. Centered Large Circular Avatar (108.dp preserved) with clean architectural frame
         Box(
             modifier = Modifier
                 .size(108.dp)
@@ -238,22 +233,8 @@ internal fun HomeProfileHeader(
                     scaleX = avatarScale
                     scaleY = avatarScale
                 }
-                .drawBehind {
-                    val haloRadius = (size.minDimension * 0.74f) * haloBreath
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                tealGlow.copy(alpha = if (isDarkTheme) 0.28f else 0.18f),
-                                emeraldGlow.copy(alpha = if (isDarkTheme) 0.10f else 0.06f),
-                                Color.Transparent
-                            ),
-                            center = center,
-                            radius = haloRadius
-                        ),
-                        radius = haloRadius,
-                        center = center
-                    )
-                }
+                .clip(CircleShape)
+                .border(1.dp, outerRingColor, CircleShape)
                 .clickable(
                     interactionSource = avatarInteraction,
                     indication = null,
@@ -263,48 +244,22 @@ internal fun HomeProfileHeader(
                 .testTag("home_profile_avatar"),
             contentAlignment = Alignment.Center
         ) {
-            Canvas(modifier = Modifier.size(108.dp)) {
-                val strokePx = 2.dp.toPx()
-                val radius = (size.minDimension / 2f) - strokePx
-                drawCircle(
-                    brush = Brush.sweepGradient(
-                        colors = listOf(
-                            tealGlow.copy(alpha = 0.85f),
-                            Color(0xFF0F172A).copy(alpha = if (isDarkTheme) 0.70f else 0.20f),
-                            cyanGlow.copy(alpha = 0.55f),
-                            emeraldGlow.copy(alpha = 0.88f),
-                            tealGlow.copy(alpha = 0.85f)
-                        ),
-                        center = center
-                    ),
-                    radius = radius,
-                    style = Stroke(width = strokePx, cap = StrokeCap.Round),
-                    alpha = 0.92f
-                )
-            }
-
             Box(
                 modifier = Modifier
                     .size(98.dp)
                     .clip(CircleShape)
                     .background(
-                        Brush.radialGradient(
+                        Brush.verticalGradient(
                             colors = if (isDarkTheme) {
-                                listOf(Color(0xFF14242B), Color(0xFF0B1116))
+                                listOf(Color(0xFF151E26), Color(0xFF0C1116))
                             } else {
-                                listOf(Color(0xFFFFFFFF), Color(0xFFE6F0EC))
+                                listOf(Color(0xFFFFFFFF), Color(0xFFF1F5F4))
                             }
                         )
                     )
                     .border(
                         width = 1.dp,
-                        brush = Brush.verticalGradient(
-                            listOf(
-                                Color.White.copy(alpha = if (isDarkTheme) 0.24f else 0.95f),
-                                tealGlow.copy(alpha = 0.26f),
-                                Color(0xFF121C22).copy(alpha = if (isDarkTheme) 0.75f else 0.18f)
-                            )
-                        ),
+                        brush = innerRimBrush,
                         shape = CircleShape
                     )
                     .indication(
@@ -317,11 +272,7 @@ internal fun HomeProfileHeader(
                     imageVector = getAvatarVector(equippedAvatar.badgeIconName),
                     contentDescription = userName,
                     tint = if (isDarkTheme) tealGlow else emeraldGlow,
-                    modifier = Modifier
-                        .size(44.dp)
-                        .graphicsLayer {
-                            rotationZ = (kotlin.math.sin(Math.toRadians(ringSweepDeg.toDouble())).toFloat()) * 2.5f
-                        }
+                    modifier = Modifier.size(44.dp)
                 )
             }
         }
@@ -540,25 +491,9 @@ private fun CloudSyncStatusIconBadge(
                         alpha = syncPulseAlpha
                     }
                 }
-                .drawBehind {
-                    if (syncVisualState != HomeCloudSyncVisualState.OFFLINE) {
-                        drawCircle(
-                            brush = Brush.radialGradient(
-                                colors = listOf(
-                                    tintColor.copy(alpha = 0.34f),
-                                    Color.Transparent
-                                ),
-                                center = center,
-                                radius = size.minDimension * 0.72f
-                            ),
-                            radius = size.minDimension * 0.72f,
-                            center = center
-                        )
-                    }
-                }
                 .clip(CircleShape)
                 .background(badgeBg)
-                .border(0.8.dp, tintColor.copy(alpha = 0.42f), CircleShape),
+                .border(0.8.dp, tintColor.copy(alpha = 0.36f), CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Icon(

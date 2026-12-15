@@ -160,10 +160,10 @@ fun HomeScreen(
             contentPadding = PaddingValues(
                 start = 16.dp,
                 end = 16.dp,
-                top = scaffoldPadding.calculateTopPadding() + 12.dp,
-                bottom = scaffoldPadding.calculateBottomPadding() + 28.dp
+                top = scaffoldPadding.calculateTopPadding() + 8.dp,
+                bottom = scaffoldPadding.calculateBottomPadding() + 24.dp
             ),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             // 0. CENTERED PROFILE HEADER & COMPACT LEVEL PROGRESS BAR
             item(key = "profile_header") {
@@ -203,7 +203,7 @@ fun HomeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("home_flame_dna_row"),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     FlameHeroTile(
@@ -246,8 +246,8 @@ fun HomeScreen(
                     subtitle = matchupSummary,
                     leadingIcon = Icons.AutoMirrored.Filled.CompareArrows,
                     leadingDescription = "Comparison",
-                    accentPrimary = sageAccent,
                     palette = palette,
+                    leadingIconTint = sageAccent,
                     onClick = {
                         HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                         onOpenComparison()
@@ -260,7 +260,7 @@ fun HomeScreen(
             item(key = "heatmap_records_split") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     HomeCompactTile(
@@ -272,14 +272,13 @@ fun HomeScreen(
                         },
                         metricLabel = when {
                             isAr -> "$mappedPointsCount موقع"
-                            isFr -> "$mappedPointsCount points"
+                            isFr -> "$mappedPointsCount pts"
                             else -> "$mappedPointsCount mapped"
                         },
                         icon = Icons.Default.Map,
                         iconDescription = "Heatmap",
                         metricIcon = Icons.Default.Whatshot,
                         metricIconTint = roseAccent,
-                        accentPrimary = sageAccent,
                         palette = palette,
                         onClick = {
                             HapticHelper.triggerActionHaptic(context, isHapticEnabled)
@@ -306,7 +305,6 @@ fun HomeScreen(
                         iconDescription = "Records",
                         metricIcon = null,
                         metricIconTint = emeraldAccent,
-                        accentPrimary = emeraldAccent,
                         palette = palette,
                         onClick = {
                             HapticHelper.triggerActionHaptic(context, isHapticEnabled)
@@ -319,20 +317,20 @@ fun HomeScreen(
                 }
             }
 
-            // 4. ROW 4 (FULL-WIDTH CARD): Add Strike Console (Unified Dark Volcanic Obsidian Liquid Glass)
+            // 4. ROW 4 (FULL-WIDTH CARD): Add Strike Console
             item(key = "add_strike_console") {
                 HomeWideActionCard(
                     title = "Add Strike",
                     subtitle = when {
-                        isAr -> "تسجيل وإدارة الضربات • ${nf.format(totalAllTimeStrikes)} إجمالي الضربات"
+                        isAr -> "تسجيل وإدارة الضربات • ${nf.format(totalAllTimeStrikes)} ضربة"
                         isFr -> "Console Strike • ${nf.format(totalAllTimeStrikes)} strikes"
                         else -> "Open Strike Console • ${nf.format(totalAllTimeStrikes)} total strikes"
                     },
                     leadingIcon = Icons.Default.Bolt,
                     leadingDescription = "Add Strike",
-                    accentPrimary = amberAccent,
                     palette = palette,
                     leadingIconTint = amberAccent,
+                    isPrimaryCommand = true,
                     onClick = {
                         HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                         onOpenAddStrike()
@@ -341,7 +339,7 @@ fun HomeScreen(
                 )
             }
 
-            // 5. ROW 5 (FULL-WIDTH CARD): Knowledge Graph Explorer (Directly Beneath Add Strike)
+            // 5. ROW 5 (FULL-WIDTH CARD): Knowledge Graph Explorer
             item(key = "knowledge_graph_entry") {
                 val sourceGLabel = knowledgeGraphState.sourceG.displayName(isAr)
                 val validNodeIds = remember(allIndividuals) {
@@ -372,7 +370,6 @@ fun HomeScreen(
                     subtitle = kgSummary,
                     leadingIcon = Icons.Default.Hub,
                     leadingDescription = "Knowledge Graph",
-                    accentPrimary = emeraldAccent,
                     palette = palette,
                     leadingIconTint = emeraldAccent,
                     onClick = {

@@ -5,16 +5,10 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getBoundsInRoot
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeDown
-import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.flame.FlameManager
@@ -155,25 +149,21 @@ class HomeScreenRedesignTest {
             .assertIsDisplayed()
             .assertTextContains("XP Total", substring = true)
 
-        // 3. Verify 5-row card order and zero overlap with bottom navigation bar
+        // 3. Verify 5-row compact card order fits cleanly on screen with zero overlap against BottomBar
         val flameBounds = composeRule.onNodeWithTag("header_flame_btn").assertIsDisplayed().getBoundsInRoot()
         val dnaBounds = composeRule.onNodeWithTag("dna_header_icon").assertIsDisplayed().getBoundsInRoot()
         val compBounds = composeRule.onNodeWithTag("home_comparison_btn").assertIsDisplayed().getBoundsInRoot()
-
-        assertTrue(flameBounds.top >= levelBarBounds.bottom)
-        assertTrue(dnaBounds.top >= levelBarBounds.bottom)
-        assertTrue(compBounds.top >= flameBounds.bottom)
-
-        composeRule.onNodeWithTag("home_lazy_list").performScrollToNode(hasTestTag("home_knowledge_graph_btn"))
-        composeRule.onNodeWithTag("home_lazy_list").performTouchInput { swipeUp() }
-        composeRule.waitForIdle()
-
         val heatmapBounds = composeRule.onNodeWithTag("home_heatmap_card").assertIsDisplayed().getBoundsInRoot()
         val recordsBounds = composeRule.onNodeWithTag("home_records_btn").assertIsDisplayed().getBoundsInRoot()
         val addStrikeBounds = composeRule.onNodeWithTag("home_add_strike_btn").assertIsDisplayed().getBoundsInRoot()
         val kgBounds = composeRule.onNodeWithTag("home_knowledge_graph_btn").assertIsDisplayed().getBoundsInRoot()
         val bottomBarBounds = composeRule.onNodeWithTag("bottom_bar_outer_container").assertIsDisplayed().getBoundsInRoot()
 
+        assertTrue(flameBounds.top >= levelBarBounds.bottom)
+        assertTrue(dnaBounds.top >= levelBarBounds.bottom)
+        assertTrue(compBounds.top >= flameBounds.bottom)
+        assertTrue(heatmapBounds.top >= compBounds.bottom)
+        assertTrue(recordsBounds.top >= compBounds.bottom)
         assertTrue(addStrikeBounds.top >= heatmapBounds.bottom)
         assertTrue(addStrikeBounds.top >= recordsBounds.bottom)
         assertTrue("Knowledge Graph card must sit directly beneath Add Strike", kgBounds.top >= addStrikeBounds.bottom)
@@ -183,9 +173,6 @@ class HomeScreenRedesignTest {
         )
 
         // 4. Tapping centered avatar navigates to ProfileScreen
-        composeRule.onNodeWithTag("home_lazy_list").performScrollToNode(hasTestTag("home_profile_avatar"))
-        composeRule.onNodeWithTag("home_lazy_list").performTouchInput { swipeDown() }
-        composeRule.waitForIdle()
         composeRule.onNodeWithTag("home_profile_avatar").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("profile_lazy_list").assertIsDisplayed()
