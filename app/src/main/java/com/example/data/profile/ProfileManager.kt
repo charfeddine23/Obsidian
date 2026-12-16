@@ -149,9 +149,13 @@ object ProfileManager {
         _googlePhotoUrl.value = normalizeGooglePhotoUrl(prefs.safeGetString(KEY_GOOGLE_PHOTO_URL, null))
         _useGoogleAccountPhoto.value = prefs.safeGetBoolean(KEY_USE_GOOGLE_PHOTO, true)
 
-        // Equipped title (supports NO_TITLE_PLACEHOLDER id = 0 when all titles reset)
+        // Equipped title: always enforce the strongest unlocked title (or NO_TITLE_PLACEHOLDER id = 0 if all reset)
         val eqTitleId = prefs.safeGetInt(KEY_EQUIPPED_TITLE_ID, 1)
-        _equippedTitle.value = resolveTitleByIdIfUnlocked(eqTitleId, _unlockedTitleIds.value)
+        val strongestTitle = strongestTitleForUnlocked(_unlockedTitleIds.value)
+        _equippedTitle.value = strongestTitle
+        if (eqTitleId != strongestTitle.id) {
+            prefs.edit().putInt(KEY_EQUIPPED_TITLE_ID, strongestTitle.id).apply()
+        }
 
         // Potions counts
         _pulseElixirCount.value = prefs.safeGetInt(KEY_POTION_PULSE_ELIXIR, 0)
@@ -252,14 +256,11 @@ object ProfileManager {
     fun equipTitle(context: Context, titleId: Int): Boolean = withStateLock {
         init(context)
         if (!_unlockedTitleIds.value.contains(titleId)) return@withStateLock false
-        val t = if (titleId == ProfileMasterInventory.MILESTONE_PEAK_TITLE.id) {
-            ProfileMasterInventory.MILESTONE_PEAK_TITLE
-        } else {
-            ProfileMasterInventory.MASTER_TITLES.find { it.id == titleId } ?: return@withStateLock false
-        }
-        _equippedTitle.value = t
-        getPrefs(context).edit().putInt(KEY_EQUIPPED_TITLE_ID, titleId).apply()
-        true
+        val strongest = strongestTitleForUnlocked(_unlockedTitleIds.value)
+        if (strongest.id == 0) return@withStateLock false
+        _equippedTitle.value = strongest
+        getPrefs(context).edit().putInt(KEY_EQUIPPED_TITLE_ID, strongest.id).apply()
+        titleId == strongest.id
     }
 
     fun unlockAvatar(context: Context, avatarId: String) = withStateLock {
@@ -273,18 +274,27 @@ object ProfileManager {
 
     fun unlockTitle(context: Context, titleId: Int) = withStateLock {
         init(context)
+        val spec = findTitleSpec(titleId) ?: return@withStateLock
         val updated = _unlockedTitleIds.value.toMutableSet()
-        if (updated.add(titleId)) {
+        val newlyAdded = updated.add(spec.id)
+        if (newlyAdded) {
             _unlockedTitleIds.value = updated
-            getPrefs(context).edit()
-                .putStringSet(KEY_UNLOCKED_TITLES, updated.map { it.toString() }.toSet())
-                .apply()
         }
-        // If no real title was equipped yet (NO_TITLE_PLACEHOLDER), auto-equip this newly unlocked title
-        if (_equippedTitle.value.id == 0) {
-            findTitleSpec(titleId)?.let { resolved ->
-                _equippedTitle.value = resolved
-                getPrefs(context).edit().putInt(KEY_EQUIPPED_TITLE_ID, resolved.id).apply()
+        // Automatically activate newly unlocked titles while always keeping the strongest title equipped
+        val strongest = strongestTitleForUnlocked(updated)
+        val equippedChanged = _equippedTitle.value.id != strongest.id
+        if (equippedChanged) {
+            _equippedTitle.value = strongest
+        }
+        if (newlyAdded || equippedChanged) {
+            getPrefs(context).edit().apply {
+                if (newlyAdded) {
+                    putStringSet(KEY_UNLOCKED_TITLES, updated.map { it.toString() }.toSet())
+                }
+                if (equippedChanged) {
+                    putInt(KEY_EQUIPPED_TITLE_ID, strongest.id)
+                }
+                apply()
             }
         }
     }
@@ -330,11 +340,7 @@ object ProfileManager {
         }
         _titleRegrindTargets.value = updatedTargets
 
-        val newEquipped = if (_equippedTitle.value.id == titleId) {
-            fallbackEquippedTitleForUnlocked(updatedUnlocked)
-        } else {
-            _equippedTitle.value
-        }
+        val newEquipped = strongestTitleForUnlocked(updatedUnlocked)
         _equippedTitle.value = newEquipped
 
         getPrefs(context).edit()
@@ -811,8 +817,7 @@ object ProfileManager {
         val resolvedAvatar = ProfileMasterInventory.MASTER_AVATARS.find { it.id == eqAvId && finalAvatars.contains(it.id) }
             ?: ProfileMasterInventory.MASTER_AVATARS.first()
 
-        val eqTitleId = json.optInt("equippedTitleId", _equippedTitle.value.id)
-        val resolvedTitle = resolveTitleByIdIfUnlocked(eqTitleId, finalTitles)
+        val resolvedTitle = strongestTitleForUnlocked(finalTitles)
 
         val pulse = if (replaceExisting) json.optInt("pulseElixirCount", 0) else maxOf(_pulseElixirCount.value, json.optInt("pulseElixirCount", 0))
         val shadow = if (replaceExisting) json.optInt("shadowSerumCount", 0) else maxOf(_shadowSerumCount.value, json.optInt("shadowSerumCount", 0))
@@ -911,23 +916,16 @@ object ProfileManager {
         else -> ProfileMasterInventory.MASTER_TITLES.find { it.id == titleId }
     }
 
-    private fun fallbackEquippedTitleForUnlocked(unlockedIds: Set<Int>): TitleItem {
-        val highestMaster = ProfileMasterInventory.MASTER_TITLES.lastOrNull { unlockedIds.contains(it.id) }
-        if (highestMaster != null) return highestMaster
-        if (unlockedIds.contains(ProfileMasterInventory.MILESTONE_PEAK_TITLE.id)) {
-            return ProfileMasterInventory.MILESTONE_PEAK_TITLE
-        }
-        return ProfileMasterInventory.NO_TITLE_PLACEHOLDER
-    }
+    fun titleStrengthKey(title: TitleItem): Int =
+        if (title.id == 0) -1 else (title.rarity.ordinal * 1_000) + title.id
 
-    private fun resolveTitleByIdIfUnlocked(titleId: Int, unlockedIds: Set<Int>): TitleItem {
-        if (titleId == 0) return ProfileMasterInventory.NO_TITLE_PLACEHOLDER
-        val candidate = findTitleSpec(titleId)
-        return if (candidate != null && unlockedIds.contains(candidate.id)) {
-            candidate
-        } else {
-            fallbackEquippedTitleForUnlocked(unlockedIds)
-        }
+    fun strongestTitleForUnlocked(unlockedIds: Set<Int>): TitleItem {
+        if (unlockedIds.isEmpty()) return ProfileMasterInventory.NO_TITLE_PLACEHOLDER
+        val allCandidates = ProfileMasterInventory.MASTER_TITLES + ProfileMasterInventory.MILESTONE_PEAK_TITLE
+        return allCandidates
+            .filter { unlockedIds.contains(it.id) }
+            .maxByOrNull { titleStrengthKey(it) }
+            ?: ProfileMasterInventory.NO_TITLE_PLACEHOLDER
     }
 
     private fun parseRegrindTargets(rawJson: String?): Map<Int, TitleRegrindTarget> {

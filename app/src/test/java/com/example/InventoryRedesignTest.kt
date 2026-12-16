@@ -259,9 +259,10 @@ class InventoryRedesignTest {
             composeRule.onAllNodesWithTag("inv_subpage_titles").fetchSemanticsNodes().isNotEmpty()
         }
 
-        // Starter title #1 and locked title #2 sit side-by-side in 2-column grid
+        // Starter title #1 (now passive Unlocked) and locked title #2 sit side-by-side in 2-column grid
         val title1Bounds = composeRule.onNodeWithTag("inv_title_card_1").assertIsDisplayed().getUnclippedBoundsInRoot()
-        composeRule.onNodeWithTag("inv_title_active_1").assertIsDisplayed()
+        composeRule.onNodeWithTag("inv_title_unlocked_1").assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithTag("inv_title_active_1").fetchSemanticsNodes().size)
         val title2Bounds = composeRule.onNodeWithTag("inv_title_card_2").assertIsDisplayed().getUnclippedBoundsInRoot()
         composeRule.onNodeWithTag("inv_title_locked_2").assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodesWithTag("inv_activate_title_2").fetchSemanticsNodes().size)
@@ -271,12 +272,9 @@ class InventoryRedesignTest {
                 abs(title1Bounds.left.value - title2Bounds.left.value) > 40f
         )
 
-        // Unlocked title (#25) shows Activate button -> clicking equips it
-        composeRule.onNodeWithTag("inv_subpage_titles").performScrollToNode(hasTestTag("inv_title_card_25"))
-        composeRule.onNodeWithTag("inv_activate_title_25").assertIsEnabled().performClick()
-        composeRule.waitForIdle()
-
+        // Newly unlocked stronger title (#25) was automatically equipped on the profile
         assertEquals(25, ProfileManager.equippedTitle.value.id)
+        composeRule.onNodeWithTag("inv_subpage_titles").performScrollToNode(hasTestTag("inv_title_card_25"))
         composeRule.onNodeWithTag("inv_title_active_25").assertIsDisplayed()
 
         // Final milestone title #100 is also present in the catalog

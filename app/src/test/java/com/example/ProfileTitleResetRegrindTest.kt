@@ -215,4 +215,36 @@ class ProfileTitleResetRegrindTest {
         composeRule.onNodeWithTag("profile_lazy_list").performScrollToNode(hasTestTag("profile_title_card_1"))
         assertEquals(0, composeRule.onAllNodesWithTag("profile_title_regrind_1").fetchSemanticsNodes().size)
     }
+
+    @Test
+    fun profileManager_autoEquipsNewTitle_andAlwaysKeepsStrongestTitleActive() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+
+        // Initial starter title is #1
+        assertEquals(1, ProfileManager.equippedTitle.value.id)
+
+        // Unlocking Station 20 unlocks #2 and #3 and auto-activates the strongest (#3)
+        ProfileManager.onStationUnlocked(ctx, 20)
+        assertEquals(3, ProfileManager.equippedTitle.value.id)
+
+        // Attempting to equip an older/weaker title (#1) must NOT downgrade from #3
+        assertFalse(ProfileManager.equipTitle(ctx, 1))
+        assertEquals(3, ProfileManager.equippedTitle.value.id)
+
+        // Unlocking a stronger title (#25) auto-activates #25 immediately
+        ProfileManager.unlockTitle(ctx, 25)
+        assertEquals(25, ProfileManager.equippedTitle.value.id)
+
+        // Unlocking a weaker title (#10) after #25 keeps #25 active
+        ProfileManager.unlockTitle(ctx, 10)
+        assertEquals(25, ProfileManager.equippedTitle.value.id)
+
+        // Unlocking Milestone Peak (#100) auto-activates #100 over #25
+        ProfileManager.checkMilestonePeakUnlock(ctx, 20_000.0, 20_000.0)
+        assertEquals(ProfileMasterInventory.MILESTONE_PEAK_TITLE.id, ProfileManager.equippedTitle.value.id)
+
+        // Reloading from SharedPreferences still keeps the strongest unlocked title (#100) active
+        ProfileManager.resetForTesting(ctx)
+        assertEquals(ProfileMasterInventory.MILESTONE_PEAK_TITLE.id, ProfileManager.equippedTitle.value.id)
+    }
 }

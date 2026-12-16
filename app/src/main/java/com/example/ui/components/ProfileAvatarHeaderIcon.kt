@@ -208,7 +208,6 @@ fun ProfileAvatarHeaderIcon(
     val glowColor = rarity.glowColor
 
     val isDarkTheme = LocalAppDarkTheme.current
-    val glassConfig = LocalLiquidGlassConfig.current
 
     val gestureModifier = if (onLongClick5s != null) {
         Modifier.pointerInput(onLongClick5s, onClick) {
@@ -235,82 +234,43 @@ fun ProfileAvatarHeaderIcon(
         Modifier.clickable(role = Role.Button, onClick = onClick)
     }
 
+    val palette = com.example.ui.theme.rememberEditorialProfilePalette(isDarkTheme)
+
     Box(
         modifier = modifier
             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-            .clip(CircleShape)
             .then(gestureModifier)
             .testTag("profile_avatar_header_btn"),
         contentAlignment = Alignment.Center
     ) {
-        Box(
-            modifier = Modifier.size(size),
-            contentAlignment = Alignment.Center
-        ) {
-        Canvas(modifier = Modifier.size(size)) {
-            if (this.size.minDimension < 4f) return@Canvas
-            val center = this.center
-            val radius = size.toPx() / 2f - 2f
-            if (radius < 2f) return@Canvas
-
-            drawCircle(
-                color = glowColor.copy(alpha = if (rarity.borderComplexity >= 3) 0.22f else 0.12f),
-                radius = (radius + (pulseScale - 1f) * 8f).coerceAtLeast(1f)
-            )
-
-            if (rarity.borderComplexity >= 2) {
-                drawCircle(
-                    brush = Brush.sweepGradient(
-                        colors = listOf(haloColor1.copy(alpha = 0.75f), haloColor2.copy(alpha = 0.55f), Color.Transparent, haloColor1.copy(alpha = 0.75f)),
-                        center = center
-                    ),
-                    radius = (radius - 1.5f).coerceAtLeast(1f),
-                    style = Stroke(width = if (rarity.borderComplexity >= 3) 2f else 1.4f)
+        TitleAvatarFrame(
+            title = title,
+            size = size,
+            isDarkTheme = isDarkTheme,
+            wingSpreadFactor = if (size >= 60.dp) 0.56f else 0.38f,
+            holdProgress = holdProgress,
+            isHoldWarning = isHolding,
+            tagPrefix = "header_icon_frame"
+        ) { portraitSize ->
+            Box(
+                modifier = Modifier
+                    .size(portraitSize)
+                    .clip(CircleShape)
+                    .background(palette.sagePillBg)
+                    .border(1.dp, if (isHolding) palette.crimsonAccent else palette.cardBorder, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                ObsidianAvatarMedia(
+                    avatar = avatar,
+                    googlePhotoUrl = googlePhotoUrl,
+                    useGoogleAccountPhoto = !isHolding && useGoogleAccountPhoto,
+                    contentDescription = avatar.nameAr,
+                    iconTint = if (isHolding) NeonRose else palette.sagePillText,
+                    iconSize = portraitSize * 0.54f,
+                    modifier = Modifier.fillMaxSize(),
+                    iconModifier = Modifier.scale(pulseScale)
                 )
             }
-
-            if (rarity.borderComplexity >= 4) {
-                val rad = Math.toRadians(rotationAngle.toDouble())
-                val sparkX = center.x + (radius + 1.5f) * cos(rad).toFloat()
-                val sparkY = center.y + (radius + 1.5f) * sin(rad).toFloat()
-                drawCircle(
-                    color = haloColor1,
-                    radius = 2.2f,
-                    center = androidx.compose.ui.geometry.Offset(sparkX, sparkY)
-                )
-            }
-
-            if (holdProgress > 0.01f) {
-                drawArc(
-                    color = NeonRose,
-                    startAngle = -90f,
-                    sweepAngle = holdProgress * 360f,
-                    useCenter = false,
-                    style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round)
-                )
-            }
-        }
-
-        val palette = com.example.ui.theme.rememberEditorialProfilePalette(isDarkTheme)
-        Box(
-            modifier = Modifier
-                .size(size - 6.dp)
-                .clip(CircleShape)
-                .background(palette.sagePillBg)
-                .border(1.dp, if (isHolding) palette.crimsonAccent else palette.cardBorder, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            ObsidianAvatarMedia(
-                avatar = avatar,
-                googlePhotoUrl = googlePhotoUrl,
-                useGoogleAccountPhoto = !isHolding && useGoogleAccountPhoto,
-                contentDescription = avatar.nameAr,
-                iconTint = if (isHolding) NeonRose else palette.sagePillText,
-                iconSize = size * 0.50f,
-                modifier = Modifier.fillMaxSize(),
-                iconModifier = Modifier.scale(pulseScale)
-            )
-        }
         }
     }
 }

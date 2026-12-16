@@ -260,14 +260,7 @@ fun ProfileScreen(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(82.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    Brush.verticalGradient(
-                                        listOf(palette.sageHeroTop, palette.sageHeroBottom)
-                                    )
-                                )
-                                .border(1.dp, palette.cardBorder, CircleShape),
+                                .size(86.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             ProfileAvatarHeaderIcon(
@@ -276,11 +269,15 @@ fun ProfileScreen(
                                 googlePhotoUrl = resolvedGooglePhotoUrl,
                                 useGoogleAccountPhoto = useGoogleAccountPhoto,
                                 onClick = { selectedTab = 0 },
-                                size = 70.dp
+                                size = 78.dp
                             )
                         }
 
-                        Spacer(modifier = Modifier.width(16.dp))
+                        Spacer(
+                            modifier = Modifier.width(
+                                if (com.example.data.profile.TitleFrameCatalog.frameForTitle(equippedTitle).hasAnimatedDemonicWings) 22.dp else 16.dp
+                            )
+                        )
 
                         Column(modifier = Modifier.weight(1f)) {
                             Box(
@@ -392,18 +389,48 @@ fun ProfileScreen(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    Text(
-                        text = equippedTitle.getLocalizedTitle(currentLang),
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = PlayfairDisplay,
-                        color = palette.inkPrimary,
-                        modifier = Modifier.testTag("profile_equipped_title_text")
-                    )
+                    val equippedFrameSpec = remember(equippedTitle.id) {
+                        com.example.data.profile.TitleFrameCatalog.frameForTitle(equippedTitle)
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        com.example.ui.components.TitleFramePreviewBadge(
+                            title = equippedTitle,
+                            isUnlocked = equippedTitle.id != 0,
+                            size = 46.dp,
+                            isDarkTheme = isDarkTheme
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = equippedTitle.getLocalizedTitle(currentLang),
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = PlayfairDisplay,
+                                color = palette.inkPrimary,
+                                modifier = Modifier.testTag("profile_equipped_title_text")
+                            )
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Text(
+                                text = when (currentLang) {
+                                    "ar" -> "الإطار المفعّل: ${equippedFrameSpec.getLocalizedFrameName(currentLang)} (${equippedFrameSpec.tier.getLocalizedLabel(currentLang)})"
+                                    "fr" -> "Cadre actif : ${equippedFrameSpec.getLocalizedFrameName(currentLang)}"
+                                    else -> "Active Frame: ${equippedFrameSpec.getLocalizedFrameName(currentLang)} (${equippedFrameSpec.tier.getLocalizedLabel(currentLang)})"
+                                },
+                                fontSize = 11.5.sp,
+                                fontFamily = PlusJakartaSans,
+                                fontWeight = FontWeight.SemiBold,
+                                color = rarityAccent,
+                                modifier = Modifier.testTag("profile_active_frame_label")
+                            )
+                        }
+                    }
 
                     val localizedDesc = equippedTitle.getLocalizedDescription(currentLang)
                     if (localizedDesc.isNotBlank()) {
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(6.dp))
                         Text(
                             text = localizedDesc,
                             fontSize = 12.sp,
@@ -1481,63 +1508,80 @@ private fun TitleItemCard(
                     Modifier
                 }
             )
-            .then(
-                if (isUnlocked && !isEquipped) {
-                    Modifier.clickable {
-                        if (!holdTriggered) {
-                            onEquip()
-                        } else {
-                            holdTriggered = false
-                        }
-                    }
-                } else {
-                    Modifier
-                }
-            )
             .testTag("profile_title_card_${title.id}")
     ) {
+        val frameSpec = remember(title.id) {
+            com.example.data.profile.TitleFrameCatalog.frameForTitle(title)
+        }
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                com.example.ui.components.TitleFramePreviewBadge(
+                    title = title,
+                    isUnlocked = isUnlocked,
+                    size = 44.dp,
+                    isDarkTheme = isDarkTheme
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = title.getLocalizedTitle(currentLang),
+                            fontSize = 15.sp,
+                            fontFamily = PlayfairDisplay,
+                            fontWeight = FontWeight.Bold,
+                            color = if (isUnlocked) palette.inkPrimary else palette.inkMuted,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        EditorialPillBadge(
+                            text = if (isAr) title.rarity.labelAr else title.rarity.labelEn,
+                            palette = palette,
+                            backgroundColor = rarityColor.copy(alpha = 0.12f),
+                            textColor = rarityColor,
+                            borderColor = rarityColor.copy(alpha = 0.35f)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(3.dp))
                     Text(
-                        text = title.getLocalizedTitle(currentLang),
-                        fontSize = 15.sp,
-                        fontFamily = PlayfairDisplay,
-                        fontWeight = FontWeight.Bold,
-                        color = if (isUnlocked) palette.inkPrimary else palette.inkMuted
-                    )
-                    EditorialPillBadge(
-                        text = if (isAr) title.rarity.labelAr else title.rarity.labelEn,
-                        palette = palette,
-                        backgroundColor = rarityColor.copy(alpha = 0.12f),
-                        textColor = rarityColor,
-                        borderColor = rarityColor.copy(alpha = 0.35f)
-                    )
-                }
-                val titleDesc = title.getLocalizedDescription(currentLang)
-                if (titleDesc.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = titleDesc,
-                        fontSize = 11.sp,
+                        text = when (currentLang) {
+                            "ar" -> "الإطار: ${frameSpec.getLocalizedFrameName(currentLang)}"
+                            "fr" -> "Cadre : ${frameSpec.getLocalizedFrameName(currentLang)}"
+                            else -> "Frame: ${frameSpec.getLocalizedFrameName(currentLang)}"
+                        },
+                        fontSize = 10.5.sp,
                         fontFamily = PlusJakartaSans,
-                        color = palette.inkSecondary
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isUnlocked) frameSpec.primaryColor(isDarkTheme) else palette.inkMuted
                     )
-                }
-                if (!isUnlocked && regrindTarget == null && title.unlockStation != null) {
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = if (isAr) "يُفتح عند إتمام المحطة #${title.unlockStation}" else "Unlocks at Station #${title.unlockStation}",
-                        fontSize = 10.sp,
-                        fontFamily = PlusJakartaSans,
-                        color = unlockHintColor
-                    )
+                    val titleDesc = title.getLocalizedDescription(currentLang)
+                    if (titleDesc.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = titleDesc,
+                            fontSize = 11.sp,
+                            fontFamily = PlusJakartaSans,
+                            color = palette.inkSecondary
+                        )
+                    }
+                    if (!isUnlocked && regrindTarget == null && title.unlockStation != null) {
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = if (isAr) "يُفتح عند إتمام المحطة #${title.unlockStation}" else "Unlocks at Station #${title.unlockStation}",
+                            fontSize = 10.sp,
+                            fontFamily = PlusJakartaSans,
+                            color = unlockHintColor
+                        )
+                    }
                 }
             }
+
+            Spacer(modifier = Modifier.width(8.dp))
 
             if (isEquipped) {
                 EditorialPillBadge(
@@ -1546,12 +1590,16 @@ private fun TitleItemCard(
                     dotColor = palette.verifiedEmerald
                 )
             } else if (isUnlocked) {
-                Text(
-                    text = if (isAr) "تجهيز" else "Equip",
-                    fontSize = 12.sp,
-                    fontFamily = PlusJakartaSans,
-                    fontWeight = FontWeight.Bold,
-                    color = equipColor
+                EditorialPillBadge(
+                    text = when (currentLang) {
+                        "ar" -> "مفتوح"
+                        "fr" -> "Débloqué"
+                        else -> "Unlocked"
+                    },
+                    palette = palette,
+                    backgroundColor = palette.softSurface,
+                    textColor = palette.inkSecondary,
+                    borderColor = palette.cardBorder
                 )
             } else {
                 Icon(

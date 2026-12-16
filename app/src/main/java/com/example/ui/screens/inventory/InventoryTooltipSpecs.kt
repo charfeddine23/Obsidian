@@ -484,6 +484,7 @@ object InventoryTooltipFactory {
             )
         }
 
+        val frameSpec = com.example.data.profile.TitleFrameCatalog.frameForTitle(title)
         return InventoryTooltipSpec(
             title = title.getLocalizedTitle(lang),
             subtitle = locText(lang, "لقب الملف الشخصي #${title.id}", "Titre de Profil #${title.id}", "Profile Title #${title.id}"),
@@ -494,9 +495,9 @@ object InventoryTooltipFactory {
             mechanics = defaultDesc,
             bonuses = locText(
                 lang,
-                "يُزيّن ملفك الشخصي وبطاقة اللقب بهالة لونية ديناميكية تتناسب مع ندرته (${title.rarity.labelAr}).",
-                "Orne votre profil d'un halo lumineux dynamique correspondant à sa rareté (${title.rarity.labelEn}).",
-                "Customizes your profile identity and header halo with ${title.rarity.labelEn} dynamic visual glow."
+                "يفعّل تلقائياً «${frameSpec.getLocalizedFrameName(lang)}» (${frameSpec.tier.getLocalizedLabel(lang)}) حول صورتك بمجرد فتح اللقب.",
+                "Active automatiquement le cadre «${frameSpec.getLocalizedFrameName(lang)}» (${frameSpec.tier.getLocalizedLabel(lang)}) autour de votre avatar.",
+                "Automatically equips «${frameSpec.getLocalizedFrameName(lang)}» (${frameSpec.tier.getLocalizedLabel(lang)}) around your avatar when unlocked."
             ),
             expirationRules = if (isUnlocked) {
                 locText(

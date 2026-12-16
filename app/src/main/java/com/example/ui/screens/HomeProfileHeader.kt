@@ -228,7 +228,7 @@ internal fun HomeProfileHeader(
             .testTag("home_profile_header"),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // 1. Centered Large Circular Avatar (108.dp preserved) with clean architectural frame
+        // 1. Centered Large Circular Avatar (108.dp preserved) wrapped in active Title Avatar Frame
         Box(
             modifier = Modifier
                 .size(108.dp)
@@ -236,8 +236,6 @@ internal fun HomeProfileHeader(
                     scaleX = avatarScale
                     scaleY = avatarScale
                 }
-                .clip(CircleShape)
-                .border(1.dp, outerRingColor, CircleShape)
                 .clickable(
                     interactionSource = avatarInteraction,
                     indication = null,
@@ -247,40 +245,48 @@ internal fun HomeProfileHeader(
                 .testTag("home_profile_avatar"),
             contentAlignment = Alignment.Center
         ) {
-            Box(
-                modifier = Modifier
-                    .size(98.dp)
-                    .clip(CircleShape)
-                    .background(
-                        Brush.verticalGradient(
-                            colors = if (isDarkTheme) {
-                                listOf(Color(0xFF151E26), Color(0xFF0C1116))
-                            } else {
-                                listOf(Color(0xFFFFFFFF), Color(0xFFF1F5F4))
-                            }
+            com.example.ui.components.TitleAvatarFrame(
+                title = equippedTitle,
+                size = 108.dp,
+                isDarkTheme = isDarkTheme,
+                wingSpreadFactor = 1.0f,
+                tagPrefix = "home_hero_frame"
+            ) { portraitSize ->
+                Box(
+                    modifier = Modifier
+                        .size(portraitSize)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = if (isDarkTheme) {
+                                    listOf(Color(0xFF151E26), Color(0xFF0C1116))
+                                } else {
+                                    listOf(Color(0xFFFFFFFF), Color(0xFFF1F5F4))
+                                }
+                            )
                         )
+                        .border(
+                            width = 1.dp,
+                            brush = innerRimBrush,
+                            shape = CircleShape
+                        )
+                        .indication(
+                            interactionSource = avatarInteraction,
+                            indication = ripple()
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    ObsidianAvatarMedia(
+                        avatar = equippedAvatar,
+                        googlePhotoUrl = googlePhotoUrl,
+                        useGoogleAccountPhoto = useGoogleAccountPhoto,
+                        contentDescription = userName,
+                        iconTint = if (isDarkTheme) tealGlow else emeraldGlow,
+                        iconSize = portraitSize * 0.45f,
+                        modifier = Modifier.fillMaxSize(),
+                        photoTestTag = "home_profile_google_photo"
                     )
-                    .border(
-                        width = 1.dp,
-                        brush = innerRimBrush,
-                        shape = CircleShape
-                    )
-                    .indication(
-                        interactionSource = avatarInteraction,
-                        indication = ripple()
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                ObsidianAvatarMedia(
-                    avatar = equippedAvatar,
-                    googlePhotoUrl = googlePhotoUrl,
-                    useGoogleAccountPhoto = useGoogleAccountPhoto,
-                    contentDescription = userName,
-                    iconTint = if (isDarkTheme) tealGlow else emeraldGlow,
-                    iconSize = 44.dp,
-                    modifier = Modifier.fillMaxSize(),
-                    photoTestTag = "home_profile_google_photo"
-                )
+                }
             }
         }
 
