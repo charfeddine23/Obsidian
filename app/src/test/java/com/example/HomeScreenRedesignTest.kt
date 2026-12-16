@@ -10,9 +10,12 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.flame.FlameManager
+import com.example.data.graph.KnowledgeGraphManager
 import com.example.data.local.AppDatabase
 import com.example.data.profile.ProfileManager
 import com.example.data.remote.CloudSyncStatus
@@ -56,6 +59,7 @@ class HomeScreenRedesignTest {
             ProfileManager.resetForTesting(ctx)
             XpCalculationEngine.resetForTesting(ctx)
             RoadmapManager.resetForTesting(ctx)
+            KnowledgeGraphManager.resetForTesting(ctx)
             runBlocking(Dispatchers.IO) {
                 AppDatabase.getDatabase(ctx).clearAllTables()
             }
@@ -203,5 +207,37 @@ class HomeScreenRedesignTest {
             composeRule.onAllNodesWithTag("home_profile_google_photo", useUnmergedTree = true)
                 .fetchSemanticsNodes().size
         )
+    }
+
+    @Test
+    fun profileScreen_removesEditorialHeaderAndInventoryButton_andSavesAccountInfoViaSourceG() {
+        enterHomeFromHeatmap()
+        composeRule.onNodeWithTag("home_profile_avatar").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("profile_lazy_list").assertIsDisplayed()
+
+        // Removed header, back button, and Open Full Inventory button must not be present
+        assertEquals(0, composeRule.onAllNodesWithTag("editorial_back_btn").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("Profile & Arsenal", substring = true).fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("STRIKER PROFILE & ARSENAL", substring = true).fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("Open Full Inventory", substring = true).fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("profile_open_inventory_btn").fetchSemanticsNodes().size)
+
+        // New Edit Account Info button opens AccountInfoScreen backed by Knowledge Graph Source G
+        composeRule.onNodeWithTag("profile_edit_account_info_btn").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("account_info_screen").assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithTag("bottom_bar_outer_container").fetchSemanticsNodes().size)
+
+        composeRule.onNodeWithTag("account_info_name_input").performScrollTo().performTextReplacement("Striker Alpha")
+        composeRule.onNodeWithTag("account_info_notes_input").performScrollTo().performTextReplacement("Source G Hub Updated")
+        composeRule.onNodeWithTag("account_info_save_btn").performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("profile_lazy_list").assertIsDisplayed()
+        assertEquals("Striker Alpha", KnowledgeGraphManager.state.value.sourceG.name)
+        assertEquals("Source G Hub Updated", KnowledgeGraphManager.state.value.sourceG.notes)
+        assertEquals("Striker Alpha", ProfileManager.userName.value)
     }
 }

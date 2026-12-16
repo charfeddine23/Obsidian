@@ -227,7 +227,8 @@ enum class AppScreen {
     TASKS,
     ROADMAP,
     KNOWLEDGE_GRAPH,
-    PROFILE
+    PROFILE,
+    ACCOUNT_INFO
 }
 
 class MainActivity : FragmentActivity() {
@@ -703,6 +704,9 @@ fun LiquidGlassApp(
     BackHandler(enabled = !showHeatmapEntry && currentScreen == AppScreen.STRIKER_DETAIL) {
         currentScreen = strikerDetailReturnScreen
     }
+    BackHandler(enabled = !showHeatmapEntry && currentScreen == AppScreen.ACCOUNT_INFO) {
+        currentScreen = AppScreen.PROFILE
+    }
     BackHandler(enabled = !showHeatmapEntry && (currentScreen == AppScreen.FLAME_RULES || currentScreen == AppScreen.FLAME_ACTIVITY_LOG)) {
         currentScreen = AppScreen.FLAME
     }
@@ -712,6 +716,7 @@ fun LiquidGlassApp(
             currentScreen != AppScreen.STRIKER_DETAIL &&
             currentScreen != AppScreen.STRIKES_LOG &&
             currentScreen != AppScreen.STRIKER_EDIT_LOCATIONS &&
+            currentScreen != AppScreen.ACCOUNT_INFO &&
             currentScreen != AppScreen.FLAME_RULES &&
             currentScreen != AppScreen.FLAME_ACTIVITY_LOG
     ) {
@@ -856,6 +861,7 @@ fun LiquidGlassApp(
                 if (currentScreen != AppScreen.STRIKER_DETAIL &&
                     currentScreen != AppScreen.STRIKES_LOG &&
                     currentScreen != AppScreen.STRIKER_EDIT_LOCATIONS &&
+                    currentScreen != AppScreen.ACCOUNT_INFO &&
                     currentScreen != AppScreen.FLAME_RULES &&
                     currentScreen != AppScreen.FLAME_ACTIVITY_LOG &&
                     currentScreen != AppScreen.KNOWLEDGE_GRAPH
@@ -1151,8 +1157,15 @@ fun LiquidGlassApp(
                         viewModel = viewModel,
                         onNavigateBack = { currentScreen = AppScreen.HOME },
                         onOpenInventory = { currentScreen = AppScreen.INVENTORY },
+                        onOpenAccountInfo = { currentScreen = AppScreen.ACCOUNT_INFO },
                         isDarkTheme = isDarkTheme,
                         onSignOut = onSignOut
+                    )
+
+                    AppScreen.ACCOUNT_INFO -> com.example.ui.screens.AccountInfoScreen(
+                        viewModel = viewModel,
+                        onNavigateBack = { currentScreen = AppScreen.PROFILE },
+                        isDarkTheme = isDarkTheme
                     )
                 }
             }

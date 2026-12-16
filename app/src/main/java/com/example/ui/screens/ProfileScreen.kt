@@ -37,7 +37,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
@@ -46,6 +45,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Refresh
@@ -117,7 +117,6 @@ import com.example.ui.theme.EditorialInnerPanel
 import com.example.ui.theme.EditorialOutlinedCapsuleButton
 import com.example.ui.theme.EditorialPillBadge
 import com.example.ui.theme.EditorialProfilePalette
-import com.example.ui.theme.EditorialScreenHeader
 import com.example.ui.theme.EditorialSectionCard
 import com.example.ui.theme.LocalAppDarkTheme
 import com.example.ui.theme.LocalScaffoldContentPadding
@@ -149,8 +148,9 @@ private const val TITLE_RESET_HOLD_DURATION_MS = 10_000L
 @Composable
 fun ProfileScreen(
     viewModel: IndividualViewModel,
-    onNavigateBack: () -> Unit,
+    onNavigateBack: () -> Unit = {},
     onOpenInventory: () -> Unit = {},
+    onOpenAccountInfo: () -> Unit = {},
     isDarkTheme: Boolean = LocalAppDarkTheme.current,
     onSignOut: () -> Unit = {}
 ) {
@@ -233,24 +233,17 @@ fun ProfileScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(palette.pageBackground)
-            .padding(horizontal = 16.dp)
             .padding(top = scaffoldPadding.calculateTopPadding())
+            .padding(horizontal = 16.dp)
     ) {
-        // Editorial Top Bar
-        EditorialScreenHeader(
-            title = if (isAr) "الملف الشخصي والعتاد" else "Profile & Arsenal",
-            subtitle = if (isAr) "الهوية والمصفوفة الفردية" else "STRIKER PROFILE & ARSENAL",
-            palette = palette,
-            backContentDescription = if (isAr) "رجوع" else "Back",
-            onBackClick = onNavigateBack,
-            modifier = Modifier.padding(vertical = 12.dp)
-        )
-
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .testTag("profile_lazy_list"),
-            contentPadding = PaddingValues(bottom = scaffoldPadding.calculateBottomPadding() + 24.dp),
+            contentPadding = PaddingValues(
+                top = 10.dp,
+                bottom = scaffoldPadding.calculateBottomPadding() + 24.dp
+            ),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             // 1. EDITORIAL PROFILE HEADER CARD
@@ -322,19 +315,19 @@ fun ProfileScreen(
                             Spacer(modifier = Modifier.height(10.dp))
                             EditorialCapsuleButton(
                                 text = when (currentLang) {
-                                    "ar" -> "فتح المستودع الكامل"
-                                    "fr" -> "Ouvrir l'inventaire"
-                                    else -> "Open Full Inventory"
+                                    "ar" -> "تعديل معلومات الحساب"
+                                    "fr" -> "Modifier le compte"
+                                    else -> "Edit Account Info"
                                 },
-                                icon = Icons.Default.Shield,
+                                icon = Icons.Default.Edit,
                                 showArrow = true,
                                 onClick = {
                                     HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                                     view.playSoundEffect(SoundEffectConstants.CLICK)
-                                    onOpenInventory()
+                                    onOpenAccountInfo()
                                 },
                                 palette = palette,
-                                testTag = "profile_open_inventory_btn",
+                                testTag = "profile_edit_account_info_btn",
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }

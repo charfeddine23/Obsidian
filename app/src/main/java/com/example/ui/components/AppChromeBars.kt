@@ -185,6 +185,11 @@ fun LiquidGlassTopBar(
             "fr" -> "Profil"
             else -> "Profile"
         }
+        AppScreen.ACCOUNT_INFO -> when (currentLang) {
+            "ar" -> "معلومات الحساب"
+            "fr" -> "Infos du compte"
+            else -> "Account Info"
+        }
     }
 
     val palette = rememberEditorialProfilePalette(isDarkTheme)

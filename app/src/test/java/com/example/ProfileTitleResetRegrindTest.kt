@@ -162,7 +162,7 @@ class ProfileTitleResetRegrindTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("profile_titles_hold_reset_hint").assertIsDisplayed()
 
-        composeRule.onNodeWithTag("profile_lazy_list").performScrollToNode(hasTestTag("profile_title_card_5"))
+        composeRule.onNodeWithTag("profile_lazy_list").performScrollToNode(hasTestTag("profile_title_card_3"))
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("profile_title_card_1").assertIsDisplayed()
 
