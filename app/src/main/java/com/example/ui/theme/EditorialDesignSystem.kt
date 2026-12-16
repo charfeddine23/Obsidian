@@ -88,43 +88,43 @@ fun rememberEditorialProfilePalette(
     remember(isDarkTheme) {
         if (isDarkTheme) {
             EditorialProfilePalette(
-                pageBackground = Color(0xFF0A0D10),
-                cardBackground = Color(0xFF13181D),
-                cardBorder = Color(0xFF242D35),
-                sageHeroTop = Color(0xFF1E2A24),
-                sageHeroBottom = Color(0xFF141D19),
-                sagePillBg = Color(0xFF1E2B25),
-                sagePillText = Color(0xFFCEDCD4),
-                dividerColor = Color(0xFF212A32),
-                inkPrimary = Color(0xFFF6F5F1),
-                inkSecondary = Color(0xFFC2CBC5),
-                inkMuted = Color(0xFF8B9590),
-                ctaBackground = Color(0xFFF5F4EF),
-                ctaContent = Color(0xFF141719),
+                pageBackground = Color(0xFF080B0E),
+                cardBackground = Color(0xFF0F151B),
+                cardBorder = Color(0xFF1E2832),
+                sageHeroTop = Color(0xFF10252C),
+                sageHeroBottom = Color(0xFF0A1419),
+                sagePillBg = Color(0xFF132228),
+                sagePillText = Color(0xFF2DD4BF),
+                dividerColor = Color(0xFF1A232C),
+                inkPrimary = Color(0xFFF8FAFC),
+                inkSecondary = Color(0xFF94A3B8),
+                inkMuted = Color(0xFF64748B),
+                ctaBackground = Color(0xFF2DD4BF),
+                ctaContent = Color(0xFF061315),
                 verifiedEmerald = Color(0xFF14B88A),
-                softSurface = Color(0xFF192027),
+                softSurface = Color(0xFF172029),
                 amberAccent = Color(0xFFE8B86B),
                 crimsonAccent = Color(0xFFF05252)
             )
         } else {
             EditorialProfilePalette(
-                pageBackground = Color(0xFFF6F5F1),
+                pageBackground = Color(0xFFF5F7F8),
                 cardBackground = Color(0xFFFFFFFF),
-                cardBorder = Color(0xFFE5E3DB),
-                sageHeroTop = Color(0xFFDCE5DF),
-                sageHeroBottom = Color(0xFFC9D6CE),
-                sagePillBg = Color(0xFFE4ECE7),
-                sagePillText = Color(0xFF314038),
-                dividerColor = Color(0xFFECEAE3),
-                inkPrimary = Color(0xFF161819),
-                inkSecondary = Color(0xFF535C56),
-                inkMuted = Color(0xFF7D857F),
-                ctaBackground = Color(0xFF161819),
+                cardBorder = Color(0xFFE2E8F0),
+                sageHeroTop = Color(0xFFE0F2F1),
+                sageHeroBottom = Color(0xFFCCE8E5),
+                sagePillBg = Color(0xFFE6F4F1),
+                sagePillText = Color(0xFF0D9488),
+                dividerColor = Color(0xFFE2E8F0),
+                inkPrimary = Color(0xFF0F172A),
+                inkSecondary = Color(0xFF475569),
+                inkMuted = Color(0xFF64748B),
+                ctaBackground = Color(0xFF0F172A),
                 ctaContent = Color(0xFFFFFFFF),
                 verifiedEmerald = Color(0xFF0E9B75),
-                softSurface = Color(0xFFF8F7F3),
+                softSurface = Color(0xFFF1F5F9),
                 amberAccent = Color(0xFFC68B2C),
-                crimsonAccent = Color(0xFFD63B3B)
+                crimsonAccent = Color(0xFFDC2626)
             )
         }
     }
@@ -137,14 +137,14 @@ fun rememberEditorialSpecularRimBrush(
 ): Brush = remember(palette, isDarkTheme, baseBorderColor) {
     if (isDarkTheme) {
         Brush.verticalGradient(
-            0.0f to Color.White.copy(alpha = 0.13f),
-            0.35f to baseBorderColor.copy(alpha = 0.92f),
-            1.0f to baseBorderColor.copy(alpha = 0.65f)
+            0.0f to Color.White.copy(alpha = 0.12f),
+            0.45f to baseBorderColor.copy(alpha = 0.85f),
+            1.0f to Color.White.copy(alpha = 0.04f)
         )
     } else {
         Brush.verticalGradient(
-            0.0f to Color.White.copy(alpha = 0.95f),
-            0.30f to baseBorderColor.copy(alpha = 0.85f),
+            0.0f to Color.White.copy(alpha = 0.96f),
+            0.35f to baseBorderColor.copy(alpha = 0.88f),
             1.0f to baseBorderColor
         )
     }
@@ -168,9 +168,9 @@ fun EditorialSectionCard(
         if (backgroundColor == palette.cardBackground) {
             Brush.verticalGradient(
                 colors = if (isDarkTheme) {
-                    listOf(Color(0xFF171D23), backgroundColor)
+                    listOf(Color(0xE8141B22), Color(0xDC0D1217))
                 } else {
-                    listOf(Color(0xFFFFFFFF), Color(0xFFFCFBF9))
+                    listOf(Color(0xFFFFFFFF), Color(0xFFFAFBFC))
                 }
             )
         } else {
@@ -354,9 +354,9 @@ fun EditorialCapsuleButton(
     val fillBrush = remember(resolvedBg, containerColor, palette, enabled, isDarkTheme) {
         if (enabled && containerColor == palette.ctaBackground) {
             if (isDarkTheme) {
-                Brush.verticalGradient(listOf(Color(0xFFFAF9F5), Color(0xFFEAE8E0)))
+                Brush.horizontalGradient(listOf(Color(0xFF14B88A), Color(0xFF2DD4BF)))
             } else {
-                Brush.verticalGradient(listOf(Color(0xFF232628), Color(0xFF131517)))
+                Brush.verticalGradient(listOf(Color(0xFF1E293B), Color(0xFF0F172A)))
             }
         } else {
             Brush.verticalGradient(listOf(resolvedBg, resolvedBg))

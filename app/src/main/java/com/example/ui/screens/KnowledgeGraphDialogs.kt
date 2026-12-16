@@ -97,13 +97,13 @@ fun SourceGEditorDialog(
     val previewSize = Individual.calculateSize(parsedLength, parsedWidth)
     val previewBoost = Individual.calculateBoost(parsedS, parsedF, parsedC, previewSize)
 
-    val cardBg = if (isDarkTheme) Color(0xFF0E131D) else Color(0xFFFFFFFF)
-    val softBg = if (isDarkTheme) Color(0xFF151C29) else Color(0xFFF6F5F1)
-    val borderCol = if (isDarkTheme) Color(0xFF253042) else Color(0xFFE5E3DB)
-    val inkPrimary = if (isDarkTheme) Color(0xFFF4F6FA) else Color(0xFF161819)
-    val inkMuted = if (isDarkTheme) Color(0xFF8E99AD) else Color(0xFF6B736E)
-    val amberAccent = if (isDarkTheme) Color(0xFFF6BA59) else Color(0xFFC68B2C)
-    val emeraldAccent = if (isDarkTheme) Color(0xFF22C58A) else Color(0xFF0E9B75)
+    val cardBg = if (isDarkTheme) Color(0xFF0F151B) else Color(0xFFFFFFFF)
+    val softBg = if (isDarkTheme) Color(0xFF172029) else Color(0xFFF1F5F9)
+    val borderCol = if (isDarkTheme) Color(0xFF1E2832) else Color(0xFFE2E8F0)
+    val inkPrimary = if (isDarkTheme) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val inkMuted = if (isDarkTheme) Color(0xFF94A3B8) else Color(0xFF64748B)
+    val amberAccent = if (isDarkTheme) Color(0xFFE8B86B) else Color(0xFFC68B2C)
+    val emeraldAccent = if (isDarkTheme) Color(0xFF14B88A) else Color(0xFF0E9B75)
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
         focusedBorderColor = amberAccent,
@@ -438,12 +438,12 @@ fun LinkPersonToGDialog(
     var activePickerMode by remember { mutableStateOf<GraphPickerMode?>(null) }
     var showExistingLinksDialog by remember { mutableStateOf(false) }
 
-    val cardBg = if (isDarkTheme) Color(0xFF0E131D) else Color(0xFFFFFFFF)
-    val softBg = if (isDarkTheme) Color(0xFF151C29) else Color(0xFFF6F5F1)
-    val borderCol = if (isDarkTheme) Color(0xFF253042) else Color(0xFFE5E3DB)
-    val inkPrimary = if (isDarkTheme) Color(0xFFF4F6FA) else Color(0xFF161819)
-    val inkMuted = if (isDarkTheme) Color(0xFF8E99AD) else Color(0xFF6B736E)
-    val emeraldAccent = if (isDarkTheme) Color(0xFF22C58A) else Color(0xFF0E9B75)
+    val cardBg = if (isDarkTheme) Color(0xFF0F151B) else Color(0xFFFFFFFF)
+    val softBg = if (isDarkTheme) Color(0xFF172029) else Color(0xFFF1F5F9)
+    val borderCol = if (isDarkTheme) Color(0xFF1E2832) else Color(0xFFE2E8F0)
+    val inkPrimary = if (isDarkTheme) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val inkMuted = if (isDarkTheme) Color(0xFF94A3B8) else Color(0xFF64748B)
+    val emeraldAccent = if (isDarkTheme) Color(0xFF14B88A) else Color(0xFF0E9B75)
     val strikerPurple = if (isDarkTheme) Color(0xFFA855F7) else Color(0xFF7E22CE)
 
     val selectedStriker = selectedStrikerId?.let { individualsById[it] }
@@ -683,13 +683,13 @@ private fun ExistingLinksDialog(
     val isAr = currentLang == "ar"
     val isFr = currentLang == "fr"
 
-    val cardBg = if (isDarkTheme) Color(0xFF0E131D) else Color(0xFFFFFFFF)
-    val softBg = if (isDarkTheme) Color(0xFF151C29) else Color(0xFFF6F5F1)
-    val borderCol = if (isDarkTheme) Color(0xFF253042) else Color(0xFFE5E3DB)
-    val inkPrimary = if (isDarkTheme) Color(0xFFF4F6FA) else Color(0xFF161819)
-    val inkMuted = if (isDarkTheme) Color(0xFF8E99AD) else Color(0xFF6B736E)
+    val cardBg = if (isDarkTheme) Color(0xFF0F151B) else Color(0xFFFFFFFF)
+    val softBg = if (isDarkTheme) Color(0xFF172029) else Color(0xFFF1F5F9)
+    val borderCol = if (isDarkTheme) Color(0xFF1E2832) else Color(0xFFE2E8F0)
+    val inkPrimary = if (isDarkTheme) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val inkMuted = if (isDarkTheme) Color(0xFF94A3B8) else Color(0xFF64748B)
     val strikerPurple = if (isDarkTheme) Color(0xFFA855F7) else Color(0xFF7E22CE)
-    val dangerRed = if (isDarkTheme) Color(0xFFEF4444) else Color(0xFFDC2626)
+    val dangerRed = if (isDarkTheme) Color(0xFFF05252) else Color(0xFFDC2626)
 
     Dialog(
         onDismissRequest = onDismiss,

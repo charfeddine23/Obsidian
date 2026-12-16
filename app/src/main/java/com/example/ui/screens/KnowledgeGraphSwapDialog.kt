@@ -80,12 +80,12 @@ fun SwapStrikeLinkDialog(
     var showPairPicker by remember { mutableStateOf(false) }
     var showExistingSwapDialog by remember { mutableStateOf(false) }
 
-    val cardBg = if (isDarkTheme) Color(0xFF0E131D) else Color(0xFFFFFFFF)
-    val softBg = if (isDarkTheme) Color(0xFF151C29) else Color(0xFFF6F5F1)
-    val borderCol = if (isDarkTheme) Color(0xFF253042) else Color(0xFFE5E3DB)
-    val inkPrimary = if (isDarkTheme) Color(0xFFF4F6FA) else Color(0xFF161819)
-    val inkMuted = if (isDarkTheme) Color(0xFF8E99AD) else Color(0xFF6B736E)
-    val swapGreen = if (isDarkTheme) Color(0xFF22C55E) else Color(0xFF16A34A)
+    val cardBg = if (isDarkTheme) Color(0xFF0F151B) else Color(0xFFFFFFFF)
+    val softBg = if (isDarkTheme) Color(0xFF172029) else Color(0xFFF1F5F9)
+    val borderCol = if (isDarkTheme) Color(0xFF1E2832) else Color(0xFFE2E8F0)
+    val inkPrimary = if (isDarkTheme) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val inkMuted = if (isDarkTheme) Color(0xFF94A3B8) else Color(0xFF64748B)
+    val swapGreen = if (isDarkTheme) Color(0xFF14B88A) else Color(0xFF0E9B75)
 
     val personA = selectedPersonAId?.let { individualsById[it] }
     val personB = selectedPersonBId?.let { if (it != selectedPersonAId) individualsById[it] else null }
@@ -308,12 +308,12 @@ private fun ExistingSwapStrikesDialog(
     val isAr = currentLang == "ar"
     val isFr = currentLang == "fr"
 
-    val cardBg = if (isDarkTheme) Color(0xFF0E131D) else Color(0xFFFFFFFF)
-    val softBg = if (isDarkTheme) Color(0xFF151C29) else Color(0xFFF6F5F1)
-    val borderCol = if (isDarkTheme) Color(0xFF253042) else Color(0xFFE5E3DB)
-    val inkPrimary = if (isDarkTheme) Color(0xFFF4F6FA) else Color(0xFF161819)
-    val inkMuted = if (isDarkTheme) Color(0xFF8E99AD) else Color(0xFF6B736E)
-    val swapGreen = if (isDarkTheme) Color(0xFF22C55E) else Color(0xFF16A34A)
+    val cardBg = if (isDarkTheme) Color(0xFF0F151B) else Color(0xFFFFFFFF)
+    val softBg = if (isDarkTheme) Color(0xFF172029) else Color(0xFFF1F5F9)
+    val borderCol = if (isDarkTheme) Color(0xFF1E2832) else Color(0xFFE2E8F0)
+    val inkPrimary = if (isDarkTheme) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val inkMuted = if (isDarkTheme) Color(0xFF94A3B8) else Color(0xFF64748B)
+    val swapGreen = if (isDarkTheme) Color(0xFF14B88A) else Color(0xFF0E9B75)
 
     Dialog(
         onDismissRequest = onDismiss,

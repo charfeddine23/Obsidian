@@ -73,15 +73,15 @@ internal fun rememberObsidianGlassSurfaceBrush(
     if (isDarkTheme) {
         Brush.verticalGradient(
             colors = listOf(
-                Color(0xD8141B22),
-                Color(0xCC0D1217)
+                Color(0xE8141B22),
+                Color(0xDC0D1217)
             )
         )
     } else {
         Brush.verticalGradient(
             colors = listOf(
-                Color(0xF8FFFFFF),
-                Color(0xF0F5F4F0)
+                Color(0xFFFFFFFF),
+                Color(0xFFFAFBFC)
             )
         )
     }
@@ -94,12 +94,14 @@ internal fun rememberObsidianGlassRimBrush(
 ): Brush = remember(palette, isDarkTheme) {
     if (isDarkTheme) {
         Brush.verticalGradient(
-            0.0f to Color.White.copy(alpha = 0.11f),
+            0.0f to Color.White.copy(alpha = 0.12f),
+            0.45f to palette.cardBorder.copy(alpha = 0.85f),
             1.0f to Color.White.copy(alpha = 0.04f)
         )
     } else {
         Brush.verticalGradient(
-            0.0f to Color.White.copy(alpha = 0.90f),
+            0.0f to Color.White.copy(alpha = 0.96f),
+            0.35f to palette.cardBorder.copy(alpha = 0.88f),
             1.0f to palette.cardBorder
         )
     }
@@ -138,7 +140,7 @@ internal fun FlameHeroTile(
     } else {
         palette.amberAccent
     }
-    val pillBg = if (isDarkTheme) Color(0xFF1A222B) else palette.sagePillBg
+    val pillBg = if (isDarkTheme) palette.softSurface else palette.sagePillBg
     val pillBorder = if (isDarkTheme) Color.White.copy(alpha = 0.09f) else palette.cardBorder
 
     Box(
@@ -482,7 +484,7 @@ internal fun HomeCompactTile(
     modifier: Modifier = Modifier
 ) {
     val isDarkTheme = LocalAppDarkTheme.current
-    val pillBg = if (isDarkTheme) Color(0xFF1A222B) else palette.sagePillBg
+    val pillBg = if (isDarkTheme) palette.softSurface else palette.sagePillBg
     val pillBorder = if (isDarkTheme) Color.White.copy(alpha = 0.09f) else palette.cardBorder
 
     HomeCommandSurface(
@@ -575,7 +577,7 @@ internal fun HomeIconBadge(
         modifier = Modifier
             .size(size)
             .clip(badgeShape)
-            .background(if (isDarkTheme) Color(0xFF19212A) else palette.softSurface)
+            .background(palette.softSurface)
             .border(
                 0.8.dp,
                 if (isDarkTheme) Color.White.copy(alpha = 0.08f) else palette.cardBorder,

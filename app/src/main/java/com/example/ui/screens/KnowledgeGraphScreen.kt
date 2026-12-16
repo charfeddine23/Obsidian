@@ -141,19 +141,19 @@ fun KnowledgeGraphScreen(
 
     val sourceGDisplay = graphState.sourceG.displayName(isAr)
 
-    // Refined Obsidian & Atelier palette
-    val cardBg = if (isDarkTheme) Color(0xFF0D1119) else Color(0xFFFFFFFF)
-    val borderCol = if (isDarkTheme) Color(0xFF212A3A) else Color(0xFFE3E0D6)
-    val inkPrimary = if (isDarkTheme) Color(0xFFF4F6FA) else Color(0xFF161819)
-    val amberGold = if (isDarkTheme) Color(0xFFF6BA59) else Color(0xFFC68B2C)
-    val emeraldG = if (isDarkTheme) Color(0xFF22C58A) else Color(0xFF0E9B75)
-    val sourceGColor = if (isDarkTheme) Color(0xFFFF8C42) else Color(0xFFD96B27)
+    // Unified Obsidian Luxe palette (matching Home)
+    val cardBg = if (isDarkTheme) Color(0xFF0F151B) else Color(0xFFFFFFFF)
+    val borderCol = if (isDarkTheme) Color(0xFF1E2832) else Color(0xFFE2E8F0)
+    val inkPrimary = if (isDarkTheme) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val amberGold = if (isDarkTheme) Color(0xFFE8B86B) else Color(0xFFC68B2C)
+    val emeraldG = if (isDarkTheme) Color(0xFF14B88A) else Color(0xFF0E9B75)
+    val sourceGColor = if (isDarkTheme) Color(0xFF2DD4BF) else Color(0xFF0D9488)
     val strikerPurple = if (isDarkTheme) Color(0xFFA855F7) else Color(0xFF7E22CE)
-    val doubleRed = if (isDarkTheme) Color(0xFFEF4444) else Color(0xFFDC2626)
-    val swapGreen = if (isDarkTheme) Color(0xFF22C55E) else Color(0xFF16A34A)
-    val canvasCenterGlow = if (isDarkTheme) Color(0xFF0F192B) else Color(0xFFFCFBF8)
-    val canvasEdgeBg = if (isDarkTheme) Color(0xFF070A10) else Color(0xFFF1EFE8)
-    val dotGridColor = if (isDarkTheme) Color(0xFF212B3D) else Color(0xFFD6D3C9)
+    val doubleRed = if (isDarkTheme) Color(0xFFF05252) else Color(0xFFDC2626)
+    val swapGreen = if (isDarkTheme) Color(0xFF14B88A) else Color(0xFF0E9B75)
+    val canvasCenterGlow = if (isDarkTheme) Color(0xFF0F1F26) else Color(0xFFFAFBFC)
+    val canvasEdgeBg = if (isDarkTheme) Color(0xFF080B0E) else Color(0xFFF1F5F9)
+    val dotGridColor = if (isDarkTheme) Color(0xFF1B2530) else Color(0xFFD5DCE4)
 
     val density = LocalDensity.current
     val baseWorldOffsets = remember(individuals, validLinks, density) {
@@ -753,11 +753,11 @@ private fun GraphNodeChip(
     val density = LocalDensity.current
     val haloSize = if (isCenterHub) 42.dp else 32.dp
     val coreSize = if (isCenterHub) 22.dp else 17.dp
-    val pillBg = if (isDarkTheme) Color(0xE6111724) else Color(0xF5FFFFFF)
+    val pillBg = if (isDarkTheme) Color(0xE8141B22) else Color(0xF8FFFFFF)
     val pillBorder = when {
         isSelected -> dotColor
-        isDarkTheme -> Color(0xFF283347)
-        else -> Color(0xFFDAD6CA)
+        isDarkTheme -> Color(0xFF1E2832)
+        else -> Color(0xFFE2E8F0)
     }
     val halfWidthPx = with(density) { 58.dp.toPx() }
     val coreCenterOffsetPx = with(density) { (haloSize / 2).toPx() }

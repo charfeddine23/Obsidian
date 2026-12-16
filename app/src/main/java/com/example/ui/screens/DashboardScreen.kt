@@ -319,7 +319,7 @@ fun DashboardScreen(
                                         if (isDashboardOpen) {
                                             tealAccent.copy(alpha = if (isDarkTheme) 0.22f else 0.14f)
                                         } else {
-                                            if (isDarkTheme) Color(0xCC131B22) else palette.cardBackground
+                                            if (isDarkTheme) Color(0xE8141B22) else palette.cardBackground
                                         }
                                     )
                                     .border(
@@ -344,8 +344,8 @@ fun DashboardScreen(
                     }
 
                     // 2. Dark Translucent Liquid Glass Search Field
-                    val searchContainerColor = if (isDarkTheme) Color(0xCC11181F) else palette.cardBackground
-                    val searchUnfocusedBorder = if (isDarkTheme) Color.White.copy(alpha = 0.12f) else palette.cardBorder
+                    val searchContainerColor = if (isDarkTheme) Color(0xDC0F151B) else palette.cardBackground
+                    val searchUnfocusedBorder = if (isDarkTheme) Color.White.copy(alpha = 0.11f) else palette.cardBorder
                     OutlinedTextField(
                         value = searchQuery,
                         onValueChange = { viewModel.setSearchQuery(it) },
@@ -741,9 +741,9 @@ fun DashboardScreen(
         val fabGlow = if (isDarkTheme) Color(0xFF2DD4BF) else palette.emeraldAccent
         val fabSurface = remember(isDarkTheme) {
             if (isDarkTheme) {
-                Brush.verticalGradient(listOf(Color(0xF017242C), Color(0xEE0C1319)))
+                Brush.verticalGradient(listOf(Color(0xF2141B22), Color(0xEE0D1217)))
             } else {
-                Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFEDF3F0)))
+                Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFF1F5F9)))
             }
         }
         val fabRim = remember(isDarkTheme, fabGlow) {

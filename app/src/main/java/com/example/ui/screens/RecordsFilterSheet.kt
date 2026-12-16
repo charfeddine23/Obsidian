@@ -91,9 +91,9 @@ internal fun RecordsUnifiedFilterButton(
             )
         } else if (isDarkTheme) {
             Brush.verticalGradient(
-                0.0f to Color.White.copy(alpha = 0.16f),
-                0.4f to Color(0xFF283440).copy(alpha = 0.90f),
-                1.0f to Color(0xFF19222B).copy(alpha = 0.70f)
+                0.0f to Color.White.copy(alpha = 0.12f),
+                0.45f to Color(0xFF1E2832).copy(alpha = 0.85f),
+                1.0f to Color.White.copy(alpha = 0.04f)
             )
         } else {
             Brush.verticalGradient(
@@ -204,8 +204,8 @@ internal fun RecordsFilterModalSheet(
         (if (draftStatus != RecordStatusFilter.ALL) 1 else 0)
 
     val accentColor = if (isDarkTheme) Color(0xFF2DD4BF) else palette.emeraldAccent
-    val sheetContainerColor = if (isDarkTheme) Color(0xFF10161D) else Color(0xFFF8F7F3)
-    val sectionBg = if (isDarkTheme) Color(0xFF151D25) else Color.White
+    val sheetContainerColor = if (isDarkTheme) Color(0xFF0E141A) else Color(0xFFF5F7F8)
+    val sectionBg = if (isDarkTheme) Color(0xFF141B22) else Color.White
     val sectionBorder = if (isDarkTheme) Color.White.copy(alpha = 0.09f) else palette.cardBorder
 
     ModalBottomSheet(

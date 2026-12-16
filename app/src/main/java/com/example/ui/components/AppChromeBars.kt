@@ -195,9 +195,9 @@ fun LiquidGlassTopBar(
     val topGlassBrush = remember(palette, isDarkTheme) {
         Brush.verticalGradient(
             colors = if (isDarkTheme) {
-                listOf(Color(0xF5181F26), Color(0xF012171C))
+                listOf(Color(0xF2141B22), Color(0xEC0C1116))
             } else {
-                listOf(Color(0xFCFFFFFF), Color(0xF5FAF8F4))
+                listOf(Color(0xFCFFFFFF), Color(0xF5F5F7F8))
             }
         )
     }
@@ -316,7 +316,11 @@ fun LiquidGlassTopBar(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(50))
                                     .background(palette.sagePillBg)
-                                    .border(0.8.dp, palette.cardBorder, RoundedCornerShape(50))
+                                    .border(
+                                        0.8.dp,
+                                        palette.sagePillText.copy(alpha = if (isDarkTheme) 0.24f else 0.18f),
+                                        RoundedCornerShape(50)
+                                    )
                                     .padding(horizontal = 8.dp, vertical = 2.dp)
                             ) {
                                 Text(
@@ -524,9 +528,9 @@ fun LiquidGlassBottomBar(
     val navDockBrush = remember(palette, isDarkTheme) {
         Brush.verticalGradient(
             colors = if (isDarkTheme) {
-                listOf(Color(0xF6181F26), Color(0xF212171C))
+                listOf(Color(0xF4141B22), Color(0xEE0C1116))
             } else {
-                listOf(Color(0xFCFFFFFF), Color(0xF5F8F6F1))
+                listOf(Color(0xFCFFFFFF), Color(0xF5F5F7F8))
             }
         )
     }
@@ -634,22 +638,36 @@ private fun BottomNavItem(
     modifier: Modifier = Modifier
 ) {
     val glassConfig = LocalLiquidGlassConfig.current
+    val activeBgTarget = if (isSelected) {
+        if (isDarkTheme) Color(0xFF132228) else Color(0xFF0F172A)
+    } else {
+        Color.Transparent
+    }
     val bgColor by animateColorAsState(
-        targetValue = if (isSelected) palette.ctaBackground else Color.Transparent,
+        targetValue = activeBgTarget,
         animationSpec = tween(160),
         label = "nav_bg"
     )
+    val activeBorderColor by animateColorAsState(
+        targetValue = if (isSelected && isDarkTheme) {
+            palette.sagePillText.copy(alpha = 0.34f)
+        } else {
+            Color.Transparent
+        },
+        animationSpec = tween(160),
+        label = "nav_border"
+    )
     val iconScale by animateFloatAsState(
-        targetValue = if (isSelected) 1.08f else 1f,
+        targetValue = if (isSelected) 1.06f else 1f,
         animationSpec = spring(dampingRatio = 0.65f, stiffness = 480f),
         label = "nav_icon_scale"
     )
     val contentTint by animateColorAsState(
         targetValue = if (isSelected) {
-            if (glassConfig.customGlassEnabled) {
-                palette.inkPrimary
+            if (isDarkTheme) {
+                palette.sagePillText
             } else {
-                palette.ctaContent
+                Color.White
             }
         } else {
             palette.inkSecondary
@@ -663,6 +681,7 @@ private fun BottomNavItem(
     } else {
         24.dp
     }
+    val navShape = RoundedCornerShape(navItemCorner)
     Box(
         modifier = modifier
             .height(48.dp)
@@ -670,7 +689,7 @@ private fun BottomNavItem(
             .then(
                 if (glassConfig.customGlassEnabled && isSelected) {
                     Modifier.liquidGlassSurface(
-                        accentColor = palette.verifiedEmerald,
+                        accentColor = palette.sagePillText,
                         isDarkTheme = isDarkTheme,
                         isButton = true,
                         selected = true,
@@ -678,8 +697,9 @@ private fun BottomNavItem(
                     )
                 } else {
                     Modifier
-                        .clip(RoundedCornerShape(navItemCorner))
+                        .clip(navShape)
                         .background(bgColor)
+                        .border(0.9.dp, activeBorderColor, navShape)
                 }
             )
             .clickable(onClick = onClick)

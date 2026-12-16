@@ -80,15 +80,15 @@ const val INVENTORY_LONG_PRESS_MS = 1000L
 
 @Composable
 fun cardGlassBackground(isDarkTheme: Boolean): Color =
-    if (isDarkTheme) Color(0xFF151B20) else Color(0xFFFFFFFF)
+    if (isDarkTheme) Color(0xFF0F151B) else Color(0xFFFFFFFF)
 
 @Composable
 fun cardPrimaryTextColor(isDarkTheme: Boolean): Color =
-    if (isDarkTheme) Color(0xFFF5F7F6) else Color(0xFF181A1C)
+    if (isDarkTheme) Color(0xFFF8FAFC) else Color(0xFF0F172A)
 
 @Composable
 fun cardSecondaryTextColor(isDarkTheme: Boolean): Color =
-    if (isDarkTheme) Color(0xFFC2CBC5) else Color(0xFF555E59)
+    if (isDarkTheme) Color(0xFF94A3B8) else Color(0xFF475569)
 
 fun readableInventoryAccent(color: Color, isDarkTheme: Boolean): Color {
     if (isDarkTheme) return color

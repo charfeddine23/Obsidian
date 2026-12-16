@@ -608,11 +608,11 @@ internal fun EditorialEmptyDirectoryArtwork(
         val personX = w * 0.39f
         val headY = h * 0.29f
         drawCircle(
-            color = Color(0xFF1F2430),
+            color = Color(0xFF172029),
             radius = 7.dp.toPx(),
             center = Offset(personX, headY)
         )
-        // Mustard torso
+        // Champagne-gold torso
         val torso = Path().apply {
             moveTo(personX - 11.dp.toPx(), h * 0.36f)
             lineTo(personX + 12.dp.toPx(), h * 0.36f)
@@ -620,17 +620,17 @@ internal fun EditorialEmptyDirectoryArtwork(
             lineTo(personX - 10.dp.toPx(), h * 0.56f)
             close()
         }
-        drawPath(torso, color = Color(0xFFF2B749))
+        drawPath(torso, color = Color(0xFFE8B86B))
         // Trousers / legs
         drawLine(
-            color = Color(0xFF202530),
+            color = Color(0xFF1A232C),
             start = Offset(personX - 5.dp.toPx(), h * 0.55f),
             end = Offset(personX - 8.dp.toPx(), h * 0.85f),
             strokeWidth = 6.5.dp.toPx(),
             cap = StrokeCap.Round
         )
         drawLine(
-            color = Color(0xFF202530),
+            color = Color(0xFF1A232C),
             start = Offset(personX + 4.dp.toPx(), h * 0.55f),
             end = Offset(personX + 10.dp.toPx(), h * 0.85f),
             strokeWidth = 6.5.dp.toPx(),
@@ -653,7 +653,7 @@ internal fun EditorialEmptyDirectoryArtwork(
         }
         drawPath(
             path = arrowPath,
-            color = Color(0xFF273043),
+            color = Color(0xFF1E2832),
             style = Stroke(width = 1.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
         )
     }

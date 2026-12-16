@@ -114,23 +114,23 @@ fun LiquidGlassBackground(
                 }
                 val topWash = Brush.radialGradient(
                     colors = listOf(
-                        palette.sageHeroTop.copy(alpha = if (darkTheme) 0.30f else 0.50f),
+                        palette.sageHeroTop.copy(alpha = if (darkTheme) 0.42f else 0.50f),
                         Color.Transparent
                     ),
-                    center = Offset(canvasW * 0.45f, canvasH * 0.03f),
+                    center = Offset(canvasW * 0.50f, canvasH * 0.04f),
                     radius = rTop
                 )
-                val champagneWash = Brush.radialGradient(
+                val tealMicroWash = Brush.radialGradient(
                     colors = listOf(
-                        palette.amberAccent.copy(alpha = if (darkTheme) 0.075f else 0.065f),
+                        palette.sagePillText.copy(alpha = if (darkTheme) 0.04f else 0.045f),
                         Color.Transparent
                     ),
-                    center = Offset(canvasW * 0.92f, canvasH * 0.18f),
+                    center = Offset(canvasW * 0.90f, canvasH * 0.20f),
                     radius = rAccent
                 )
                 val bottomJadeWash = Brush.radialGradient(
                     colors = listOf(
-                        palette.verifiedEmerald.copy(alpha = if (darkTheme) 0.055f else 0.045f),
+                        palette.verifiedEmerald.copy(alpha = if (darkTheme) 0.035f else 0.035f),
                         Color.Transparent
                     ),
                     center = Offset(canvasW * 0.12f, canvasH * 0.92f),
@@ -138,7 +138,7 @@ fun LiquidGlassBackground(
                 )
                 onDrawBehind {
                     drawRect(brush = topWash)
-                    drawRect(brush = champagneWash)
+                    drawRect(brush = tealMicroWash)
                     drawRect(brush = bottomJadeWash)
                 }
             }
@@ -163,9 +163,9 @@ fun LiquidGlassCard(
     val fillBrush = remember(palette, darkTheme) {
         Brush.verticalGradient(
             colors = if (darkTheme) {
-                listOf(Color(0xFF171D23), palette.cardBackground)
+                listOf(Color(0xE8141B22), Color(0xDC0D1217))
             } else {
-                listOf(Color(0xFFFFFFFF), Color(0xFFFCFBF9))
+                listOf(Color(0xFFFFFFFF), Color(0xFFFAFBFC))
             }
         )
     }
@@ -656,18 +656,18 @@ fun BoxScope.TopFrostedLiquidGlassVeil(
     val veilBrush = remember(isDarkTheme) {
         if (isDarkTheme) {
             Brush.verticalGradient(
-                0.00f to Color(0xD40A0D10),
-                0.45f to Color(0xAA0A0D10),
-                0.76f to Color(0x5E0A0D10),
-                0.91f to Color(0x220A0D10),
+                0.00f to Color(0xD4080B0E),
+                0.45f to Color(0xAA080B0E),
+                0.76f to Color(0x5E080B0E),
+                0.91f to Color(0x22080B0E),
                 1.00f to Color.Transparent
             )
         } else {
             Brush.verticalGradient(
-                0.00f to Color(0xD4F6F5F1),
-                0.45f to Color(0xAAF6F5F1),
-                0.76f to Color(0x5CF6F5F1),
-                0.91f to Color(0x22F6F5F1),
+                0.00f to Color(0xD4F5F7F8),
+                0.45f to Color(0xAAF5F7F8),
+                0.76f to Color(0x5CF5F7F8),
+                0.91f to Color(0x22F5F7F8),
                 1.00f to Color.Transparent
             )
         }
@@ -693,18 +693,18 @@ fun BoxScope.TopBottomEdgeFadeBlurOverlay(
     val topFrostBrush = remember(isDarkTheme) {
         if (isDarkTheme) {
             Brush.verticalGradient(
-                0.00f to Color(0xC20A0D10),
-                0.32f to Color(0x8A0A0D10),
-                0.64f to Color(0x420A0D10),
-                0.86f to Color(0x160A0D10),
+                0.00f to Color(0xC2080B0E),
+                0.32f to Color(0x8A080B0E),
+                0.64f to Color(0x42080B0E),
+                0.86f to Color(0x16080B0E),
                 1.00f to Color.Transparent
             )
         } else {
             Brush.verticalGradient(
-                0.00f to Color(0xC8F6F5F1),
-                0.35f to Color(0x8EF6F5F1),
-                0.68f to Color(0x42F6F5F1),
-                0.88f to Color(0x16F6F5F1),
+                0.00f to Color(0xC8F5F7F8),
+                0.35f to Color(0x8EF5F7F8),
+                0.68f to Color(0x42F5F7F8),
+                0.88f to Color(0x16F5F7F8),
                 1.00f to Color.Transparent
             )
         }
@@ -714,18 +714,18 @@ fun BoxScope.TopBottomEdgeFadeBlurOverlay(
         if (isDarkTheme) {
             Brush.verticalGradient(
                 0.00f to Color.Transparent,
-                0.14f to Color(0x160A0D10),
-                0.36f to Color(0x420A0D10),
-                0.68f to Color(0x8A0A0D10),
-                1.00f to Color(0xCC0A0D10)
+                0.14f to Color(0x16080B0E),
+                0.36f to Color(0x42080B0E),
+                0.68f to Color(0x8A080B0E),
+                1.00f to Color(0xCC080B0E)
             )
         } else {
             Brush.verticalGradient(
                 0.00f to Color.Transparent,
-                0.12f to Color(0x16F6F5F1),
-                0.32f to Color(0x42F6F5F1),
-                0.65f to Color(0x8EF6F5F1),
-                1.00f to Color(0xD4F6F5F1)
+                0.12f to Color(0x16F5F7F8),
+                0.32f to Color(0x42F5F7F8),
+                0.65f to Color(0x8EF5F7F8),
+                1.00f to Color(0xD4F5F7F8)
             )
         }
     }

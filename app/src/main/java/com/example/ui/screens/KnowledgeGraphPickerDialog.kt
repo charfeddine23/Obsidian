@@ -101,19 +101,19 @@ fun GraphIndividualPickerDialog(
         }
     }
 
-    val cardBg = if (isDarkTheme) Color(0xFF0C111B) else Color(0xFFFFFFFF)
-    val surfaceElevated = if (isDarkTheme) Color(0xFF141B29) else Color(0xFFF7F5F0)
-    val cardItemBg = if (isDarkTheme) Color(0xFF111826) else Color(0xFFFAF9F6)
-    val borderCol = if (isDarkTheme) Color(0xFF243044) else Color(0xFFE4E1D8)
-    val inkPrimary = if (isDarkTheme) Color(0xFFF4F6FA) else Color(0xFF161819)
-    val inkMuted = if (isDarkTheme) Color(0xFF8E99AD) else Color(0xFF6B736E)
-    val amberAccent = if (isDarkTheme) Color(0xFFF6BA59) else Color(0xFFC68B2C)
-    val emeraldAccent = if (isDarkTheme) Color(0xFF22C58A) else Color(0xFF0E9B75)
+    val cardBg = if (isDarkTheme) Color(0xFF0F151B) else Color(0xFFFFFFFF)
+    val surfaceElevated = if (isDarkTheme) Color(0xFF172029) else Color(0xFFF5F7F8)
+    val cardItemBg = if (isDarkTheme) Color(0xFF131B23) else Color(0xFFFAFBFC)
+    val borderCol = if (isDarkTheme) Color(0xFF1E2832) else Color(0xFFE2E8F0)
+    val inkPrimary = if (isDarkTheme) Color(0xFFF8FAFC) else Color(0xFF0F172A)
+    val inkMuted = if (isDarkTheme) Color(0xFF94A3B8) else Color(0xFF64748B)
+    val amberAccent = if (isDarkTheme) Color(0xFFE8B86B) else Color(0xFFC68B2C)
+    val emeraldAccent = if (isDarkTheme) Color(0xFF14B88A) else Color(0xFF0E9B75)
     val lavenderAccent = if (isDarkTheme) Color(0xFFA855F7) else Color(0xFF7E22CE)
-    val sameCatAccent = if (isDarkTheme) Color(0xFF38BDF8) else Color(0xFF0284C7)
-    val doubleCoral = if (isDarkTheme) Color(0xFFEF4444) else Color(0xFFDC2626)
-    val sourceGColor = if (isDarkTheme) Color(0xFFFF8C42) else Color(0xFFD96B27)
-    val swapTeal = if (isDarkTheme) Color(0xFF22C55E) else Color(0xFF16A34A)
+    val sameCatAccent = if (isDarkTheme) Color(0xFF22D3EE) else Color(0xFF0284C7)
+    val doubleCoral = if (isDarkTheme) Color(0xFFF05252) else Color(0xFFDC2626)
+    val sourceGColor = if (isDarkTheme) Color(0xFF2DD4BF) else Color(0xFF0D9488)
+    val swapTeal = if (isDarkTheme) Color(0xFF14B88A) else Color(0xFF0E9B75)
 
     val modeAccent = when (mode) {
         GraphPickerMode.SINGLE_STRIKER -> lavenderAccent
