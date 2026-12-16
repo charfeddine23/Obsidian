@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
@@ -171,6 +172,12 @@ class HomeScreenRedesignTest {
             "Knowledge Graph card bottom (${kgBounds.bottom}) must stay clear above BottomBar (${bottomBarBounds.top})",
             kgBounds.bottom <= bottomBarBounds.top
         )
+        assertEquals(0, composeRule.onAllNodesWithText("Hold 2s for start date", substring = true).fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("Behavioral Telemetry", substring = true).fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("Open Strike Console", substring = true).fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("nodes", substring = true).fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("Head-to-Head Metrics", substring = true).fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText(" vs ", substring = true).fetchSemanticsNodes().size)
 
         // 4. Tapping centered avatar navigates to ProfileScreen
         composeRule.onNodeWithTag("home_profile_avatar").performClick()

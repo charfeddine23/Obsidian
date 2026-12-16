@@ -251,7 +251,7 @@ class GoogleAuthAndCloudSyncTest {
         assertTrue(beforeHookCalled)
 
         composeRule.waitForIdle()
-        // Main launch starts directly on the Map screen
-        composeRule.onNodeWithTag("first_strike_heatmap_screen").assertIsDisplayed()
+        // Main launch starts directly on the Home screen
+        composeRule.onNodeWithTag("home_screen").assertIsDisplayed()
     }
 }

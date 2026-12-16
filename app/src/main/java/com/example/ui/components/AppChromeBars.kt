@@ -640,7 +640,7 @@ private fun BottomNavItem(
 ) {
     val glassConfig = LocalLiquidGlassConfig.current
     val activeBgTarget = if (isSelected) {
-        if (isDarkTheme) Color(0xFF132228) else Color(0xFF0F172A)
+        if (isDarkTheme) Color(0xFF132228) else palette.sagePillBg
     } else {
         Color.Transparent
     }
@@ -650,8 +650,8 @@ private fun BottomNavItem(
         label = "nav_bg"
     )
     val activeBorderColor by animateColorAsState(
-        targetValue = if (isSelected && isDarkTheme) {
-            palette.sagePillText.copy(alpha = 0.34f)
+        targetValue = if (isSelected) {
+            palette.sagePillText.copy(alpha = if (isDarkTheme) 0.34f else 0.28f)
         } else {
             Color.Transparent
         },
@@ -668,7 +668,7 @@ private fun BottomNavItem(
             if (isDarkTheme) {
                 palette.sagePillText
             } else {
-                Color.White
+                Color.Black
             }
         } else {
             palette.inkSecondary

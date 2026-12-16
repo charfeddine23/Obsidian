@@ -74,9 +74,6 @@ fun HomeScreen(
     val allIndividuals by viewModel.allIndividuals.collectAsStateWithLifecycle()
     val allStrikeEvents by viewModel.allStrikeEvents.collectAsStateWithLifecycle()
     val allTimeStrikesCount by viewModel.allTimeStrikesCount.collectAsStateWithLifecycle()
-    val personA by viewModel.personA.collectAsStateWithLifecycle()
-    val personB by viewModel.personB.collectAsStateWithLifecycle()
-    val knowledgeGraphState by viewModel.knowledgeGraphState.collectAsStateWithLifecycle()
     val cloudSyncStatus by viewModel.cloudSyncStatus.collectAsStateWithLifecycle()
 
     val rawProfileName by ProfileManager.userName.collectAsStateWithLifecycle()
@@ -241,18 +238,9 @@ fun HomeScreen(
 
             // 2. ROW 2 (FULL-WIDTH CARD): Head-to-Head Comparison
             item(key = "comparison_banner") {
-                val currentA = personA
-                val currentB = personB
-                val matchupSummary = when {
-                    currentA != null && currentB != null -> "${currentA.fullName} vs ${currentB.fullName}"
-                    isAr -> "مقارنة تحليلية للأفراد • ${allIndividuals.size} ملف"
-                    isFr -> "Comparaison analytique • ${allIndividuals.size} fiches"
-                    else -> "Head-to-Head Metrics • ${allIndividuals.size} profiles"
-                }
-
                 HomeWideActionCard(
                     title = "Comparison",
-                    subtitle = matchupSummary,
+                    subtitle = null,
                     leadingIcon = Icons.AutoMirrored.Filled.CompareArrows,
                     leadingDescription = "Comparison",
                     palette = palette,
@@ -331,9 +319,9 @@ fun HomeScreen(
                 HomeWideActionCard(
                     title = "Add Strike",
                     subtitle = when {
-                        isAr -> "تسجيل وإدارة الضربات • ${nf.format(totalAllTimeStrikes)} ضربة"
-                        isFr -> "Console Strike • ${nf.format(totalAllTimeStrikes)} strikes"
-                        else -> "Open Strike Console • ${nf.format(totalAllTimeStrikes)} total strikes"
+                        isAr -> "${nf.format(totalAllTimeStrikes)} ضربة"
+                        isFr -> "${nf.format(totalAllTimeStrikes)} strikes au total"
+                        else -> "${nf.format(totalAllTimeStrikes)} total strikes"
                     },
                     leadingIcon = Icons.Default.Bolt,
                     leadingDescription = "Add Strike",
@@ -350,33 +338,9 @@ fun HomeScreen(
 
             // 5. ROW 5 (FULL-WIDTH CARD): Knowledge Graph Explorer
             item(key = "knowledge_graph_entry") {
-                val sourceGLabel = knowledgeGraphState.sourceG.displayName(isAr)
-                val validNodeIds = remember(allIndividuals) {
-                    allIndividuals.mapTo(hashSetOf()) { it.id }
-                }
-                val validKgLinksCount = remember(knowledgeGraphState, validNodeIds) {
-                    val direct = knowledgeGraphState.links.count {
-                        it.strikerId in validNodeIds && it.receiverId in validNodeIds
-                    }
-                    val doubles = knowledgeGraphState.doubleStrikes.count {
-                        it.strikerAId in validNodeIds &&
-                            it.strikerBId in validNodeIds &&
-                            (it.targetGId == null || it.targetGId in validNodeIds)
-                    }
-                    val swaps = knowledgeGraphState.swapStrikes.count {
-                        it.personAId in validNodeIds && it.personBId in validNodeIds
-                    }
-                    direct + doubles + swaps
-                }
-                val kgSummary = when {
-                    isAr -> "$sourceGLabel • ${allIndividuals.size + 1} عقدة • $validKgLinksCount رابط"
-                    isFr -> "$sourceGLabel • ${allIndividuals.size + 1} nœuds • $validKgLinksCount liens"
-                    else -> "$sourceGLabel • ${allIndividuals.size + 1} nodes • $validKgLinksCount links"
-                }
-
                 HomeWideActionCard(
                     title = "Knowledge Graph",
-                    subtitle = kgSummary,
+                    subtitle = null,
                     leadingIcon = Icons.Default.Hub,
                     leadingDescription = "Knowledge Graph",
                     palette = palette,

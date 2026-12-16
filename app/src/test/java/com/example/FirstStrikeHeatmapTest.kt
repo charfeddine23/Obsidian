@@ -297,7 +297,14 @@ class FirstStrikeHeatmapTest {
     fun launchOpensHomeScreen_andHeatmapOpensOnDemandHidingTopAndBottomBars() {
         composeRule.waitForIdle()
 
-        // Launch ALWAYS opens directly on the Map (First-Strike Heatmap) as the main screen with TopBar & BottomBar hidden
+        // Launch opens directly on Home with TopBar & BottomBar visible
+        composeRule.onNodeWithTag("home_screen").assertIsDisplayed()
+        composeRule.onNodeWithTag("top_bar_outer_container").assertIsDisplayed()
+        composeRule.onNodeWithTag("bottom_bar_outer_container").assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithTag("first_strike_heatmap_screen").fetchSemanticsNodes().size)
+
+        // Tap Heatmap card on Home -> opens First-Strike Heatmap and hides TopBar & BottomBar
+        openHeatmapFromHome()
         composeRule.onNodeWithTag("first_strike_heatmap_screen").assertIsDisplayed()
         composeRule.onNodeWithTag("heatmap_lower_hud_dock").assertIsDisplayed()
         composeRule.onNodeWithTag("heatmap_swipe_up_hide_btn").assertIsDisplayed()
@@ -725,6 +732,7 @@ class FirstStrikeHeatmapTest {
     @Test
     fun curtainDragUpFromHeatmapAndPullDownFromTopBar_tracksFingerAndTransitionsSmoothly() {
         composeRule.waitForIdle()
+        openHeatmapFromHome()
         composeRule.onNodeWithTag("first_strike_heatmap_screen").assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodesWithTag("top_bar_outer_container").fetchSemanticsNodes().size)
 

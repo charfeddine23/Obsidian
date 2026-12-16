@@ -539,8 +539,8 @@ fun LiquidGlassApp(
     }
 
     val curtainScope = rememberCoroutineScope()
-    // 0f = Full-screen First-Strike Heatmap (Main/Home screen), 1f = Secondary Application Pages
-    val heatmapCurtainProgress = remember { Animatable(0f) }
+    // 0f = Full-screen First-Strike Heatmap, 1f = Main Application Pages (Home initial screen)
+    val heatmapCurtainProgress = remember { Animatable(1f) }
     val showHeatmapEntry by remember { derivedStateOf { heatmapCurtainProgress.value < 0.5f } }
     var activeCurtainJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     fun animateCurtainTo(target: Float, initialVelocityProgress: Float = 0f) {
@@ -689,9 +689,9 @@ fun LiquidGlassApp(
         }
     }
 
-    // Hardware/gesture BackHandler: Map (0f) is the root/main screen; Back from HOME returns to Map, and secondary screens navigate back cleanly
-    BackHandler(enabled = !showHeatmapEntry && currentScreen == AppScreen.HOME) {
-        animateCurtainTo(0f)
+    // Hardware/gesture BackHandler: HOME (1f) is the root/main screen; Back from Heatmap returns to HOME, and secondary screens navigate back cleanly
+    BackHandler(enabled = showHeatmapEntry) {
+        animateCurtainTo(1f)
     }
     BackHandler(enabled = !showHeatmapEntry && currentScreen == AppScreen.STRIKES_LOG) {
         currentScreen = AppScreen.STRIKER_DETAIL

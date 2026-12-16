@@ -214,33 +214,19 @@ internal fun FlameHeroTile(
                 )
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text(
-                    text = when {
-                        isAr -> "شعلة الالتزام"
-                        isFr -> "Flamme"
-                        else -> "Flame Core"
-                    },
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    fontFamily = PlusJakartaSans,
-                    color = palette.inkPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = when {
-                        isAr -> "اضغط ٢ث للتعديل"
-                        isFr -> "Maintenir 2s"
-                        else -> "Hold 2s for start date"
-                    },
-                    fontSize = 11.sp,
-                    fontFamily = PlusJakartaSans,
-                    color = palette.inkMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+            Text(
+                text = when {
+                    isAr -> "شعلة الالتزام"
+                    isFr -> "Flamme"
+                    else -> "Flame Core"
+                },
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = PlusJakartaSans,
+                color = palette.inkPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
@@ -322,33 +308,19 @@ internal fun DnaHeroTile(
                 )
             }
 
-            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text(
-                    text = when {
-                        isAr -> "سجل الانحرافات"
-                        isFr -> "Piste ADN"
-                        else -> "DNA & Track"
-                    },
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    fontFamily = PlusJakartaSans,
-                    color = palette.inkPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = when {
-                        isAr -> "التحليل والسلوكيات"
-                        isFr -> "Analyse & Écarts"
-                        else -> "Behavioral Telemetry"
-                    },
-                    fontSize = 11.sp,
-                    fontFamily = PlusJakartaSans,
-                    color = palette.inkMuted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+            Text(
+                text = when {
+                    isAr -> "سجل الانحرافات"
+                    isFr -> "Piste ADN"
+                    else -> "DNA & Track"
+                },
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = PlusJakartaSans,
+                color = palette.inkPrimary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
@@ -396,7 +368,7 @@ internal fun HomeCommandSurface(
 @Composable
 internal fun HomeWideActionCard(
     title: String,
-    subtitle: String,
+    subtitle: String? = null,
     leadingIcon: ImageVector,
     leadingDescription: String,
     palette: EditorialProfilePalette,
@@ -446,15 +418,17 @@ internal fun HomeWideActionCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Text(
-                        text = subtitle,
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Normal,
-                        fontFamily = PlusJakartaSans,
-                        color = palette.inkSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    if (!subtitle.isNullOrBlank()) {
+                        Text(
+                            text = subtitle,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Normal,
+                            fontFamily = PlusJakartaSans,
+                            color = palette.inkSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
 
