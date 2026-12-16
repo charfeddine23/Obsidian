@@ -27,9 +27,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MilitaryTech
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
@@ -53,6 +55,7 @@ import com.example.data.profile.AvatarItem
 import com.example.data.profile.ProfileManager
 import com.example.data.profile.ProfileMasterInventory
 import com.example.data.profile.TitleItem
+import com.example.ui.components.ObsidianAvatarMedia
 import com.example.ui.components.getAvatarVector
 import com.example.ui.theme.DayPurple
 import com.example.ui.theme.EditorialPillBadge
@@ -411,7 +414,9 @@ fun AvatarsSubPage(
     equippedAvatar: AvatarItem,
     onBack: () -> Unit,
     onOpenGuide: () -> Unit,
-    onShowTooltip: (InventoryTooltipSpec) -> Unit
+    onShowTooltip: (InventoryTooltipSpec) -> Unit,
+    googlePhotoUrl: String? = null,
+    useGoogleAccountPhoto: Boolean = true
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -424,6 +429,14 @@ fun AvatarsSubPage(
             InventoryUnlockFilter.LOCKED -> allGameAvatars.filter { !unlockedAvatarIds.contains(it.id) }
         }
     }
+    val hasGooglePhoto = !googlePhotoUrl.isNullOrBlank()
+    val isGooglePhotoActive = useGoogleAccountPhoto && hasGooglePhoto
+    val activeAvatarLabel = if (isGooglePhotoActive) {
+        locText(currentLang, "صورة حساب Google", "Photo Google", "Google Photo")
+    } else {
+        equippedAvatar.getLocalizedName(currentLang)
+    }
+
     val scaffoldPadding = LocalScaffoldContentPadding.current
     val palette = rememberEditorialProfilePalette(isDarkTheme)
 
@@ -447,12 +460,13 @@ fun AvatarsSubPage(
                 title = locText(currentLang, "الأفاتار", "Avatars", "Avatars"),
                 subtitle = locText(
                     currentLang,
-                    "المتوفر: ${unlockedAvatarIds.size} / ${allGameAvatars.size} • المفعّل: ${equippedAvatar.getLocalizedName(currentLang)}",
-                    "Débloqués : ${unlockedAvatarIds.size} / ${allGameAvatars.size} • Actif : ${equippedAvatar.getLocalizedName(currentLang)}",
-                    "Unlocked: ${unlockedAvatarIds.size} / ${allGameAvatars.size} • Active: ${equippedAvatar.getLocalizedName(currentLang)}"
+                    "المتوفر: ${unlockedAvatarIds.size} / ${allGameAvatars.size} • المفعّل: $activeAvatarLabel",
+                    "Débloqués : ${unlockedAvatarIds.size} / ${allGameAvatars.size} • Actif : $activeAvatarLabel",
+                    "Unlocked: ${unlockedAvatarIds.size} / ${allGameAvatars.size} • Active: $activeAvatarLabel"
                 ),
                 accentColor = avatarPinkAccent,
                 icon = getAvatarVector(equippedAvatar.badgeIconName),
+                avatarPhotoUrl = if (isGooglePhotoActive) googlePhotoUrl else null,
                 currentLang = currentLang,
                 isDarkTheme = isDarkTheme,
                 isHapticEnabled = isHapticEnabled,
@@ -474,6 +488,28 @@ fun AvatarsSubPage(
             )
         }
 
+        if (unlockFilter != InventoryUnlockFilter.LOCKED) {
+            item(key = "google_account_avatar_card") {
+                GoogleAccountAvatarCard(
+                    googlePhotoUrl = googlePhotoUrl,
+                    useGoogleAccountPhoto = useGoogleAccountPhoto,
+                    fallbackAvatar = equippedAvatar,
+                    currentLang = currentLang,
+                    isDarkTheme = isDarkTheme,
+                    onActivate = {
+                        HapticHelper.triggerActionHaptic(context, isHapticEnabled)
+                        view.playSoundEffect(SoundEffectConstants.CLICK)
+                        ProfileManager.setUseGoogleAccountPhoto(context, true)
+                    },
+                    onDisable = {
+                        HapticHelper.triggerActionHaptic(context, isHapticEnabled)
+                        view.playSoundEffect(SoundEffectConstants.CLICK)
+                        ProfileManager.setUseGoogleAccountPhoto(context, false)
+                    }
+                )
+            }
+        }
+
         items(
             items = filteredAvatars.chunked(2),
             key = { row -> row.joinToString("_") { it.id } }
@@ -486,7 +522,7 @@ fun AvatarsSubPage(
             ) {
                 rowAvatars.forEach { avatar ->
                     val isUnlocked = unlockedAvatarIds.contains(avatar.id)
-                    val isEquipped = equippedAvatar.id == avatar.id
+                    val isEquipped = !isGooglePhotoActive && equippedAvatar.id == avatar.id
 
                     InventoryAvatarCard(
                         avatar = avatar,
@@ -514,6 +550,229 @@ fun AvatarsSubPage(
         }
 
         item { Spacer(modifier = Modifier.height(72.dp)) }
+    }
+}
+
+@Composable
+private fun GoogleAccountAvatarCard(
+    googlePhotoUrl: String?,
+    useGoogleAccountPhoto: Boolean,
+    fallbackAvatar: AvatarItem,
+    currentLang: String,
+    isDarkTheme: Boolean,
+    onActivate: () -> Unit,
+    onDisable: () -> Unit
+) {
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
+    val hasPhoto = !googlePhotoUrl.isNullOrBlank()
+    val activeEmerald = palette.verifiedEmerald
+    val tealAccent = palette.sagePillText
+    val cardShape = RoundedCornerShape(22.dp)
+
+    val subtitle = when {
+        useGoogleAccountPhoto && hasPhoto -> locText(
+            currentLang,
+            "مفعّلة الآن كصورة ملفك الشخصي",
+            "Active comme photo de profil",
+            "Active as your profile picture"
+        )
+        hasPhoto -> locText(
+            currentLang,
+            "متوفرة من حسابك على Google • اضغط للتفعيل",
+            "Disponible depuis Google • Touchez pour activer",
+            "Available from your Google account • Tap to activate"
+        )
+        useGoogleAccountPhoto -> locText(
+            currentLang,
+            "تُفعَّل تلقائياً عند توفر صورة لحساب Google",
+            "Activée automatiquement dès qu'une photo Google est liée",
+            "Automatically shown when a Google account photo is linked"
+        )
+        else -> locText(
+            currentLang,
+            "معطّلة حالياً • يتم عرض أفاتار اللعبة",
+            "Désactivée • L'avatar du jeu est affiché",
+            "Disabled • Game avatar is shown instead"
+        )
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(
+                elevation = 6.dp,
+                shape = cardShape,
+                ambientColor = Color(0x14000000),
+                spotColor = Color(0x18000000)
+            )
+            .clip(cardShape)
+            .background(palette.cardBackground)
+            .border(
+                width = if (useGoogleAccountPhoto) 1.5.dp else 1.dp,
+                color = if (useGoogleAccountPhoto) activeEmerald.copy(alpha = 0.72f) else palette.cardBorder,
+                shape = cardShape
+            )
+            .testTag("inv_google_avatar_card")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(50.dp)
+                    .clip(CircleShape)
+                    .background(palette.sagePillBg)
+                    .border(
+                        width = 1.2.dp,
+                        color = if (useGoogleAccountPhoto) activeEmerald else palette.cardBorder,
+                        shape = CircleShape
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                ObsidianAvatarMedia(
+                    avatar = fallbackAvatar.copy(badgeIconName = "person"),
+                    googlePhotoUrl = googlePhotoUrl,
+                    useGoogleAccountPhoto = hasPhoto,
+                    contentDescription = locText(
+                        currentLang,
+                        "صورة حساب Google",
+                        "Photo du compte Google",
+                        "Google Account Photo"
+                    ),
+                    iconTint = tealAccent,
+                    iconSize = 24.dp,
+                    modifier = Modifier.fillMaxSize(),
+                    photoTestTag = "inv_google_avatar_preview_photo"
+                )
+            }
+
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = locText(
+                            currentLang,
+                            "صورة حساب Google",
+                            "Photo Google",
+                            "Google Account"
+                        ),
+                        fontSize = 15.sp,
+                        fontFamily = PlayfairDisplay,
+                        fontWeight = FontWeight.Bold,
+                        color = palette.inkPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    EditorialPillBadge(
+                        text = if (useGoogleAccountPhoto && !hasPhoto) {
+                            locText(currentLang, "تلقائي", "Auto", "Auto")
+                        } else {
+                            "Google"
+                        },
+                        palette = palette,
+                        backgroundColor = palette.sagePillBg,
+                        textColor = if (useGoogleAccountPhoto) activeEmerald else tealAccent,
+                        borderColor = if (useGoogleAccountPhoto) {
+                            activeEmerald.copy(alpha = 0.4f)
+                        } else {
+                            palette.cardBorder
+                        }
+                    )
+                }
+                Spacer(modifier = Modifier.height(3.dp))
+                Text(
+                    text = subtitle,
+                    fontSize = 11.sp,
+                    fontFamily = PlusJakartaSans,
+                    color = palette.inkSecondary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    lineHeight = 15.sp
+                )
+            }
+
+            if (useGoogleAccountPhoto) {
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(palette.sagePillBg)
+                            .border(1.dp, activeEmerald, RoundedCornerShape(50))
+                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                            .testTag("inv_google_avatar_active")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CheckCircle,
+                            contentDescription = null,
+                            tint = activeEmerald,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = locText(currentLang, "مفعّل", "Actif", "Active"),
+                            fontSize = 11.sp,
+                            fontFamily = PlusJakartaSans,
+                            fontWeight = FontWeight.Bold,
+                            color = activeEmerald,
+                            maxLines = 1
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = onDisable,
+                        shape = RoundedCornerShape(50),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, palette.cardBorder),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .heightIn(min = 48.dp)
+                            .testTag("inv_deactivate_google_avatar")
+                    ) {
+                        Text(
+                            text = locText(currentLang, "إيقاف", "Désactiver", "Disable"),
+                            fontSize = 11.sp,
+                            fontFamily = PlusJakartaSans,
+                            fontWeight = FontWeight.SemiBold,
+                            color = palette.inkSecondary,
+                            maxLines = 1
+                        )
+                    }
+                }
+            } else {
+                Button(
+                    onClick = onActivate,
+                    shape = RoundedCornerShape(50),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = palette.ctaBackground,
+                        contentColor = palette.ctaContent
+                    ),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .heightIn(min = 48.dp)
+                        .testTag("inv_activate_google_avatar")
+                ) {
+                    Text(
+                        text = locText(currentLang, "تفعيل", "Activer", "Activate"),
+                        fontSize = 11.5.sp,
+                        fontFamily = PlusJakartaSans,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
+                }
+            }
+        }
     }
 }
 

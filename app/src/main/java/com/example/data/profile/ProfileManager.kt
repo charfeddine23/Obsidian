@@ -29,6 +29,8 @@ object ProfileManager {
     private const val KEY_UNLOCKED_AVATARS = "key_unlocked_avatars"
     private const val KEY_UNLOCKED_TITLES = "key_unlocked_titles"
     private const val KEY_TITLE_REGRIND_TARGETS_JSON = "key_title_regrind_targets_json"
+    private const val KEY_GOOGLE_PHOTO_URL = "key_google_photo_url"
+    private const val KEY_USE_GOOGLE_PHOTO = "key_use_google_photo"
 
     const val MILESTONE_PEAK_REGRIND_FLAME_GAIN: Long = 5_000L
 
@@ -70,6 +72,12 @@ object ProfileManager {
 
     private val _titleRegrindTargets = MutableStateFlow<Map<Int, TitleRegrindTarget>>(emptyMap())
     val titleRegrindTargets: StateFlow<Map<Int, TitleRegrindTarget>> = _titleRegrindTargets.asStateFlow()
+
+    private val _googlePhotoUrl = MutableStateFlow<String?>(null)
+    val googlePhotoUrl: StateFlow<String?> = _googlePhotoUrl.asStateFlow()
+
+    private val _useGoogleAccountPhoto = MutableStateFlow(true)
+    val useGoogleAccountPhoto: StateFlow<Boolean> = _useGoogleAccountPhoto.asStateFlow()
 
     // Potions Inventory Counts (0..3)
     private val _pulseElixirCount = MutableStateFlow(0)
@@ -134,10 +142,12 @@ object ProfileManager {
 
         _titleRegrindTargets.value = parseRegrindTargets(prefs.safeGetString(KEY_TITLE_REGRIND_TARGETS_JSON, null))
 
-        // Equipped avatar
+        // Equipped avatar & Google account photo override
         val eqAvId = prefs.safeGetString(KEY_EQUIPPED_AVATAR_ID, "av_core_node") ?: "av_core_node"
         _equippedAvatar.value = ProfileMasterInventory.MASTER_AVATARS.find { it.id == eqAvId }
             ?: ProfileMasterInventory.MASTER_AVATARS.first()
+        _googlePhotoUrl.value = normalizeGooglePhotoUrl(prefs.safeGetString(KEY_GOOGLE_PHOTO_URL, null))
+        _useGoogleAccountPhoto.value = prefs.safeGetBoolean(KEY_USE_GOOGLE_PHOTO, true)
 
         // Equipped title (supports NO_TITLE_PLACEHOLDER id = 0 when all titles reset)
         val eqTitleId = prefs.safeGetInt(KEY_EQUIPPED_TITLE_ID, 1)
@@ -201,12 +211,41 @@ object ProfileManager {
         getPrefs(context).edit().putString(KEY_USER_NAME, trimmed).apply()
     }
 
+    fun updateGooglePhotoUrl(context: Context, photoUrl: String?) = withStateLock {
+        init(context)
+        val normalized = normalizeGooglePhotoUrl(photoUrl)
+        if (_googlePhotoUrl.value == normalized) return@withStateLock
+        _googlePhotoUrl.value = normalized
+        getPrefs(context).edit().apply {
+            if (normalized != null) {
+                putString(KEY_GOOGLE_PHOTO_URL, normalized)
+            } else {
+                remove(KEY_GOOGLE_PHOTO_URL)
+            }
+            apply()
+        }
+    }
+
+    fun setUseGoogleAccountPhoto(context: Context, enabled: Boolean) = withStateLock {
+        init(context)
+        if (_useGoogleAccountPhoto.value == enabled) return@withStateLock
+        _useGoogleAccountPhoto.value = enabled
+        getPrefs(context).edit().putBoolean(KEY_USE_GOOGLE_PHOTO, enabled).apply()
+    }
+
+    fun isGooglePhotoCurrentlyActive(): Boolean =
+        _useGoogleAccountPhoto.value && !_googlePhotoUrl.value.isNullOrBlank()
+
     fun equipAvatar(context: Context, avatarId: String): Boolean = withStateLock {
         init(context)
         if (!_unlockedAvatarIds.value.contains(avatarId)) return@withStateLock false
         val av = ProfileMasterInventory.MASTER_AVATARS.find { it.id == avatarId } ?: return@withStateLock false
         _equippedAvatar.value = av
-        getPrefs(context).edit().putString(KEY_EQUIPPED_AVATAR_ID, avatarId).apply()
+        _useGoogleAccountPhoto.value = false
+        getPrefs(context).edit()
+            .putString(KEY_EQUIPPED_AVATAR_ID, avatarId)
+            .putBoolean(KEY_USE_GOOGLE_PHOTO, false)
+            .apply()
         true
     }
 
@@ -656,6 +695,7 @@ object ProfileManager {
 
         _equippedAvatar.value = initialAvatar
         _equippedTitle.value = initialTitle
+        _useGoogleAccountPhoto.value = true
         _unlockedAvatarIds.value = setOf(initialAvatar.id)
         _unlockedTitleIds.value = setOf(initialTitle.id)
         _titleRegrindTargets.value = emptyMap()
@@ -678,6 +718,7 @@ object ProfileManager {
 
         getPrefs(context).edit()
             .putString(KEY_EQUIPPED_AVATAR_ID, initialAvatar.id)
+            .putBoolean(KEY_USE_GOOGLE_PHOTO, true)
             .putInt(KEY_EQUIPPED_TITLE_ID, initialTitle.id)
             .putStringSet(KEY_UNLOCKED_AVATARS, setOf(initialAvatar.id))
             .putStringSet(KEY_UNLOCKED_TITLES, setOf(initialTitle.id.toString()))
@@ -706,6 +747,8 @@ object ProfileManager {
             put("userName", _userName.value)
             put("equippedAvatarId", _equippedAvatar.value.id)
             put("equippedTitleId", _equippedTitle.value.id)
+            put("useGoogleAccountPhoto", _useGoogleAccountPhoto.value)
+            _googlePhotoUrl.value?.let { put("googlePhotoUrl", it) }
             put("unlockedAvatarIds", JSONArray(_unlockedAvatarIds.value.sorted()))
             put("unlockedTitleIds", JSONArray(_unlockedTitleIds.value.sorted()))
             put("titleRegrindTargets", regrindTargetsToJson(_titleRegrindTargets.value))
@@ -791,12 +834,24 @@ object ProfileManager {
         val bronze = if (replaceExisting) json.optInt("bronzeKeysCount", 0) else maxOf(_bronzeKeysCount.value, json.optInt("bronzeKeysCount", 0))
         val silver = if (replaceExisting) json.optInt("silverKeysCount", 0) else maxOf(_silverKeysCount.value, json.optInt("silverKeysCount", 0))
 
+        val resolvedUseGooglePhoto = if (json.has("useGoogleAccountPhoto")) {
+            json.optBoolean("useGoogleAccountPhoto", true)
+        } else if (replaceExisting) {
+            true
+        } else {
+            _useGoogleAccountPhoto.value
+        }
+        val importedPhotoUrl = normalizeGooglePhotoUrl(json.optString("googlePhotoUrl", ""))
+        val resolvedGooglePhotoUrl = _googlePhotoUrl.value ?: importedPhotoUrl
+
         _userName.value = importedName
         _unlockedAvatarIds.value = finalAvatars
         _unlockedTitleIds.value = finalTitles
         _titleRegrindTargets.value = finalRegrindTargets
         _equippedAvatar.value = resolvedAvatar
         _equippedTitle.value = resolvedTitle
+        _useGoogleAccountPhoto.value = resolvedUseGooglePhoto
+        _googlePhotoUrl.value = resolvedGooglePhotoUrl
 
         _pulseElixirCount.value = pulse.coerceIn(0, 3)
         _shadowSerumCount.value = shadow.coerceIn(0, 3)
@@ -825,6 +880,12 @@ object ProfileManager {
             }
             putString(KEY_EQUIPPED_AVATAR_ID, resolvedAvatar.id)
             putInt(KEY_EQUIPPED_TITLE_ID, resolvedTitle.id)
+            putBoolean(KEY_USE_GOOGLE_PHOTO, resolvedUseGooglePhoto)
+            if (resolvedGooglePhotoUrl != null) {
+                putString(KEY_GOOGLE_PHOTO_URL, resolvedGooglePhotoUrl)
+            } else {
+                remove(KEY_GOOGLE_PHOTO_URL)
+            }
             putInt(KEY_POTION_PULSE_ELIXIR, _pulseElixirCount.value)
             putInt(KEY_POTION_SHADOW_SERUM, _shadowSerumCount.value)
             putInt(KEY_POTION_GABRIEL_DROPLET, _gabrielDropletCount.value)
@@ -904,6 +965,22 @@ object ProfileManager {
             })
         }
         return arr
+    }
+
+    private fun normalizeGooglePhotoUrl(rawUrl: String?): String? {
+        val trimmed = rawUrl?.trim()?.takeIf { it.isNotBlank() } ?: return null
+        if (!trimmed.startsWith("https://", ignoreCase = true) &&
+            !trimmed.startsWith("http://", ignoreCase = true)
+        ) {
+            return null
+        }
+        return if (trimmed.contains("googleusercontent.com", ignoreCase = true) &&
+            trimmed.endsWith("=s96-c")
+        ) {
+            trimmed.removeSuffix("=s96-c") + "=s256-c"
+        } else {
+            trimmed
+        }
     }
 
     fun resetForTesting(context: Context) = withStateLock {

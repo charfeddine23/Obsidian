@@ -62,10 +62,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.fillMaxSize
 import com.example.data.profile.AvatarItem
 import com.example.data.profile.TitleItem
 import com.example.data.remote.CloudSyncStatus
-import com.example.ui.components.getAvatarVector
+import com.example.ui.components.ObsidianAvatarMedia
 import com.example.ui.map.isRobolectricRuntime
 import com.example.ui.theme.EditorialProfilePalette
 import com.example.ui.theme.PlusJakartaSans
@@ -162,7 +163,9 @@ internal fun HomeProfileHeader(
     onAvatarOrNameClick: () -> Unit,
     onCloudBadgeClick: () -> Unit,
     onProgressBarClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    googlePhotoUrl: String? = null,
+    useGoogleAccountPhoto: Boolean = true
 ) {
     val tealGlow = if (isDarkTheme) Color(0xFF2DD4BF) else Color(0xFF0D9488)
     val emeraldGlow = if (isDarkTheme) Color(0xFF14B88A) else Color(0xFF0E9B75)
@@ -268,11 +271,15 @@ internal fun HomeProfileHeader(
                     ),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = getAvatarVector(equippedAvatar.badgeIconName),
+                ObsidianAvatarMedia(
+                    avatar = equippedAvatar,
+                    googlePhotoUrl = googlePhotoUrl,
+                    useGoogleAccountPhoto = useGoogleAccountPhoto,
                     contentDescription = userName,
-                    tint = if (isDarkTheme) tealGlow else emeraldGlow,
-                    modifier = Modifier.size(44.dp)
+                    iconTint = if (isDarkTheme) tealGlow else emeraldGlow,
+                    iconSize = 44.dp,
+                    modifier = Modifier.fillMaxSize(),
+                    photoTestTag = "home_profile_google_photo"
                 )
             }
         }

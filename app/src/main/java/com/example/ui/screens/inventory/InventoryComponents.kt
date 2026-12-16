@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -54,10 +55,13 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -166,7 +170,8 @@ fun InventoryCategoryTile(
     testTag: String,
     onClick: () -> Unit,
     onLongPress1s: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    avatarPhotoUrl: String? = null
 ) {
     val context = LocalContext.current
     val isHapticEnabled = LocalAppHapticEnabled.current
@@ -262,12 +267,38 @@ fun InventoryCategoryTile(
                         .border(1.dp, palette.cardBorder, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = title,
-                        tint = displayAccent,
-                        modifier = Modifier.size(21.dp)
-                    )
+                    val resolvedUrl = avatarPhotoUrl?.trim()?.takeIf { it.isNotBlank() }
+                    if (resolvedUrl != null) {
+                        var loaded by remember(resolvedUrl) { mutableStateOf(false) }
+                        if (!loaded) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = title,
+                                tint = displayAccent,
+                                modifier = Modifier.size(21.dp)
+                            )
+                        }
+                        AsyncImage(
+                            model = ImageRequest.Builder(context)
+                                .data(resolvedUrl)
+                                .crossfade(true)
+                                .build(),
+                            contentDescription = title,
+                            contentScale = ContentScale.Crop,
+                            onSuccess = { loaded = true },
+                            onError = { loaded = false },
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(CircleShape)
+                        )
+                    } else {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = title,
+                            tint = displayAccent,
+                            modifier = Modifier.size(21.dp)
+                        )
+                    }
                 }
 
                 EditorialPillBadge(
@@ -327,7 +358,8 @@ fun SubPageTopBar(
     isDarkTheme: Boolean,
     isHapticEnabled: Boolean,
     onBack: () -> Unit,
-    onOpenGuide: () -> Unit
+    onOpenGuide: () -> Unit,
+    avatarPhotoUrl: String? = null
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -377,12 +409,38 @@ fun SubPageTopBar(
                     .border(1.dp, palette.cardBorder, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = displayAccent,
-                    modifier = Modifier.size(18.dp)
-                )
+                val resolvedUrl = avatarPhotoUrl?.trim()?.takeIf { it.isNotBlank() }
+                if (resolvedUrl != null) {
+                    var loaded by remember(resolvedUrl) { mutableStateOf(false) }
+                    if (!loaded) {
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = displayAccent,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                    AsyncImage(
+                        model = ImageRequest.Builder(context)
+                            .data(resolvedUrl)
+                            .crossfade(true)
+                            .build(),
+                        contentDescription = title,
+                        contentScale = ContentScale.Crop,
+                        onSuccess = { loaded = true },
+                        onError = { loaded = false },
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(CircleShape)
+                    )
+                } else {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = displayAccent,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.width(10.dp))

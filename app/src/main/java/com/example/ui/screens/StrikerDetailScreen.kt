@@ -53,6 +53,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.EditLocationAlt
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
@@ -188,6 +189,7 @@ fun StrikerDetailScreen(
     modifier: Modifier = Modifier,
     initialTab: StrikerDetailTab = StrikerDetailTab.SPECS,
     onNavigateToStrikesLog: (Long) -> Unit = {},
+    onNavigateToEditLocations: (Long) -> Unit = {},
     onTabChanged: (StrikerDetailTab) -> Unit = {},
     isDarkTheme: Boolean = LocalAppDarkTheme.current
 ) {
@@ -1465,9 +1467,9 @@ fun StrikerDetailScreen(
                                     }
                                     Text(
                                         text = when {
-                                            isAr -> "لا توجد مواقع مسجلة — يمكن إضافة المواقع من سجل الضربات"
-                                            isFr -> "Aucun lieu enregistré — ajoutez-en depuis le journal des strikes"
-                                            else -> "No locations pinned yet — log locations from Strikes Log"
+                                            isAr -> "لا توجد مواقع مسجلة — يمكن إضافة المواقع من تعديل المواقع"
+                                            isFr -> "Aucun lieu enregistré — ajoutez-en via Edit locations"
+                                            else -> "No locations pinned yet — tap Edit locations below"
                                         },
                                         fontSize = 12.5.sp,
                                         fontWeight = FontWeight.SemiBold,
@@ -1475,6 +1477,39 @@ fun StrikerDetailScreen(
                                     )
                                 }
                             }
+                        }
+
+                        // Dedicated "Edit locations" Button directly below the map
+                        androidx.compose.material3.Button(
+                            onClick = {
+                                HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                                onNavigateToEditLocations(individual.id)
+                            },
+                            shape = RoundedCornerShape(50),
+                            contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                containerColor = palette.ctaBackground,
+                                contentColor = palette.ctaContent
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .heightIn(min = 48.dp)
+                                .testTag("btn_edit_locations_page_${individual.id}")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.EditLocationAlt,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Edit locations",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = PlusJakartaSans,
+                                maxLines = 1
+                            )
                         }
                     }
                 }

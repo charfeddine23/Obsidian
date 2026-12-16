@@ -82,6 +82,8 @@ fun HomeScreen(
     val rawProfileName by ProfileManager.userName.collectAsStateWithLifecycle()
     val equippedAvatar by ProfileManager.equippedAvatar.collectAsStateWithLifecycle()
     val equippedTitle by ProfileManager.equippedTitle.collectAsStateWithLifecycle()
+    val googlePhotoUrl by ProfileManager.googlePhotoUrl.collectAsStateWithLifecycle()
+    val useGoogleAccountPhoto by ProfileManager.useGoogleAccountPhoto.collectAsStateWithLifecycle()
 
     var firebaseUser by remember {
         mutableStateOf<FirebaseUser?>(
@@ -102,6 +104,11 @@ fun HomeScreen(
                     runCatching { authInstance.removeAuthStateListener(listener) }
                 }
             }
+        }
+    }
+    androidx.compose.runtime.LaunchedEffect(firebaseUser?.photoUrl) {
+        firebaseUser?.photoUrl?.toString()?.let { url ->
+            ProfileManager.updateGooglePhotoUrl(context, url)
         }
     }
 
@@ -170,6 +177,8 @@ fun HomeScreen(
                 HomeProfileHeader(
                     userName = displayUserName,
                     equippedAvatar = equippedAvatar,
+                    googlePhotoUrl = googlePhotoUrl,
+                    useGoogleAccountPhoto = useGoogleAccountPhoto,
                     equippedTitle = equippedTitle,
                     cloudSyncStatus = cloudSyncStatus,
                     isNetworkOnline = isNetworkOnline,

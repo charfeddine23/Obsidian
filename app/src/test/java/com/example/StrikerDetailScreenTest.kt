@@ -533,4 +533,147 @@ class StrikerDetailScreenTest {
         assertTrue((editBtn.right - editBtn.left).value >= 47.5f && (editBtn.bottom - editBtn.top).value >= 47.5f)
         assertTrue((deleteBtn.right - deleteBtn.left).value >= 47.5f && (deleteBtn.bottom - deleteBtn.top).value >= 47.5f)
     }
+
+    @Test
+    fun locationsTab_editLocationsButtonOpensDedicatedPageToAddAndEditStrikeLocations() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val db = AppDatabase.getDatabase(ctx)
+        val repo = IndividualRepository(db.individualDao(), db.strikeEventDao())
+
+        val personId = runBlocking(Dispatchers.IO) {
+            repo.save(
+                Individual(
+                    fullName = "كريم الموقع",
+                    type = "G",
+                    length = 21.0,
+                    width = 10.5,
+                    size = 220.5,
+                    sScore = 80.0,
+                    fScore = 82.0,
+                    cScore = 84.0,
+                    boost = 240.0,
+                    strikeCount = 2,
+                    firstStrikeLat = 36.7538,
+                    firstStrikeLng = 3.0588,
+                    firstStrikePlaceName = "Algiers Center"
+                )
+            )
+        }
+
+        val pinnedEvent = StrikeEvent(
+            individualId = personId,
+            individualName = "كريم الموقع",
+            year = 2026,
+            date = "2026-10-12",
+            time = "14:20",
+            count = 1,
+            strikeType = "Manual",
+            performanceValue = 240.0,
+            timestamp = 1_791_800_000_000L,
+            lat = 36.7712,
+            lng = 3.0355,
+            placeName = "Hydra Ridge"
+        )
+        val unpinnedEvent = StrikeEvent(
+            individualId = personId,
+            individualName = "كريم الموقع",
+            year = 2026,
+            date = "2026-11-01",
+            time = "18:45",
+            count = 1,
+            strikeType = "Manual",
+            performanceValue = 240.0,
+            timestamp = 1_793_550_000_000L,
+            lat = null,
+            lng = null,
+            placeName = ""
+        )
+        val (pinnedEventId, unpinnedEventId) = runBlocking(Dispatchers.IO) {
+            val pId = db.strikeEventDao().insertEvent(pinnedEvent)
+            val uId = db.strikeEventDao().insertEvent(unpinnedEvent)
+            pId to uId
+        }
+
+        composeRule.waitForIdle()
+        if (composeRule.onAllNodesWithTag("heatmap_swipe_up_hide_btn").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithTag("heatmap_swipe_up_hide_btn").performClick()
+            composeRule.waitForIdle()
+        }
+        composeRule.onNodeWithTag("home_records_btn").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("record_card_$personId").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        composeRule.onNodeWithTag("record_card_$personId").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("striker_detail_screen").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Open Locations tab and confirm "Edit locations" button sits directly below the map
+        composeRule.onNodeWithTag("detail_section_tab_locations").performScrollTo().performClick()
+        composeRule.waitForIdle()
+
+        val mapBounds = composeRule.onNodeWithTag("geospatial_readonly_map_$personId")
+            .performScrollTo()
+            .assertIsDisplayed()
+            .getBoundsInRoot()
+        val editLocationsBtn = composeRule.onNodeWithTag("btn_edit_locations_page_$personId")
+            .performScrollTo()
+            .assertIsDisplayed()
+        val editLocationsBounds = editLocationsBtn.getBoundsInRoot()
+        assertTrue(
+            "Edit locations button must sit below the read-only map",
+            editLocationsBounds.top.value >= mapBounds.bottom.value - 2f
+        )
+        assertTrue(
+            "Edit locations button must satisfy 48.dp touch height",
+            (editLocationsBounds.bottom - editLocationsBounds.top).value >= 47.5f
+        )
+        composeRule.onNodeWithText("Edit locations").assertIsDisplayed()
+
+        // Navigate to dedicated Edit locations screen
+        editLocationsBtn.performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("edit_locations_screen").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Both strikes for this individual are visible
+        composeRule.onNodeWithTag("edit_locations_strike_row_$unpinnedEventId").assertIsDisplayed()
+        composeRule.onNodeWithTag("edit_locations_strike_row_$pinnedEventId").assertIsDisplayed()
+
+        // Filter to Missing -> hides pinned strike, keeps unpinned strike
+        composeRule.onNodeWithTag("edit_locations_filter_missing").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("edit_locations_strike_row_$unpinnedEventId").assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithTag("edit_locations_strike_row_$pinnedEventId").fetchSemanticsNodes().size)
+
+        // Add location to the unpinned strike via the picker dialog
+        composeRule.onNodeWithTag("btn_edit_strike_location_$unpinnedEventId").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("first_strike_picker_dialog").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("picker_confirm_btn").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            val refreshed = runBlocking(Dispatchers.IO) {
+                db.strikeEventDao().getEventsForIndividualList(personId).firstOrNull { it.id == unpinnedEventId }
+            }
+            refreshed?.hasLocation == true
+        }
+
+        // After all strikes are pinned, filter auto-resets to All and both strikes appear as pinned
+        composeRule.onNodeWithTag("edit_locations_strike_row_$unpinnedEventId").assertIsDisplayed()
+        composeRule.onNodeWithTag("edit_locations_strike_row_$pinnedEventId").assertIsDisplayed()
+
+        // Back button returns cleanly to Striker Dossier on Locations tab
+        composeRule.onNodeWithTag("edit_locations_back_btn").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("person_first_strike_location_panel_$personId").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
 }

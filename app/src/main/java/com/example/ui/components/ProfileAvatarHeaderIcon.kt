@@ -54,8 +54,14 @@ import androidx.compose.ui.unit.dp
 import com.example.data.profile.AvatarItem
 import com.example.data.profile.TitleItem
 import com.example.data.profile.TitleRarity
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import com.example.data.profile.ProfileManager
 import com.example.ui.theme.LocalAppDarkTheme
 import com.example.ui.theme.LocalAppHapticEnabled
 import com.example.ui.theme.LocalLiquidGlassConfig
@@ -73,13 +79,78 @@ import kotlin.math.sin
  * Supports optional 5-second (5000ms) long-press for hard resetting all task completion states.
  */
 @Composable
+fun ObsidianAvatarMedia(
+    avatar: AvatarItem,
+    googlePhotoUrl: String?,
+    useGoogleAccountPhoto: Boolean,
+    contentDescription: String?,
+    iconTint: Color,
+    iconSize: Dp,
+    modifier: Modifier = Modifier,
+    iconModifier: Modifier = Modifier,
+    photoTestTag: String? = null
+) {
+    val context = LocalContext.current
+    val resolvedPhotoUrl = remember(googlePhotoUrl, useGoogleAccountPhoto) {
+        if (useGoogleAccountPhoto) {
+            googlePhotoUrl?.trim()?.takeIf { it.isNotBlank() }
+        } else {
+            null
+        }
+    }
+
+    Box(
+        modifier = modifier,
+        contentAlignment = Alignment.Center
+    ) {
+        if (resolvedPhotoUrl != null) {
+            var isImageLoaded by remember(resolvedPhotoUrl) { mutableStateOf(false) }
+            if (!isImageLoaded) {
+                Icon(
+                    imageVector = getAvatarVector(avatar.badgeIconName),
+                    contentDescription = contentDescription,
+                    tint = iconTint,
+                    modifier = iconModifier.size(iconSize)
+                )
+            }
+            AsyncImage(
+                model = ImageRequest.Builder(context)
+                    .data(resolvedPhotoUrl)
+                    .crossfade(true)
+                    .build(),
+                contentDescription = contentDescription,
+                contentScale = ContentScale.Crop,
+                onSuccess = { isImageLoaded = true },
+                onError = { isImageLoaded = false },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(CircleShape)
+                    .then(
+                        if (!photoTestTag.isNullOrBlank()) Modifier.testTag(photoTestTag)
+                        else Modifier
+                    )
+            )
+        } else {
+            Icon(
+                imageVector = getAvatarVector(avatar.badgeIconName),
+                contentDescription = contentDescription,
+                tint = iconTint,
+                modifier = iconModifier.size(iconSize)
+            )
+        }
+    }
+}
+
+@Composable
 fun ProfileAvatarHeaderIcon(
     avatar: AvatarItem,
     title: TitleItem,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     size: Dp = 40.dp,
-    onLongClick5s: (() -> Unit)? = null
+    onLongClick5s: (() -> Unit)? = null,
+    googlePhotoUrl: String? = ProfileManager.googlePhotoUrl.collectAsStateWithLifecycle().value,
+    useGoogleAccountPhoto: Boolean = ProfileManager.useGoogleAccountPhoto.collectAsStateWithLifecycle().value
 ) {
     val rarity = title.rarity
     val context = LocalContext.current
@@ -229,14 +300,15 @@ fun ProfileAvatarHeaderIcon(
                 .border(1.dp, if (isHolding) palette.crimsonAccent else palette.cardBorder, CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            val icon = getAvatarVector(avatar.badgeIconName)
-            Icon(
-                imageVector = icon,
+            ObsidianAvatarMedia(
+                avatar = avatar,
+                googlePhotoUrl = googlePhotoUrl,
+                useGoogleAccountPhoto = !isHolding && useGoogleAccountPhoto,
                 contentDescription = avatar.nameAr,
-                tint = if (isHolding) NeonRose else palette.sagePillText,
-                modifier = Modifier
-                    .size(size * 0.50f)
-                    .scale(pulseScale)
+                iconTint = if (isHolding) NeonRose else palette.sagePillText,
+                iconSize = size * 0.50f,
+                modifier = Modifier.fillMaxSize(),
+                iconModifier = Modifier.scale(pulseScale)
             )
         }
         }

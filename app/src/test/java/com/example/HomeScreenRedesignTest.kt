@@ -177,4 +177,24 @@ class HomeScreenRedesignTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("profile_lazy_list").assertIsDisplayed()
     }
+
+    @Test
+    fun homeRedesign_displaysGoogleAccountPhotoInProfileAvatarWhenLinkedAndEnabled() {
+        val ctx = composeRule.activity
+        ProfileManager.updateGooglePhotoUrl(ctx, "https://lh3.googleusercontent.com/a/home-photo=s96-c")
+        ProfileManager.setUseGoogleAccountPhoto(ctx, true)
+
+        enterHomeFromHeatmap()
+        composeRule.onNodeWithTag("home_profile_avatar").assertIsDisplayed()
+        composeRule.onNodeWithTag("home_profile_google_photo", useUnmergedTree = true).assertIsDisplayed()
+
+        // Disabling Google photo hides the Google photo node and falls back to equipped game avatar
+        ProfileManager.setUseGoogleAccountPhoto(ctx, false)
+        composeRule.waitForIdle()
+        assertEquals(
+            0,
+            composeRule.onAllNodesWithTag("home_profile_google_photo", useUnmergedTree = true)
+                .fetchSemanticsNodes().size
+        )
+    }
 }

@@ -145,6 +145,7 @@ import com.example.ui.components.TopBottomEdgeFadeBlurOverlay
 import com.example.ui.components.edgeFadeInBlur
 import com.example.data.flame.ActiveShieldType
 import com.example.data.flame.FlameManager
+import com.example.data.profile.ProfileManager
 import com.example.ui.components.AppBackdropCapture
 import com.example.ui.components.AppearanceSettingsSheet
 import com.example.ui.components.FullscreenFingerprintUnlockScreen
@@ -173,6 +174,7 @@ import com.example.ui.screens.InventoryScreen
 import com.example.ui.screens.RoadmapScreen
 import com.example.ui.screens.StrikeScreen
 import com.example.ui.screens.StrikerDetailScreen
+import com.example.ui.screens.StrikerEditLocationsScreen
 import com.example.ui.screens.StrikesLogScreen
 import com.example.ui.screens.TasksScreen
 import com.example.ui.theme.AppThemeMode
@@ -214,6 +216,7 @@ enum class AppScreen {
     DASHBOARD,
     STRIKER_DETAIL,
     STRIKES_LOG,
+    STRIKER_EDIT_LOCATIONS,
     INVENTORY,
     STRIKE,
     COMPARISON,
@@ -328,9 +331,10 @@ class MainActivity : FragmentActivity() {
                 }
             }
             val isAuthSatisfied = currentUser != null || isRobolectric
-            LaunchedEffect(currentUser?.uid) {
-                currentUser?.uid?.let { uid ->
-                    viewModel.onUserAuthenticated(uid)
+            LaunchedEffect(currentUser?.uid, currentUser?.photoUrl) {
+                currentUser?.let { user ->
+                    ProfileManager.updateGooglePhotoUrl(applicationContext, user.photoUrl?.toString())
+                    viewModel.onUserAuthenticated(user.uid)
                 }
             }
             val isScreenSecureRequired = isScreenshotBlockingEnabled || (!isAppUnlocked && isAuthSatisfied)
@@ -441,6 +445,7 @@ class MainActivity : FragmentActivity() {
                                                     kotlinx.coroutines.yield()
                                                     withFrameNanos { }
                                                     GoogleAuthManager.signOut(applicationContext) {
+                                                        ProfileManager.updateGooglePhotoUrl(applicationContext, null)
                                                         viewModel.prepareForSignOut()
                                                     }
                                                     currentUser = null
@@ -691,6 +696,10 @@ fun LiquidGlassApp(
     BackHandler(enabled = !showHeatmapEntry && currentScreen == AppScreen.STRIKES_LOG) {
         currentScreen = AppScreen.STRIKER_DETAIL
     }
+    BackHandler(enabled = !showHeatmapEntry && currentScreen == AppScreen.STRIKER_EDIT_LOCATIONS) {
+        strikerDetailInitialTab = com.example.ui.screens.StrikerDetailTab.LOCATIONS
+        currentScreen = AppScreen.STRIKER_DETAIL
+    }
     BackHandler(enabled = !showHeatmapEntry && currentScreen == AppScreen.STRIKER_DETAIL) {
         currentScreen = strikerDetailReturnScreen
     }
@@ -702,6 +711,7 @@ fun LiquidGlassApp(
             currentScreen != AppScreen.HOME &&
             currentScreen != AppScreen.STRIKER_DETAIL &&
             currentScreen != AppScreen.STRIKES_LOG &&
+            currentScreen != AppScreen.STRIKER_EDIT_LOCATIONS &&
             currentScreen != AppScreen.FLAME_RULES &&
             currentScreen != AppScreen.FLAME_ACTIVITY_LOG
     ) {
@@ -845,6 +855,7 @@ fun LiquidGlassApp(
             bottomBar = {
                 if (currentScreen != AppScreen.STRIKER_DETAIL &&
                     currentScreen != AppScreen.STRIKES_LOG &&
+                    currentScreen != AppScreen.STRIKER_EDIT_LOCATIONS &&
                     currentScreen != AppScreen.FLAME_RULES &&
                     currentScreen != AppScreen.FLAME_ACTIVITY_LOG &&
                     currentScreen != AppScreen.KNOWLEDGE_GRAPH
@@ -1041,6 +1052,11 @@ fun LiquidGlassApp(
                             strikerDetailInitialTab = com.example.ui.screens.StrikerDetailTab.STRIKES
                             currentScreen = AppScreen.STRIKES_LOG
                         },
+                        onNavigateToEditLocations = { id ->
+                            selectedStrikerDetailId = id
+                            strikerDetailInitialTab = com.example.ui.screens.StrikerDetailTab.LOCATIONS
+                            currentScreen = AppScreen.STRIKER_EDIT_LOCATIONS
+                        },
                         onTabChanged = { tab ->
                             strikerDetailInitialTab = tab
                         },
@@ -1051,6 +1067,16 @@ fun LiquidGlassApp(
                         individualId = selectedStrikerDetailId ?: 0L,
                         viewModel = viewModel,
                         onNavigateBack = { currentScreen = AppScreen.STRIKER_DETAIL },
+                        isDarkTheme = isDarkTheme
+                    )
+
+                    AppScreen.STRIKER_EDIT_LOCATIONS -> StrikerEditLocationsScreen(
+                        individualId = selectedStrikerDetailId ?: 0L,
+                        viewModel = viewModel,
+                        onNavigateBack = {
+                            strikerDetailInitialTab = com.example.ui.screens.StrikerDetailTab.LOCATIONS
+                            currentScreen = AppScreen.STRIKER_DETAIL
+                        },
                         isDarkTheme = isDarkTheme
                     )
 

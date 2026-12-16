@@ -166,6 +166,8 @@ fun InventoryScreen(
     val equippedTitle by ProfileManager.equippedTitle.collectAsStateWithLifecycle()
     val unlockedAvatarIds by ProfileManager.unlockedAvatarIds.collectAsStateWithLifecycle()
     val equippedAvatar by ProfileManager.equippedAvatar.collectAsStateWithLifecycle()
+    val googlePhotoUrl by ProfileManager.googlePhotoUrl.collectAsStateWithLifecycle()
+    val useGoogleAccountPhoto by ProfileManager.useGoogleAccountPhoto.collectAsStateWithLifecycle()
 
     // 1-Second Long-Press Tooltip Sheet State & Guide Dialog State
     var selectedTooltip by remember { mutableStateOf<InventoryTooltipSpec?>(null) }
@@ -213,6 +215,12 @@ fun InventoryScreen(
         ) { category ->
             when (category) {
                 null -> {
+                    val isGooglePhotoActive = useGoogleAccountPhoto && !googlePhotoUrl.isNullOrBlank()
+                    val activeAvatarName = if (isGooglePhotoActive) {
+                        locText(currentLang, "صورة حساب Google", "Photo Google", "Google Photo")
+                    } else {
+                        equippedAvatar.getLocalizedName(currentLang)
+                    }
                     InventoryHubContent(
                         currentLang = currentLang,
                         isDarkTheme = isDarkTheme,
@@ -226,8 +234,11 @@ fun InventoryScreen(
                         equippedTitleName = equippedTitle.getLocalizedTitle(currentLang),
                         unlockedAvatarsCount = unlockedAvatarIds.size,
                         totalAvatarsCount = ProfileMasterInventory.MASTER_AVATARS.size,
-                        equippedAvatarName = equippedAvatar.getLocalizedName(currentLang),
+                        equippedAvatar = equippedAvatar,
+                        equippedAvatarName = activeAvatarName,
                         equippedAvatarIconName = equippedAvatar.badgeIconName,
+                        googlePhotoUrl = googlePhotoUrl,
+                        useGoogleAccountPhoto = useGoogleAccountPhoto,
                         onSelectCategory = navigateToCategory,
                         onShowTooltip = { selectedTooltip = it }
                     )
@@ -307,6 +318,8 @@ fun InventoryScreen(
                         isHapticEnabled = isHapticEnabled,
                         unlockedAvatarIds = unlockedAvatarIds,
                         equippedAvatar = equippedAvatar,
+                        googlePhotoUrl = googlePhotoUrl,
+                        useGoogleAccountPhoto = useGoogleAccountPhoto,
                         onBack = { activeCategory = null },
                         onOpenGuide = { showLongPressGuideDialog = true },
                         onShowTooltip = { selectedTooltip = it }
@@ -378,8 +391,11 @@ private fun InventoryHubContent(
     equippedTitleName: String,
     unlockedAvatarsCount: Int,
     totalAvatarsCount: Int,
+    equippedAvatar: com.example.data.profile.AvatarItem,
     equippedAvatarName: String,
     equippedAvatarIconName: String,
+    googlePhotoUrl: String?,
+    useGoogleAccountPhoto: Boolean,
     onSelectCategory: (InventoryCategory) -> Unit,
     onShowTooltip: (InventoryTooltipSpec) -> Unit
 ) {
@@ -431,11 +447,14 @@ private fun InventoryHubContent(
                                 .border(1.dp, palette.cardBorder, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = getAvatarVector(equippedAvatarIconName),
+                            com.example.ui.components.ObsidianAvatarMedia(
+                                avatar = equippedAvatar,
+                                googlePhotoUrl = googlePhotoUrl,
+                                useGoogleAccountPhoto = useGoogleAccountPhoto,
                                 contentDescription = equippedAvatarName,
-                                tint = palette.sagePillText,
-                                modifier = Modifier.size(19.dp)
+                                iconTint = palette.sagePillText,
+                                iconSize = 19.dp,
+                                modifier = Modifier.fillMaxSize()
                             )
                         }
                         Column(modifier = Modifier.weight(1f)) {
@@ -753,6 +772,7 @@ private fun InventoryHubContent(
                 ),
                 badgeText = "$unlockedAvatarsCount/$totalAvatarsCount",
                 icon = getAvatarVector(equippedAvatarIconName),
+                avatarPhotoUrl = if (useGoogleAccountPhoto) googlePhotoUrl else null,
                 accentColor = pinkAccent,
                 secondaryColor = violetAccent,
                 isDarkTheme = isDarkTheme,

@@ -169,6 +169,7 @@ fun LiquidGlassTopBar(
             "fr" -> "Journal des strikes"
             else -> "Strikes Log & Events"
         }
+        AppScreen.STRIKER_EDIT_LOCATIONS -> "Edit locations"
         AppScreen.INVENTORY -> stringResource(R.string.nav_inventory)
         AppScreen.STRIKE -> stringResource(R.string.nav_strike)
         AppScreen.COMPARISON -> stringResource(R.string.nav_compare)

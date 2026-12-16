@@ -193,9 +193,13 @@ fun ProfileScreen(
     val userName by ProfileManager.userName.collectAsStateWithLifecycle()
     val equippedAvatar by ProfileManager.equippedAvatar.collectAsStateWithLifecycle()
     val equippedTitle by ProfileManager.equippedTitle.collectAsStateWithLifecycle()
+    val googlePhotoUrl by ProfileManager.googlePhotoUrl.collectAsStateWithLifecycle()
+    val useGoogleAccountPhoto by ProfileManager.useGoogleAccountPhoto.collectAsStateWithLifecycle()
     val unlockedAvatars by ProfileManager.unlockedAvatarIds.collectAsStateWithLifecycle()
     val unlockedTitles by ProfileManager.unlockedTitleIds.collectAsStateWithLifecycle()
     val titleRegrindTargets by viewModel.titleRegrindTargets.collectAsStateWithLifecycle()
+    val resolvedGooglePhotoUrl = googlePhotoUrl ?: firebaseUser?.photoUrl?.toString()
+    val isGooglePhotoActive = useGoogleAccountPhoto && !resolvedGooglePhotoUrl.isNullOrBlank()
 
     // Telemetry metrics
     val flameScore by viewModel.flameScore.collectAsStateWithLifecycle()
@@ -276,6 +280,8 @@ fun ProfileScreen(
                             ProfileAvatarHeaderIcon(
                                 avatar = equippedAvatar,
                                 title = equippedTitle,
+                                googlePhotoUrl = resolvedGooglePhotoUrl,
+                                useGoogleAccountPhoto = useGoogleAccountPhoto,
                                 onClick = { selectedTab = 0 },
                                 size = 70.dp
                             )
@@ -561,13 +567,25 @@ fun ProfileScreen(
                 }
             }
 
-            // TAB 0: 20 PROFILE AVATARS
+            // TAB 0: GOOGLE ACCOUNT PHOTO + 20 PROFILE AVATARS
             if (selectedTab == 0) {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        ProfileGoogleAvatarCard(
+                            googlePhotoUrl = resolvedGooglePhotoUrl,
+                            useGoogleAccountPhoto = useGoogleAccountPhoto,
+                            fallbackAvatar = equippedAvatar,
+                            currentLang = currentLang,
+                            isDarkTheme = isDarkTheme,
+                            onToggle = { enabled ->
+                                HapticHelper.triggerActionHaptic(context, isHapticEnabled)
+                                view.playSoundEffect(SoundEffectConstants.CLICK)
+                                ProfileManager.setUseGoogleAccountPhoto(context, enabled)
+                            }
+                        )
                         ProfileMasterInventory.MASTER_AVATARS.forEach { avatar ->
                             val isUnlocked = unlockedAvatars.contains(avatar.id)
-                            val isEquipped = equippedAvatar.id == avatar.id
+                            val isEquipped = !isGooglePhotoActive && equippedAvatar.id == avatar.id
                             AvatarItemCard(
                                 avatar = avatar,
                                 currentLang = currentLang,
@@ -1125,6 +1143,139 @@ private fun MetricTile(
             fontFamily = PlusJakartaSans,
             color = palette.inkMuted
         )
+    }
+}
+
+@Composable
+private fun ProfileGoogleAvatarCard(
+    googlePhotoUrl: String?,
+    useGoogleAccountPhoto: Boolean,
+    fallbackAvatar: AvatarItem,
+    currentLang: String,
+    isDarkTheme: Boolean,
+    onToggle: (Boolean) -> Unit
+) {
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
+    val hasPhoto = !googlePhotoUrl.isNullOrBlank()
+    val isActive = useGoogleAccountPhoto && hasPhoto
+
+    EditorialSectionCard(
+        palette = palette,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("profile_google_avatar_card"),
+        cornerRadius = 18.dp,
+        contentPadding = 14.dp,
+        borderColor = if (useGoogleAccountPhoto) palette.verifiedEmerald.copy(alpha = 0.7f) else palette.cardBorder,
+        onClick = { onToggle(!useGoogleAccountPhoto) }
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(46.dp)
+                        .clip(CircleShape)
+                        .background(palette.sagePillBg)
+                        .border(
+                            1.2.dp,
+                            if (useGoogleAccountPhoto) palette.verifiedEmerald else palette.cardBorder,
+                            CircleShape
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    com.example.ui.components.ObsidianAvatarMedia(
+                        avatar = fallbackAvatar.copy(badgeIconName = "person"),
+                        googlePhotoUrl = googlePhotoUrl,
+                        useGoogleAccountPhoto = hasPhoto,
+                        contentDescription = when (currentLang) {
+                            "ar" -> "صورة حساب Google"
+                            "fr" -> "Photo Google"
+                            else -> "Google Account Photo"
+                        },
+                        iconTint = palette.sagePillText,
+                        iconSize = 22.dp,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(12.dp))
+
+                Column {
+                    Text(
+                        text = when (currentLang) {
+                            "ar" -> "صورة حساب Google"
+                            "fr" -> "Photo du compte Google"
+                            else -> "Google Account Photo"
+                        },
+                        fontSize = 14.sp,
+                        fontFamily = PlayfairDisplay,
+                        fontWeight = FontWeight.Bold,
+                        color = palette.inkPrimary
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = when {
+                            isActive -> when (currentLang) {
+                                "ar" -> "مفعّلة كصورة الملف الشخصي"
+                                "fr" -> "Active sur le profil"
+                                else -> "Active as profile picture"
+                            }
+                            hasPhoto -> when (currentLang) {
+                                "ar" -> "اضغط لتفعيل صورة حساب Google"
+                                "fr" -> "Appuyez pour activer"
+                                else -> "Tap to use your Google photo"
+                            }
+                            useGoogleAccountPhoto -> when (currentLang) {
+                                "ar" -> "مفعّلة تلقائياً عند توفر الصورة"
+                                "fr" -> "Activée dès qu'une photo est liée"
+                                else -> "Auto-enabled when linked"
+                            }
+                            else -> when (currentLang) {
+                                "ar" -> "معطّلة • اضغط لإعادة التفعيل"
+                                "fr" -> "Désactivée • Appuyez pour activer"
+                                else -> "Disabled • Tap to enable"
+                            }
+                        },
+                        fontSize = 10.5.sp,
+                        fontFamily = PlusJakartaSans,
+                        color = palette.inkSecondary
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            if (useGoogleAccountPhoto) {
+                EditorialPillBadge(
+                    text = when (currentLang) {
+                        "ar" -> "مفعّل ✓"
+                        "fr" -> "Actif ✓"
+                        else -> "Active ✓"
+                    },
+                    palette = palette,
+                    dotColor = palette.verifiedEmerald
+                )
+            } else {
+                Text(
+                    text = when (currentLang) {
+                        "ar" -> "تفعيل"
+                        "fr" -> "Activer"
+                        else -> "Activate"
+                    },
+                    fontSize = 12.sp,
+                    fontFamily = PlusJakartaSans,
+                    fontWeight = FontWeight.Bold,
+                    color = palette.inkPrimary
+                )
+            }
+        }
     }
 }
 

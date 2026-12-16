@@ -26,6 +26,7 @@ import com.example.data.roadmap.XpCalculationEngine
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -366,5 +367,49 @@ class InventoryRedesignTest {
         }
         composeRule.onNodeWithTag("inv_avatar_card_av_eternal_flame").performTouchInput { up() }
         composeRule.onNodeWithTag("inv_tooltip_how_to_obtain").assertIsDisplayed()
+    }
+
+    @Test
+    fun googleAccountPhoto_canBeActivatedAndDeactivatedFromAvatarsSubPage() {
+        val ctx = composeRule.activity
+        ProfileManager.updateGooglePhotoUrl(ctx, "https://lh3.googleusercontent.com/a/test-photo=s96-c")
+        assertTrue(ProfileManager.useGoogleAccountPhoto.value)
+        assertEquals(
+            "https://lh3.googleusercontent.com/a/test-photo=s256-c",
+            ProfileManager.googlePhotoUrl.value
+        )
+
+        openInventoryTab()
+        composeRule.onNodeWithTag("inventory_hub").performScrollToNode(hasTestTag("inv_cat_avatars"))
+        composeRule.onNodeWithTag("inv_cat_avatars").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("inv_subpage_avatars").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Google Account Photo card is visible and active by default
+        composeRule.onNodeWithTag("inv_google_avatar_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("inv_google_avatar_active").assertIsDisplayed()
+        // When Google Photo is active, starter game avatar offers Activate button
+        composeRule.onNodeWithTag("inv_activate_avatar_av_core_node").assertIsDisplayed()
+
+        // Disabling Google photo restores equipped game avatar cleanly
+        composeRule.onNodeWithTag("inv_deactivate_google_avatar").performClick()
+        composeRule.waitForIdle()
+        assertFalse(ProfileManager.useGoogleAccountPhoto.value)
+        composeRule.onNodeWithTag("inv_avatar_active_av_core_node").assertIsDisplayed()
+        composeRule.onNodeWithTag("inv_activate_google_avatar").assertIsDisplayed()
+
+        // Activating Google photo again re-enables it
+        composeRule.onNodeWithTag("inv_activate_google_avatar").performClick()
+        composeRule.waitForIdle()
+        assertTrue(ProfileManager.useGoogleAccountPhoto.value)
+        composeRule.onNodeWithTag("inv_google_avatar_active").assertIsDisplayed()
+
+        // Equipping a game avatar switches off Google photo override
+        composeRule.onNodeWithTag("inv_activate_avatar_av_core_node").performClick()
+        composeRule.waitForIdle()
+        assertFalse(ProfileManager.useGoogleAccountPhoto.value)
+        composeRule.onNodeWithTag("inv_activate_google_avatar").assertIsDisplayed()
     }
 }
