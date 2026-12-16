@@ -142,8 +142,19 @@ class StrikerDetailScreenTest {
         assertEquals(0, composeRule.onAllNodesWithTag("search_input").fetchSemanticsNodes().size)
         assertEquals(0, composeRule.onAllNodesWithTag("bottom_bar_outer_container").fetchSemanticsNodes().size)
 
-        // Hero telemetry and single-row 3-tab switcher (All Details removed, Locations aligned with Specs & Strikes)
+        // Hero telemetry: Records back button & Tactical rating/Updated removed; status pill sits beside owner name
         composeRule.onNodeWithTag("striker_detail_hero_card").assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithTag("striker_detail_back_btn").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("Records", substring = false).fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("Tactical rating", substring = true).fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("Updated ", substring = true).fetchSemanticsNodes().size)
+        composeRule.onNodeWithTag("striker_detail_score_summary").assertIsDisplayed()
+        val heroNameBounds = composeRule.onNodeWithText("أيوب الزياتي", substring = false).assertIsDisplayed().getBoundsInRoot()
+        val heroStatusBounds = composeRule.onNodeWithTag("striker_detail_hero_status_pill").assertIsDisplayed().getBoundsInRoot()
+        assertTrue(
+            "Status pill ($heroStatusBounds) must sit on the same band beside owner name ($heroNameBounds)",
+            kotlin.math.abs(heroStatusBounds.top.value - heroNameBounds.top.value) <= 24f
+        )
         composeRule.onNodeWithText("0555987654", substring = true).assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodesWithTag("detail_section_tab_all").fetchSemanticsNodes().size)
 
@@ -349,8 +360,8 @@ class StrikerDetailScreenTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("person_specs_panel_$personId").performScrollTo().assertIsDisplayed()
 
-        // Back button cleanly returns to Records list
-        composeRule.onNodeWithTag("striker_detail_back_btn").performScrollTo().performClick()
+        // System back cleanly returns to Records list
+        composeRule.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             Shadows.shadowOf(Looper.getMainLooper()).idle()
             composeRule.onAllNodesWithTag("search_input").fetchSemanticsNodes().isNotEmpty()
@@ -525,13 +536,19 @@ class StrikerDetailScreenTest {
             composeRule.onAllNodesWithTag("striker_detail_screen").fetchSemanticsNodes().isNotEmpty()
         }
         val strikeBtn = composeRule.onNodeWithTag("striker_detail_strike_btn").assertIsDisplayed().getBoundsInRoot()
-        val compareBtn = composeRule.onNodeWithTag("striker_detail_compare_btn").assertIsDisplayed().getBoundsInRoot()
         val editBtn = composeRule.onNodeWithTag("record_edit_btn_$secondId").assertIsDisplayed().getBoundsInRoot()
+        val compareBtn = composeRule.onNodeWithTag("striker_detail_compare_btn").assertIsDisplayed().getBoundsInRoot()
         val deleteBtn = composeRule.onNodeWithTag("striker_detail_delete_btn").assertIsDisplayed().getBoundsInRoot()
         assertTrue((strikeBtn.bottom - strikeBtn.top).value >= 47.5f)
-        assertTrue((compareBtn.right - compareBtn.left).value >= 47.5f && (compareBtn.bottom - compareBtn.top).value >= 47.5f)
         assertTrue((editBtn.right - editBtn.left).value >= 47.5f && (editBtn.bottom - editBtn.top).value >= 47.5f)
+        assertTrue((compareBtn.right - compareBtn.left).value >= 47.5f && (compareBtn.bottom - compareBtn.top).value >= 47.5f)
         assertTrue((deleteBtn.right - deleteBtn.left).value >= 47.5f && (deleteBtn.bottom - deleteBtn.top).value >= 47.5f)
+        val ltrOrder = editBtn.left >= strikeBtn.right && compareBtn.left >= editBtn.right && deleteBtn.left >= compareBtn.right
+        val rtlOrder = strikeBtn.left >= editBtn.right && editBtn.left >= compareBtn.right && compareBtn.left >= deleteBtn.right
+        assertTrue(
+            "Hero buttons must follow Strike -> Edit -> Compare -> Delete order (LTR=$ltrOrder, RTL=$rtlOrder)",
+            ltrOrder || rtlOrder
+        )
     }
 
     @Test

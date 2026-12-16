@@ -284,7 +284,9 @@ class LiquidGlassAuditVerificationTest {
             Shadows.shadowOf(Looper.getMainLooper()).idle()
             composeRule.onAllNodesWithTag("striker_detail_screen").fetchSemanticsNodes().isNotEmpty()
         }
-        assertMinTouchTarget48dp("striker_detail_back_btn")
+        assertMinTouchTarget48dp("striker_detail_strike_btn", checkWidth = false)
+        assertMinTouchTarget48dp("record_edit_btn_$personId")
+        assertMinTouchTarget48dp("striker_detail_compare_btn")
 
         composeRule.onNodeWithTag("detail_section_tab_strikes").performClick()
         composeRule.waitForIdle()

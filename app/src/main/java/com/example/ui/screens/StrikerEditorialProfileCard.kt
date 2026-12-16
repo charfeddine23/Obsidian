@@ -242,78 +242,6 @@ internal fun StrikerEditorialHeroCard(
                 }
             }
 
-            // Top-End Status Pill + Floating Edit Circle (matches "Available for Work" + circular heart button)
-            Row(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(end = 10.dp, top = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(
-                            if (isDarkTheme) Color(0x9918201D) else Color(0xE6FFFFFF)
-                        )
-                        .border(
-                            0.8.dp,
-                            if (isDarkTheme) Color(0x33FFFFFF) else Color(0xFFDCE3DF),
-                            RoundedCornerShape(50)
-                        )
-                        .padding(horizontal = 10.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(7.dp)
-                            .clip(CircleShape)
-                            .background(statusDotColor)
-                    )
-                    Text(
-                        text = statusShortText,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        fontFamily = PlusJakartaSans,
-                        color = palette.inkPrimary,
-                        maxLines = 1
-                    )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .clickable(onClick = onEditClick)
-                        .testTag("record_edit_btn_${individual.id}"),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (isDarkTheme) Color(0xAA18201D) else Color(0xEBFFFFFF)
-                            )
-                            .border(
-                                1.dp,
-                                if (isDarkTheme) Color(0x40FFFFFF) else Color(0xFFD5DDD8),
-                                CircleShape
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Edit,
-                            contentDescription = stringResource(R.string.update_record),
-                            tint = palette.inkPrimary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
-                }
-            }
-
             // Bottom-Start Soft Sage Floating Badge (nod to right card's "PEOPLE / IDEAS / IMPACT" circle)
             Box(
                 modifier = Modifier
@@ -363,7 +291,7 @@ internal fun StrikerEditorialHeroCard(
                 .padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 14.dp),
             verticalArrangement = Arrangement.spacedBy(9.dp)
         ) {
-            // Name + Emerald Verified Badge + Tracked Uppercase Subtitle
+            // Name + Emerald Verified Badge + Active • Ready Pill + Tracked Uppercase Subtitle
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -372,8 +300,8 @@ internal fun StrikerEditorialHeroCard(
                 ) {
                     Text(
                         text = individual.fullName,
-                        fontSize = 27.sp,
-                        lineHeight = 32.sp,
+                        fontSize = 25.sp,
+                        lineHeight = 30.sp,
                         fontFamily = PlayfairDisplay,
                         fontWeight = FontWeight.Bold,
                         color = palette.inkPrimary,
@@ -396,6 +324,38 @@ internal fun StrikerEditorialHeroCard(
                             modifier = Modifier.size(13.dp)
                         )
                     }
+                    // Status Pill ("Active • Ready") positioned directly beside the dossier owner's name
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(
+                                if (isDarkTheme) Color(0xFF1B2228) else Color(0xFFF3F6F4)
+                            )
+                            .border(
+                                0.8.dp,
+                                if (isDarkTheme) Color(0x33FFFFFF) else Color(0xFFDCE3DF),
+                                RoundedCornerShape(50)
+                            )
+                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                            .testTag("striker_detail_hero_status_pill"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(statusDotColor)
+                        )
+                        Text(
+                            text = statusShortText,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            fontFamily = PlusJakartaSans,
+                            color = palette.inkPrimary,
+                            maxLines = 1
+                        )
+                    }
                 }
 
                 Text(
@@ -410,18 +370,19 @@ internal fun StrikerEditorialHeroCard(
                 )
             }
 
-            // Editorial Summary + Tappable Phone Line + Status/Type Badges
+            // Editorial Summary + Tappable Phone Line + Type Badge
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = when {
-                        isAr -> "تقييم إجمالي ${Individual.formatNumber(individual.totalScore)} نقطة • آخر تحديث $formattedUpdatedAt"
-                        isFr -> "Score total ${Individual.formatNumber(individual.totalScore)} pts • Mis à jour $formattedUpdatedAt"
-                        else -> "Tactical rating ${Individual.formatNumber(individual.totalScore)} pts • Updated $formattedUpdatedAt"
+                        isAr -> "النتيجة ${Individual.formatNumber(individual.totalScore)}"
+                        else -> "Score ${Individual.formatNumber(individual.totalScore)}"
                     },
-                    fontSize = 12.5.sp,
+                    fontSize = 13.sp,
                     lineHeight = 18.sp,
+                    fontWeight = FontWeight.SemiBold,
                     fontFamily = PlusJakartaSans,
-                    color = palette.inkSecondary
+                    color = palette.inkSecondary,
+                    modifier = Modifier.testTag("striker_detail_score_summary")
                 )
 
                 // Clean Minimalist Phone Row (preserves testTag striker_detail_phone_row & >=48dp touch target)
@@ -477,7 +438,6 @@ internal fun StrikerEditorialHeroCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    StrikerStatusBadge(status = status, darkTheme = isDarkTheme)
                     GlassTypeBadge(type = individual.type, darkTheme = isDarkTheme)
                 }
             }
@@ -525,50 +485,57 @@ internal fun StrikerEditorialHeroCard(
                 )
             }
 
-            // 4. Primary Dark Charcoal Capsule CTA ("Follow ───>" style) + Utility Action Circles
+            // 4. Compact Strike CTA (no arrow) + Edit + Compare + Delete Action Circles
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .minimumInteractiveComponentSize()
-                        .height(50.dp)
+                        .height(48.dp)
                         .clip(RoundedCornerShape(50))
                         .background(palette.ctaBackground)
                         .clickable(onClick = onStrikeClick)
-                        .padding(horizontal = 18.dp)
+                        .padding(horizontal = 12.dp)
                         .testTag("striker_detail_strike_btn"),
                     contentAlignment = Alignment.Center
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Bolt,
                             contentDescription = null,
                             tint = palette.ctaContent,
-                            modifier = Modifier.size(17.dp)
+                            modifier = Modifier.size(16.dp)
                         )
                         Text(
                             text = stringResource(R.string.nav_strike),
-                            fontSize = 14.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             fontFamily = PlusJakartaSans,
                             color = palette.ctaContent,
-                            maxLines = 1
-                        )
-                        EditorialLongArrow(
-                            color = palette.ctaContent,
-                            isRtl = layoutDirection == LayoutDirection.Rtl
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
 
-                // Compare Circular Pill
+                // Edit Circular Pill
+                EditorialActionIconButton(
+                    icon = Icons.Default.Edit,
+                    contentDescription = stringResource(R.string.update_record),
+                    tint = palette.inkPrimary,
+                    palette = palette,
+                    testTag = "record_edit_btn_${individual.id}",
+                    onClick = onEditClick
+                )
+
+                // Compare Circular Pill (next to the new Edit button)
                 EditorialActionIconButton(
                     icon = Icons.AutoMirrored.Filled.CompareArrows,
                     contentDescription = stringResource(R.string.nav_compare),

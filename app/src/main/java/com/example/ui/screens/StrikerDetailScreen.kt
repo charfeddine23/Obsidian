@@ -383,43 +383,12 @@ fun StrikerDetailScreen(
                 ),
             verticalArrangement = Arrangement.spacedBy(if (selectedSection == StrikerDetailTab.LOCATIONS) 10.dp else 14.dp)
         ) {
-            // 1. Minimalist Editorial Top Navigation Row
+            // 1. Minimalist Editorial Top Utility Row (Records back button removed)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.End
             ) {
-                Row(
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(palette.cardBackground)
-                        .border(1.dp, palette.cardBorder, RoundedCornerShape(50))
-                        .clickable {
-                            HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
-                            onNavigateBack()
-                        }
-                        .padding(horizontal = 14.dp, vertical = 10.dp)
-                        .testTag("striker_detail_back_btn"),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.nav_dashboard),
-                        tint = editorialInk,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = stringResource(R.string.nav_dashboard),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = PlusJakartaSans,
-                        color = editorialInk
-                    )
-                }
-
                 if (selectedSection == StrikerDetailTab.LOCATIONS) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -437,17 +406,6 @@ fun StrikerDetailScreen(
                             }
                         )
                         EditorialActionIconButton(
-                            icon = Icons.AutoMirrored.Filled.CompareArrows,
-                            contentDescription = stringResource(R.string.nav_compare),
-                            tint = editorialInk,
-                            palette = palette,
-                            testTag = "striker_detail_compare_btn",
-                            onClick = {
-                                HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
-                                onNavigateToCompare(individual.id)
-                            }
-                        )
-                        EditorialActionIconButton(
                             icon = Icons.Default.Edit,
                             contentDescription = stringResource(R.string.update_record),
                             tint = editorialAccent,
@@ -456,6 +414,17 @@ fun StrikerDetailScreen(
                             onClick = {
                                 HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
                                 viewModel.openDataEntryForEdit(individual)
+                            }
+                        )
+                        EditorialActionIconButton(
+                            icon = Icons.AutoMirrored.Filled.CompareArrows,
+                            contentDescription = stringResource(R.string.nav_compare),
+                            tint = editorialInk,
+                            palette = palette,
+                            testTag = "striker_detail_compare_btn",
+                            onClick = {
+                                HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                                onNavigateToCompare(individual.id)
                             }
                         )
                         EditorialActionIconButton(
