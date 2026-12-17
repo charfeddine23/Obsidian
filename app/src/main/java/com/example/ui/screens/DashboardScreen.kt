@@ -126,6 +126,11 @@ fun DashboardScreen(
             SortOrder.STRIKES_DESC -> if (isAr) "الضربات" else "Strikes"
             SortOrder.BOOST_DESC -> if (isAr) "التعزيز" else "Boost"
             SortOrder.SIZE_DESC -> if (isAr) "الحجم" else "Size"
+            SortOrder.STATUS_ASC -> when {
+                isAr -> "الحالة"
+                isFr -> "Statut"
+                else -> "Status"
+            }
         }
     }
 
@@ -467,7 +472,12 @@ fun DashboardScreen(
                                         SortOrder.SCORE_DESC to (if (isAr) "أعلى نقاط" else "Highest Score"),
                                         SortOrder.STRIKES_DESC to (if (isAr) "الأكثر ضربات" else "Most Strikes"),
                                         SortOrder.BOOST_DESC to (if (isAr) "أعلى تعزيز" else "Highest Boost"),
-                                        SortOrder.SIZE_DESC to (if (isAr) "أكبر حجم" else "Largest Size")
+                                        SortOrder.SIZE_DESC to (if (isAr) "أكبر حجم" else "Largest Size"),
+                                        SortOrder.STATUS_ASC to when {
+                                            isAr -> "الحالة (النشط أولاً)"
+                                            isFr -> "Statut (Actif d'abord)"
+                                            else -> "Status (Active first)"
+                                        }
                                     )
                                     options.forEach { (order, title) ->
                                         DropdownMenuItem(

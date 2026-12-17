@@ -211,4 +211,140 @@ class RecordsScreenRedesignTest {
         composeRule.onNodeWithTag("record_card_$unpinnedMId").assertIsDisplayed()
         composeRule.onNodeWithTag("record_card_$pinnedGId").assertIsDisplayed()
     }
+
+    @Test
+    fun recordsSort_supportsStatusSortingAndPersistsSelectionAcrossRestart() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val db = AppDatabase.getDatabase(ctx)
+        val repo = IndividualRepository(db.individualDao(), db.strikeEventDao())
+        val now = System.currentTimeMillis()
+        val yearMs = (365.25 * 24 * 60 * 60 * 1000).toLong()
+
+        val dateFormatter = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+        val retiredDate = dateFormatter.format(java.util.Date(now - 4L * yearMs))
+        val standByDate = dateFormatter.format(java.util.Date(now - (2.5 * yearMs).toLong()))
+        val activeDate = dateFormatter.format(java.util.Date(now - (10L * 24 * 60 * 60 * 1000)))
+
+        val retiredTopScoreId = runBlocking(Dispatchers.IO) {
+            val id = repo.save(
+                Individual(
+                    fullName = "Alpha Retired",
+                    type = "M",
+                    length = 20.0,
+                    width = 10.0,
+                    size = 200.0,
+                    sScore = 90.0,
+                    fScore = 90.0,
+                    cScore = 90.0,
+                    boost = 500.0,
+                    strikeCount = 10, // Score = 5000 (highest score, but RETIRED)
+                    updatedAt = now - 4 * yearMs
+                )
+            )
+            db.strikeEventDao().insertEvent(
+                com.example.data.model.StrikeEvent(
+                    individualId = id,
+                    individualName = "Alpha Retired",
+                    date = retiredDate,
+                    count = 10,
+                    performanceValue = 500.0
+                )
+            )
+            id
+        }
+        val standById = runBlocking(Dispatchers.IO) {
+            val id = repo.save(
+                Individual(
+                    fullName = "Beta StandBy",
+                    type = "G",
+                    length = 20.0,
+                    width = 10.0,
+                    size = 200.0,
+                    sScore = 70.0,
+                    fScore = 70.0,
+                    cScore = 70.0,
+                    boost = 200.0,
+                    strikeCount = 5, // Score = 1000 (STAND_BY)
+                    updatedAt = now - (2.5 * yearMs).toLong()
+                )
+            )
+            db.strikeEventDao().insertEvent(
+                com.example.data.model.StrikeEvent(
+                    individualId = id,
+                    individualName = "Beta StandBy",
+                    date = standByDate,
+                    count = 5,
+                    performanceValue = 200.0
+                )
+            )
+            id
+        }
+        val activeLowScoreId = runBlocking(Dispatchers.IO) {
+            val id = repo.save(
+                Individual(
+                    fullName = "Gamma Active",
+                    type = "TS",
+                    length = 18.0,
+                    width = 9.0,
+                    size = 162.0,
+                    sScore = 50.0,
+                    fScore = 50.0,
+                    cScore = 50.0,
+                    boost = 50.0,
+                    strikeCount = 1, // Score = 50 (lowest score, but ACTIVE)
+                    updatedAt = now - (10L * 24 * 60 * 60 * 1000)
+                )
+            )
+            db.strikeEventDao().insertEvent(
+                com.example.data.model.StrikeEvent(
+                    individualId = id,
+                    individualName = "Gamma Active",
+                    date = activeDate,
+                    count = 1,
+                    performanceValue = 50.0
+                )
+            )
+            id
+        }
+
+        openRecordsScreen()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("record_card_$retiredTopScoreId").fetchSemanticsNodes().isNotEmpty() &&
+                composeRule.onAllNodesWithTag("record_card_$standById").fetchSemanticsNodes().isNotEmpty() &&
+                composeRule.onAllNodesWithTag("record_card_$activeLowScoreId").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Open Sort dropdown and choose Status sort
+        composeRule.onNodeWithTag("records_sort_pill").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("sort_option_STATUS_ASC").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+
+        val activeBounds = composeRule.onNodeWithTag("record_card_$activeLowScoreId").assertIsDisplayed().getBoundsInRoot()
+        val standByBounds = composeRule.onNodeWithTag("record_card_$standById").assertIsDisplayed().getBoundsInRoot()
+        val retiredBounds = composeRule.onNodeWithTag("record_card_$retiredTopScoreId").assertIsDisplayed().getBoundsInRoot()
+
+        assertTrue(
+            "Status sort must order Active ($activeBounds) before Stand By ($standByBounds) and Retired ($retiredBounds)",
+            activeBounds.top < standByBounds.top && standByBounds.top < retiredBounds.top
+        )
+
+        // Verify preference is persisted and restored on a fresh IndividualViewModel instance
+        val prefs = com.example.data.local.SecurityPreferences(ctx)
+        assertEquals("STATUS_ASC", prefs.recordsSortOrderName)
+
+        val freshViewModel = com.example.ui.viewmodel.IndividualViewModel(
+            ctx.applicationContext as android.app.Application,
+            repo,
+            null
+        )
+        assertEquals(com.example.ui.viewmodel.SortOrder.STATUS_ASC, freshViewModel.sortOrder.value)
+
+        // Navigate back to Home and return to Records -> Status sort remains active
+        composeRule.onNodeWithTag("records_back_to_home_btn").performClick()
+        composeRule.waitForIdle()
+        openRecordsScreen()
+        composeRule.onNodeWithTag("records_sort_pill").assertTextContains("الحالة", substring = true)
+    }
 }

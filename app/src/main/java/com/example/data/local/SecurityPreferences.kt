@@ -38,6 +38,7 @@ class SecurityPreferences(context: Context) {
         private const val KEY_DEFAULT_SPECS_V2_APPLIED = "default_specs_v2_applied"
         private const val KEY_DEFAULT_RECORDS_V3_APPLIED = "default_records_v3_applied"
         private const val KEY_DEFAULT_RECORDS_V4_APPLIED = "default_records_v4_applied"
+        private const val KEY_RECORDS_SORT_ORDER = "records_sort_order"
     }
 
     init {
@@ -101,6 +102,10 @@ class SecurityPreferences(context: Context) {
         get() = AppThemeMode.fromPref(prefs.safeGetString(KEY_THEME_MODE, AppThemeMode.SYSTEM.prefValue))
         set(value) = prefs.edit().putString(KEY_THEME_MODE, value.prefValue).apply()
 
+    var recordsSortOrderName: String
+        get() = prefs.safeGetString(KEY_RECORDS_SORT_ORDER, "SCORE_DESC") ?: "SCORE_DESC"
+        set(value) = prefs.edit().putString(KEY_RECORDS_SORT_ORDER, value).apply()
+
     var liquidGlassConfig: LiquidGlassConfig
         get() = LiquidGlassConfig(
             customGlassEnabled = prefs.safeGetBoolean(KEY_CUSTOM_GLASS_ENABLED, false),
@@ -141,6 +146,7 @@ class SecurityPreferences(context: Context) {
             put("isAutoUpdateEnabled", isAutoUpdateEnabled)
             put("isScreenshotBlockingEnabled", isScreenshotBlockingEnabled)
             put("themeMode", themeMode.prefValue)
+            put("recordsSortOrder", recordsSortOrderName)
             put("customGlassEnabled", glass.customGlassEnabled)
             put("glassCornerRadiusDp", glass.cornerRadiusDp.toDouble())
             put("glassBlurIntensityDp", glass.blurIntensityDp.toDouble())
@@ -163,6 +169,7 @@ class SecurityPreferences(context: Context) {
         val autoUpdate = json.optBoolean("isAutoUpdateEnabled", isAutoUpdateEnabled)
         val screenshotBlocking = json.optBoolean("isScreenshotBlockingEnabled", isScreenshotBlockingEnabled)
         val restoredThemeMode = AppThemeMode.fromPref(json.optString("themeMode", themeMode.prefValue))
+        val restoredSortOrder = json.optString("recordsSortOrder", recordsSortOrderName)
         val currentGlass = liquidGlassConfig
         val restoredGlass = LiquidGlassConfig(
             customGlassEnabled = json.optBoolean("customGlassEnabled", currentGlass.customGlassEnabled),
@@ -187,6 +194,7 @@ class SecurityPreferences(context: Context) {
             putBoolean(KEY_AUTO_UPDATE_ENABLED, autoUpdate)
             putBoolean(KEY_SCREENSHOT_BLOCKING_ENABLED, screenshotBlocking)
             putString(KEY_THEME_MODE, restoredThemeMode.prefValue)
+            putString(KEY_RECORDS_SORT_ORDER, restoredSortOrder)
             putBoolean(KEY_CUSTOM_GLASS_ENABLED, restoredGlass.customGlassEnabled)
             putFloat(KEY_GLASS_CORNER_RADIUS, restoredGlass.cornerRadiusDp)
             putFloat(KEY_GLASS_BLUR_INTENSITY, restoredGlass.blurIntensityDp)

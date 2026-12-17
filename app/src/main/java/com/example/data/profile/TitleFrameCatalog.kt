@@ -26,7 +26,8 @@ enum class FrameLuxuryTier(
     REFINED(2, "إطار مصقول", "Cadre Raffiné", "Refined Frame"),
     PRISM(3, "إطار موشوري", "Cadre Prismatique", "Prismatic Frame"),
     IMPERIAL(4, "إطار إمبراطوري", "Cadre Impérial", "Imperial Crown Frame"),
-    DEMONIC_WINGS(5, "أجنحة الشيطان المتحركة", "Ailes Démoniaques Animées", "Animated Demonic Wings");
+    DEMONIC_WINGS(5, "أجنحة الشيطان المتحركة", "Ailes Démoniaques Animées", "Animated Demonic Wings"),
+    MYTHIC_SPECIAL(6, "إطار أسطوري خاص", "Cadre Mythique Spécial", "Mythic Relic Frame");
 
     fun getLocalizedLabel(lang: String): String = when (lang) {
         "ar" -> labelAr
@@ -42,7 +43,12 @@ enum class FrameOrnamentStyle {
     ORBITAL_PRISM,
     SOVEREIGN_CROWN,
     ABYSSAL_DEMON_WINGS,
-    HELLFIRE_DEMON_WINGS
+    HELLFIRE_DEMON_WINGS,
+    TRIPLE_STRIKE_SEAL,
+    CHOKED_COBRA,
+    MAIDENS_TORMENTOR,
+    QUAD_STRIKE_AEGIS,
+    PENTA_STRIKE_CATACLYSM
 }
 
 data class TitleFrameSpec(
@@ -224,6 +230,9 @@ object TitleFrameCatalog {
                 ProfileMasterInventory.MILESTONE_PEAK_TITLE.id,
                 createSpecForTitle(ProfileMasterInventory.MILESTONE_PEAK_TITLE)
             )
+            ProfileMasterInventory.SPECIAL_CHALLENGE_TITLES.forEach { title ->
+                put(title.id, createSpecForTitle(title))
+            }
         }
     }
 
@@ -236,10 +245,140 @@ object TitleFrameCatalog {
     fun allDefinedFrames(): List<TitleFrameSpec> =
         (listOf(ProfileMasterInventory.NO_TITLE_PLACEHOLDER) +
             ProfileMasterInventory.MASTER_TITLES +
-            ProfileMasterInventory.MILESTONE_PEAK_TITLE).map(::frameForTitle)
+            ProfileMasterInventory.MILESTONE_PEAK_TITLE +
+            ProfileMasterInventory.SPECIAL_CHALLENGE_TITLES).map(::frameForTitle)
 
     private fun createSpecForTitle(title: TitleItem): TitleFrameSpec {
         if (title.id == 0) return NO_TITLE_FRAME
+
+        when (title.id) {
+            ProfileMasterInventory.TITLE_ID_TRIPLE_SAME_STRIKER -> return TitleFrameSpec(
+                titleId = title.id,
+                tier = FrameLuxuryTier.IMPERIAL,
+                style = FrameOrnamentStyle.TRIPLE_STRIKE_SEAL,
+                frameNameAr = "إطار الثلاثية القرمزية الفخم",
+                frameNameFr = "Cadre Triade Pourpre Royal",
+                frameNameEn = "Crimson Triad Royal Crest",
+                primaryColorDark = Color(0xFFF43F5E),
+                secondaryColorDark = NeonAmber,
+                accentColorDark = Color(0xFFFEF08A),
+                emberColorDark = Color(0xFFFB7185),
+                primaryColorLight = DayRose,
+                secondaryColorLight = DayOrange,
+                accentColorLight = Color(0xFFD97706),
+                emberColorLight = Color(0xFFE11D48),
+                ringThicknessDp = 2.9f,
+                notchCount = 9,
+                gemCount = 3,
+                hasSweepGlow = true,
+                hasOrbitingSparks = true,
+                hasFloatingEmbers = true,
+                hasCrownHorns = true,
+                hasAnimatedDemonicWings = false
+            )
+
+            ProfileMasterInventory.TITLE_ID_CHOKED_COBRA -> return TitleFrameSpec(
+                titleId = title.id,
+                tier = FrameLuxuryTier.MYTHIC_SPECIAL,
+                style = FrameOrnamentStyle.CHOKED_COBRA,
+                frameNameAr = "إطار الأفعى الكوبرا المختنقة",
+                frameNameFr = "Cadre Cobra Étranglé",
+                frameNameEn = "Choked Cobra Coil",
+                primaryColorDark = NeonEmerald,
+                secondaryColorDark = NeonCyan,
+                accentColorDark = Color(0xFFA7F3D0),
+                emberColorDark = Color(0xFFA855F7),
+                primaryColorLight = DayEmerald,
+                secondaryColorLight = DayCyan,
+                accentColorLight = Color(0xFF047857),
+                emberColorLight = DayPurple,
+                ringThicknessDp = 3.0f,
+                notchCount = 12,
+                gemCount = 4,
+                hasSweepGlow = true,
+                hasOrbitingSparks = true,
+                hasFloatingEmbers = true,
+                hasCrownHorns = false,
+                hasAnimatedDemonicWings = false
+            )
+
+            ProfileMasterInventory.TITLE_ID_MAIDENS_TORMENTOR -> return TitleFrameSpec(
+                titleId = title.id,
+                tier = FrameLuxuryTier.MYTHIC_SPECIAL,
+                style = FrameOrnamentStyle.MAIDENS_TORMENTOR,
+                frameNameAr = "إطار معذب الفتيات",
+                frameNameFr = "Cadre Bourreau des Cœurs",
+                frameNameEn = "Maidens' Tormentor Aureole",
+                primaryColorDark = Color(0xFFFB7185),
+                secondaryColorDark = Color(0xFFFBBF24),
+                accentColorDark = Color(0xFFFCE7F3),
+                emberColorDark = Color(0xFFF472B6),
+                primaryColorLight = Color(0xFFBE185D),
+                secondaryColorLight = Color(0xFFD97706),
+                accentColorLight = Color(0xFFF43F5E),
+                emberColorLight = DayRose,
+                ringThicknessDp = 3.0f,
+                notchCount = 10,
+                gemCount = 4,
+                hasSweepGlow = true,
+                hasOrbitingSparks = true,
+                hasFloatingEmbers = true,
+                hasCrownHorns = false,
+                hasAnimatedDemonicWings = false
+            )
+
+            ProfileMasterInventory.TITLE_ID_QUAD_SAME_STRIKER -> return TitleFrameSpec(
+                titleId = title.id,
+                tier = FrameLuxuryTier.DEMONIC_WINGS,
+                style = FrameOrnamentStyle.QUAD_STRIKE_AEGIS,
+                frameNameAr = "إطار الرباعية السماوية المجنّح",
+                frameNameFr = "Cadre Ailes Quadruple Égide",
+                frameNameEn = "Quadruple Winged Aegis",
+                primaryColorDark = NeonViolet,
+                secondaryColorDark = NeonAmber,
+                accentColorDark = Color(0xFFFEF9C3),
+                emberColorDark = Color(0xFFE879F9),
+                primaryColorLight = DayPurple,
+                secondaryColorLight = DayOrange,
+                accentColorLight = Color(0xFFB45309),
+                emberColorLight = Color(0xFF9333EA),
+                ringThicknessDp = 3.1f,
+                notchCount = 12,
+                gemCount = 4,
+                hasSweepGlow = true,
+                hasOrbitingSparks = true,
+                hasFloatingEmbers = true,
+                hasCrownHorns = true,
+                hasAnimatedDemonicWings = true,
+                wingPinionCount = 3
+            )
+
+            ProfileMasterInventory.TITLE_ID_PENTA_SAME_STRIKER -> return TitleFrameSpec(
+                titleId = title.id,
+                tier = FrameLuxuryTier.DEMONIC_WINGS,
+                style = FrameOrnamentStyle.PENTA_STRIKE_CATACLYSM,
+                frameNameAr = "إطار إمبراطور الخماسية الملكي المجنّح",
+                frameNameFr = "Cadre Impérial Penta Cataclysme",
+                frameNameEn = "Penta Cataclysm Winged Crown",
+                primaryColorDark = Color(0xFFF59E0B),
+                secondaryColorDark = Color(0xFFFF2E54),
+                accentColorDark = Color(0xFFFFFBEB),
+                emberColorDark = Color(0xFFD946EF),
+                primaryColorLight = DayOrange,
+                secondaryColorLight = DayRose,
+                accentColorLight = Color(0xFFB45309),
+                emberColorLight = DayPurple,
+                ringThicknessDp = 3.4f,
+                notchCount = 15,
+                gemCount = 5,
+                hasSweepGlow = true,
+                hasOrbitingSparks = true,
+                hasFloatingEmbers = true,
+                hasCrownHorns = true,
+                hasAnimatedDemonicWings = true,
+                wingPinionCount = 4
+            )
+        }
 
         if (title.rarity == TitleRarity.MILESTONE_PEAK || title.id == 100) {
             return TitleFrameSpec(

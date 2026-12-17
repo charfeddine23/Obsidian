@@ -29,6 +29,7 @@ object ProfileManager {
     private const val KEY_UNLOCKED_AVATARS = "key_unlocked_avatars"
     private const val KEY_UNLOCKED_TITLES = "key_unlocked_titles"
     private const val KEY_TITLE_REGRIND_TARGETS_JSON = "key_title_regrind_targets_json"
+    private const val KEY_SPECIAL_TITLE_STRIKER_NAMES_JSON = "key_special_title_striker_names_json"
     private const val KEY_GOOGLE_PHOTO_URL = "key_google_photo_url"
     private const val KEY_USE_GOOGLE_PHOTO = "key_use_google_photo"
 
@@ -72,6 +73,9 @@ object ProfileManager {
 
     private val _titleRegrindTargets = MutableStateFlow<Map<Int, TitleRegrindTarget>>(emptyMap())
     val titleRegrindTargets: StateFlow<Map<Int, TitleRegrindTarget>> = _titleRegrindTargets.asStateFlow()
+
+    private val _specialTitleStrikerNames = MutableStateFlow<Map<Int, String>>(emptyMap())
+    val specialTitleStrikerNames: StateFlow<Map<Int, String>> = _specialTitleStrikerNames.asStateFlow()
 
     private val _googlePhotoUrl = MutableStateFlow<String?>(null)
     val googlePhotoUrl: StateFlow<String?> = _googlePhotoUrl.asStateFlow()
@@ -141,6 +145,7 @@ object ProfileManager {
         _unlockedTitleIds.value = savedTitles.mapNotNull { it.toIntOrNull() }.toSet()
 
         _titleRegrindTargets.value = parseRegrindTargets(prefs.safeGetString(KEY_TITLE_REGRIND_TARGETS_JSON, null))
+        _specialTitleStrikerNames.value = parseSpecialStrikerNames(prefs.safeGetString(KEY_SPECIAL_TITLE_STRIKER_NAMES_JSON, null))
 
         // Equipped avatar & Google account photo override
         val eqAvId = prefs.safeGetString(KEY_EQUIPPED_AVATAR_ID, "av_core_node") ?: "av_core_node"
@@ -297,6 +302,94 @@ object ProfileManager {
                 apply()
             }
         }
+    }
+
+    /**
+     * Unlocks a special multi-strike challenge title (3, 4, or 5 strikes from one person in a day)
+     * and binds the striker's dynamic display name above the title.
+     */
+    fun unlockSpecialStrikerTitle(context: Context, titleId: Int, strikerName: String) = withStateLock {
+        init(context)
+        val trimmedName = strikerName.trim()
+        val prefs = getPrefs(context)
+        if (trimmedName.isNotBlank() && _specialTitleStrikerNames.value[titleId] != trimmedName) {
+            val updatedNames = _specialTitleStrikerNames.value.toMutableMap().apply {
+                put(titleId, trimmedName)
+            }
+            _specialTitleStrikerNames.value = updatedNames
+            prefs.edit()
+                .putString(KEY_SPECIAL_TITLE_STRIKER_NAMES_JSON, specialStrikerNamesToJson(updatedNames).toString())
+                .apply()
+        }
+        if (_titleRegrindTargets.value.containsKey(titleId)) {
+            val updatedTargets = _titleRegrindTargets.value.toMutableMap().apply { remove(titleId) }
+            _titleRegrindTargets.value = updatedTargets
+            prefs.edit()
+                .putString(KEY_TITLE_REGRIND_TARGETS_JSON, regrindTargetsToJson(updatedTargets).toString())
+                .apply()
+        }
+        unlockTitle(context, titleId)
+    }
+
+    fun unlockChallengeTitle(context: Context, titleId: Int) = withStateLock {
+        init(context)
+        if (_titleRegrindTargets.value.containsKey(titleId)) {
+            val updatedTargets = _titleRegrindTargets.value.toMutableMap().apply { remove(titleId) }
+            _titleRegrindTargets.value = updatedTargets
+            getPrefs(context).edit()
+                .putString(KEY_TITLE_REGRIND_TARGETS_JSON, regrindTargetsToJson(updatedTargets).toString())
+                .apply()
+        }
+        unlockTitle(context, titleId)
+    }
+
+    /**
+     * Retroactively claims & unlocks any locked title (including special challenge frames)
+     * when the user holds it for 10 seconds to recover past achievements.
+     */
+    fun claimPastTitle(
+        context: Context,
+        titleId: Int,
+        strikerName: String? = null
+    ): TitleItem? = withStateLock {
+        init(context)
+        val spec = findTitleSpec(titleId) ?: return@withStateLock null
+        val prefs = getPrefs(context)
+
+        if (_titleRegrindTargets.value.containsKey(spec.id)) {
+            val updatedTargets = _titleRegrindTargets.value.toMutableMap().apply { remove(spec.id) }
+            _titleRegrindTargets.value = updatedTargets
+            prefs.edit().apply {
+                if (updatedTargets.isNotEmpty()) {
+                    putString(KEY_TITLE_REGRIND_TARGETS_JSON, regrindTargetsToJson(updatedTargets).toString())
+                } else {
+                    remove(KEY_TITLE_REGRIND_TARGETS_JSON)
+                }
+                apply()
+            }
+        }
+
+        val trimmedStriker = strikerName?.trim().orEmpty()
+        if (
+            trimmedStriker.isNotBlank() &&
+            spec.id in listOf(
+                ProfileMasterInventory.TITLE_ID_TRIPLE_SAME_STRIKER,
+                ProfileMasterInventory.TITLE_ID_QUAD_SAME_STRIKER,
+                ProfileMasterInventory.TITLE_ID_PENTA_SAME_STRIKER
+            ) &&
+            _specialTitleStrikerNames.value[spec.id] != trimmedStriker
+        ) {
+            val updatedNames = _specialTitleStrikerNames.value.toMutableMap().apply {
+                put(spec.id, trimmedStriker)
+            }
+            _specialTitleStrikerNames.value = updatedNames
+            prefs.edit()
+                .putString(KEY_SPECIAL_TITLE_STRIKER_NAMES_JSON, specialStrikerNamesToJson(updatedNames).toString())
+                .apply()
+        }
+
+        unlockTitle(context, spec.id)
+        spec
     }
 
     /**
@@ -705,6 +798,7 @@ object ProfileManager {
         _unlockedAvatarIds.value = setOf(initialAvatar.id)
         _unlockedTitleIds.value = setOf(initialTitle.id)
         _titleRegrindTargets.value = emptyMap()
+        _specialTitleStrikerNames.value = emptyMap()
 
         _pulseElixirCount.value = 0
         _shadowSerumCount.value = 0
@@ -729,6 +823,7 @@ object ProfileManager {
             .putStringSet(KEY_UNLOCKED_AVATARS, setOf(initialAvatar.id))
             .putStringSet(KEY_UNLOCKED_TITLES, setOf(initialTitle.id.toString()))
             .remove(KEY_TITLE_REGRIND_TARGETS_JSON)
+            .remove(KEY_SPECIAL_TITLE_STRIKER_NAMES_JSON)
             .putInt(KEY_POTION_PULSE_ELIXIR, 0)
             .putInt(KEY_POTION_SHADOW_SERUM, 0)
             .putInt(KEY_POTION_GABRIEL_DROPLET, 0)
@@ -758,6 +853,7 @@ object ProfileManager {
             put("unlockedAvatarIds", JSONArray(_unlockedAvatarIds.value.sorted()))
             put("unlockedTitleIds", JSONArray(_unlockedTitleIds.value.sorted()))
             put("titleRegrindTargets", regrindTargetsToJson(_titleRegrindTargets.value))
+            put("specialTitleStrikerNames", specialStrikerNamesToJson(_specialTitleStrikerNames.value))
 
             put("pulseElixirCount", _pulseElixirCount.value)
             put("shadowSerumCount", _shadowSerumCount.value)
@@ -804,6 +900,7 @@ object ProfileManager {
         }
 
         val importedRegrindMap = parseRegrindTargets(json.optJSONArray("titleRegrindTargets")?.toString())
+        val importedSpecialNames = parseSpecialStrikerNames(json.optJSONObject("specialTitleStrikerNames")?.toString())
 
         val finalAvatars = if (replaceExisting) importedAvatars else (_unlockedAvatarIds.value + importedAvatars)
         val finalTitles = if (replaceExisting) importedTitles else (_unlockedTitleIds.value + importedTitles)
@@ -811,6 +908,11 @@ object ProfileManager {
             importedRegrindMap.filterKeys { !finalTitles.contains(it) }
         } else {
             (_titleRegrindTargets.value + importedRegrindMap).filterKeys { !finalTitles.contains(it) }
+        }
+        val finalSpecialNames = if (replaceExisting) {
+            importedSpecialNames.filterKeys { finalTitles.contains(it) }
+        } else {
+            (_specialTitleStrikerNames.value + importedSpecialNames).filterKeys { finalTitles.contains(it) }
         }
 
         val eqAvId = json.optString("equippedAvatarId", _equippedAvatar.value.id)
@@ -853,6 +955,7 @@ object ProfileManager {
         _unlockedAvatarIds.value = finalAvatars
         _unlockedTitleIds.value = finalTitles
         _titleRegrindTargets.value = finalRegrindTargets
+        _specialTitleStrikerNames.value = finalSpecialNames
         _equippedAvatar.value = resolvedAvatar
         _equippedTitle.value = resolvedTitle
         _useGoogleAccountPhoto.value = resolvedUseGooglePhoto
@@ -882,6 +985,11 @@ object ProfileManager {
                 putString(KEY_TITLE_REGRIND_TARGETS_JSON, regrindTargetsToJson(finalRegrindTargets).toString())
             } else {
                 remove(KEY_TITLE_REGRIND_TARGETS_JSON)
+            }
+            if (finalSpecialNames.isNotEmpty()) {
+                putString(KEY_SPECIAL_TITLE_STRIKER_NAMES_JSON, specialStrikerNamesToJson(finalSpecialNames).toString())
+            } else {
+                remove(KEY_SPECIAL_TITLE_STRIKER_NAMES_JSON)
             }
             putString(KEY_EQUIPPED_AVATAR_ID, resolvedAvatar.id)
             putInt(KEY_EQUIPPED_TITLE_ID, resolvedTitle.id)
@@ -914,6 +1022,7 @@ object ProfileManager {
     private fun findTitleSpec(titleId: Int): TitleItem? = when (titleId) {
         ProfileMasterInventory.MILESTONE_PEAK_TITLE.id -> ProfileMasterInventory.MILESTONE_PEAK_TITLE
         else -> ProfileMasterInventory.MASTER_TITLES.find { it.id == titleId }
+            ?: ProfileMasterInventory.SPECIAL_CHALLENGE_TITLES.find { it.id == titleId }
     }
 
     fun titleStrengthKey(title: TitleItem): Int =
@@ -921,7 +1030,9 @@ object ProfileManager {
 
     fun strongestTitleForUnlocked(unlockedIds: Set<Int>): TitleItem {
         if (unlockedIds.isEmpty()) return ProfileMasterInventory.NO_TITLE_PLACEHOLDER
-        val allCandidates = ProfileMasterInventory.MASTER_TITLES + ProfileMasterInventory.MILESTONE_PEAK_TITLE
+        val allCandidates = ProfileMasterInventory.MASTER_TITLES +
+            ProfileMasterInventory.MILESTONE_PEAK_TITLE +
+            ProfileMasterInventory.SPECIAL_CHALLENGE_TITLES
         return allCandidates
             .filter { unlockedIds.contains(it.id) }
             .maxByOrNull { titleStrengthKey(it) }
@@ -963,6 +1074,38 @@ object ProfileManager {
             })
         }
         return arr
+    }
+
+    private fun parseSpecialStrikerNames(rawJson: String?): Map<Int, String> {
+        if (rawJson.isNullOrBlank()) return emptyMap()
+        return try {
+            val obj = JSONObject(rawJson)
+            val result = mutableMapOf<Int, String>()
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                val titleId = k.toIntOrNull() ?: continue
+                val name = obj.optString(k, "").trim()
+                if (name.isNotBlank()) {
+                    result[titleId] = name
+                }
+            }
+            result
+        } catch (e: Exception) {
+            Log.w("ProfileManager", "Failed to parse special title striker names (${e.javaClass.simpleName})")
+            emptyMap()
+        }
+    }
+
+    private fun specialStrikerNamesToJson(map: Map<Int, String>): JSONObject {
+        val obj = JSONObject()
+        map.entries.sortedBy { it.key }.forEach { (titleId, name) ->
+            val trimmed = name.trim()
+            if (trimmed.isNotBlank()) {
+                obj.put(titleId.toString(), trimmed)
+            }
+        }
+        return obj
     }
 
     private fun normalizeGooglePhotoUrl(rawUrl: String?): String? {

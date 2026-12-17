@@ -212,6 +212,65 @@ object ProfileMasterInventory {
         descriptionEn = "Unlocked exclusively upon reaching the maximum 20,000 PTS Flame Score. Features a dynamic molten gold and crimson halo."
     )
 
+    const val TITLE_ID_TRIPLE_SAME_STRIKER = 101
+    const val TITLE_ID_CHOKED_COBRA = 102
+    const val TITLE_ID_MAIDENS_TORMENTOR = 103
+    const val TITLE_ID_QUAD_SAME_STRIKER = 104
+    const val TITLE_ID_PENTA_SAME_STRIKER = 105
+
+    val SPECIAL_CHALLENGE_TITLES = listOf(
+        TitleItem(
+            id = TITLE_ID_TRIPLE_SAME_STRIKER,
+            titleAr = "مُتَوَّج الثلاثية القرمزية",
+            titleEn = "Crimson Triad Sovereign",
+            rarity = TitleRarity.LEGENDARY,
+            unlockStation = null,
+            isMilestone = true,
+            description = "يُمنح تلقائياً مع إطار فخم عند تلقي 3 ضربات من نفس الشخص في نفس اليوم، ويحمل اسم الضارب فوق اللقب.",
+            descriptionEn = "Awarded automatically with a royal frame upon receiving 3 strikes from the same person in one day, displaying the striker's name above."
+        ),
+        TitleItem(
+            id = TITLE_ID_CHOKED_COBRA,
+            titleAr = "مُروِّض الأفعى الكوبرا المختنقة",
+            titleEn = "Choked Cobra Subduer",
+            rarity = TitleRarity.ULTIMATE,
+            unlockStation = null,
+            isMilestone = true,
+            description = "يُفتح تلقائياً مع إطار الأفعى الكوبرا المختنقة عند الضغط على زر التبريد (Deflame) 5 مرات خلال 24 ساعة.",
+            descriptionEn = "Unlocked automatically with the Choked Cobra Coil frame by pressing the Deflame button 5 times within 24 hours."
+        ),
+        TitleItem(
+            id = TITLE_ID_MAIDENS_TORMENTOR,
+            titleAr = "معذب الفتيات",
+            titleEn = "Maidens' Tormentor",
+            rarity = TitleRarity.ULTIMATE,
+            unlockStation = null,
+            isMilestone = true,
+            description = "يُفتح تلقائياً مع إطار «معذب الفتيات» المرسوم بشكل امرأة فخمة باسطة يديها فوق رأسك عند الضغط على زر Girl 5 مرات خلال 24 ساعة.",
+            descriptionEn = "Unlocked automatically with the Maidens' Tormentor frame upon pressing the Girl button 5 times within 24 hours."
+        ),
+        TitleItem(
+            id = TITLE_ID_QUAD_SAME_STRIKER,
+            titleAr = "سيد العاصفة الرباعية",
+            titleEn = "Quadruple Surge Sovereign",
+            rarity = TitleRarity.ULTIMATE,
+            unlockStation = null,
+            isMilestone = true,
+            description = "يُمنح مع إطار فخم بأجنحة ذهبية-بنفسجية عند تلقي 4 ضربات من نفس الشخص في نفس اليوم، مع إبراز اسم الضارب فوق اللقب.",
+            descriptionEn = "Awarded with an ornate four-wing aegis frame upon receiving 4 strikes from the same person in one day, bearing the striker's name above."
+        ),
+        TitleItem(
+            id = TITLE_ID_PENTA_SAME_STRIKER,
+            titleAr = "إمبراطور الخماسية المطلقة",
+            titleEn = "Penta Cataclysm Emperor",
+            rarity = TitleRarity.MILESTONE_PEAK,
+            unlockStation = null,
+            isMilestone = true,
+            description = "أفخم لقب وإطار للضربات المتتالية: يُفتح عند تلقي 5 ضربات من نفس الشخص في نفس اليوم، متوجاً باسم الضارب فوق اللقب.",
+            descriptionEn = "The pinnacle multi-strike crest & winged crown frame, unlocked upon receiving 5 strikes from the same person in one day."
+        )
+    )
+
     // 50 MASTER TITLES
     val MASTER_TITLES = listOf(
         // COMMON (1..10)

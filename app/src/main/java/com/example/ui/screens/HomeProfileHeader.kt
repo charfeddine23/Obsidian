@@ -165,7 +165,8 @@ internal fun HomeProfileHeader(
     onProgressBarClick: () -> Unit,
     modifier: Modifier = Modifier,
     googlePhotoUrl: String? = null,
-    useGoogleAccountPhoto: Boolean = true
+    useGoogleAccountPhoto: Boolean = true,
+    equippedTitleStrikerName: String? = null
 ) {
     val tealGlow = if (isDarkTheme) Color(0xFF2DD4BF) else Color(0xFF0D9488)
     val emeraldGlow = if (isDarkTheme) Color(0xFF14B88A) else Color(0xFF0E9B75)
@@ -332,6 +333,17 @@ internal fun HomeProfileHeader(
         }
 
         Spacer(modifier = Modifier.height(3.dp))
+
+        if (!equippedTitleStrikerName.isNullOrBlank()) {
+            com.example.ui.components.DynamicStrikerNameCrest(
+                strikerName = equippedTitleStrikerName,
+                title = equippedTitle,
+                isDarkTheme = isDarkTheme,
+                compact = false,
+                testTag = "home_equipped_striker_crest"
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+        }
 
         // 3. Subtle Role / Status Subtitle
         Text(

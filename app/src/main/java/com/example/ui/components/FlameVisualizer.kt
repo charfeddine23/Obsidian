@@ -190,7 +190,8 @@ fun FlameVisualizer(
             val w = size.width
             val h = size.height
             val cx = w / 2f
-            val cy = h / 2f
+            val sceneH = h * 0.78f
+            val cy = h * 0.59f
 
             // Continuous energy intensity across 0..30,000+ (smoothly drives tongue amplitude, height & turbulence)
             val normalized30k = (score / FLAME_MAX_SCALE_SCORE).toFloat().coerceIn(0f, 1f)
@@ -204,44 +205,44 @@ fun FlameVisualizer(
             }
 
             // 1. Ambient Background Convection Aura
-            drawAuraGlow(cx, cy, w, h, colors, stage, time, motionFactor)
+            drawAuraGlow(cx, cy, w, sceneH, colors, stage, time, motionFactor)
 
             // 2. Outer Flanking Flame Tongues (realistic asymmetric fire licks)
             if (stage != FlameVisualStage.FROZEN_STATIC) {
-                drawSideFlameTongues(cx, cy, w, h, colors, time, motionFactor, stage, pathPool)
+                drawSideFlameTongues(cx, cy, w, sceneH, colors, time, motionFactor, stage, pathPool)
             }
 
             // 3. Primary Traveling-Wave Flame Column
-            drawFlameBody(cx, cy, w, h, colors, time, motionFactor, stage, pathPool)
+            drawFlameBody(cx, cy, w, sceneH, colors, time, motionFactor, stage, pathPool)
 
             // 4. Detached Rising Flame Wisps (pinched off flamelets)
             if (motionFactor > 0.25f) {
-                drawDetachedFlameWisps(cx, cy, w, h, colors, time, motionFactor, stage, pathPool.wispPath)
+                drawDetachedFlameWisps(cx, cy, w, sceneH, colors, time, motionFactor, stage, pathPool.wispPath)
             }
 
             // 5. Incandescent Inner Core (or Obsidian Void Core at 24k-30k+)
-            drawInnerCoreFlame(cx, cy, w, h, colors, time, motionFactor, stage, pathPool)
+            drawInnerCoreFlame(cx, cy, w, sceneH, colors, time, motionFactor, stage, pathPool)
 
             // 6. Score-Specific Overlays (Ice Crystal / Cracks / Embers / Inferno Sparks / Plasma Arcs)
             when (stage) {
                 FlameVisualStage.FROZEN_STATIC -> {
-                    drawFrozenIceShield(cx, cy, w, h, time, pathPool.auxPath)
+                    drawFrozenIceShield(cx, cy, w, sceneH, time, pathPool.auxPath)
                 }
                 FlameVisualStage.ICE_CRACKING -> {
                     val crackProgress = ((score - 30.0) / 30.0).toFloat().coerceIn(0f, 1f)
-                    drawCrackingIce(cx, cy, w, h, crackProgress, particles, time, pathPool.auxPath)
+                    drawCrackingIce(cx, cy, w, sceneH, crackProgress, particles, time, pathPool.auxPath)
                 }
                 FlameVisualStage.COLOR_GRADIENT -> {
-                    drawRisingEmbers(cx, cy, w, h, colors, particles, time, count = 30)
+                    drawRisingEmbers(cx, cy, w, sceneH, colors, particles, time, count = 30)
                 }
                 FlameVisualStage.FULLY_IGNITED -> {
-                    drawSuperchargedInferno(cx, cy, w, h, particles, time)
+                    drawSuperchargedInferno(cx, cy, w, sceneH, particles, time)
                 }
                 FlameVisualStage.SUPERNOVA_OVERLOAD -> {
-                    drawSupernovaOverload(cx, cy, w, h, particles, time, pathPool.auxPath, isObsidian = false)
+                    drawSupernovaOverload(cx, cy, w, sceneH, particles, time, pathPool.auxPath, isObsidian = false)
                 }
                 FlameVisualStage.OBSIDIAN_PLASMA -> {
-                    drawSupernovaOverload(cx, cy, w, h, particles, time, pathPool.auxPath, isObsidian = true)
+                    drawSupernovaOverload(cx, cy, w, sceneH, particles, time, pathPool.auxPath, isObsidian = true)
                 }
             }
         }
@@ -612,7 +613,7 @@ private fun DrawScope.drawDetachedFlameWisps(
     }
 
     val startBaseY = cy - h * 0.14f
-    val riseDist = h * 0.30f
+    val riseDist = h * 0.26f
 
     for (i in 0 until wispCount) {
         val speedInt = 1 + (i % 2)
@@ -976,8 +977,8 @@ private fun DrawScope.drawSuperchargedInferno(
         val p = particles[i]
         val pProgress = ((time * (p.speedMult + 1) + p.phase) % (2f * PI.toFloat())) / (2f * PI.toFloat())
 
-        val startY = cy + flameHeight * 0.40f
-        val endY = cy - flameHeight * 0.85f
+        val startY = cy + flameHeight * 0.38f
+        val endY = (cy - flameHeight * 0.72f).coerceAtLeast(h * 0.06f)
         val py = startY - pProgress * (startY - endY)
 
         val spread = flameWidth * 0.85f * (0.8f + pProgress * 0.5f)
@@ -1114,8 +1115,8 @@ private fun DrawScope.drawSupernovaOverload(
         val p = particles[i]
         val pProgress = ((time * (p.speedMult + 1) + p.phase) % (2f * PI.toFloat())) / (2f * PI.toFloat())
 
-        val startY = cy + flameHeight * 0.45f
-        val endY = cy - flameHeight * 1.02f
+        val startY = cy + flameHeight * 0.42f
+        val endY = (cy - flameHeight * 0.78f).coerceAtLeast(h * 0.05f)
         val py = startY - pProgress * (startY - endY)
 
         val spread = flameWidth * 0.92f * (0.7f + pProgress * 0.65f)

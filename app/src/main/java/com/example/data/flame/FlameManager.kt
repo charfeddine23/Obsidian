@@ -122,6 +122,10 @@ object FlameManager {
     private const val KEY_PEAK_SCORE_BITS = "key_peak_flame_score_bits"
     private const val KEY_TOTAL_POINTS_GAINED_BITS = "key_total_points_gained_bits"
     private const val KEY_TOTAL_POINTS_EXTINGUISHED_BITS = "key_total_points_extinguished_bits"
+    private const val KEY_DEFLAME_24H_TIMESTAMPS = "key_deflame_24h_timestamps_json"
+    private const val KEY_GIRL_24H_TIMESTAMPS = "key_girl_24h_timestamps_json"
+    private const val CHALLENGE_24H_WINDOW_MILLIS = 86_400_000L
+    private const val CHALLENGE_PRESS_THRESHOLD = 5
 
     private val _flameScore = MutableStateFlow(45.0) // Initial starting score
     val flameScore: StateFlow<Double> = _flameScore.asStateFlow()
@@ -441,6 +445,8 @@ object FlameManager {
             remove(KEY_DEFLAME_PER_MONTH)
             remove(KEY_GIRL_DEDUCTION_POINTS)
             remove(KEY_GIRL_DEDUCTION_POINTS_BITS)
+            remove(KEY_DEFLAME_24H_TIMESTAMPS)
+            remove(KEY_GIRL_24H_TIMESTAMPS)
             putString(KEY_LAST_INACTIVITY_DATE, today)
             apply()
         }
@@ -904,6 +910,12 @@ object FlameManager {
     fun deflame(context: Context, delta: Double = 3.0): Double = withStateLock {
         init(context)
         if (_flameScore.value <= 0.0) return@withStateLock 0.0
+        record24hPressAndCheckUnlock(
+            context = context,
+            prefs = getPrefs(context),
+            key = KEY_DEFLAME_24H_TIMESTAMPS,
+            titleId = com.example.data.profile.ProfileMasterInventory.TITLE_ID_CHOKED_COBRA
+        )
         com.example.data.roadmap.RoadmapManager.onActionOccurred(context, "DEFLAME")
         val pulseElixirBonus = com.example.data.profile.ProfileManager.consumePulseElixirUseIfActive(context)
         val safeDelta = (delta + pulseElixirBonus).coerceAtLeast(0.1)
@@ -928,6 +940,12 @@ object FlameManager {
     fun girl(context: Context, delta: Double? = null): Double = withStateLock {
         init(context)
         if (_flameScore.value <= 0.0) return@withStateLock 0.0
+        record24hPressAndCheckUnlock(
+            context = context,
+            prefs = getPrefs(context),
+            key = KEY_GIRL_24H_TIMESTAMPS,
+            titleId = com.example.data.profile.ProfileMasterInventory.TITLE_ID_MAIDENS_TORMENTOR
+        )
         com.example.data.roadmap.RoadmapManager.onActionOccurred(context, "GIRL")
         val safeDelta = (delta ?: _girlDeductionPoints.value).coerceAtLeast(0.1)
         val formatted = if (safeDelta % 1.0 == 0.0) "${safeDelta.toInt()}" else String.format(Locale.US, "%.1f", safeDelta)
@@ -940,6 +958,37 @@ object FlameManager {
         )
         com.example.data.roadmap.XpCalculationEngine.onGirlAction(context)
         updated
+    }
+
+    private fun record24hPressAndCheckUnlock(
+        context: Context,
+        prefs: SharedPreferences,
+        key: String,
+        titleId: Int,
+        now: Long = System.currentTimeMillis()
+    ) {
+        val cutoff = now - CHALLENGE_24H_WINDOW_MILLIS
+        val timestamps = mutableListOf<Long>()
+        val raw = prefs.safeGetString(key, null)
+        if (!raw.isNullOrBlank()) {
+            try {
+                val arr = JSONArray(raw)
+                for (i in 0 until arr.length()) {
+                    val ts = arr.optLong(i, -1L)
+                    if (ts >= cutoff) {
+                        timestamps.add(ts)
+                    }
+                }
+            } catch (e: Exception) {
+                Log.w("FlameManager", "Failed to parse 24h challenge timestamps (${e.javaClass.simpleName})")
+            }
+        }
+        timestamps.add(now)
+        val out = JSONArray().apply { timestamps.forEach { put(it) } }
+        prefs.edit().putString(key, out.toString()).apply()
+        if (timestamps.size >= CHALLENGE_PRESS_THRESHOLD) {
+            com.example.data.profile.ProfileManager.unlockChallengeTitle(context, titleId)
+        }
     }
 
     /**
@@ -1075,6 +1124,46 @@ object FlameManager {
             if (n == 1) listOf(ev) else List(n) { ev }
         }
         val strikesCount = liveTodayStrikes.sumOf { it.count.coerceAtLeast(1) }.coerceAtLeast(1)
+
+        // Check same-day same-person strike milestones (3, 4, and 5 strikes -> dynamic striker name titles/frames)
+        val perPersonCounts = mutableMapOf<String, Pair<String, Int>>()
+        for (ev in liveTodayStrikes) {
+            val key = if (ev.individualId > 0L) "id:${ev.individualId}" else "name:${ev.individualName.trim().lowercase(Locale.US)}"
+            val existing = perPersonCounts[key]
+            val displayName = ev.individualName.trim().ifBlank { existing?.first.orEmpty() }.ifBlank { personName.trim() }
+            perPersonCounts[key] = displayName to ((existing?.second ?: 0) + ev.count.coerceAtLeast(1))
+        }
+        val cleanCurrentPerson = personName.trim()
+        if (perPersonCounts.isEmpty() && cleanCurrentPerson.isNotBlank()) {
+            perPersonCounts["name:${cleanCurrentPerson.lowercase(Locale.US)}"] = cleanCurrentPerson to strikeCount.coerceAtLeast(1)
+        }
+        fun bestStrikerForThreshold(minStrikes: Int): String? {
+            val qualifying = perPersonCounts.values.filter { it.second >= minStrikes && it.first.isNotBlank() }
+            if (qualifying.isEmpty()) return null
+            return qualifying.firstOrNull { it.first.trim().equals(cleanCurrentPerson, ignoreCase = true) }?.first
+                ?: qualifying.maxByOrNull { it.second }?.first
+        }
+        bestStrikerForThreshold(3)?.let { striker ->
+            com.example.data.profile.ProfileManager.unlockSpecialStrikerTitle(
+                context = context,
+                titleId = com.example.data.profile.ProfileMasterInventory.TITLE_ID_TRIPLE_SAME_STRIKER,
+                strikerName = striker
+            )
+        }
+        bestStrikerForThreshold(4)?.let { striker ->
+            com.example.data.profile.ProfileManager.unlockSpecialStrikerTitle(
+                context = context,
+                titleId = com.example.data.profile.ProfileMasterInventory.TITLE_ID_QUAD_SAME_STRIKER,
+                strikerName = striker
+            )
+        }
+        bestStrikerForThreshold(5)?.let { striker ->
+            com.example.data.profile.ProfileManager.unlockSpecialStrikerTitle(
+                context = context,
+                titleId = com.example.data.profile.ProfileMasterInventory.TITLE_ID_PENTA_SAME_STRIKER,
+                strikerName = striker
+            )
+        }
 
         fun parseAppliedBasePenalty(notes: String): Double {
             if (!notes.contains("PENALTY:")) return 0.0

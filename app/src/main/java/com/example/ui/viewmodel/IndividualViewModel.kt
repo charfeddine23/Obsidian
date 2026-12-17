@@ -72,7 +72,8 @@ enum class SortOrder {
     STRIKES_DESC,
     BOOST_DESC,
     SIZE_DESC,
-    SCORE_DESC // BOOST * strikes
+    SCORE_DESC, // BOOST * strikes
+    STATUS_ASC  // ACTIVE -> STAND_BY -> RETIRED
 }
 
 enum class RecordStatusFilter {
@@ -566,7 +567,10 @@ class IndividualViewModel(
     private val _statusFilter = MutableStateFlow(RecordStatusFilter.ALL)
     val statusFilter: StateFlow<RecordStatusFilter> = _statusFilter.asStateFlow()
 
-    private val _sortOrder = MutableStateFlow(SortOrder.SCORE_DESC)
+    private val _sortOrder = MutableStateFlow(
+        runCatching { SortOrder.valueOf(securityPrefs.recordsSortOrderName) }
+            .getOrDefault(SortOrder.SCORE_DESC)
+    )
     val sortOrder: StateFlow<SortOrder> = _sortOrder.asStateFlow()
 
     val filteredIndividuals: StateFlow<List<Individual>> = combine(
@@ -603,6 +607,11 @@ class IndividualViewModel(
                 SortOrder.BOOST_DESC -> typeAndStatusFiltered.sortedByDescending { it.boost }
                 SortOrder.SIZE_DESC -> typeAndStatusFiltered.sortedByDescending { it.size }
                 SortOrder.SCORE_DESC -> typeAndStatusFiltered.sortedByDescending { it.totalScore }
+                SortOrder.STATUS_ASC -> typeAndStatusFiltered.sortedWith(
+                    compareBy<Individual> { getStatusForIndividual(it, lastMap).ordinal }
+                        .thenByDescending { it.totalScore }
+                        .thenBy { it.fullName.lowercase() }
+                )
             }
         } else {
             SmartSearchMatcher.filterAndRank(typeAndStatusFiltered, query).map { it.individual }
@@ -1708,6 +1717,7 @@ class IndividualViewModel(
 
     fun setSortOrder(order: SortOrder) {
         _sortOrder.value = order
+        securityPrefs.recordsSortOrderName = order.name
     }
 
     fun selectStrikeIndividual(id: Long) {
@@ -2753,6 +2763,60 @@ class IndividualViewModel(
         }
     }
 
+    /**
+     * Retroactively unlocks any locked title & its avatar frame via the 10-second continuous hold gesture.
+     * For same-day multi-strike titles (101/104/105), attempts to bind the matching striker name from history.
+     */
+    fun claimPastTitle(titleId: Int) {
+        val app = getApplication<Application>()
+        val strikeThreshold = when (titleId) {
+            com.example.data.profile.ProfileMasterInventory.TITLE_ID_TRIPLE_SAME_STRIKER -> 3
+            com.example.data.profile.ProfileMasterInventory.TITLE_ID_QUAD_SAME_STRIKER -> 4
+            com.example.data.profile.ProfileMasterInventory.TITLE_ID_PENTA_SAME_STRIKER -> 5
+            else -> null
+        }
+
+        val matchedStrikerName = if (strikeThreshold != null) {
+            val events = allStrikeEventsUnlimited.value.ifEmpty { allStrikeEvents.value }
+            val bestSameDayEventGroup = events
+                .filter { it.individualName.isNotBlank() }
+                .groupBy { ev ->
+                    val key = if (ev.individualId > 0L) "id:${ev.individualId}" else "name:${ev.individualName.trim().lowercase(Locale.ROOT)}"
+                    ev.date to key
+                }
+                .values
+                .mapNotNull { group ->
+                    val totalCount = group.sumOf { it.count.coerceAtLeast(1) }
+                    if (totalCount >= strikeThreshold) {
+                        val displayName = group.lastOrNull { it.individualName.isNotBlank() }?.individualName?.trim().orEmpty()
+                        val dateStr = group.maxOfOrNull { it.date }.orEmpty()
+                        Triple(dateStr, totalCount, displayName)
+                    } else null
+                }
+                .maxWithOrNull(compareBy<Triple<String, Int, String>> { it.first }.thenBy { it.second })
+
+            bestSameDayEventGroup?.third?.takeIf { it.isNotBlank() }
+                ?: allIndividuals.value
+                    .filter { it.strikeCount >= strikeThreshold && it.fullName.isNotBlank() }
+                    .maxByOrNull { it.strikeCount }
+                    ?.fullName
+                    ?.trim()
+        } else null
+
+        val claimed = ProfileManager.claimPastTitle(app, titleId, matchedStrikerName) ?: return
+        scheduleSubsystemsCloudSync()
+        val titleName = claimed.getLocalizedTitle(currentLanguage.value)
+        val frameName = com.example.data.profile.TitleFrameCatalog.frameForTitle(claimed).getLocalizedFrameName(currentLanguage.value)
+        viewModelScope.launch {
+            val msg = when (currentLanguage.value) {
+                "ar" -> "تمت المطالبة بـ «$titleName» وإطار «$frameName» بنجاح!"
+                "fr" -> "Titre « $titleName » et cadre « $frameName » réclamés !"
+                else -> "Claimed \"$titleName\" & frame \"$frameName\"!"
+            }
+            emitMessage(msg)
+        }
+    }
+
     fun exportBackup(context: Context, destinationUri: Uri, onResult: ((BackupResult) -> Unit)? = null) {
         viewModelScope.launch {
             val lang = currentLanguage.value
@@ -2774,6 +2838,8 @@ class IndividualViewModel(
             if (result.success) {
                 _currentLanguage.value = securityPrefs.selectedLanguage
                 _themeMode.value = securityPrefs.themeMode
+                _sortOrder.value = runCatching { SortOrder.valueOf(securityPrefs.recordsSortOrderName) }
+                    .getOrDefault(SortOrder.SCORE_DESC)
                 _liquidGlassConfig.value = securityPrefs.liquidGlassConfig
                 isFingerprintLockEnabled.value = securityPrefs.isFingerprintLockEnabled
                 isScreenshotBlockingEnabled.value = securityPrefs.isScreenshotBlockingEnabled

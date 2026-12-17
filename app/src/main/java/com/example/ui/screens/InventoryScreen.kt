@@ -164,6 +164,7 @@ fun InventoryScreen(
     // Titles & Avatars State
     val unlockedTitleIds by ProfileManager.unlockedTitleIds.collectAsStateWithLifecycle()
     val equippedTitle by ProfileManager.equippedTitle.collectAsStateWithLifecycle()
+    val specialTitleStrikerNames by ProfileManager.specialTitleStrikerNames.collectAsStateWithLifecycle()
     val unlockedAvatarIds by ProfileManager.unlockedAvatarIds.collectAsStateWithLifecycle()
     val equippedAvatar by ProfileManager.equippedAvatar.collectAsStateWithLifecycle()
     val googlePhotoUrl by ProfileManager.googlePhotoUrl.collectAsStateWithLifecycle()
@@ -230,7 +231,7 @@ fun InventoryScreen(
                         totalKeys = woodenKeys + bronzeKeys + silverKeys,
                         totalPotions = pulseElixirCount + shadowSerumCount + gabrielDropletCount + cryoInfusionCount + eternalRebirthCount,
                         unlockedTitlesCount = unlockedTitleIds.size,
-                        totalTitlesCount = ProfileMasterInventory.MASTER_TITLES.size + 1,
+                        totalTitlesCount = ProfileMasterInventory.MASTER_TITLES.size + 1 + ProfileMasterInventory.SPECIAL_CHALLENGE_TITLES.size,
                         equippedTitleName = equippedTitle.getLocalizedTitle(currentLang),
                         unlockedAvatarsCount = unlockedAvatarIds.size,
                         totalAvatarsCount = ProfileMasterInventory.MASTER_AVATARS.size,
@@ -305,6 +306,7 @@ fun InventoryScreen(
                         isHapticEnabled = isHapticEnabled,
                         unlockedTitleIds = unlockedTitleIds,
                         equippedTitle = equippedTitle,
+                        specialTitleStrikerNames = specialTitleStrikerNames,
                         onBack = { activeCategory = null },
                         onOpenGuide = { showLongPressGuideDialog = true },
                         onShowTooltip = { selectedTooltip = it }
@@ -348,7 +350,13 @@ fun InventoryScreen(
                     spec = spec,
                     currentLang = currentLang,
                     isDarkTheme = isDarkTheme,
-                    onClose = { selectedTooltip = null }
+                    onClose = { selectedTooltip = null },
+                    onClaimLockedTitle = { lockedTitleId ->
+                        HapticHelper.triggerActionHaptic(context, isHapticEnabled)
+                        view.playSoundEffect(SoundEffectConstants.CLICK)
+                        viewModel.claimPastTitle(lockedTitleId)
+                        selectedTooltip = null
+                    }
                 )
             }
         }

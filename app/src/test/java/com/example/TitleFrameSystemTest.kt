@@ -5,14 +5,18 @@ import android.os.Looper
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.flame.FlameManager
 import com.example.data.local.AppDatabase
+import com.example.data.model.StrikeEvent
 import com.example.data.profile.FrameLuxuryTier
 import com.example.data.profile.FrameOrnamentStyle
 import com.example.data.profile.ProfileManager
@@ -75,7 +79,7 @@ class TitleFrameSystemTest {
     @Test
     fun titleFrameCatalog_assignsUniqueProgressiveFrameForEveryTitle() {
         val allFrames = TitleFrameCatalog.allDefinedFrames()
-        assertEquals(52, allFrames.size)
+        assertEquals(57, allFrames.size)
 
         // All frame Arabic and English names must be unique and non-blank
         val arNames = allFrames.map { it.frameNameAr }
@@ -151,5 +155,165 @@ class TitleFrameSystemTest {
         composeRule.onNodeWithTag("profile_active_frame_label", useUnmergedTree = true)
             .assertIsDisplayed()
             .assertTextContains("أجنحة سيد الجمر", substring = true)
+    }
+
+    @Test
+    fun specialSameDayStrikeProgression_unlocks3_4_5StrikerFramesAndRendersDynamicStrikerNameAboveTitle() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+        enterHomeFromHeatmap()
+
+        // 3 strikes from "Youssef" today -> unlocks Triple Strike Royal Frame (101) with dynamic name above title
+        FlameManager.onStrikeRegistered(
+            context = ctx,
+            strikeDate = today,
+            boost = 2.0,
+            personName = "Youssef",
+            latestDateBeforeInsert = null,
+            strikesToday = listOf(
+                StrikeEvent(individualId = 7L, individualName = "Youssef", date = today, count = 3, performanceValue = 2.0)
+            ),
+            strikeCount = 3
+        )
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+
+        assertEquals(ProfileMasterInventory.TITLE_ID_TRIPLE_SAME_STRIKER, ProfileManager.equippedTitle.value.id)
+        composeRule.onNodeWithTag("home_hero_frame_tier_4", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("home_hero_frame_spec_101", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("home_equipped_striker_crest")
+            .assertIsDisplayed()
+            .assertTextContains("Youssef", substring = true)
+
+        // 4 strikes from "Youssef" today -> upgrades to Quadruple Surge winged frame (104)
+        FlameManager.onStrikeRegistered(
+            context = ctx,
+            strikeDate = today,
+            boost = 2.0,
+            personName = "Youssef",
+            latestDateBeforeInsert = today,
+            strikesToday = listOf(
+                StrikeEvent(individualId = 7L, individualName = "Youssef", date = today, count = 3, performanceValue = 2.0),
+                StrikeEvent(individualId = 7L, individualName = "Youssef", date = today, count = 1, performanceValue = 2.0)
+            ),
+            strikeCount = 1
+        )
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+        assertEquals(ProfileMasterInventory.TITLE_ID_QUAD_SAME_STRIKER, ProfileManager.equippedTitle.value.id)
+        composeRule.onNodeWithTag("home_hero_frame_demonic_wings_104", useUnmergedTree = true).assertIsDisplayed()
+
+        // 5 strikes from "Youssef" today -> upgrades to Penta Cataclysm pinnacle winged frame (105)
+        FlameManager.onStrikeRegistered(
+            context = ctx,
+            strikeDate = today,
+            boost = 2.0,
+            personName = "Youssef",
+            latestDateBeforeInsert = today,
+            strikesToday = listOf(
+                StrikeEvent(individualId = 7L, individualName = "Youssef", date = today, count = 3, performanceValue = 2.0),
+                StrikeEvent(individualId = 7L, individualName = "Youssef", date = today, count = 2, performanceValue = 2.0)
+            ),
+            strikeCount = 1
+        )
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+        assertEquals(ProfileMasterInventory.TITLE_ID_PENTA_SAME_STRIKER, ProfileManager.equippedTitle.value.id)
+        composeRule.onNodeWithTag("home_hero_frame_demonic_wings_105", useUnmergedTree = true).assertIsDisplayed()
+
+        // Verify Profile also displays dynamic striker name above Equipped Title
+        composeRule.onNodeWithTag("home_profile_avatar").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("profile_equipped_striker_crest")
+            .assertIsDisplayed()
+            .assertTextContains("Youssef", substring = true)
+    }
+
+    @Test
+    fun deflameAndGirl5PressesIn24h_unlockChokedCobraAndMaidensTormentorFrames() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        enterHomeFromHeatmap()
+
+        // Ensure plenty of flame score so 5 presses of each execute cleanly
+        FlameManager.setScore(ctx, 500.0)
+
+        // 4 Deflame presses do NOT yet unlock Choked Cobra
+        repeat(4) { FlameManager.deflame(ctx) }
+        assertFalse(ProfileManager.unlockedTitleIds.value.contains(ProfileMasterInventory.TITLE_ID_CHOKED_COBRA))
+
+        // 5th Deflame press within 24h unlocks & equips Choked Cobra (102)
+        FlameManager.deflame(ctx)
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+        assertTrue(ProfileManager.unlockedTitleIds.value.contains(ProfileMasterInventory.TITLE_ID_CHOKED_COBRA))
+        assertEquals(ProfileMasterInventory.TITLE_ID_CHOKED_COBRA, ProfileManager.equippedTitle.value.id)
+        composeRule.onNodeWithTag("home_hero_frame_choked_cobra_102", useUnmergedTree = true).assertIsDisplayed()
+
+        // 4 Girl presses do NOT yet unlock Maidens' Tormentor
+        repeat(4) { FlameManager.girl(ctx) }
+        assertFalse(ProfileManager.unlockedTitleIds.value.contains(ProfileMasterInventory.TITLE_ID_MAIDENS_TORMENTOR))
+
+        // 5th Girl press within 24h unlocks & upgrades to Maidens' Tormentor (103)
+        FlameManager.girl(ctx)
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+        assertTrue(ProfileManager.unlockedTitleIds.value.contains(ProfileMasterInventory.TITLE_ID_MAIDENS_TORMENTOR))
+        assertEquals(ProfileMasterInventory.TITLE_ID_MAIDENS_TORMENTOR, ProfileManager.equippedTitle.value.id)
+        composeRule.onNodeWithTag("home_hero_frame_maidens_tormentor_103", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun lockedTitle_hold10sClaimsPastAchievementAndEquipsFrame() {
+        enterHomeFromHeatmap()
+
+        // Locked Choked Cobra (102) is initially locked
+        assertFalse(ProfileManager.unlockedTitleIds.value.contains(ProfileMasterInventory.TITLE_ID_CHOKED_COBRA))
+
+        composeRule.onNodeWithTag("profile_avatar_header_btn").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("profile_tab_titles").performClick()
+        composeRule.waitForIdle()
+
+        val targetCardTag = "profile_title_card_${ProfileMasterInventory.TITLE_ID_CHOKED_COBRA}"
+        composeRule.onNodeWithTag("profile_lazy_list").performScrollToNode(hasTestTag(targetCardTag))
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(targetCardTag).assertIsDisplayed()
+
+        // Short hold (~3 seconds) shows countdown UI and does NOT claim early
+        composeRule.onNodeWithTag(targetCardTag).performTouchInput {
+            down(center)
+        }
+        composeRule.mainClock.advanceTimeBy(3_000L)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("profile_title_claim_countdown_${ProfileMasterInventory.TITLE_ID_CHOKED_COBRA}", useUnmergedTree = true)
+            .assertIsDisplayed()
+        composeRule.onNodeWithTag("profile_title_claim_progress_${ProfileMasterInventory.TITLE_ID_CHOKED_COBRA}", useUnmergedTree = true)
+            .assertIsDisplayed()
+        composeRule.onNodeWithTag(targetCardTag).performTouchInput {
+            up()
+        }
+        composeRule.waitForIdle()
+        assertFalse(
+            "Releasing before 10 seconds must keep locked frame locked",
+            ProfileManager.unlockedTitleIds.value.contains(ProfileMasterInventory.TITLE_ID_CHOKED_COBRA)
+        )
+
+        // Full 10-second continuous hold claims & unlocks the locked frame and auto-equips it
+        composeRule.onNodeWithTag(targetCardTag).performTouchInput {
+            down(center)
+        }
+        composeRule.mainClock.advanceTimeBy(10_200L)
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(targetCardTag).performTouchInput {
+            up()
+        }
+        composeRule.waitForIdle()
+
+        assertTrue(
+            "Holding locked frame for 10 seconds must unlock it retroactively",
+            ProfileManager.unlockedTitleIds.value.contains(ProfileMasterInventory.TITLE_ID_CHOKED_COBRA)
+        )
+        assertEquals(ProfileMasterInventory.TITLE_ID_CHOKED_COBRA, ProfileManager.equippedTitle.value.id)
     }
 }

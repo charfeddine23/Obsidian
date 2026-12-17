@@ -32,7 +32,8 @@ data class InventoryTooltipSpec(
     val mechanics: String,
     val bonuses: String,
     val expirationRules: String,
-    val howToObtain: String
+    val howToObtain: String,
+    val claimableLockedTitleId: Int? = null
 )
 
 fun locText(lang: String, ar: String, fr: String, en: String): String = when (lang) {
@@ -461,6 +462,36 @@ object InventoryTooltipFactory {
                 "Titre de départ automatiquement débloqué pour tous dès la Station #1.",
                 "Starter title automatically unlocked for all players from the beginning (Station #1)."
             )
+            title.id == ProfileMasterInventory.TITLE_ID_TRIPLE_SAME_STRIKER -> locText(
+                lang,
+                "يُفتح تلقائياً عند تلقي 3 ضربات من نفس الشخص خلال يوم واحد، ويُنقش اسمه فوق اللقب.",
+                "Débloqué automatiquement après 3 strikes de la même personne le même jour.",
+                "Unlocked automatically upon receiving 3 strikes from the same person in one day, displaying their name above the title."
+            )
+            title.id == ProfileMasterInventory.TITLE_ID_QUAD_SAME_STRIKER -> locText(
+                lang,
+                "يُفتح تلقائياً مع إطار أعظم عند تلقي 4 ضربات من نفس الشخص خلال يوم واحد، ويُنقش اسمه فوق اللقب.",
+                "Débloqué avec un cadre supérieur après 4 strikes de la même personne le même jour.",
+                "Unlocked with an exalted four-wing frame upon receiving 4 strikes from the same person in one day."
+            )
+            title.id == ProfileMasterInventory.TITLE_ID_PENTA_SAME_STRIKER -> locText(
+                lang,
+                "أفخم تاج وأجنحة: يُفتح تلقائياً عند تلقي 5 ضربات من نفس الشخص خلال يوم واحد، ويُنقش اسمه فوق اللقب.",
+                "Le sommet royal : débloqué après 5 strikes de la même personne le même jour.",
+                "The pinnacle winged crown frame: unlocked automatically upon receiving 5 strikes from the same person in one day."
+            )
+            title.id == ProfileMasterInventory.TITLE_ID_CHOKED_COBRA -> locText(
+                lang,
+                "يُفتح تلقائياً مع إطار الأفعى الكوبرا المختنقة عند الضغط على زر Deflame 5 مرات خلال 24 ساعة.",
+                "Débloqué avec le cadre Cobra Étranglé en appuyant 5 fois sur Deflame en 24 heures.",
+                "Unlocked with the Choked Cobra frame by pressing the Deflame button 5 times within 24 hours."
+            )
+            title.id == ProfileMasterInventory.TITLE_ID_MAIDENS_TORMENTOR -> locText(
+                lang,
+                "يُفتح تلقائياً مع إطار معذب الفتيات عند الضغط على زر Girl 5 مرات خلال 24 ساعة.",
+                "Débloqué avec le cadre Tourmenteur des Belles en appuyant 5 fois sur Girl en 24 heures.",
+                "Unlocked with the Maidens' Tormentor frame by pressing the Girl button 5 times within 24 hours."
+            )
             title.unlockStation != null -> locText(
                 lang,
                 "يُفتح تلقائياً عند جمع نقاط الخبرة (XP) والمطالبة بمكافأة المحطة #${title.unlockStation} في خارطة الطريق.",
@@ -514,7 +545,8 @@ object InventoryTooltipFactory {
                     "Currently locked; once unlocked, it remains permanently available to equip."
                 )
             },
-            howToObtain = howObtain
+            howToObtain = howObtain,
+            claimableLockedTitleId = if (!isUnlocked) title.id else null
         )
     }
 

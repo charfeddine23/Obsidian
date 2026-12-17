@@ -113,6 +113,40 @@ class FlameControlsAndHeaderTest {
     }
 
     @Test
+    fun flameScreen_givesTopHeadroomToFlameCanvas_andHidesSupernovaOverloadBadgeInAnalyticsCard() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        FlameManager.setScore(ctx, 18_000.0, reason = "SIMULATION")
+
+        openFlameScreen()
+
+        val cardNode = composeRule.onNodeWithTag("flame_hero_card").assertIsDisplayed().fetchSemanticsNode()
+        val canvasNode = composeRule.onNodeWithTag("flame_hero_canvas").assertIsDisplayed().fetchSemanticsNode()
+        val density = composeRule.density.density
+
+        val topGapPx = canvasNode.boundsInRoot.top - cardNode.boundsInRoot.top
+        val canvasHeightPx = canvasNode.boundsInRoot.height
+        org.junit.Assert.assertTrue(
+            "Expected generous top headroom above flame canvas, got ${topGapPx / density}dp",
+            topGapPx >= 30f * density
+        )
+        org.junit.Assert.assertTrue(
+            "Expected expanded flame canvas height (>= 230dp), got ${canvasHeightPx / density}dp",
+            canvasHeightPx >= 230f * density
+        )
+
+        composeRule.onNodeWithTag("flame_lazy_column")
+            .performScrollToNode(hasTestTag("flame_analytics_summary_card"))
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("flame_analytics_summary_card").assertIsDisplayed()
+
+        // Supernova Overload pill badge must NOT appear inside Flame Analytics & Behavior card
+        val overloadTextEn = ctx.getString(R.string.flame_status_overload)
+        assertEquals(0, composeRule.onAllNodesWithText(overloadTextEn, substring = true).fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("Supernova Overload", substring = true).fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("حمل مستعر أعظم", substring = true).fetchSemanticsNodes().size)
+    }
+
+    @Test
     fun deflameButton_displaysRealEffectivePointsWithPulseElixirAndDeductsCorrectly() {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         FlameManager.setScore(ctx, 100.0, reason = "SIMULATION")

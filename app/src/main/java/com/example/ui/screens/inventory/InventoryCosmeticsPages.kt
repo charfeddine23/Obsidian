@@ -81,12 +81,15 @@ fun TitlesSubPage(
     equippedTitle: TitleItem,
     onBack: () -> Unit,
     onOpenGuide: () -> Unit,
-    onShowTooltip: (InventoryTooltipSpec) -> Unit
+    onShowTooltip: (InventoryTooltipSpec) -> Unit,
+    specialTitleStrikerNames: Map<Int, String> = emptyMap()
 ) {
     val context = LocalContext.current
     val view = LocalView.current
     val allGameTitles = remember {
-        ProfileMasterInventory.MASTER_TITLES + ProfileMasterInventory.MILESTONE_PEAK_TITLE
+        ProfileMasterInventory.MASTER_TITLES +
+            ProfileMasterInventory.MILESTONE_PEAK_TITLE +
+            ProfileMasterInventory.SPECIAL_CHALLENGE_TITLES
     }
     var unlockFilter by remember { mutableStateOf(InventoryUnlockFilter.ALL) }
     val filteredTitles = remember(allGameTitles, unlockedTitleIds, unlockFilter) {
@@ -165,6 +168,7 @@ fun TitlesSubPage(
                         isDarkTheme = isDarkTheme,
                         isUnlocked = isUnlocked,
                         isEquipped = isEquipped,
+                        strikerName = specialTitleStrikerNames[titleItem.id],
                         onActivate = {
                             HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                             view.playSoundEffect(SoundEffectConstants.CLICK)
@@ -197,7 +201,8 @@ private fun InventoryTitleCard(
     isEquipped: Boolean,
     onActivate: () -> Unit,
     onLongPress1s: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    strikerName: String? = null
 ) {
     val palette = rememberEditorialProfilePalette(isDarkTheme)
     val accentColor = readableInventoryAccent(title.rarity.adaptiveColor(isDarkTheme), isDarkTheme)
@@ -214,6 +219,36 @@ private fun InventoryTitleCard(
             "20,000 نقطة شعلة",
             "20 000 pts Flamme",
             "20,000 Flame Score"
+        )
+        title.id == ProfileMasterInventory.TITLE_ID_TRIPLE_SAME_STRIKER -> locText(
+            currentLang,
+            "3 ضربات/نفس الشخص باليوم",
+            "3 strikes / même pers.",
+            "3 strikes same person/day"
+        )
+        title.id == ProfileMasterInventory.TITLE_ID_QUAD_SAME_STRIKER -> locText(
+            currentLang,
+            "4 ضربات/نفس الشخص باليوم",
+            "4 strikes / même pers.",
+            "4 strikes same person/day"
+        )
+        title.id == ProfileMasterInventory.TITLE_ID_PENTA_SAME_STRIKER -> locText(
+            currentLang,
+            "5 ضربات/نفس الشخص باليوم",
+            "5 strikes / même pers.",
+            "5 strikes same person/day"
+        )
+        title.id == ProfileMasterInventory.TITLE_ID_CHOKED_COBRA -> locText(
+            currentLang,
+            "Deflame ×5 خلال 24 ساعة",
+            "Deflame ×5 en 24h",
+            "Deflame 5x in 24h"
+        )
+        title.id == ProfileMasterInventory.TITLE_ID_MAIDENS_TORMENTOR -> locText(
+            currentLang,
+            "Girl ×5 خلال 24 ساعة",
+            "Girl ×5 en 24h",
+            "Girl 5x in 24h"
         )
         title.unlockStation != null -> locText(
             currentLang,
@@ -278,6 +313,16 @@ private fun InventoryTitleCard(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 Column {
+                    if (isUnlocked && !strikerName.isNullOrBlank()) {
+                        com.example.ui.components.DynamicStrikerNameCrest(
+                            strikerName = strikerName,
+                            title = title,
+                            isDarkTheme = isDarkTheme,
+                            compact = true,
+                            testTag = "inv_title_striker_crest_${title.id}"
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                    }
                     Text(
                         text = title.getLocalizedTitle(currentLang),
                         fontSize = 14.5.sp,

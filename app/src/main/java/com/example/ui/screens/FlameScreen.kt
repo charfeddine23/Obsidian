@@ -387,10 +387,13 @@ fun FlameScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    Spacer(modifier = Modifier.height(22.dp))
+
                     // Animated Flame Canvas with 2-second hold detector to open settings
                     Box(
                         modifier = Modifier
-                            .size(200.dp)
+                            .width(224.dp)
+                            .height(236.dp)
                             .pointerInput(Unit) {
                                 awaitEachGesture {
                                     val down = awaitFirstDown(requireUnconsumed = false)
@@ -779,49 +782,31 @@ fun FlameScreen(
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.Start,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .background(palette.sagePillBg)
-                                    .border(1.dp, palette.cardBorder, CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.AutoAwesome,
-                                    contentDescription = null,
-                                    tint = palette.sagePillText,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = stringResource(R.string.flame_analytics_title),
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 17.sp,
-                                fontFamily = PlayfairDisplay,
-                                color = palette.inkPrimary
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(palette.sagePillBg)
+                                .border(1.dp, palette.cardBorder, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.AutoAwesome,
+                                contentDescription = null,
+                                tint = palette.sagePillText,
+                                modifier = Modifier.size(16.dp)
                             )
                         }
-
-                        val statusText = when {
-                            flameScore > 24_000.0 -> stringResource(R.string.flame_status_obsidian)
-                            flameScore > 12_000.0 -> stringResource(R.string.flame_status_overload)
-                            flameScore > 3_000.0 -> stringResource(R.string.flame_status_critical)
-                            flameScore > 60.0 -> stringResource(R.string.flame_status_heating)
-                            flameScore > 30.0 -> stringResource(R.string.flame_status_cracking)
-                            else -> stringResource(R.string.flame_status_stable)
-                        }
-                        EditorialPillBadge(
-                            text = statusText,
-                            palette = palette,
-                            backgroundColor = stageBadgeColor.copy(alpha = if (isDarkTheme) 0.16f else 0.11f),
-                            textColor = stageBadgeColor,
-                            borderColor = stageBadgeColor.copy(alpha = 0.35f)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.flame_analytics_title),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 17.sp,
+                            fontFamily = PlayfairDisplay,
+                            color = palette.inkPrimary
                         )
                     }
 

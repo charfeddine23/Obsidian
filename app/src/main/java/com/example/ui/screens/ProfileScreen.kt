@@ -197,6 +197,7 @@ fun ProfileScreen(
     val useGoogleAccountPhoto by ProfileManager.useGoogleAccountPhoto.collectAsStateWithLifecycle()
     val unlockedAvatars by ProfileManager.unlockedAvatarIds.collectAsStateWithLifecycle()
     val unlockedTitles by ProfileManager.unlockedTitleIds.collectAsStateWithLifecycle()
+    val specialTitleStrikerNames by ProfileManager.specialTitleStrikerNames.collectAsStateWithLifecycle()
     val titleRegrindTargets by viewModel.titleRegrindTargets.collectAsStateWithLifecycle()
     val resolvedGooglePhotoUrl = googlePhotoUrl ?: firebaseUser?.photoUrl?.toString()
     val isGooglePhotoActive = useGoogleAccountPhoto && !resolvedGooglePhotoUrl.isNullOrBlank()
@@ -273,9 +274,14 @@ fun ProfileScreen(
                             )
                         }
 
+                        val headerFrameSpec = remember(equippedTitle.id) {
+                            com.example.data.profile.TitleFrameCatalog.frameForTitle(equippedTitle)
+                        }
                         Spacer(
                             modifier = Modifier.width(
-                                if (com.example.data.profile.TitleFrameCatalog.frameForTitle(equippedTitle).hasAnimatedDemonicWings) 22.dp else 16.dp
+                                if (headerFrameSpec.hasAnimatedDemonicWings ||
+                                    headerFrameSpec.tier == com.example.data.profile.FrameLuxuryTier.MYTHIC_SPECIAL
+                                ) 22.dp else 16.dp
                             )
                         )
 
@@ -404,6 +410,17 @@ fun ProfileScreen(
                             isDarkTheme = isDarkTheme
                         )
                         Column(modifier = Modifier.weight(1f)) {
+                            val activeStrikerName = specialTitleStrikerNames[equippedTitle.id]
+                            if (!activeStrikerName.isNullOrBlank()) {
+                                com.example.ui.components.DynamicStrikerNameCrest(
+                                    strikerName = activeStrikerName,
+                                    title = equippedTitle,
+                                    isDarkTheme = isDarkTheme,
+                                    compact = false,
+                                    testTag = "profile_equipped_striker_crest"
+                                )
+                                Spacer(modifier = Modifier.height(5.dp))
+                            }
                             Text(
                                 text = equippedTitle.getLocalizedTitle(currentLang),
                                 fontSize = 22.sp,
@@ -532,7 +549,7 @@ fun ProfileScreen(
             // 4. EDITORIAL CAPSULE TAB DOCK (Avatars / Titles / Arsenal)
             item {
                 val totalAvatarsCount = ProfileMasterInventory.MASTER_AVATARS.size
-                val totalTitlesCount = ProfileMasterInventory.MASTER_TITLES.size + 1
+                val totalTitlesCount = ProfileMasterInventory.MASTER_TITLES.size + 1 + ProfileMasterInventory.SPECIAL_CHALLENGE_TITLES.size
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -646,9 +663,9 @@ fun ProfileScreen(
                             )
                             Text(
                                 text = when (currentLang) {
-                                    "ar" -> "اضغط مطولاً 10 ثوانٍ على أي لقب مفتوح لتصفيره وإعادة التعب لكسبه مجدداً."
-                                    "fr" -> "Maintenez 10s sur un titre débloqué pour le réinitialiser et le regagner."
-                                    else -> "Hold any unlocked title for 10 seconds to reset it and re-grind for it."
+                                    "ar" -> "اضغط مطولاً 10 ثوانٍ على أي لقب مفتوح لتصفيره، أو على أي إطار/لقب مقفل للمطالبة به إذا حققته سابقاً."
+                                    "fr" -> "Maintenez 10s sur un titre débloqué pour le réinitialiser, ou sur un cadre verrouillé pour le réclamer."
+                                    else -> "Hold 10s on an unlocked title to reset it, or on any locked title/frame to claim a past achievement."
                                 },
                                 fontSize = 11.sp,
                                 fontFamily = PlusJakartaSans,
@@ -682,6 +699,11 @@ fun ProfileScreen(
                             HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                             view.playSoundEffect(SoundEffectConstants.CLICK)
                             viewModel.resetTitleForReGrind(peakTitle.id)
+                        },
+                        onClaimPastAchievement = {
+                            HapticHelper.triggerActionHaptic(context, isHapticEnabled)
+                            view.playSoundEffect(SoundEffectConstants.CLICK)
+                            viewModel.claimPastTitle(peakTitle.id)
                         }
                     )
                 }
@@ -695,6 +717,7 @@ fun ProfileScreen(
                         isDarkTheme = isDarkTheme,
                         isUnlocked = isUnlocked,
                         isEquipped = isEquipped,
+                        strikerName = specialTitleStrikerNames[title.id],
                         regrindTarget = titleRegrindTargets[title.id],
                         currentTotalXp = totalXp,
                         currentTotalFlameGained = totalPointsGained.toLong().coerceAtLeast(0L),
@@ -707,6 +730,43 @@ fun ProfileScreen(
                             HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                             view.playSoundEffect(SoundEffectConstants.CLICK)
                             viewModel.resetTitleForReGrind(title.id)
+                        },
+                        onClaimPastAchievement = {
+                            HapticHelper.triggerActionHaptic(context, isHapticEnabled)
+                            view.playSoundEffect(SoundEffectConstants.CLICK)
+                            viewModel.claimPastTitle(title.id)
+                        }
+                    )
+                }
+
+                // Special Challenge Titles (3/4/5 Strikes Same Day, Choked Cobra, Maidens' Tormentor)
+                items(ProfileMasterInventory.SPECIAL_CHALLENGE_TITLES, key = { "special_${it.id}" }) { title ->
+                    val isUnlocked = unlockedTitles.contains(title.id)
+                    val isEquipped = equippedTitle.id == title.id
+                    TitleItemCard(
+                        title = title,
+                        currentLang = currentLang,
+                        isDarkTheme = isDarkTheme,
+                        isUnlocked = isUnlocked,
+                        isEquipped = isEquipped,
+                        strikerName = specialTitleStrikerNames[title.id],
+                        regrindTarget = titleRegrindTargets[title.id],
+                        currentTotalXp = totalXp,
+                        currentTotalFlameGained = totalPointsGained.toLong().coerceAtLeast(0L),
+                        onEquip = {
+                            HapticHelper.triggerActionHaptic(context, isHapticEnabled)
+                            view.playSoundEffect(SoundEffectConstants.CLICK)
+                            ProfileManager.equipTitle(context, title.id)
+                        },
+                        onResetForReGrind = {
+                            HapticHelper.triggerActionHaptic(context, isHapticEnabled)
+                            view.playSoundEffect(SoundEffectConstants.CLICK)
+                            viewModel.resetTitleForReGrind(title.id)
+                        },
+                        onClaimPastAchievement = {
+                            HapticHelper.triggerActionHaptic(context, isHapticEnabled)
+                            view.playSoundEffect(SoundEffectConstants.CLICK)
+                            viewModel.claimPastTitle(title.id)
                         }
                     )
                 }
@@ -1414,11 +1474,13 @@ private fun TitleItemCard(
     isDarkTheme: Boolean = LocalAppDarkTheme.current,
     isUnlocked: Boolean,
     isEquipped: Boolean,
+    strikerName: String? = null,
     regrindTarget: TitleRegrindTarget? = null,
     currentTotalXp: Long = 0L,
     currentTotalFlameGained: Long = 0L,
     onEquip: () -> Unit,
-    onResetForReGrind: () -> Unit
+    onResetForReGrind: () -> Unit,
+    onClaimPastAchievement: () -> Unit = {}
 ) {
     val isAr = currentLang == "ar"
     val palette = rememberEditorialProfilePalette(isDarkTheme)
@@ -1426,14 +1488,18 @@ private fun TitleItemCard(
     val equipColor = palette.inkPrimary
     val unlockHintColor = palette.amberAccent
     val resetAccentColor = palette.crimsonAccent
+    val claimAccentColor = palette.verifiedEmerald
 
+    val currentIsUnlocked by rememberUpdatedState(isUnlocked)
     val currentOnReset by rememberUpdatedState(onResetForReGrind)
+    val currentOnClaim by rememberUpdatedState(onClaimPastAchievement)
     val holdScope = rememberCoroutineScope()
     var isHolding by remember { mutableStateOf(false) }
     var holdElapsedMs by remember { mutableLongStateOf(0L) }
     var holdTriggered by remember { mutableStateOf(false) }
 
-    val isHoldProgressVisible = isUnlocked && isHolding && holdElapsedMs > 150L
+    val isResetHoldVisible = isUnlocked && isHolding && holdElapsedMs > 150L
+    val isClaimHoldVisible = !isUnlocked && isHolding && holdElapsedMs > 150L
     val holdProgress = (holdElapsedMs.toFloat() / TITLE_RESET_HOLD_DURATION_MS.toFloat()).coerceIn(0f, 1f)
     val remainingSeconds = ceil((TITLE_RESET_HOLD_DURATION_MS - holdElapsedMs) / 1000.0).toInt().coerceIn(1, 10)
 
@@ -1442,72 +1508,72 @@ private fun TitleItemCard(
         cornerRadius = 18.dp,
         contentPadding = 14.dp,
         backgroundColor = when {
-            isHoldProgressVisible -> resetAccentColor.copy(alpha = if (isDarkTheme) 0.14f else 0.08f)
+            isResetHoldVisible -> resetAccentColor.copy(alpha = if (isDarkTheme) 0.14f else 0.08f)
+            isClaimHoldVisible -> claimAccentColor.copy(alpha = if (isDarkTheme) 0.14f else 0.08f)
             else -> palette.cardBackground
         },
         borderColor = when {
-            isHoldProgressVisible -> resetAccentColor
+            isResetHoldVisible -> resetAccentColor
+            isClaimHoldVisible -> claimAccentColor
             isEquipped -> palette.verifiedEmerald.copy(alpha = 0.7f)
             else -> palette.cardBorder
         },
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .then(
-                if (isUnlocked) {
-                    Modifier.pointerInput(title.id) {
-                        val touchSlop = viewConfiguration.touchSlop
-                        awaitEachGesture {
-                            val down = awaitFirstDown(
-                                requireUnconsumed = false,
-                                pass = PointerEventPass.Initial
-                            )
-                            isHolding = true
-                            holdTriggered = false
-                            holdElapsedMs = 0L
-                            var activePointerId = down.id
-                            val startPos = down.position
-                            val holdJob = holdScope.launch {
-                                var elapsed = 0L
-                                val tickMs = 50L
-                                while (elapsed < TITLE_RESET_HOLD_DURATION_MS) {
-                                    delay(tickMs)
-                                    elapsed += tickMs
-                                    holdElapsedMs = elapsed.coerceAtMost(TITLE_RESET_HOLD_DURATION_MS)
-                                }
-                                holdTriggered = true
-                                isHolding = false
-                                currentOnReset()
-                            }
-                            try {
-                                while (true) {
-                                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                                    val change = event.changes.firstOrNull { it.id == activePointerId }
-                                        ?: event.changes.firstOrNull()
-                                        ?: break
-                                    activePointerId = change.id
-                                    val movedDistance = (change.position - startPos).getDistance()
-                                    if (!change.pressed || movedDistance > touchSlop) {
-                                        if (holdTriggered && !change.pressed) {
-                                            change.consume()
-                                        }
-                                        break
-                                    }
-                                    if (holdTriggered) {
-                                        change.consume()
-                                    }
-                                }
-                            } finally {
-                                holdJob.cancel()
-                                isHolding = false
-                                holdElapsedMs = 0L
-                            }
+            .pointerInput(title.id, isUnlocked) {
+                val touchSlop = viewConfiguration.touchSlop
+                awaitEachGesture {
+                    val down = awaitFirstDown(
+                        requireUnconsumed = false,
+                        pass = PointerEventPass.Initial
+                    )
+                    isHolding = true
+                    holdTriggered = false
+                    holdElapsedMs = 0L
+                    var activePointerId = down.id
+                    val startPos = down.position
+                    val holdJob = holdScope.launch {
+                        var elapsed = 0L
+                        val tickMs = 50L
+                        while (elapsed < TITLE_RESET_HOLD_DURATION_MS) {
+                            delay(tickMs)
+                            elapsed += tickMs
+                            holdElapsedMs = elapsed.coerceAtMost(TITLE_RESET_HOLD_DURATION_MS)
+                        }
+                        holdTriggered = true
+                        isHolding = false
+                        if (currentIsUnlocked) {
+                            currentOnReset()
+                        } else {
+                            currentOnClaim()
                         }
                     }
-                } else {
-                    Modifier
+                    try {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val change = event.changes.firstOrNull { it.id == activePointerId }
+                                ?: event.changes.firstOrNull()
+                                ?: break
+                            activePointerId = change.id
+                            val movedDistance = (change.position - startPos).getDistance()
+                            if (!change.pressed || movedDistance > touchSlop) {
+                                if (holdTriggered && !change.pressed) {
+                                    change.consume()
+                                }
+                                break
+                            }
+                            if (holdTriggered) {
+                                change.consume()
+                            }
+                        }
+                    } finally {
+                        holdJob.cancel()
+                        isHolding = false
+                        holdElapsedMs = 0L
+                    }
                 }
-            )
+            }
             .testTag("profile_title_card_${title.id}")
     ) {
         val frameSpec = remember(title.id) {
@@ -1530,6 +1596,16 @@ private fun TitleItemCard(
                     isDarkTheme = isDarkTheme
                 )
                 Column(modifier = Modifier.weight(1f)) {
+                    if (isUnlocked && !strikerName.isNullOrBlank()) {
+                        com.example.ui.components.DynamicStrikerNameCrest(
+                            strikerName = strikerName,
+                            title = title,
+                            isDarkTheme = isDarkTheme,
+                            compact = true,
+                            testTag = "profile_title_striker_crest_${title.id}"
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
                             text = title.getLocalizedTitle(currentLang),
@@ -1611,8 +1687,8 @@ private fun TitleItemCard(
             }
         }
 
-        // Live 10-second hold countdown bar for unlocked Profile titles
-        if (isHoldProgressVisible) {
+        // Live 10-second hold countdown bar for unlocked (Reset) or locked (Claim Past Achievement) titles
+        if (isResetHoldVisible) {
             Spacer(modifier = Modifier.height(8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1652,6 +1728,48 @@ private fun TitleItemCard(
                         .height(5.dp)
                         .clip(RoundedCornerShape(50))
                         .background(Brush.horizontalGradient(listOf(unlockHintColor, resetAccentColor)))
+                )
+            }
+        } else if (isClaimHoldVisible) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = when (currentLang) {
+                        "ar" -> "أبقِ الضغط $remainingSeconds ث للمطالبة بالإطار واللقب..."
+                        "fr" -> "Maintenez ${remainingSeconds}s pour réclamer ce cadre..."
+                        else -> "Hold ${remainingSeconds}s to claim frame & title..."
+                    },
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = claimAccentColor,
+                    modifier = Modifier.testTag("profile_title_claim_countdown_${title.id}")
+                )
+                Text(
+                    text = "${(holdProgress * 100).toInt()}%",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Black,
+                    color = claimAccentColor
+                )
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(5.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(claimAccentColor.copy(alpha = 0.2f))
+                    .testTag("profile_title_claim_progress_${title.id}")
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(holdProgress)
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Brush.horizontalGradient(listOf(claimAccentColor, unlockHintColor)))
                 )
             }
         } else if (!isUnlocked && regrindTarget != null) {
