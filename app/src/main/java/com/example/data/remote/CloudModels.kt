@@ -202,6 +202,7 @@ object CloudModelMapper {
             "notes" to event.notes.take(1000),
             "clientTimestamp" to event.timestamp.coerceAtLeast(0L),
             "placeName" to if (hasCoords) event.placeName.take(250) else "",
+            "regionName" to if (hasCoords) event.regionName.trim().take(120) else "",
             "firstStrike" to event.isFirstStrike,
             "updatedAt" to FieldValue.serverTimestamp()
         )
@@ -237,7 +238,8 @@ object CloudModelMapper {
             lat = if (hasCoords) lat else null,
             lng = if (hasCoords) lng else null,
             placeName = if (hasCoords) (data["placeName"] as? String).orEmpty().take(250) else "",
-            isFirstStrike = (data["firstStrike"] as? Boolean) ?: false
+            isFirstStrike = (data["firstStrike"] as? Boolean) ?: false,
+            regionName = if (hasCoords) (data["regionName"] as? String).orEmpty().trim().take(120) else ""
         )
     }
 

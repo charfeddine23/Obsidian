@@ -467,14 +467,22 @@ class InventoryRedesignTest {
         assertEquals(0, ProfileManager.equippedFrameTitle.value.id)
         assertEquals(25, ProfileManager.equippedTitle.value.id)
 
-        // Re-activate frame #25 and verify Home reflects it cleanly
+        // Re-activate frame #25 and verify ONLY Home avatar wears it (not Inventory, TopBar, or Profile header)
         composeRule.onNodeWithTag("inv_activate_frame_25").performClick()
         composeRule.waitForIdle()
         assertEquals(25, ProfileManager.equippedFrameTitle.value.id)
+        assertEquals(0, composeRule.onAllNodesWithTag("inv_hub_frame_spec_25", useUnmergedTree = true).fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("header_icon_frame_spec_25", useUnmergedTree = true).fetchSemanticsNodes().size)
 
         composeRule.onNodeWithTag("nav_tab_home").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("home_hero_frame_tier_3", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithTag("home_hero_frame_spec_25", useUnmergedTree = true).assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithTag("header_icon_frame_spec_25", useUnmergedTree = true).fetchSemanticsNodes().size)
+
+        // Profile screen header avatar must also NOT wear the frame
+        composeRule.onNodeWithTag("home_profile_avatar").performClick()
+        composeRule.waitForIdle()
+        assertEquals(0, composeRule.onAllNodesWithTag("header_icon_frame_spec_25", useUnmergedTree = true).fetchSemanticsNodes().size)
     }
 }

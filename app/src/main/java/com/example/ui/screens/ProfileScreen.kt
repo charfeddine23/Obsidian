@@ -267,7 +267,7 @@ fun ProfileScreen(
                         ) {
                             ProfileAvatarHeaderIcon(
                                 avatar = equippedAvatar,
-                                title = equippedFrameTitle,
+                                title = com.example.data.profile.ProfileMasterInventory.NO_TITLE_PLACEHOLDER,
                                 googlePhotoUrl = resolvedGooglePhotoUrl,
                                 useGoogleAccountPhoto = useGoogleAccountPhoto,
                                 onClick = { selectedTab = 0 },
@@ -275,16 +275,7 @@ fun ProfileScreen(
                             )
                         }
 
-                        val headerFrameSpec = remember(equippedFrameTitle.id) {
-                            com.example.data.profile.TitleFrameCatalog.frameForTitle(equippedFrameTitle)
-                        }
-                        Spacer(
-                            modifier = Modifier.width(
-                                if (headerFrameSpec.hasAnimatedDemonicWings ||
-                                    headerFrameSpec.tier == com.example.data.profile.FrameLuxuryTier.MYTHIC_SPECIAL
-                                ) 22.dp else 16.dp
-                            )
-                        )
+                        Spacer(modifier = Modifier.width(16.dp))
 
                         Column(modifier = Modifier.weight(1f)) {
                             Box(

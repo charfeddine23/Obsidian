@@ -254,7 +254,7 @@ private fun InventoryFrameCard(
     val tierLabel = frameSpec.tier.getLocalizedLabel(currentLang)
 
     val unlockRequirementText = when {
-        isActive -> locText(currentLang, "مفعّل الآن على صورتك", "Actif sur votre avatar", "Active on your avatar")
+        isActive -> locText(currentLang, "مفعّل الآن على صورة الرئيسية", "Actif sur l'avatar Accueil", "Active on Home avatar")
         isUnlocked -> locText(currentLang, "مفتوح • جاهز للتفعيل", "Débloqué • Prêt à activer", "Unlocked • Ready to activate")
         title.id == ProfileMasterInventory.MILESTONE_PEAK_TITLE.id -> locText(
             currentLang,

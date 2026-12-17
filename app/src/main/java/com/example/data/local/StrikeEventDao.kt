@@ -130,7 +130,15 @@ interface StrikeEventDao {
     suspend fun updateEventNotes(id: Long, notes: String)
 
     @Query(
-        "UPDATE strike_events SET lat = :lat, lng = :lng, placeName = :placeName, isFirstStrike = :isFirstStrike WHERE id = :id"
+        """
+        UPDATE strike_events
+        SET lat = :lat,
+            lng = :lng,
+            placeName = :placeName,
+            isFirstStrike = :isFirstStrike,
+            regionName = CASE WHEN :lat IS NULL OR :lng IS NULL THEN '' ELSE regionName END
+        WHERE id = :id
+        """
     )
     suspend fun updateEventLocationAndCategory(
         id: Long,
@@ -139,6 +147,18 @@ interface StrikeEventDao {
         placeName: String,
         isFirstStrike: Boolean
     )
+
+    @Query("SELECT * FROM strike_events WHERE id IN (:eventIds)")
+    suspend fun getEventsByIds(eventIds: List<Long>): List<StrikeEvent>
+
+    @Query("UPDATE strike_events SET regionName = :regionName WHERE id IN (:eventIds)")
+    suspend fun updateEventsRegion(eventIds: List<Long>, regionName: String)
+
+    @Query("UPDATE strike_events SET regionName = '' WHERE individualId = :individualId AND regionName = :regionName")
+    suspend fun clearRegionForIndividual(individualId: Long, regionName: String)
+
+    @Query("UPDATE strike_events SET regionName = :newName WHERE individualId = :individualId AND regionName = :oldName")
+    suspend fun renameRegionForIndividual(individualId: Long, oldName: String, newName: String)
 
     @Query("DELETE FROM strike_events")
     suspend fun clearAll()

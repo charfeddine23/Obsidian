@@ -2504,6 +2504,101 @@ class IndividualViewModel(
         }
     }
 
+    fun linkLocationsToRegion(eventIds: List<Long>, regionName: String) {
+        val lang = currentLanguage.value
+        val cleanRegion = com.example.data.map.NominatimGeocoder.stripTifinagh(regionName)
+            .trim()
+            .take(120)
+        if (eventIds.isEmpty() || cleanRegion.isBlank()) return
+        viewModelScope.launch {
+            val updatedEvents = withContext(Dispatchers.IO) {
+                val updated = repository.linkStrikeEventsToRegion(eventIds, cleanRegion)
+                val repo = cloudRepository
+                if (repo != null && isAutoCloudSyncEnabled.value && repo.currentUidOrNull() != null) {
+                    updated.forEach { repo.upsertStrikeEvent(it) }
+                }
+                updated
+            }
+            if (updatedEvents.isNotEmpty()) {
+                val count = updatedEvents.size
+                emitMessage(
+                    when (lang) {
+                        "ar" -> "تم ربط $count موقع بمنطقة: $cleanRegion"
+                        "fr" -> "$count lieux liés à la zone : $cleanRegion"
+                        else -> "$count location(s) linked to region: $cleanRegion"
+                    }
+                )
+            }
+        }
+    }
+
+    fun unlinkLocationFromRegion(eventId: Long) {
+        val lang = currentLanguage.value
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                val updated = repository.unlinkStrikeEventRegion(eventId)
+                val repo = cloudRepository
+                if (updated != null && repo != null && isAutoCloudSyncEnabled.value && repo.currentUidOrNull() != null) {
+                    repo.upsertStrikeEvent(updated)
+                }
+            }
+            emitMessage(
+                when (lang) {
+                    "ar" -> "تم فك ربط الموقع من المنطقة"
+                    "fr" -> "Lieu dissocié de la zone"
+                    else -> "Location unlinked from region"
+                }
+            )
+        }
+    }
+
+    fun dissolveLocationRegion(individualId: Long, regionName: String) {
+        val lang = currentLanguage.value
+        val clean = regionName.trim()
+        if (clean.isBlank()) return
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                val updated = repository.dissolveRegionForIndividual(individualId, clean)
+                val repo = cloudRepository
+                if (repo != null && isAutoCloudSyncEnabled.value && repo.currentUidOrNull() != null) {
+                    updated.forEach { repo.upsertStrikeEvent(it) }
+                }
+            }
+            emitMessage(
+                when (lang) {
+                    "ar" -> "تم فك ربط جميع مواقع منطقة: $clean"
+                    "fr" -> "Zone dissociée : $clean"
+                    else -> "Region unlinked: $clean"
+                }
+            )
+        }
+    }
+
+    fun renameLocationRegion(individualId: Long, oldName: String, newName: String) {
+        val lang = currentLanguage.value
+        val cleanNew = com.example.data.map.NominatimGeocoder.stripTifinagh(newName).trim().take(120)
+        if (oldName.isBlank() || cleanNew.isBlank()) return
+        viewModelScope.launch {
+            val updated = withContext(Dispatchers.IO) {
+                val list = repository.renameRegionForIndividual(individualId, oldName, cleanNew)
+                val repo = cloudRepository
+                if (repo != null && isAutoCloudSyncEnabled.value && repo.currentUidOrNull() != null) {
+                    list.forEach { repo.upsertStrikeEvent(it) }
+                }
+                list
+            }
+            if (updated.isNotEmpty()) {
+                emitMessage(
+                    when (lang) {
+                        "ar" -> "تم تحديث اسم المنطقة إلى: $cleanNew"
+                        "fr" -> "Zone renommée en : $cleanNew"
+                        else -> "Region renamed to: $cleanNew"
+                    }
+                )
+            }
+        }
+    }
+
     /**
      * When a strike is deleted, it automatically retrieves its penalty value,
      * adds it back to the current Flame Score (Flame Score + penaltyValue),

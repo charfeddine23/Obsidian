@@ -71,7 +71,6 @@ import com.example.data.profile.ProfileManager
 import com.example.data.profile.ProfileMasterInventory
 import com.example.data.profile.TitleFrameCatalog
 import com.example.ui.components.LuxuryGlassConfirmDialog
-import com.example.ui.components.TitleAvatarFrame
 import com.example.ui.components.getAvatarVector
 import com.example.ui.screens.inventory.AvatarsSubPage
 import com.example.ui.screens.inventory.FramesSubPage
@@ -480,35 +479,22 @@ private fun InventoryHubContent(
                         modifier = Modifier.weight(1f)
                     ) {
                         Box(
-                            modifier = Modifier.size(44.dp),
+                            modifier = Modifier
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .background(palette.sagePillBg)
+                                .border(1.dp, palette.cardBorder, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
-                            TitleAvatarFrame(
-                                title = equippedFrameTitle,
-                                size = 44.dp,
-                                isDarkTheme = isDarkTheme,
-                                wingSpreadFactor = 0.55f,
-                                tagPrefix = "inv_hub_frame"
-                            ) { portraitSize ->
-                                Box(
-                                    modifier = Modifier
-                                        .size(portraitSize)
-                                        .clip(CircleShape)
-                                        .background(palette.sagePillBg)
-                                        .border(1.dp, palette.cardBorder, CircleShape),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    com.example.ui.components.ObsidianAvatarMedia(
-                                        avatar = equippedAvatar,
-                                        googlePhotoUrl = googlePhotoUrl,
-                                        useGoogleAccountPhoto = useGoogleAccountPhoto,
-                                        contentDescription = equippedAvatarName,
-                                        iconTint = palette.sagePillText,
-                                        iconSize = portraitSize * 0.52f,
-                                        modifier = Modifier.fillMaxSize()
-                                    )
-                                }
-                            }
+                            com.example.ui.components.ObsidianAvatarMedia(
+                                avatar = equippedAvatar,
+                                googlePhotoUrl = googlePhotoUrl,
+                                useGoogleAccountPhoto = useGoogleAccountPhoto,
+                                contentDescription = equippedAvatarName,
+                                iconTint = palette.sagePillText,
+                                iconSize = 24.dp,
+                                modifier = Modifier.fillMaxSize()
+                            )
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(

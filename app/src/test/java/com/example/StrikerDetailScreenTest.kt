@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
@@ -691,6 +692,173 @@ class StrikerDetailScreenTest {
         composeRule.waitUntil(timeoutMillis = 5_000L) {
             Shadows.shadowOf(Looper.getMainLooper()).idle()
             composeRule.onAllNodesWithTag("person_first_strike_location_panel_$personId").fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    @Test
+    fun editLocationsScreen_linksMultipleLocationsIntoOneRegion_andManagesRegions() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val db = AppDatabase.getDatabase(ctx)
+        var personId = 0L
+        var eventAId = 0L
+        var eventBId = 0L
+        var eventCId = 0L
+
+        runBlocking(Dispatchers.IO) {
+            val repo = IndividualRepository(db.individualDao(), db.strikeEventDao())
+            val person = Individual(
+                fullName = "Region Striker",
+                type = "M",
+                length = 17.5,
+                width = 4.6,
+                size = 100.0,
+                sScore = 40.0,
+                fScore = 50.0,
+                cScore = 60.0,
+                boost = 4.0,
+                strikeCount = 3,
+                firstStrikeLat = 36.7538,
+                firstStrikeLng = 3.0588,
+                firstStrikePlaceName = "Algiers Center"
+            )
+            personId = repo.save(person)
+            eventAId = db.strikeEventDao().insertEvent(
+                StrikeEvent(
+                    individualId = personId,
+                    individualName = "Region Striker",
+                    date = "2026-12-10",
+                    time = "10:00:00",
+                    count = 1,
+                    strikeType = "Automatic",
+                    lat = 36.7538,
+                    lng = 3.0588,
+                    placeName = "Place A",
+                    isFirstStrike = true
+                )
+            )
+            eventBId = db.strikeEventDao().insertEvent(
+                StrikeEvent(
+                    individualId = personId,
+                    individualName = "Region Striker",
+                    date = "2026-12-11",
+                    time = "11:00:00",
+                    count = 1,
+                    strikeType = "Automatic",
+                    lat = 35.6971,
+                    lng = -0.6308,
+                    placeName = "Place B",
+                    isFirstStrike = false
+                )
+            )
+            eventCId = db.strikeEventDao().insertEvent(
+                StrikeEvent(
+                    individualId = personId,
+                    individualName = "Region Striker",
+                    date = "2026-12-12",
+                    time = "12:00:00",
+                    count = 1,
+                    strikeType = "Automatic",
+                    lat = 36.3650,
+                    lng = 6.6147,
+                    placeName = "Place C",
+                    isFirstStrike = false
+                )
+            )
+        }
+
+        // Open Striker Dossier -> Locations -> Edit locations
+        composeRule.waitForIdle()
+        if (composeRule.onAllNodesWithTag("heatmap_swipe_up_hide_btn").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithTag("heatmap_swipe_up_hide_btn").performClick()
+            composeRule.waitForIdle()
+        }
+        composeRule.onNodeWithTag("home_records_btn").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("record_card_$personId").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("record_card_$personId").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("striker_detail_screen").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("detail_section_tab_locations").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("btn_edit_locations_page_$personId").performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("edit_locations_screen").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Enter multi-location Region selection mode
+        composeRule.onNodeWithTag("edit_locations_list").performScrollToNode(hasTestTag("btn_link_locations_to_region"))
+        composeRule.onNodeWithTag("btn_link_locations_to_region").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("edit_locations_selection_bar").assertIsDisplayed()
+
+        // Select Place A and Place B (leave Place C unselected)
+        composeRule.onNodeWithTag("edit_locations_list").performScrollToNode(hasTestTag("edit_locations_select_row_$eventAId"))
+        composeRule.onNodeWithTag("edit_locations_select_row_$eventAId").performClick()
+        composeRule.onNodeWithTag("edit_locations_list").performScrollToNode(hasTestTag("edit_locations_select_row_$eventBId"))
+        composeRule.onNodeWithTag("edit_locations_select_row_$eventBId").performClick()
+        composeRule.waitForIdle()
+
+        // Confirm selection to open Region Link Dialog
+        composeRule.onNodeWithTag("edit_locations_list").performScrollToNode(hasTestTag("btn_confirm_selected_for_region"))
+        composeRule.onNodeWithTag("btn_confirm_selected_for_region").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("region_link_dialog").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Name the shared region & save
+        composeRule.onNodeWithTag("region_name_input").performTextReplacement("Northern Sector")
+        composeRule.onNodeWithTag("btn_save_region_link").performClick()
+
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            val events = runBlocking(Dispatchers.IO) { db.strikeEventDao().getEventsForIndividualList(personId) }
+            events.firstOrNull { it.id == eventAId }?.regionName == "Northern Sector" &&
+                events.firstOrNull { it.id == eventBId }?.regionName == "Northern Sector"
+        }
+
+        // Verify Place C stayed unlinked and groupHotspots merges A + B into a single Region hotspot
+        val allEvents = runBlocking(Dispatchers.IO) { db.strikeEventDao().getEventsForIndividualList(personId) }
+        val allInd = runBlocking(Dispatchers.IO) { listOfNotNull(db.individualDao().getIndividualById(personId)) }
+        assertEquals("", allEvents.first { it.id == eventCId }.regionName)
+
+        val hotspots = com.example.ui.map.MapStyleHelper.groupHotspots(allInd, allEvents)
+        val mergedRegionHotspot = hotspots.firstOrNull { it.regionName == "Northern Sector" }
+        assertTrue("Northern Sector hotspot must exist", mergedRegionHotspot != null)
+        assertEquals(2, mergedRegionHotspot!!.points.size)
+        assertEquals("Northern Sector", mergedRegionHotspot.placeName)
+
+        // Filter by clicking region chip -> hides Place C, shows Place A and Place B
+        composeRule.onNodeWithTag("edit_locations_list").performScrollToNode(hasTestTag("edit_locations_region_chip_Northern Sector"))
+        composeRule.onNodeWithTag("edit_locations_region_chip_Northern Sector").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("edit_locations_list").performScrollToNode(hasTestTag("edit_locations_strike_row_$eventAId"))
+        composeRule.onNodeWithTag("edit_locations_row_region_badge_$eventAId").assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithTag("edit_locations_strike_row_$eventCId").fetchSemanticsNodes().size)
+
+        // Unlink single location (eventA) -> only eventB stays in Northern Sector
+        composeRule.onNodeWithTag("btn_unlink_strike_region_$eventAId").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            runBlocking(Dispatchers.IO) {
+                db.strikeEventDao().getEventById(eventAId)?.regionName == ""
+            }
+        }
+        assertEquals("Northern Sector", runBlocking(Dispatchers.IO) { db.strikeEventDao().getEventById(eventBId)?.regionName })
+
+        // Dissolve remaining region via region card unlink button
+        composeRule.onNodeWithTag("edit_locations_list").performScrollToNode(hasTestTag("btn_dissolve_region_Northern Sector"))
+        composeRule.onNodeWithTag("btn_dissolve_region_Northern Sector").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            runBlocking(Dispatchers.IO) {
+                db.strikeEventDao().getEventById(eventBId)?.regionName == ""
+            }
         }
     }
 }

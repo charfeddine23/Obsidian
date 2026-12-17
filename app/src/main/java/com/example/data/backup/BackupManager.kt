@@ -130,6 +130,7 @@ class BackupManager(private val repository: IndividualRepository) {
                         }
                         put("placeName", event.placeName)
                         put("isFirstStrike", event.isFirstStrike)
+                        put("regionName", event.regionName)
                     }
                     eventsArray.put(obj)
                 }
@@ -306,6 +307,9 @@ class BackupManager(private val repository: IndividualRepository) {
                 val evPlace = com.example.data.map.NominatimGeocoder.stripTifinagh(
                     obj.optString("placeName", "").take(250)
                 )
+                val evRegion = com.example.data.map.NominatimGeocoder.stripTifinagh(
+                    obj.optString("regionName", "").trim().take(120)
+                )
                 eventsList.add(
                     StrikeEvent(
                         id = obj.optLong("id", 0L).coerceAtLeast(0L),
@@ -322,7 +326,8 @@ class BackupManager(private val repository: IndividualRepository) {
                         lat = if (evLat != null && evLng != null) evLat else null,
                         lng = if (evLat != null && evLng != null) evLng else null,
                         placeName = if (evLat != null && evLng != null) evPlace else "",
-                        isFirstStrike = obj.optBoolean("isFirstStrike", false)
+                        isFirstStrike = obj.optBoolean("isFirstStrike", false),
+                        regionName = if (evLat != null && evLng != null) evRegion else ""
                     )
                 )
             }

@@ -509,4 +509,53 @@ class IndividualRepository(
             }
         }
     }
+
+    suspend fun getStrikeEventsByIds(eventIds: List<Long>): List<StrikeEvent> {
+        val uniqueIds = eventIds.distinct()
+        if (uniqueIds.isEmpty()) return emptyList()
+        return strikeEventDao.getEventsByIds(uniqueIds)
+    }
+
+    suspend fun linkStrikeEventsToRegion(eventIds: List<Long>, regionName: String): List<StrikeEvent> {
+        val uniqueIds = eventIds.distinct()
+        if (uniqueIds.isEmpty()) return emptyList()
+        val cleanRegion = com.example.data.map.NominatimGeocoder.stripTifinagh(regionName)
+            .trim()
+            .take(120)
+        val existing = strikeEventDao.getEventsByIds(uniqueIds)
+        val pinnedIds = existing.filter { it.hasLocation }.map { it.id }
+        if (pinnedIds.isEmpty()) return emptyList()
+        strikeEventDao.updateEventsRegion(pinnedIds, cleanRegion)
+        return strikeEventDao.getEventsByIds(pinnedIds)
+    }
+
+    suspend fun unlinkStrikeEventRegion(eventId: Long): StrikeEvent? {
+        strikeEventDao.updateEventsRegion(listOf(eventId), "")
+        return strikeEventDao.getEventById(eventId)
+    }
+
+    suspend fun dissolveRegionForIndividual(individualId: Long, regionName: String): List<StrikeEvent> {
+        val clean = regionName.trim()
+        if (clean.isBlank()) return emptyList()
+        val affected = strikeEventDao.getEventsForIndividualList(individualId)
+            .filter { it.regionName.equals(clean, ignoreCase = false) }
+            .map { it.id }
+        strikeEventDao.clearRegionForIndividual(individualId, clean)
+        return if (affected.isEmpty()) emptyList() else strikeEventDao.getEventsByIds(affected)
+    }
+
+    suspend fun renameRegionForIndividual(
+        individualId: Long,
+        oldName: String,
+        newName: String
+    ): List<StrikeEvent> {
+        val cleanOld = oldName.trim()
+        val cleanNew = com.example.data.map.NominatimGeocoder.stripTifinagh(newName).trim().take(120)
+        if (cleanOld.isBlank() || cleanNew.isBlank()) return emptyList()
+        val affected = strikeEventDao.getEventsForIndividualList(individualId)
+            .filter { it.regionName == cleanOld }
+            .map { it.id }
+        strikeEventDao.renameRegionForIndividual(individualId, cleanOld, cleanNew)
+        return if (affected.isEmpty()) emptyList() else strikeEventDao.getEventsByIds(affected)
+    }
 }

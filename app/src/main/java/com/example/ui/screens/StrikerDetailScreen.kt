@@ -1345,6 +1345,7 @@ fun StrikerDetailScreen(
                                             val subtitleParts = buildList {
                                                 add("${focusedIdx + 1}/${allMappedPoints.size}")
                                                 add(if (focusedPoint.isFirstStrike) "First Strike" else if (isAr) "روتيني" else "Routine")
+                                                if (focusedPoint.regionName.isNotBlank()) add(focusedPoint.regionName)
                                                 if (focusedPoint.placeName.isNotBlank()) add(coordsText)
                                             }
                                             Text(

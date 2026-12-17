@@ -25,9 +25,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Notes
+import androidx.compose.material.icons.filled.AddLink
 import androidx.compose.material.icons.filled.AddLocationAlt
 import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.CheckBox
+import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
 import androidx.compose.material.icons.filled.EditLocationAlt
+import androidx.compose.material.icons.filled.Hub
+import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.LocationOff
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.MyLocation
@@ -35,6 +40,7 @@ import androidx.compose.material.icons.filled.PersonOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -114,16 +120,48 @@ fun StrikerEditLocationsScreen(
     }
 
     var selectedFilter by remember(individualId) { mutableStateOf(EditLocationsFilter.ALL) }
+    var selectedRegionFilter by remember(individualId) { mutableStateOf<String?>(null) }
+    var isRegionSelectionMode by remember(individualId) { mutableStateOf(false) }
+    var selectedEventIdsForRegion by remember(individualId) { mutableStateOf<Set<Long>>(emptySet()) }
     var strikeEventForLocationEdit by remember { mutableStateOf<StrikeEvent?>(null) }
+    var regionDialogEvents by remember { mutableStateOf<List<StrikeEvent>?>(null) }
+    var regionToRename by remember { mutableStateOf<String?>(null) }
 
-    val pinnedCount = remember(personStrikeEvents) { personStrikeEvents.count { it.hasLocation } }
+    val pinnedEvents = remember(personStrikeEvents) { personStrikeEvents.filter { it.hasLocation } }
+    val pinnedCount = pinnedEvents.size
     val missingCount = remember(personStrikeEvents) { personStrikeEvents.count { !it.hasLocation } }
+    val linkedRegions = remember(pinnedEvents) {
+        pinnedEvents
+            .filter { it.regionName.isNotBlank() }
+            .groupBy { it.regionName.trim() }
+            .entries
+            .map { (name, list) -> LinkedLocationRegion(name = name, events = list) }
+            .sortedWith(compareByDescending<LinkedLocationRegion> { it.events.size }.thenBy { it.name })
+    }
+    val existingRegionSuggestions = remember(allStrikeEvents) {
+        allStrikeEvents
+            .map { it.regionName.trim() }
+            .filter { it.isNotBlank() }
+            .distinct()
+            .sorted()
+    }
 
-    LaunchedEffect(pinnedCount, missingCount) {
+    LaunchedEffect(pinnedCount, missingCount, linkedRegions, pinnedEvents) {
         if (selectedFilter == EditLocationsFilter.PINNED && pinnedCount == 0) {
             selectedFilter = EditLocationsFilter.ALL
         } else if (selectedFilter == EditLocationsFilter.MISSING && missingCount == 0) {
             selectedFilter = EditLocationsFilter.ALL
+        }
+        val activeReg = selectedRegionFilter
+        if (activeReg != null && linkedRegions.none { it.name.equals(activeReg, ignoreCase = true) }) {
+            selectedRegionFilter = null
+        }
+        val validPinnedIds = pinnedEvents.map { it.id }.toSet()
+        if (selectedEventIdsForRegion.any { it !in validPinnedIds }) {
+            selectedEventIdsForRegion = selectedEventIdsForRegion intersect validPinnedIds
+        }
+        if (pinnedCount == 0 && isRegionSelectionMode) {
+            isRegionSelectionMode = false
         }
     }
 
@@ -207,11 +245,19 @@ fun StrikerEditLocationsScreen(
         return
     }
 
-    val filteredEvents = remember(personStrikeEvents, selectedFilter) {
-        when (selectedFilter) {
+    val filteredEvents = remember(personStrikeEvents, selectedFilter, selectedRegionFilter) {
+        val statusFiltered = when (selectedFilter) {
             EditLocationsFilter.ALL -> personStrikeEvents
             EditLocationsFilter.PINNED -> personStrikeEvents.filter { it.hasLocation }
             EditLocationsFilter.MISSING -> personStrikeEvents.filter { !it.hasLocation }
+        }
+        val regionFilter = selectedRegionFilter?.trim()
+        if (regionFilter.isNullOrBlank()) {
+            statusFiltered
+        } else {
+            statusFiltered.filter {
+                it.hasLocation && it.regionName.trim().equals(regionFilter, ignoreCase = true)
+            }
         }
     }
 
@@ -415,6 +461,69 @@ fun StrikerEditLocationsScreen(
                 }
             }
 
+            // 2b. Regions & Multi-Location Linking Section
+            if (personStrikeEvents.isNotEmpty()) {
+                item(key = "regions_section") {
+                    EditLocationsRegionsSection(
+                        pinnedCount = pinnedCount,
+                        linkedRegions = linkedRegions,
+                        selectedRegionFilter = selectedRegionFilter,
+                        isSelectionMode = isRegionSelectionMode,
+                        selectedEventIds = selectedEventIdsForRegion,
+                        isDarkTheme = isDarkTheme,
+                        isAr = isAr,
+                        isFr = isFr,
+                        onToggleSelectionMode = {
+                            HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                            if (isRegionSelectionMode) {
+                                isRegionSelectionMode = false
+                                selectedEventIdsForRegion = emptySet()
+                            } else {
+                                isRegionSelectionMode = true
+                                selectedRegionFilter = null
+                                if (selectedFilter == EditLocationsFilter.MISSING && pinnedCount > 0) {
+                                    selectedFilter = EditLocationsFilter.PINNED
+                                }
+                            }
+                        },
+                        onSelectAllPinned = {
+                            HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                            val allPinnedIds = pinnedEvents.map { it.id }.toSet()
+                            selectedEventIdsForRegion = if (selectedEventIdsForRegion.size == allPinnedIds.size) {
+                                emptySet()
+                            } else {
+                                allPinnedIds
+                            }
+                        },
+                        onConfirmSelectionForRegion = {
+                            val chosen = pinnedEvents.filter { it.id in selectedEventIdsForRegion }
+                            if (chosen.isNotEmpty()) {
+                                regionDialogEvents = chosen
+                            }
+                        },
+                        onToggleRegionFilter = { regionName ->
+                            HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                            selectedRegionFilter = if (selectedRegionFilter.equals(regionName, ignoreCase = true)) {
+                                null
+                            } else {
+                                if (selectedFilter == EditLocationsFilter.MISSING) {
+                                    selectedFilter = EditLocationsFilter.ALL
+                                }
+                                regionName
+                            }
+                        },
+                        onRenameRegionClick = { oldName ->
+                            HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                            regionToRename = oldName
+                        },
+                        onDissolveRegionClick = { regionName ->
+                            HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                            viewModel.dissolveLocationRegion(individual.id, regionName)
+                        }
+                    )
+                }
+            }
+
             // 3. Location Status Filter Pills
             if (personStrikeEvents.isNotEmpty()) {
                 item(key = "filter_pills") {
@@ -532,9 +641,29 @@ fun StrikerEditLocationsScreen(
                         isDarkTheme = isDarkTheme,
                         isAr = isAr,
                         isFr = isFr,
+                        isSelectionMode = isRegionSelectionMode && ev.hasLocation,
+                        isSelectedForRegion = selectedEventIdsForRegion.contains(ev.id),
+                        onToggleSelectForRegion = {
+                            if (ev.hasLocation) {
+                                HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                                selectedEventIdsForRegion = if (selectedEventIdsForRegion.contains(ev.id)) {
+                                    selectedEventIdsForRegion - ev.id
+                                } else {
+                                    selectedEventIdsForRegion + ev.id
+                                }
+                            }
+                        },
                         onEditOrAddLocation = {
                             HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
                             strikeEventForLocationEdit = ev
+                        },
+                        onOpenRegionLink = {
+                            HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                            regionDialogEvents = listOf(ev)
+                        },
+                        onUnlinkRegion = {
+                            HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                            viewModel.unlinkLocationFromRegion(ev.id)
                         }
                     )
                 }
@@ -571,6 +700,41 @@ fun StrikerEditLocationsScreen(
                 strikeEventForLocationEdit = null
             },
             onDismiss = { strikeEventForLocationEdit = null }
+        )
+    }
+
+    // Link Multiple Locations to Single Region Dialog
+    regionDialogEvents?.let { initialEvents ->
+        RegionLinkDialog(
+            initialSelectedEvents = initialEvents,
+            allPinnedEvents = pinnedEvents,
+            existingRegionSuggestions = existingRegionSuggestions,
+            currentLang = currentLang,
+            isDarkTheme = isDarkTheme,
+            onConfirm = { selectedIds, regionName ->
+                viewModel.linkLocationsToRegion(selectedIds, regionName)
+                regionDialogEvents = null
+                isRegionSelectionMode = false
+                selectedEventIdsForRegion = emptySet()
+            },
+            onDismiss = { regionDialogEvents = null }
+        )
+    }
+
+    // Rename Region Dialog
+    regionToRename?.let { oldName ->
+        RenameRegionDialog(
+            oldName = oldName,
+            currentLang = currentLang,
+            isDarkTheme = isDarkTheme,
+            onConfirm = { newName ->
+                viewModel.renameLocationRegion(individual.id, oldName, newName)
+                if (selectedRegionFilter.equals(oldName, ignoreCase = true)) {
+                    selectedRegionFilter = newName
+                }
+                regionToRename = null
+            },
+            onDismiss = { regionToRename = null }
         )
     }
 }
@@ -620,7 +784,12 @@ private fun StrikeLocationEditCard(
     isDarkTheme: Boolean,
     isAr: Boolean,
     isFr: Boolean,
-    onEditOrAddLocation: () -> Unit
+    isSelectionMode: Boolean,
+    isSelectedForRegion: Boolean,
+    onToggleSelectForRegion: () -> Unit,
+    onEditOrAddLocation: () -> Unit,
+    onOpenRegionLink: () -> Unit,
+    onUnlinkRegion: () -> Unit
 ) {
     val palette = rememberEditorialProfilePalette(isDarkTheme)
     val isHistorical = IndividualRepository.isHistoricalStrikeType(event.strikeType)
@@ -651,16 +820,27 @@ private fun StrikeLocationEditCard(
         palette = palette,
         modifier = Modifier
             .fillMaxWidth()
+            .then(
+                if (isSelectionMode) {
+                    Modifier.clickable(onClick = onToggleSelectForRegion)
+                } else {
+                    Modifier
+                }
+            )
             .testTag("edit_locations_strike_row_${event.id}"),
         cornerRadius = 20.dp,
         contentPadding = 14.dp,
-        borderColor = if (event.hasLocation) categoryColor.copy(alpha = 0.42f) else palette.cardBorder
+        borderColor = when {
+            isSelectedForRegion -> palette.verifiedEmerald
+            event.hasLocation -> categoryColor.copy(alpha = 0.42f)
+            else -> palette.cardBorder
+        }
     ) {
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Top Row: Index, Category Badge, Count, Date/Time
+            // Top Row: Index, Category Badge, Count, Date/Time (or Region Select Checkbox)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -671,6 +851,23 @@ private fun StrikeLocationEditCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.weight(1f)
                 ) {
+                    if (isSelectionMode) {
+                        IconButton(
+                            onClick = onToggleSelectForRegion,
+                            modifier = Modifier.testTag("edit_locations_select_row_${event.id}")
+                        ) {
+                            Icon(
+                                imageVector = if (isSelectedForRegion) {
+                                    Icons.Default.CheckBox
+                                } else {
+                                    Icons.Default.CheckBoxOutlineBlank
+                                },
+                                contentDescription = if (isAr) "تحديد الموقع للربط" else "Select location for region",
+                                tint = if (isSelectedForRegion) palette.verifiedEmerald else palette.inkMuted,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
@@ -751,125 +948,237 @@ private fun StrikeLocationEditCard(
                 }
             }
 
-            // Location Status Panel + Direct Edit / Add Action
-            Row(
+            // Linked Region Banner (if this location is part of a named Region)
+            if (event.hasLocation && event.regionName.isNotBlank()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(palette.verifiedEmerald.copy(alpha = if (isDarkTheme) 0.14f else 0.10f))
+                        .border(1.dp, palette.verifiedEmerald.copy(alpha = 0.42f), RoundedCornerShape(12.dp))
+                        .padding(start = 10.dp, end = 2.dp, top = 2.dp, bottom = 2.dp)
+                        .testTag("edit_locations_row_region_badge_${event.id}"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Hub,
+                            contentDescription = null,
+                            tint = palette.verifiedEmerald,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Text(
+                            text = when {
+                                isAr -> "المنطقة: ${event.regionName}"
+                                isFr -> "Zone : ${event.regionName}"
+                                else -> "Region: ${event.regionName}"
+                            },
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = PlusJakartaSans,
+                            color = palette.verifiedEmerald,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    IconButton(
+                        onClick = onUnlinkRegion,
+                        modifier = Modifier.testTag("btn_unlink_strike_region_${event.id}")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.LinkOff,
+                            contentDescription = when {
+                                isAr -> "فك ربط المنطقة"
+                                isFr -> "Dissocier de la zone"
+                                else -> "Unlink from region"
+                            },
+                            tint = palette.crimsonAccent,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            }
+
+            // Location Status Panel + Direct Edit / Add Action + Region Link Action
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
                     .background(palette.softSurface)
                     .border(1.dp, palette.cardBorder, RoundedCornerShape(14.dp))
                     .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(if (event.hasLocation) palette.sagePillBg else palette.cardBackground)
-                        .border(1.dp, palette.cardBorder, CircleShape),
-                    contentAlignment = Alignment.Center
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Icon(
-                        imageVector = if (event.hasLocation) Icons.Default.LocationOn else Icons.Default.LocationOff,
-                        contentDescription = null,
-                        tint = if (event.hasLocation) categoryColor else palette.inkMuted,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(if (event.hasLocation) palette.sagePillBg else palette.cardBackground)
+                            .border(1.dp, palette.cardBorder, CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (event.hasLocation) Icons.Default.LocationOn else Icons.Default.LocationOff,
+                            contentDescription = null,
+                            tint = if (event.hasLocation) categoryColor else palette.inkMuted,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
 
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (event.hasLocation) {
-                            event.placeName.ifBlank { coordsText ?: "" }
-                        } else {
-                            when {
-                                isAr -> "بدون موقع مسجّل"
-                                isFr -> "Aucun lieu enregistré"
-                                else -> "No location set"
-                            }
-                        },
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = PlusJakartaSans,
-                        color = if (event.hasLocation) palette.inkPrimary else palette.inkMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (coordsText != null) {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = coordsText,
-                            fontSize = 10.5.sp,
+                            text = if (event.hasLocation) {
+                                event.placeName.ifBlank { coordsText ?: "" }
+                            } else {
+                                when {
+                                    isAr -> "بدون موقع مسجّل"
+                                    isFr -> "Aucun lieu enregistré"
+                                    else -> "No location set"
+                                }
+                            },
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold,
                             fontFamily = PlusJakartaSans,
-                            color = palette.inkSecondary,
+                            color = if (event.hasLocation) palette.inkPrimary else palette.inkMuted,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                        if (coordsText != null) {
+                            Text(
+                                text = coordsText,
+                                fontSize = 10.5.sp,
+                                fontFamily = PlusJakartaSans,
+                                color = palette.inkSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    if (!event.hasLocation) {
+                        Button(
+                            onClick = onEditOrAddLocation,
+                            shape = RoundedCornerShape(50),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = palette.ctaBackground,
+                                contentColor = palette.ctaContent
+                            ),
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .heightIn(min = 48.dp)
+                                .testTag("btn_edit_strike_location_${event.id}")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.AddLocationAlt,
+                                contentDescription = null,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.size(6.dp))
+                            Text(
+                                text = when {
+                                    isAr -> "إضافة موقع"
+                                    isFr -> "Ajouter"
+                                    else -> "Add Location"
+                                },
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = PlusJakartaSans,
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
 
-                if (event.hasLocation) {
-                    OutlinedButton(
-                        onClick = onEditOrAddLocation,
-                        shape = RoundedCornerShape(50),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, categoryColor.copy(alpha = 0.5f)),
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .heightIn(min = 48.dp)
-                            .testTag("btn_edit_strike_location_${event.id}")
+                if (event.hasLocation && !isSelectionMode) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.EditLocationAlt,
-                            contentDescription = null,
-                            tint = categoryColor,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Spacer(modifier = Modifier.size(6.dp))
-                        Text(
-                            text = when {
-                                isAr -> "تعديل الموقع"
-                                isFr -> "Modifier"
-                                else -> "Edit"
-                            },
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = PlusJakartaSans,
-                            color = palette.inkPrimary,
-                            maxLines = 1
-                        )
-                    }
-                } else {
-                    Button(
-                        onClick = onEditOrAddLocation,
-                        shape = RoundedCornerShape(50),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = palette.ctaBackground,
-                            contentColor = palette.ctaContent
-                        ),
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .heightIn(min = 48.dp)
-                            .testTag("btn_edit_strike_location_${event.id}")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.AddLocationAlt,
-                            contentDescription = null,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Spacer(modifier = Modifier.size(6.dp))
-                        Text(
-                            text = when {
-                                isAr -> "إضافة موقع"
-                                isFr -> "Ajouter"
-                                else -> "Add Location"
-                            },
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = PlusJakartaSans,
-                            maxLines = 1
-                        )
+                        OutlinedButton(
+                            onClick = onEditOrAddLocation,
+                            shape = RoundedCornerShape(50),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, categoryColor.copy(alpha = 0.5f)),
+                            modifier = Modifier
+                                .weight(1f)
+                                .minimumInteractiveComponentSize()
+                                .heightIn(min = 48.dp)
+                                .testTag("btn_edit_strike_location_${event.id}")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.EditLocationAlt,
+                                contentDescription = null,
+                                tint = categoryColor,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.size(5.dp))
+                            Text(
+                                text = when {
+                                    isAr -> "تعديل الموقع"
+                                    isFr -> "Modifier"
+                                    else -> "Edit"
+                                },
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = PlusJakartaSans,
+                                color = palette.inkPrimary,
+                                maxLines = 1
+                            )
+                        }
+
+                        OutlinedButton(
+                            onClick = onOpenRegionLink,
+                            shape = RoundedCornerShape(50),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            border = androidx.compose.foundation.BorderStroke(
+                                1.dp,
+                                palette.verifiedEmerald.copy(alpha = 0.55f)
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .minimumInteractiveComponentSize()
+                                .heightIn(min = 48.dp)
+                                .testTag("btn_assign_strike_region_${event.id}")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.AddLink,
+                                contentDescription = null,
+                                tint = palette.verifiedEmerald,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            Spacer(modifier = Modifier.size(5.dp))
+                            Text(
+                                text = if (event.regionName.isNotBlank()) {
+                                    when {
+                                        isAr -> "تغيير المنطقة"
+                                        isFr -> "Changer zone"
+                                        else -> "Change Region"
+                                    }
+                                } else {
+                                    when {
+                                        isAr -> "ربط بمنطقة"
+                                        isFr -> "Lier zone"
+                                        else -> "Link Region"
+                                    }
+                                },
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = PlusJakartaSans,
+                                color = palette.inkPrimary,
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
             }

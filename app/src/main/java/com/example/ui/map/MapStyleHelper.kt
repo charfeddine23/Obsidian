@@ -62,7 +62,8 @@ data class MappedStrikePoint(
     val isFirstStrike: Boolean,
     val eventId: Long? = null,
     val date: String = "",
-    val weight: Double = 1.0
+    val weight: Double = 1.0,
+    val regionName: String = ""
 )
 
 data class FirstStrikeHotspot(
@@ -76,7 +77,8 @@ data class FirstStrikeHotspot(
     val hasFirstStrikes: Boolean = true,
     val hasRoutineStrikes: Boolean = false,
     val firstStrikeCount: Int = 0,
-    val routineStrikeCount: Int = 0
+    val routineStrikeCount: Int = 0,
+    val regionName: String = ""
 )
 
 data class HottestRegionTarget(
@@ -452,7 +454,8 @@ object MapStyleHelper {
                     isFirstStrike = event.isFirstStrike,
                     eventId = event.id,
                     date = event.date,
-                    weight = eventHeatWeight(event, person)
+                    weight = eventHeatWeight(event, person),
+                    regionName = event.regionName
                 )
             )
         }
@@ -673,9 +676,21 @@ object MapStyleHelper {
         val byId = individuals.associateBy { it.id }
         val clusters = mutableListOf<MutableList<MappedStrikePoint>>()
         for (pt in points) {
-            val existing = clusters.firstOrNull { cluster ->
-                val anchor = cluster.first()
-                abs(pt.lat - anchor.lat) <= thresholdDegrees && abs(pt.lng - anchor.lng) <= thresholdDegrees
+            val ptRegion = pt.regionName.trim()
+            val existing = if (ptRegion.isNotBlank()) {
+                clusters.firstOrNull { cluster ->
+                    cluster.any { it.regionName.trim().equals(ptRegion, ignoreCase = true) }
+                }
+            } else {
+                clusters.firstOrNull { cluster ->
+                    val hasNamedRegion = cluster.any { it.regionName.trim().isNotBlank() }
+                    if (hasNamedRegion) {
+                        false
+                    } else {
+                        val anchor = cluster.first()
+                        abs(pt.lat - anchor.lat) <= thresholdDegrees && abs(pt.lng - anchor.lng) <= thresholdDegrees
+                    }
+                }
             }
             if (existing != null) {
                 existing.add(pt)
@@ -687,8 +702,13 @@ object MapStyleHelper {
         return clusters.mapIndexed { idx, group ->
             val avgLat = group.map { it.lat }.average()
             val avgLng = group.map { it.lng }.average()
-            val place = group.firstOrNull { it.placeName.isNotBlank() }?.placeName
+            val dominantRegion = group
+                .map { it.regionName.trim() }
+                .firstOrNull { it.isNotBlank() }
+                .orEmpty()
+            val rawPlace = group.firstOrNull { it.placeName.isNotBlank() }?.placeName
                 ?: String.format(java.util.Locale.US, "%.4f, %.4f", avgLat, avgLng)
+            val place = if (dominantRegion.isNotBlank()) dominantRegion else rawPlace
             val totalHeat = group.sumOf { it.weight }
             val uniquePeople = group.mapNotNull { pt ->
                 byId[pt.individualId] ?: Individual(
@@ -723,7 +743,8 @@ object MapStyleHelper {
                 hasFirstStrikes = firstCount > 0,
                 hasRoutineStrikes = routineCount > 0,
                 firstStrikeCount = firstCount,
-                routineStrikeCount = routineCount
+                routineStrikeCount = routineCount,
+                regionName = dominantRegion
             )
         }.sortedWith(
             compareByDescending<FirstStrikeHotspot> { it.heatScore }
