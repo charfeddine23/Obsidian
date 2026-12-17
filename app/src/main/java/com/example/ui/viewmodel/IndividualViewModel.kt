@@ -847,6 +847,7 @@ class IndividualViewModel(
                 ProfileManager.equippedAvatar.drop(1),
                 ProfileManager.useGoogleAccountPhoto.drop(1),
                 ProfileManager.equippedTitle.drop(1),
+                ProfileManager.equippedFrameTitle.drop(1),
                 ProfileManager.unlockedAvatarIds.drop(1),
                 ProfileManager.unlockedTitleIds.drop(1),
                 ProfileManager.pulseElixirUsesLeft.drop(1),

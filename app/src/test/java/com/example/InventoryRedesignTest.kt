@@ -410,4 +410,71 @@ class InventoryRedesignTest {
         assertFalse(ProfileManager.useGoogleAccountPhoto.value)
         composeRule.onNodeWithTag("inv_activate_google_avatar").assertIsDisplayed()
     }
+
+    @Test
+    fun framesSubPage_listsUnlockedFramesFirst_andSupportsActivateDeactivateToggle() {
+        val ctx = composeRule.activity
+        ProfileManager.unlockTitle(ctx, 25)
+        assertEquals(25, ProfileManager.equippedTitle.value.id)
+        assertEquals(25, ProfileManager.equippedFrameTitle.value.id)
+
+        openInventoryTab()
+        composeRule.onNodeWithTag("inventory_hub").performScrollToNode(hasTestTag("inv_cat_frames"))
+        val framesCatBounds = composeRule.onNodeWithTag("inv_cat_frames").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val titlesCatBounds = composeRule.onNodeWithTag("inv_cat_titles").getUnclippedBoundsInRoot()
+        assertTrue("Frames category sits below Row 2", framesCatBounds.top > titlesCatBounds.bottom)
+
+        composeRule.onNodeWithTag("inv_cat_frames").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("inv_subpage_frames").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Unlocked frames (#25 and starter #1) MUST appear first, above locked frames (#2)
+        val card25Bounds = composeRule.onNodeWithTag("inv_frame_card_25").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val card1Bounds = composeRule.onNodeWithTag("inv_frame_card_1").assertIsDisplayed().getUnclippedBoundsInRoot()
+        val card2Bounds = composeRule.onNodeWithTag("inv_frame_card_2").assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertTrue(
+            "Unlocked frames #25 and #1 must sit together in the first row",
+            abs(card25Bounds.top.value - card1Bounds.top.value) < 4f
+        )
+        assertTrue(
+            "Locked frame #2 must appear below unlocked frames row",
+            card2Bounds.top > card25Bounds.bottom && card2Bounds.top > card1Bounds.bottom
+        )
+
+        // Frame #25 is currently active (Deactivate button), Frame #1 offers Activate, Frame #2 is locked
+        composeRule.onNodeWithTag("inv_deactivate_frame_25").assertIsEnabled()
+        composeRule.onNodeWithTag("inv_activate_frame_1").assertIsEnabled()
+        composeRule.onNodeWithTag("inv_frame_locked_2").assertIsDisplayed()
+
+        // Activate older unlocked frame #1 -> frame changes to #1 while equippedTitle stays strongest (#25)
+        composeRule.onNodeWithTag("inv_activate_frame_1").performClick()
+        composeRule.waitForIdle()
+        assertEquals(1, ProfileManager.equippedFrameTitle.value.id)
+        assertEquals(25, ProfileManager.equippedTitle.value.id)
+        composeRule.onNodeWithTag("inv_deactivate_frame_1").assertIsEnabled()
+        composeRule.onNodeWithTag("inv_activate_frame_25").assertIsEnabled()
+
+        // Deactivate frame #1 -> frames disabled (id == 0), persisted across restart
+        composeRule.onNodeWithTag("inv_deactivate_frame_1").performClick()
+        composeRule.waitForIdle()
+        assertEquals(0, ProfileManager.equippedFrameTitle.value.id)
+        composeRule.onNodeWithTag("inv_activate_frame_1").assertIsEnabled()
+        composeRule.onNodeWithTag("inv_activate_frame_25").assertIsEnabled()
+
+        ProfileManager.resetForTesting(ctx)
+        assertEquals(0, ProfileManager.equippedFrameTitle.value.id)
+        assertEquals(25, ProfileManager.equippedTitle.value.id)
+
+        // Re-activate frame #25 and verify Home reflects it cleanly
+        composeRule.onNodeWithTag("inv_activate_frame_25").performClick()
+        composeRule.waitForIdle()
+        assertEquals(25, ProfileManager.equippedFrameTitle.value.id)
+
+        composeRule.onNodeWithTag("nav_tab_home").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("home_hero_frame_tier_3", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("home_hero_frame_spec_25", useUnmergedTree = true).assertIsDisplayed()
+    }
 }

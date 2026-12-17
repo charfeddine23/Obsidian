@@ -33,6 +33,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.MilitaryTech
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Shield
@@ -68,9 +69,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.flame.FlameManager
 import com.example.data.profile.ProfileManager
 import com.example.data.profile.ProfileMasterInventory
+import com.example.data.profile.TitleFrameCatalog
 import com.example.ui.components.LuxuryGlassConfirmDialog
+import com.example.ui.components.TitleAvatarFrame
 import com.example.ui.components.getAvatarVector
 import com.example.ui.screens.inventory.AvatarsSubPage
+import com.example.ui.screens.inventory.FramesSubPage
 import com.example.ui.screens.inventory.InventoryCategoryTile
 import com.example.ui.screens.inventory.InventoryTooltipSheetContent
 import com.example.ui.screens.inventory.InventoryTooltipSpec
@@ -95,7 +99,8 @@ enum class InventoryCategory {
     KEYS,
     POTIONS,
     TITLES,
-    AVATARS
+    AVATARS,
+    FRAMES
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -161,9 +166,10 @@ fun InventoryScreen(
     val isShadowActive = shadowSerumExp != null && System.currentTimeMillis() < (shadowSerumExp ?: 0L)
     val isGabrielActive = gabrielDropletExp != null && System.currentTimeMillis() < (gabrielDropletExp ?: 0L)
 
-    // Titles & Avatars State
+    // Titles, Frames & Avatars State
     val unlockedTitleIds by ProfileManager.unlockedTitleIds.collectAsStateWithLifecycle()
     val equippedTitle by ProfileManager.equippedTitle.collectAsStateWithLifecycle()
+    val equippedFrameTitle by ProfileManager.equippedFrameTitle.collectAsStateWithLifecycle()
     val specialTitleStrikerNames by ProfileManager.specialTitleStrikerNames.collectAsStateWithLifecycle()
     val unlockedAvatarIds by ProfileManager.unlockedAvatarIds.collectAsStateWithLifecycle()
     val equippedAvatar by ProfileManager.equippedAvatar.collectAsStateWithLifecycle()
@@ -222,6 +228,11 @@ fun InventoryScreen(
                     } else {
                         equippedAvatar.getLocalizedName(currentLang)
                     }
+                    val activeFrameLabel = if (equippedFrameTitle.id == 0) {
+                        locText(currentLang, "معطّل", "Désactivé", "Disabled")
+                    } else {
+                        TitleFrameCatalog.frameForTitle(equippedFrameTitle).getLocalizedFrameName(currentLang)
+                    }
                     InventoryHubContent(
                         currentLang = currentLang,
                         isDarkTheme = isDarkTheme,
@@ -233,6 +244,8 @@ fun InventoryScreen(
                         unlockedTitlesCount = unlockedTitleIds.size,
                         totalTitlesCount = ProfileMasterInventory.MASTER_TITLES.size + 1 + ProfileMasterInventory.SPECIAL_CHALLENGE_TITLES.size,
                         equippedTitleName = equippedTitle.getLocalizedTitle(currentLang),
+                        equippedFrameTitle = equippedFrameTitle,
+                        activeFrameName = activeFrameLabel,
                         unlockedAvatarsCount = unlockedAvatarIds.size,
                         totalAvatarsCount = ProfileMasterInventory.MASTER_AVATARS.size,
                         equippedAvatar = equippedAvatar,
@@ -327,6 +340,22 @@ fun InventoryScreen(
                         onShowTooltip = { selectedTooltip = it }
                     )
                 }
+
+                InventoryCategory.FRAMES -> {
+                    FramesSubPage(
+                        currentLang = currentLang,
+                        isDarkTheme = isDarkTheme,
+                        isHapticEnabled = isHapticEnabled,
+                        unlockedTitleIds = unlockedTitleIds,
+                        equippedFrameTitle = equippedFrameTitle,
+                        equippedAvatar = equippedAvatar,
+                        googlePhotoUrl = googlePhotoUrl,
+                        useGoogleAccountPhoto = useGoogleAccountPhoto,
+                        onBack = { activeCategory = null },
+                        onOpenGuide = { showLongPressGuideDialog = true },
+                        onShowTooltip = { selectedTooltip = it }
+                    )
+                }
             }
         }
     }
@@ -397,6 +426,8 @@ private fun InventoryHubContent(
     unlockedTitlesCount: Int,
     totalTitlesCount: Int,
     equippedTitleName: String,
+    equippedFrameTitle: com.example.data.profile.TitleItem,
+    activeFrameName: String,
     unlockedAvatarsCount: Int,
     totalAvatarsCount: Int,
     equippedAvatar: com.example.data.profile.AvatarItem,
@@ -414,6 +445,7 @@ private fun InventoryHubContent(
     val violetAccent = if (isDarkTheme) Color(0xFFA78BFA) else Color(0xFF6D28D9)
     val amberAccent = palette.amberAccent
     val pinkAccent = if (isDarkTheme) Color(0xFFF472B6) else Color(0xFFBE185D)
+    val frameGoldAccent = if (isDarkTheme) Color(0xFFFBBF24) else Color(0xFFB45309)
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -448,22 +480,35 @@ private fun InventoryHubContent(
                         modifier = Modifier.weight(1f)
                     ) {
                         Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(palette.sagePillBg)
-                                .border(1.dp, palette.cardBorder, CircleShape),
+                            modifier = Modifier.size(44.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            com.example.ui.components.ObsidianAvatarMedia(
-                                avatar = equippedAvatar,
-                                googlePhotoUrl = googlePhotoUrl,
-                                useGoogleAccountPhoto = useGoogleAccountPhoto,
-                                contentDescription = equippedAvatarName,
-                                iconTint = palette.sagePillText,
-                                iconSize = 19.dp,
-                                modifier = Modifier.fillMaxSize()
-                            )
+                            TitleAvatarFrame(
+                                title = equippedFrameTitle,
+                                size = 44.dp,
+                                isDarkTheme = isDarkTheme,
+                                wingSpreadFactor = 0.55f,
+                                tagPrefix = "inv_hub_frame"
+                            ) { portraitSize ->
+                                Box(
+                                    modifier = Modifier
+                                        .size(portraitSize)
+                                        .clip(CircleShape)
+                                        .background(palette.sagePillBg)
+                                        .border(1.dp, palette.cardBorder, CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    com.example.ui.components.ObsidianAvatarMedia(
+                                        avatar = equippedAvatar,
+                                        googlePhotoUrl = googlePhotoUrl,
+                                        useGoogleAccountPhoto = useGoogleAccountPhoto,
+                                        contentDescription = equippedAvatarName,
+                                        iconTint = palette.sagePillText,
+                                        iconSize = portraitSize * 0.52f,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                }
+                            }
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
@@ -767,62 +812,111 @@ private fun InventoryHubContent(
             }
         }
 
-        // Row 3: Avatars full-width showcase container
+        // Row 3: Avatars + Frames side-by-side
         item {
-            InventoryCategoryTile(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                title = locText(currentLang, "الأفاتار", "Avatars", "Avatars"),
-                subtitle = locText(
-                    currentLang,
-                    "كل أفاتارات اللعبة ($totalAvatarsCount) • المفعّل: $equippedAvatarName",
-                    "Tous les avatars ($totalAvatarsCount) • Actif : $equippedAvatarName",
-                    "All Game Avatars ($totalAvatarsCount) • Active: $equippedAvatarName"
-                ),
-                badgeText = "$unlockedAvatarsCount/$totalAvatarsCount",
-                icon = getAvatarVector(equippedAvatarIconName),
-                avatarPhotoUrl = if (useGoogleAccountPhoto) googlePhotoUrl else null,
-                accentColor = pinkAccent,
-                secondaryColor = violetAccent,
-                isDarkTheme = isDarkTheme,
-                testTag = "inv_cat_avatars",
-                onClick = { onSelectCategory(InventoryCategory.AVATARS) },
-                onLongPress1s = {
-                    onShowTooltip(
-                        InventoryTooltipSpec(
-                            title = locText(currentLang, "قسم الأفاتار", "Catégorie Avatars", "Avatars Category"),
-                            subtitle = locText(currentLang, "كل أفاتارات اللعبة", "Tous les avatars", "All Game Avatars"),
-                            rarityLabel = "$unlockedAvatarsCount / $totalAvatarsCount",
-                            accentColor = pinkAccent,
-                            secondaryColor = violetAccent,
-                            icon = getAvatarVector(equippedAvatarIconName),
-                            mechanics = locText(
-                                currentLang,
-                                "يجمع كل أفاتارات اللعبة ($totalAvatarsCount أفاتاراً) من الشائع إلى الأسطوري مع إمكانية تفعيل أي أفاتار متوفر.",
-                                "Rassemble tous les avatars du jeu ($totalAvatarsCount) et permet d'équiper ceux débloqués.",
-                                "Collects all $totalAvatarsCount avatars in the game with instant activation for unlocked avatars."
-                            ),
-                            bonuses = locText(
-                                currentLang,
-                                "يغيّر أيقونة وهالة حسابك في الشريط العلوي والملف الشخصي حسب ندرة الأفاتار.",
-                                "Personnalise l'icône et le halo de votre profil selon sa rareté.",
-                                "Customizes your top bar and profile badge icon with rarity-based neon glow."
-                            ),
-                            expirationRules = locText(
-                                currentLang,
-                                "الأفاتارات المفتوحة دائمة ولا تنتهي صلاحيتها ويمكن التبديل بينها في أي وقت.",
-                                "Les avatars débloqués sont permanents et interchangeables à tout moment.",
-                                "Unlocked avatars are permanent and can be swapped anytime."
-                            ),
-                            howToObtain = locText(
-                                currentLang,
-                                "تُفتح الأفاتارات تلقائياً عند التقدم عبر محطات خارطة الطريق (من المحطة #1 حتى المحطة #500).",
-                                "Débloqués automatiquement en progressant sur les stations (1 à 500).",
-                                "Unlocked automatically by progressing through Roadmap Stations (Station #1 to #500)."
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                InventoryCategoryTile(
+                    modifier = Modifier.weight(1f),
+                    title = locText(currentLang, "الأفاتار", "Avatars", "Avatars"),
+                    subtitle = equippedAvatarName,
+                    badgeText = "$unlockedAvatarsCount/$totalAvatarsCount",
+                    icon = getAvatarVector(equippedAvatarIconName),
+                    avatarPhotoUrl = if (useGoogleAccountPhoto) googlePhotoUrl else null,
+                    accentColor = pinkAccent,
+                    secondaryColor = violetAccent,
+                    isDarkTheme = isDarkTheme,
+                    testTag = "inv_cat_avatars",
+                    onClick = { onSelectCategory(InventoryCategory.AVATARS) },
+                    onLongPress1s = {
+                        onShowTooltip(
+                            InventoryTooltipSpec(
+                                title = locText(currentLang, "قسم الأفاتار", "Catégorie Avatars", "Avatars Category"),
+                                subtitle = locText(currentLang, "كل أفاتارات اللعبة", "Tous les avatars", "All Game Avatars"),
+                                rarityLabel = "$unlockedAvatarsCount / $totalAvatarsCount",
+                                accentColor = pinkAccent,
+                                secondaryColor = violetAccent,
+                                icon = getAvatarVector(equippedAvatarIconName),
+                                mechanics = locText(
+                                    currentLang,
+                                    "يجمع كل أفاتارات اللعبة ($totalAvatarsCount أفاتاراً) من الشائع إلى الأسطوري مع إمكانية تفعيل أي أفاتار متوفر.",
+                                    "Rassemble tous les avatars du jeu ($totalAvatarsCount) et permet d'équiper ceux débloqués.",
+                                    "Collects all $totalAvatarsCount avatars in the game with instant activation for unlocked avatars."
+                                ),
+                                bonuses = locText(
+                                    currentLang,
+                                    "يغيّر أيقونة وهالة حسابك في الشريط العلوي والملف الشخصي حسب ندرة الأفاتار.",
+                                    "Personnalise l'icône et le halo de votre profil selon sa rareté.",
+                                    "Customizes your top bar and profile badge icon with rarity-based neon glow."
+                                ),
+                                expirationRules = locText(
+                                    currentLang,
+                                    "الأفاتارات المفتوحة دائمة ولا تنتهي صلاحيتها ويمكن التبديل بينها في أي وقت.",
+                                    "Les avatars débloqués sont permanents et interchangeables à tout moment.",
+                                    "Unlocked avatars are permanent and can be swapped anytime."
+                                ),
+                                howToObtain = locText(
+                                    currentLang,
+                                    "تُفتح الأفاتارات تلقائياً عند التقدم عبر محطات خارطة الطريق (من المحطة #1 حتى المحطة #500).",
+                                    "Débloqués automatiquement en progressant sur les stations (1 à 500).",
+                                    "Unlocked automatically by progressing through Roadmap Stations (Station #1 to #500)."
+                                )
                             )
                         )
-                    )
-                }
-            )
+                    }
+                )
+
+                InventoryCategoryTile(
+                    modifier = Modifier.weight(1f),
+                    title = locText(currentLang, "الإطارات", "Cadres", "Frames"),
+                    subtitle = activeFrameName,
+                    badgeText = "$unlockedTitlesCount/$totalTitlesCount",
+                    icon = Icons.Default.AutoAwesome,
+                    accentColor = frameGoldAccent,
+                    secondaryColor = pinkAccent,
+                    isDarkTheme = isDarkTheme,
+                    testTag = "inv_cat_frames",
+                    onClick = { onSelectCategory(InventoryCategory.FRAMES) },
+                    onLongPress1s = {
+                        onShowTooltip(
+                            InventoryTooltipSpec(
+                                title = locText(currentLang, "قسم الإطارات", "Catégorie Cadres", "Frames Category"),
+                                subtitle = locText(currentLang, "إطارات الأفاتار", "Cadres d'Avatar", "Avatar Frames"),
+                                rarityLabel = "$unlockedTitlesCount / $totalTitlesCount",
+                                accentColor = frameGoldAccent,
+                                secondaryColor = pinkAccent,
+                                icon = Icons.Default.AutoAwesome,
+                                mechanics = locText(
+                                    currentLang,
+                                    "يعرض جميع الإطارات مع ترتيب الإطارات المفتوحة أولاً وزر تفعيل أو تعطيل لكل إطار.",
+                                    "Affiche tous les cadres (débloqués en premier) avec bouton Activer/Désactiver.",
+                                    "Displays all frames with unlocked ones first and Activate/Deactivate controls."
+                                ),
+                                bonuses = locText(
+                                    currentLang,
+                                    "يزيّن صورتك الشخصية في الرئيسية والملف الشخصي بالإطار المختار.",
+                                    "Décore votre avatar sur l'accueil et le profil avec le cadre choisi.",
+                                    "Decorates your avatar across Home, Top Bar, and Profile with your selected frame."
+                                ),
+                                expirationRules = locText(
+                                    currentLang,
+                                    "يمكنك التبديل بين الإطارات المفتوحة أو تعطيل الإطار في أي وقت.",
+                                    "Vous pouvez changer ou désactiver votre cadre à tout moment.",
+                                    "Switch between unlocked frames or deactivate the active frame anytime."
+                                ),
+                                howToObtain = locText(
+                                    currentLang,
+                                    "يُفتح كل إطار مع اللقب المرتبط به من خارطة الطريق أو التحديات الخاصة أو الضغط 10 ثوانٍ.",
+                                    "Chaque cadre se débloque avec son titre via la Feuille de route ou les défis.",
+                                    "Each frame unlocks with its linked title from the Roadmap, challenges, or 10s hold."
+                                )
+                            )
+                        )
+                    }
+                )
+            }
         }
 
         item { Spacer(modifier = Modifier.height(12.dp)) }

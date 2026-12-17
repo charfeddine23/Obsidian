@@ -79,6 +79,7 @@ fun HomeScreen(
     val rawProfileName by ProfileManager.userName.collectAsStateWithLifecycle()
     val equippedAvatar by ProfileManager.equippedAvatar.collectAsStateWithLifecycle()
     val equippedTitle by ProfileManager.equippedTitle.collectAsStateWithLifecycle()
+    val equippedFrameTitle by ProfileManager.equippedFrameTitle.collectAsStateWithLifecycle()
     val specialTitleStrikerNames by ProfileManager.specialTitleStrikerNames.collectAsStateWithLifecycle()
     val googlePhotoUrl by ProfileManager.googlePhotoUrl.collectAsStateWithLifecycle()
     val useGoogleAccountPhoto by ProfileManager.useGoogleAccountPhoto.collectAsStateWithLifecycle()
@@ -178,6 +179,7 @@ fun HomeScreen(
                     googlePhotoUrl = googlePhotoUrl,
                     useGoogleAccountPhoto = useGoogleAccountPhoto,
                     equippedTitle = equippedTitle,
+                    equippedFrameTitle = equippedFrameTitle,
                     equippedTitleStrikerName = specialTitleStrikerNames[equippedTitle.id],
                     cloudSyncStatus = cloudSyncStatus,
                     isNetworkOnline = isNetworkOnline,

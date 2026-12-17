@@ -194,7 +194,7 @@ fun LiquidGlassTopBar(
 
     val palette = rememberEditorialProfilePalette(isDarkTheme)
     val equippedAvatar by ProfileManager.equippedAvatar.collectAsStateWithLifecycle()
-    val equippedTitle by ProfileManager.equippedTitle.collectAsStateWithLifecycle()
+    val equippedFrameTitle by ProfileManager.equippedFrameTitle.collectAsStateWithLifecycle()
 
     val topBarShape = RoundedCornerShape(26.dp)
     val topBarRimBrush = rememberEditorialSpecularRimBrush(palette, isDarkTheme)
@@ -293,7 +293,7 @@ fun LiquidGlassTopBar(
                 ) {
                     ProfileAvatarHeaderIcon(
                         avatar = equippedAvatar,
-                        title = equippedTitle,
+                        title = equippedFrameTitle,
                         onClick = onOpenProfile,
                         onLongClick5s = onLongPressProfile5s,
                         size = 40.dp

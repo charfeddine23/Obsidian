@@ -550,6 +550,32 @@ object InventoryTooltipFactory {
         )
     }
 
+    fun forFrame(title: TitleItem, lang: String, isUnlocked: Boolean): InventoryTooltipSpec {
+        val baseTitleSpec = forTitle(title, lang, isUnlocked)
+        val frameSpec = com.example.data.profile.TitleFrameCatalog.frameForTitle(title)
+        return baseTitleSpec.copy(
+            title = frameSpec.getLocalizedFrameName(lang),
+            subtitle = locText(
+                lang,
+                "${frameSpec.tier.getLocalizedLabel(lang)} • مرتبط بلقب: ${title.getLocalizedTitle(lang)}",
+                "${frameSpec.tier.getLocalizedLabel(lang)} • Lié au titre : ${title.getLocalizedTitle(lang)}",
+                "${frameSpec.tier.getLocalizedLabel(lang)} • Linked to: ${title.getLocalizedTitle(lang)}"
+            ),
+            accentColor = frameSpec.primaryColorDark,
+            secondaryColor = frameSpec.secondaryColorDark,
+            expirationRules = if (isUnlocked) {
+                locText(
+                    lang,
+                    "إطار مفتوح دائماً؛ يمكنك تفعيله أو تعطيله في أي وقت من صفحة الإطارات.",
+                    "Cadre débloqué en permanence ; vous pouvez l'activer ou le désactiver à tout moment.",
+                    "Permanently unlocked frame; activate or deactivate it anytime from the Frames page."
+                )
+            } else {
+                baseTitleSpec.expirationRules
+            }
+        )
+    }
+
     fun forAvatar(avatar: AvatarItem, lang: String, isUnlocked: Boolean): InventoryTooltipSpec {
         val rarityLabel = avatar.rarity.getLocalizedLabel(lang)
         val howObtain = if (avatar.unlockStation <= 1) {

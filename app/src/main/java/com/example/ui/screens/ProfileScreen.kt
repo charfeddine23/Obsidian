@@ -193,6 +193,7 @@ fun ProfileScreen(
     val userName by ProfileManager.userName.collectAsStateWithLifecycle()
     val equippedAvatar by ProfileManager.equippedAvatar.collectAsStateWithLifecycle()
     val equippedTitle by ProfileManager.equippedTitle.collectAsStateWithLifecycle()
+    val equippedFrameTitle by ProfileManager.equippedFrameTitle.collectAsStateWithLifecycle()
     val googlePhotoUrl by ProfileManager.googlePhotoUrl.collectAsStateWithLifecycle()
     val useGoogleAccountPhoto by ProfileManager.useGoogleAccountPhoto.collectAsStateWithLifecycle()
     val unlockedAvatars by ProfileManager.unlockedAvatarIds.collectAsStateWithLifecycle()
@@ -266,7 +267,7 @@ fun ProfileScreen(
                         ) {
                             ProfileAvatarHeaderIcon(
                                 avatar = equippedAvatar,
-                                title = equippedTitle,
+                                title = equippedFrameTitle,
                                 googlePhotoUrl = resolvedGooglePhotoUrl,
                                 useGoogleAccountPhoto = useGoogleAccountPhoto,
                                 onClick = { selectedTab = 0 },
@@ -274,8 +275,8 @@ fun ProfileScreen(
                             )
                         }
 
-                        val headerFrameSpec = remember(equippedTitle.id) {
-                            com.example.data.profile.TitleFrameCatalog.frameForTitle(equippedTitle)
+                        val headerFrameSpec = remember(equippedFrameTitle.id) {
+                            com.example.data.profile.TitleFrameCatalog.frameForTitle(equippedFrameTitle)
                         }
                         Spacer(
                             modifier = Modifier.width(
@@ -395,8 +396,8 @@ fun ProfileScreen(
 
                     Spacer(modifier = Modifier.height(10.dp))
 
-                    val equippedFrameSpec = remember(equippedTitle.id) {
-                        com.example.data.profile.TitleFrameCatalog.frameForTitle(equippedTitle)
+                    val equippedFrameSpec = remember(equippedFrameTitle.id) {
+                        com.example.data.profile.TitleFrameCatalog.frameForTitle(equippedFrameTitle)
                     }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -404,8 +405,8 @@ fun ProfileScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         com.example.ui.components.TitleFramePreviewBadge(
-                            title = equippedTitle,
-                            isUnlocked = equippedTitle.id != 0,
+                            title = equippedFrameTitle,
+                            isUnlocked = equippedFrameTitle.id != 0,
                             size = 46.dp,
                             isDarkTheme = isDarkTheme
                         )
@@ -431,15 +432,27 @@ fun ProfileScreen(
                             )
                             Spacer(modifier = Modifier.height(3.dp))
                             Text(
-                                text = when (currentLang) {
-                                    "ar" -> "الإطار المفعّل: ${equippedFrameSpec.getLocalizedFrameName(currentLang)} (${equippedFrameSpec.tier.getLocalizedLabel(currentLang)})"
-                                    "fr" -> "Cadre actif : ${equippedFrameSpec.getLocalizedFrameName(currentLang)}"
-                                    else -> "Active Frame: ${equippedFrameSpec.getLocalizedFrameName(currentLang)} (${equippedFrameSpec.tier.getLocalizedLabel(currentLang)})"
+                                text = if (equippedFrameTitle.id == 0) {
+                                    when (currentLang) {
+                                        "ar" -> "الإطار المفعّل: معطّل"
+                                        "fr" -> "Cadre actif : Désactivé"
+                                        else -> "Active Frame: Disabled"
+                                    }
+                                } else {
+                                    when (currentLang) {
+                                        "ar" -> "الإطار المفعّل: ${equippedFrameSpec.getLocalizedFrameName(currentLang)} (${equippedFrameSpec.tier.getLocalizedLabel(currentLang)})"
+                                        "fr" -> "Cadre actif : ${equippedFrameSpec.getLocalizedFrameName(currentLang)}"
+                                        else -> "Active Frame: ${equippedFrameSpec.getLocalizedFrameName(currentLang)} (${equippedFrameSpec.tier.getLocalizedLabel(currentLang)})"
+                                    }
                                 },
                                 fontSize = 11.5.sp,
                                 fontFamily = PlusJakartaSans,
                                 fontWeight = FontWeight.SemiBold,
-                                color = rarityAccent,
+                                color = if (equippedFrameTitle.id == 0) {
+                                    palette.inkMuted
+                                } else {
+                                    equippedFrameTitle.rarity.adaptiveColor(isDarkTheme)
+                                },
                                 modifier = Modifier.testTag("profile_active_frame_label")
                             )
                         }

@@ -166,7 +166,8 @@ internal fun HomeProfileHeader(
     modifier: Modifier = Modifier,
     googlePhotoUrl: String? = null,
     useGoogleAccountPhoto: Boolean = true,
-    equippedTitleStrikerName: String? = null
+    equippedTitleStrikerName: String? = null,
+    equippedFrameTitle: TitleItem = equippedTitle
 ) {
     val tealGlow = if (isDarkTheme) Color(0xFF2DD4BF) else Color(0xFF0D9488)
     val emeraldGlow = if (isDarkTheme) Color(0xFF14B88A) else Color(0xFF0E9B75)
@@ -247,7 +248,7 @@ internal fun HomeProfileHeader(
             contentAlignment = Alignment.Center
         ) {
             com.example.ui.components.TitleAvatarFrame(
-                title = equippedTitle,
+                title = equippedFrameTitle,
                 size = 108.dp,
                 isDarkTheme = isDarkTheme,
                 wingSpreadFactor = 1.0f,
