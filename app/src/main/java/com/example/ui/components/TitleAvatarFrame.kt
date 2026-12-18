@@ -168,6 +168,12 @@ fun TitleAvatarFrame(
     val activeFrameTag = when {
         spec.style == FrameOrnamentStyle.CHOKED_COBRA -> "${tagPrefix}_choked_cobra_${spec.titleId}"
         spec.style == FrameOrnamentStyle.MAIDENS_TORMENTOR -> "${tagPrefix}_maidens_tormentor_${spec.titleId}"
+        spec.style == FrameOrnamentStyle.ZONE_OVERLORD -> "${tagPrefix}_zone_overlord_${spec.titleId}"
+        spec.style == FrameOrnamentStyle.MIDNIGHT_PHANTOM -> "${tagPrefix}_midnight_phantom_${spec.titleId}"
+        spec.style == FrameOrnamentStyle.PHOENIX_REBORN -> "${tagPrefix}_phoenix_reborn_${spec.titleId}"
+        spec.style == FrameOrnamentStyle.GLACIAL_SOVEREIGN -> "${tagPrefix}_glacial_sovereign_${spec.titleId}"
+        spec.style == FrameOrnamentStyle.VARIETY_STRIKER -> "${tagPrefix}_variety_striker_${spec.titleId}"
+        spec.style == FrameOrnamentStyle.FIRST_STRIKE_APEX -> "${tagPrefix}_first_strike_apex_${spec.titleId}"
         spec.hasAnimatedDemonicWings -> "${tagPrefix}_demonic_wings_${spec.titleId}"
         else -> "${tagPrefix}_tier_${spec.tier.tierIndex}"
     }
@@ -232,6 +238,20 @@ fun TitleAvatarFrame(
                     isDarkTheme = isDarkTheme,
                     membranePath = backdropPath,
                     veinPath = veinPath
+                )
+            } else if (spec.style == FrameOrnamentStyle.PHOENIX_REBORN && wingSpreadFactor > 0.05f) {
+                drawPhoenixRebornBackdropWings(
+                    cx = cx,
+                    cy = cy,
+                    radius = ringRadius,
+                    spreadFactor = wingSpreadFactor,
+                    wingPhase = wingPhase,
+                    emberPhase = emberPhase,
+                    primary = primary,
+                    secondary = secondary,
+                    accent = accent,
+                    ember = ember,
+                    wingPath = backdropPath
                 )
             }
 
@@ -429,6 +449,90 @@ fun TitleAvatarFrame(
                         secondary = secondary,
                         accent = accent,
                         crownPath = crownPath
+                    )
+                }
+
+                FrameOrnamentStyle.ZONE_OVERLORD -> {
+                    drawZoneOverlordOverlay(
+                        cx = cx,
+                        cy = cy,
+                        radius = ringRadius,
+                        orbitPhase = orbitPhase,
+                        pulse = 0.75f + 0.25f * sin(emberPhase * TWO_PI),
+                        primary = primary,
+                        secondary = secondary,
+                        accent = accent,
+                        workPath = crownPath
+                    )
+                }
+
+                FrameOrnamentStyle.MIDNIGHT_PHANTOM -> {
+                    drawMidnightPhantomOverlay(
+                        cx = cx,
+                        cy = cy,
+                        radius = ringRadius,
+                        orbitPhase = orbitPhase,
+                        emberPhase = emberPhase,
+                        primary = primary,
+                        secondary = secondary,
+                        accent = accent,
+                        ember = ember,
+                        workPath = hornPath,
+                        crescentPath = crownPath
+                    )
+                }
+
+                FrameOrnamentStyle.PHOENIX_REBORN -> {
+                    drawPhoenixRebornCrestOverlay(
+                        cx = cx,
+                        cy = cy,
+                        radius = ringRadius,
+                        pulse = 0.75f + 0.25f * sin(emberPhase * TWO_PI),
+                        primary = primary,
+                        secondary = secondary,
+                        accent = accent,
+                        crestPath = crownPath
+                    )
+                }
+
+                FrameOrnamentStyle.GLACIAL_SOVEREIGN -> {
+                    drawGlacialSovereignOverlay(
+                        cx = cx,
+                        cy = cy,
+                        radius = ringRadius,
+                        orbitPhase = orbitPhase,
+                        pulse = 0.75f + 0.25f * sin(emberPhase * TWO_PI),
+                        primary = primary,
+                        secondary = secondary,
+                        accent = accent,
+                        crystalPath = crownPath
+                    )
+                }
+
+                FrameOrnamentStyle.VARIETY_STRIKER -> {
+                    drawVarietyStrikerOverlay(
+                        cx = cx,
+                        cy = cy,
+                        radius = ringRadius,
+                        pulse = 0.75f + 0.25f * sin(emberPhase * TWO_PI),
+                        primary = primary,
+                        secondary = secondary,
+                        accent = accent,
+                        shieldPath = crownPath
+                    )
+                }
+
+                FrameOrnamentStyle.FIRST_STRIKE_APEX -> {
+                    drawFirstStrikeApexOverlay(
+                        cx = cx,
+                        cy = cy,
+                        radius = ringRadius,
+                        orbitPhase = orbitPhase,
+                        pulse = 0.75f + 0.25f * sin(emberPhase * TWO_PI),
+                        primary = primary,
+                        secondary = secondary,
+                        accent = accent,
+                        workPath = crownPath
                     )
                 }
 
@@ -898,7 +1002,7 @@ fun TitleFramePreviewBadge(
         title = title,
         size = size,
         isDarkTheme = isDarkTheme,
-        wingSpreadFactor = if (spec.hasAnimatedDemonicWings) 0.42f else 1f,
+        wingSpreadFactor = if (spec.hasAnimatedDemonicWings || spec.style == FrameOrnamentStyle.PHOENIX_REBORN) 0.42f else 1f,
         tagPrefix = "preview_frame",
         modifier = modifier.testTag("title_frame_preview_${title.id}")
     ) { portraitSize ->

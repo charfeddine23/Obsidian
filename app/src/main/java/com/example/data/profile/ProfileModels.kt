@@ -217,6 +217,12 @@ object ProfileMasterInventory {
     const val TITLE_ID_MAIDENS_TORMENTOR = 103
     const val TITLE_ID_QUAD_SAME_STRIKER = 104
     const val TITLE_ID_PENTA_SAME_STRIKER = 105
+    const val TITLE_ID_ZONE_OVERLORD = 106
+    const val TITLE_ID_MIDNIGHT_PHANTOM = 107
+    const val TITLE_ID_PHOENIX_REBORN = 108
+    const val TITLE_ID_GLACIAL_SOVEREIGN = 109
+    const val TITLE_ID_VARIETY_STRIKER = 110
+    const val TITLE_ID_FIRST_STRIKE_APEX = 111
 
     val SPECIAL_CHALLENGE_TITLES = listOf(
         TitleItem(
@@ -268,6 +274,66 @@ object ProfileMasterInventory {
             isMilestone = true,
             description = "أفخم لقب وإطار للضربات المتتالية: يُفتح عند تلقي 5 ضربات من نفس الشخص في نفس اليوم، متوجاً باسم الضارب فوق اللقب.",
             descriptionEn = "The pinnacle multi-strike crest & winged crown frame, unlocked upon receiving 5 strikes from the same person in one day."
+        ),
+        TitleItem(
+            id = TITLE_ID_ZONE_OVERLORD,
+            titleAr = "سيد المناطق",
+            titleEn = "Zone Overlord",
+            rarity = TitleRarity.LEGENDARY,
+            unlockStation = null,
+            isMilestone = true,
+            description = "يُفتح تلقائياً مع إطار رادار المناطق عند ربط 3 مناطق مختلفة أو ربط 5 مواقع على الأقل بمنطقة واحدة في تعديل المواقع.",
+            descriptionEn = "Unlocked automatically with the Zone Overlord Radar frame by linking 3 distinct regions or 5+ locations into one region in Edit locations."
+        ),
+        TitleItem(
+            id = TITLE_ID_MIDNIGHT_PHANTOM,
+            titleAr = "شبح منتصف الليل",
+            titleEn = "Midnight Phantom",
+            rarity = TitleRarity.LEGENDARY,
+            unlockStation = null,
+            isMilestone = true,
+            description = "يُفتح تلقائياً مع إطار هلال منتصف الليل عند تسجيل 3 ضربات في نافذة منتصف الليل (00:00 – 03:59).",
+            descriptionEn = "Unlocked automatically with the Midnight Crescent frame upon logging 3 strikes during the midnight window (00:00–03:59)."
+        ),
+        TitleItem(
+            id = TITLE_ID_PHOENIX_REBORN,
+            titleAr = "العنقاء العائد",
+            titleEn = "Phoenix Reborn",
+            rarity = TitleRarity.ULTIMATE,
+            unlockStation = null,
+            isMilestone = true,
+            description = "يُفتح تلقائياً مع أجنحة العنقاء المتوهجة عند تفعيل جرعة الانبعاث الأبدي أو النهوض ومواصلة التقدم بعد التحميل الزائد الأقصى.",
+            descriptionEn = "Unlocked automatically with Phoenix Blaze Wings upon using Eternal Rebirth or recovering after an Extreme Overload reset."
+        ),
+        TitleItem(
+            id = TITLE_ID_GLACIAL_SOVEREIGN,
+            titleAr = "الصقيع الملكي",
+            titleEn = "Glacial Sovereign",
+            rarity = TitleRarity.ULTIMATE,
+            unlockStation = null,
+            isMilestone = true,
+            description = "يُفتح تلقائياً مع إطار الصقيع الكريستالي عند تنفيذ 10 إجراءات تبريد وحماية (الدروع، جرعة Cryo، أو Deflame).",
+            descriptionEn = "Unlocked automatically with the Glacial Frost Crown upon performing 10 combined cooling & defense actions (Shields, Cryo-Infusion, or Deflame)."
+        ),
+        TitleItem(
+            id = TITLE_ID_VARIETY_STRIKER,
+            titleAr = "سيد السجل",
+            titleEn = "Multi-Target Sovereign",
+            rarity = TitleRarity.LEGENDARY,
+            unlockStation = null,
+            isMilestone = true,
+            description = "يُفتح تلقائياً مع إطار الدروع المتشابكة الفولاذي عند تلقي ضربات من 5 أشخاص مختلفين في يوم واحد.",
+            descriptionEn = "Unlocked automatically with the Interlocking Steel Aegis frame upon receiving strikes from 5 distinct individuals in one calendar day."
+        ),
+        TitleItem(
+            id = TITLE_ID_FIRST_STRIKE_APEX,
+            titleAr = "القنّاص الأول",
+            titleEn = "First Strike Apex",
+            rarity = TitleRarity.MILESTONE_PEAK,
+            unlockStation = null,
+            isMilestone = true,
+            description = "تاج القناص الخرائطي الأسمى: يُفتح تلقائياً عند توثيق 5 مواقع «First Strike» مختلفة على الخريطة.",
+            descriptionEn = "The supreme cartographic mastery title: unlocked automatically upon documenting 5 distinct First Strike locations on the map."
         )
     )
 

@@ -23,6 +23,7 @@ import com.example.data.local.SecurityPreferences
 import com.example.data.model.Individual
 import com.example.data.model.StrikeEvent
 import com.example.data.profile.ProfileManager
+import com.example.data.profile.ProfileMasterInventory
 import com.example.data.repository.IndividualRepository
 import com.example.data.roadmap.RoadmapManager
 import com.example.data.roadmap.RewardType
@@ -908,6 +909,77 @@ class IndividualViewModel(
                 triggerReasonEn = triggerReasonEn
             )
         }
+        evaluateMapAndStrikeSpecialFrames(
+            individualsInput = individualsList,
+            strikeEventsInput = strikeEventsList
+        )
+    }
+
+    private fun parseStrikeHourOfDay(timeStr: String): Int? {
+        val parts = timeStr.trim().split(":")
+        val hour = parts.firstOrNull()?.toIntOrNull() ?: return null
+        return hour.takeIf { it in 0..23 }
+    }
+
+    private suspend fun evaluateMapAndStrikeSpecialFrames(
+        individualsInput: List<Individual>? = null,
+        strikeEventsInput: List<StrikeEvent>? = null
+    ) {
+        val appCtx = getApplication<Application>()
+        val allIndividuals = individualsInput ?: repository.getAllIndividualsList()
+        val allEvents = strikeEventsInput ?: repository.getAllStrikeEventsList()
+
+        // 1. Zone Overlord (#106): >= 3 distinct regions OR >= 5 locations linked into a single region
+        val regionGroups = allEvents
+            .filter { it.hasLocation && it.regionName.trim().isNotBlank() }
+            .groupBy { it.regionName.trim().lowercase(Locale.US) }
+        if (regionGroups.size >= 3 || regionGroups.values.any { it.size >= 5 }) {
+            ProfileManager.unlockChallengeTitle(appCtx, ProfileMasterInventory.TITLE_ID_ZONE_OVERLORD)
+        }
+
+        // 2. First Strike Apex (#111): >= 5 distinct First Strike locations pinned
+        val firstStrikeIndividuals = allIndividuals
+            .filter { it.hasFirstStrikeLocation }
+            .map { "ind:${it.id}" }
+            .toSet()
+        val firstStrikeEventsByInd = allEvents
+            .filter { it.isFirstStrike && it.hasLocation }
+            .map { "ind:${it.individualId}" }
+            .toSet()
+        val firstStrikeCoords = buildSet {
+            allIndividuals
+                .filter { it.hasFirstStrikeLocation && it.firstStrikeLat != null && it.firstStrikeLng != null }
+                .forEach { add("%.4f,%.4f".format(Locale.US, it.firstStrikeLat, it.firstStrikeLng)) }
+            allEvents
+                .filter { it.isFirstStrike && it.hasLocation }
+                .forEach { add("%.4f,%.4f".format(Locale.US, it.lat, it.lng)) }
+        }
+        if ((firstStrikeIndividuals + firstStrikeEventsByInd).size >= 5 || firstStrikeCoords.size >= 5) {
+            ProfileManager.unlockChallengeTitle(appCtx, ProfileMasterInventory.TITLE_ID_FIRST_STRIKE_APEX)
+        }
+
+        // 3. Midnight Phantom (#107) & Multi-Target Sovereign (#110) on real-time (non-Historical) strikes
+        val liveEvents = allEvents.filter { !it.strikeType.startsWith("Historical", ignoreCase = true) }
+        val midnightCount = liveEvents
+            .filter { parseStrikeHourOfDay(it.time) in 0..3 }
+            .sumOf { it.count.coerceAtLeast(1) }
+        if (midnightCount >= ProfileManager.MIDNIGHT_PHANTOM_STRIKE_THRESHOLD) {
+            ProfileManager.checkMidnightStrikeTotalFromHistory(appCtx, midnightCount)
+        }
+
+        val hasFiveDistinctInOneDay = liveEvents
+            .filter { it.date.isNotBlank() }
+            .groupBy { it.date.trim() }
+            .values
+            .any { dayEvents ->
+                dayEvents.map { ev ->
+                    if (ev.individualId > 0L) "id:${ev.individualId}"
+                    else "name:${ev.individualName.trim().lowercase(Locale.US)}"
+                }.toSet().size >= 5
+            }
+        if (hasFiveDistinctInOneDay) {
+            ProfileManager.unlockChallengeTitle(appCtx, ProfileMasterInventory.TITLE_ID_VARIETY_STRIKER)
+        }
     }
 
     /**
@@ -1777,6 +1849,8 @@ class IndividualViewModel(
                     strikesToday = strikesToday,
                     strikeCount = delta
                 )
+                ProfileManager.recordMidnightWindowStrike(getApplication(), count = delta)
+                evaluateMapAndStrikeSpecialFrames()
 
                 if (result.penaltyDeducted > 0.0 || result.cryoBonusApplied > 0.0) {
                     val notesStr = buildString {
@@ -2340,6 +2414,9 @@ class IndividualViewModel(
                     lng = if (validCoords) lng else null,
                     placeName = if (validCoords) cleanPlace else ""
                 )
+                if (validCoords) {
+                    evaluateMapAndStrikeSpecialFrames()
+                }
             }
             syncIndividualToCloudAsync(individualId)
             val msg = if (validCoords) {
@@ -2486,6 +2563,9 @@ class IndividualViewModel(
                         repository.getIndividualById(updatedEvent.individualId)?.let { repo.upsertIndividual(it) }
                     }
                 }
+                if (validCoords && isFirstStrike) {
+                    evaluateMapAndStrikeSpecialFrames()
+                }
             }
             val msg = if (validCoords) {
                 when (lang) {
@@ -2516,6 +2596,9 @@ class IndividualViewModel(
                 val repo = cloudRepository
                 if (repo != null && isAutoCloudSyncEnabled.value && repo.currentUidOrNull() != null) {
                     updated.forEach { repo.upsertStrikeEvent(it) }
+                }
+                if (updated.isNotEmpty()) {
+                    evaluateMapAndStrikeSpecialFrames()
                 }
                 updated
             }

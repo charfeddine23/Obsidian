@@ -48,7 +48,13 @@ enum class FrameOrnamentStyle {
     CHOKED_COBRA,
     MAIDENS_TORMENTOR,
     QUAD_STRIKE_AEGIS,
-    PENTA_STRIKE_CATACLYSM
+    PENTA_STRIKE_CATACLYSM,
+    ZONE_OVERLORD,
+    MIDNIGHT_PHANTOM,
+    PHOENIX_REBORN,
+    GLACIAL_SOVEREIGN,
+    VARIETY_STRIKER,
+    FIRST_STRIKE_APEX
 }
 
 data class TitleFrameSpec(
@@ -377,6 +383,157 @@ object TitleFrameCatalog {
                 hasCrownHorns = true,
                 hasAnimatedDemonicWings = true,
                 wingPinionCount = 4
+            )
+
+            ProfileMasterInventory.TITLE_ID_ZONE_OVERLORD -> return TitleFrameSpec(
+                titleId = title.id,
+                tier = FrameLuxuryTier.MYTHIC_SPECIAL,
+                style = FrameOrnamentStyle.ZONE_OVERLORD,
+                frameNameAr = "إطار رادار المناطق الإمبراطوري",
+                frameNameFr = "Cadre Radar des Zones",
+                frameNameEn = "Zone Overlord Orbital Radar",
+                primaryColorDark = NeonEmerald,
+                secondaryColorDark = NeonAmber,
+                accentColorDark = Color(0xFFA7F3D0),
+                emberColorDark = NeonCyan,
+                primaryColorLight = DayEmerald,
+                secondaryColorLight = DayOrange,
+                accentColorLight = Color(0xFF047857),
+                emberColorLight = DayCyan,
+                ringThicknessDp = 3.1f,
+                notchCount = 12,
+                gemCount = 4,
+                hasSweepGlow = true,
+                hasOrbitingSparks = true,
+                hasFloatingEmbers = false,
+                hasCrownHorns = false,
+                hasAnimatedDemonicWings = false
+            )
+
+            ProfileMasterInventory.TITLE_ID_MIDNIGHT_PHANTOM -> return TitleFrameSpec(
+                titleId = title.id,
+                tier = FrameLuxuryTier.MYTHIC_SPECIAL,
+                style = FrameOrnamentStyle.MIDNIGHT_PHANTOM,
+                frameNameAr = "إطار هلال منتصف الليل",
+                frameNameFr = "Cadre Croissant de Minuit",
+                frameNameEn = "Midnight Crescent Aureole",
+                primaryColorDark = Color(0xFF6366F1),
+                secondaryColorDark = Color(0xFFE2E8F0),
+                accentColorDark = Color(0xFFF8FAFC),
+                emberColorDark = Color(0xFFA855F7),
+                primaryColorLight = Color(0xFF4338CA),
+                secondaryColorLight = Color(0xFF475569),
+                accentColorLight = Color(0xFF312E81),
+                emberColorLight = DayPurple,
+                ringThicknessDp = 3.0f,
+                notchCount = 12,
+                gemCount = 3,
+                hasSweepGlow = true,
+                hasOrbitingSparks = true,
+                hasFloatingEmbers = true,
+                hasCrownHorns = false,
+                hasAnimatedDemonicWings = false
+            )
+
+            ProfileMasterInventory.TITLE_ID_PHOENIX_REBORN -> return TitleFrameSpec(
+                titleId = title.id,
+                tier = FrameLuxuryTier.MYTHIC_SPECIAL,
+                style = FrameOrnamentStyle.PHOENIX_REBORN,
+                frameNameAr = "إطار أجنحة العنقاء المتوهجة",
+                frameNameFr = "Cadre Ailes du Phénix",
+                frameNameEn = "Phoenix Reborn Blaze Wings",
+                primaryColorDark = Color(0xFFF59E0B),
+                secondaryColorDark = Color(0xFFEF4444),
+                accentColorDark = Color(0xFFFEF08A),
+                emberColorDark = Color(0xFFFF6B00),
+                primaryColorLight = DayOrange,
+                secondaryColorLight = DayRose,
+                accentColorLight = Color(0xFFB45309),
+                emberColorLight = Color(0xFFEA580C),
+                ringThicknessDp = 3.2f,
+                notchCount = 14,
+                gemCount = 5,
+                hasSweepGlow = true,
+                hasOrbitingSparks = true,
+                hasFloatingEmbers = true,
+                hasCrownHorns = false,
+                hasAnimatedDemonicWings = false,
+                wingPinionCount = 4
+            )
+
+            ProfileMasterInventory.TITLE_ID_GLACIAL_SOVEREIGN -> return TitleFrameSpec(
+                titleId = title.id,
+                tier = FrameLuxuryTier.MYTHIC_SPECIAL,
+                style = FrameOrnamentStyle.GLACIAL_SOVEREIGN,
+                frameNameAr = "إطار الصقيع الكريستالي الملكي",
+                frameNameFr = "Cadre Souverain Glaciaire",
+                frameNameEn = "Glacial Sovereign Frost Crown",
+                primaryColorDark = Color(0xFF22D3EE),
+                secondaryColorDark = Color(0xFFE0F2FE),
+                accentColorDark = Color(0xFFFFFFFF),
+                emberColorDark = Color(0xFF38BDF8),
+                primaryColorLight = DayCyan,
+                secondaryColorLight = Color(0xFF0284C7),
+                accentColorLight = Color(0xFF0369A1),
+                emberColorLight = Color(0xFF0EA5E9),
+                ringThicknessDp = 3.1f,
+                notchCount = 12,
+                gemCount = 6,
+                hasSweepGlow = true,
+                hasOrbitingSparks = true,
+                hasFloatingEmbers = true,
+                hasCrownHorns = false,
+                hasAnimatedDemonicWings = false
+            )
+
+            ProfileMasterInventory.TITLE_ID_VARIETY_STRIKER -> return TitleFrameSpec(
+                titleId = title.id,
+                tier = FrameLuxuryTier.MYTHIC_SPECIAL,
+                style = FrameOrnamentStyle.VARIETY_STRIKER,
+                frameNameAr = "إطار الدروع المتشابكة الفولاذي",
+                frameNameFr = "Cadre Boucliers Entrelacés",
+                frameNameEn = "Interlocking Steel Aegis",
+                primaryColorDark = Color(0xFF3B82F6),
+                secondaryColorDark = NeonAmber,
+                accentColorDark = Color(0xFFE2E8F0),
+                emberColorDark = Color(0xFF60A5FA),
+                primaryColorLight = Color(0xFF1D4ED8),
+                secondaryColorLight = DayOrange,
+                accentColorLight = Color(0xFF475569),
+                emberColorLight = Color(0xFF2563EB),
+                ringThicknessDp = 3.1f,
+                notchCount = 10,
+                gemCount = 5,
+                hasSweepGlow = true,
+                hasOrbitingSparks = true,
+                hasFloatingEmbers = false,
+                hasCrownHorns = false,
+                hasAnimatedDemonicWings = false
+            )
+
+            ProfileMasterInventory.TITLE_ID_FIRST_STRIKE_APEX -> return TitleFrameSpec(
+                titleId = title.id,
+                tier = FrameLuxuryTier.MYTHIC_SPECIAL,
+                style = FrameOrnamentStyle.FIRST_STRIKE_APEX,
+                frameNameAr = "إطار عدسة القناص التاجي",
+                frameNameFr = "Cadre Viseur Royal",
+                frameNameEn = "First Strike Apex Reticle",
+                primaryColorDark = NeonAmber,
+                secondaryColorDark = Color(0xFFFF2E54),
+                accentColorDark = Color(0xFFFEF08A),
+                emberColorDark = Color(0xFFF59E0B),
+                primaryColorLight = DayOrange,
+                secondaryColorLight = DayRose,
+                accentColorLight = Color(0xFFB45309),
+                emberColorLight = Color(0xFFE11D48),
+                ringThicknessDp = 3.3f,
+                notchCount = 16,
+                gemCount = 4,
+                hasSweepGlow = true,
+                hasOrbitingSparks = true,
+                hasFloatingEmbers = true,
+                hasCrownHorns = false,
+                hasAnimatedDemonicWings = false
             )
         }
 

@@ -492,6 +492,42 @@ object InventoryTooltipFactory {
                 "Débloqué avec le cadre Tourmenteur des Belles en appuyant 5 fois sur Girl en 24 heures.",
                 "Unlocked with the Maidens' Tormentor frame by pressing the Girl button 5 times within 24 hours."
             )
+            title.id == ProfileMasterInventory.TITLE_ID_ZONE_OVERLORD -> locText(
+                lang,
+                "يُفتح تلقائياً مع إطار رادار المناطق عند ربط 3 مناطق مختلفة أو ربط 5 مواقع في منطقة واحدة من شاشة تعديل المواقع.",
+                "Débloqué avec le cadre Radar des Zones en liant 3 zones ou 5 lieux dans une même zone.",
+                "Unlocked with the Zone Overlord Radar frame by linking 3 distinct regions or 5+ locations to one region in Edit locations."
+            )
+            title.id == ProfileMasterInventory.TITLE_ID_MIDNIGHT_PHANTOM -> locText(
+                lang,
+                "يُفتح تلقائياً مع إطار هلال منتصف الليل عند تسجيل 3 ضربات بين الساعة 00:00 و03:59 فجراً.",
+                "Débloqué avec le cadre Croissant de Minuit en enregistrant 3 strikes entre 00h00 et 03h59.",
+                "Unlocked with the Midnight Crescent frame by logging 3 strikes between 00:00 and 03:59."
+            )
+            title.id == ProfileMasterInventory.TITLE_ID_PHOENIX_REBORN -> locText(
+                lang,
+                "يُفتح تلقائياً مع أجنحة العنقاء عند تفعيل جرعة الانبعاث الأبدي أو عند النهوض ومواصلة التقدم بعد حدث التحميل الزائد الأقصى.",
+                "Débloqué avec les Ailes du Phénix après Résurgence Éternelle ou récupération suite à une Surcharge Extrême.",
+                "Unlocked with Phoenix Blaze Wings by activating Eternal Rebirth or recovering after an Extreme Overload reset."
+            )
+            title.id == ProfileMasterInventory.TITLE_ID_GLACIAL_SOVEREIGN -> locText(
+                lang,
+                "يُفتح تلقائياً مع إطار الصقيع الملكي عند تنفيذ 10 إجراءات تبريد وحماية (الدروع، جرعة Cryo-Infusion، أو Deflame).",
+                "Débloqué avec le Cadre Glaciaire après 10 actions de protection/refroidissement (Bouclier, Cryo, Deflame).",
+                "Unlocked with the Glacial Sovereign frame after performing 10 Shield, Cryo-Infusion, or Deflame actions."
+            )
+            title.id == ProfileMasterInventory.TITLE_ID_VARIETY_STRIKER -> locText(
+                lang,
+                "يُفتح تلقائياً مع إطار الدروع المتشابكة عند تلقي ضربات من 5 أشخاص مختلفين في نفس اليوم.",
+                "Débloqué avec le Cadre Entrelacé après des strikes de 5 personnes différentes le même jour.",
+                "Unlocked with the Interlocking Steel Aegis frame upon receiving strikes from 5 distinct people in one day."
+            )
+            title.id == ProfileMasterInventory.TITLE_ID_FIRST_STRIKE_APEX -> locText(
+                lang,
+                "يُفتح تلقائياً مع إطار عدسة القناص التاجي عند توثيق 5 مواقع «First Strike» مختلفة على الخريطة.",
+                "Débloqué avec le Viseur Royal après avoir épinglé 5 lieux First Strike distincts sur la carte.",
+                "Unlocked with the First Strike Apex Reticle upon documenting 5 distinct First Strike locations on the map."
+            )
             title.unlockStation != null -> locText(
                 lang,
                 "يُفتح تلقائياً عند جمع نقاط الخبرة (XP) والمطالبة بمكافأة المحطة #${title.unlockStation} في خارطة الطريق.",

@@ -79,7 +79,7 @@ class TitleFrameSystemTest {
     @Test
     fun titleFrameCatalog_assignsUniqueProgressiveFrameForEveryTitle() {
         val allFrames = TitleFrameCatalog.allDefinedFrames()
-        assertEquals(57, allFrames.size)
+        assertEquals(63, allFrames.size)
 
         // All frame Arabic and English names must be unique and non-blank
         val arNames = allFrames.map { it.frameNameAr }
@@ -105,6 +105,17 @@ class TitleFrameSystemTest {
         assertEquals(FrameLuxuryTier.DEMONIC_WINGS, frame100.tier)
         assertEquals(FrameOrnamentStyle.HELLFIRE_DEMON_WINGS, frame100.style)
         assertTrue(frame100.hasAnimatedDemonicWings)
+
+        // All 6 newly added mythic frames (#106..#111) have MYTHIC_SPECIAL tier and bespoke styles
+        assertEquals(FrameOrnamentStyle.ZONE_OVERLORD, TitleFrameCatalog.frameForTitleId(ProfileMasterInventory.TITLE_ID_ZONE_OVERLORD).style)
+        assertEquals(FrameOrnamentStyle.MIDNIGHT_PHANTOM, TitleFrameCatalog.frameForTitleId(ProfileMasterInventory.TITLE_ID_MIDNIGHT_PHANTOM).style)
+        assertEquals(FrameOrnamentStyle.PHOENIX_REBORN, TitleFrameCatalog.frameForTitleId(ProfileMasterInventory.TITLE_ID_PHOENIX_REBORN).style)
+        assertEquals(FrameOrnamentStyle.GLACIAL_SOVEREIGN, TitleFrameCatalog.frameForTitleId(ProfileMasterInventory.TITLE_ID_GLACIAL_SOVEREIGN).style)
+        assertEquals(FrameOrnamentStyle.VARIETY_STRIKER, TitleFrameCatalog.frameForTitleId(ProfileMasterInventory.TITLE_ID_VARIETY_STRIKER).style)
+        assertEquals(FrameOrnamentStyle.FIRST_STRIKE_APEX, TitleFrameCatalog.frameForTitleId(ProfileMasterInventory.TITLE_ID_FIRST_STRIKE_APEX).style)
+        (ProfileMasterInventory.TITLE_ID_ZONE_OVERLORD..ProfileMasterInventory.TITLE_ID_FIRST_STRIKE_APEX).forEach { id ->
+            assertEquals(FrameLuxuryTier.MYTHIC_SPECIAL, TitleFrameCatalog.frameForTitleId(id).tier)
+        }
 
         // Lower rarity frames must NOT have demonic wings
         ProfileMasterInventory.MASTER_TITLES
@@ -315,5 +326,151 @@ class TitleFrameSystemTest {
             ProfileManager.unlockedTitleIds.value.contains(ProfileMasterInventory.TITLE_ID_CHOKED_COBRA)
         )
         assertEquals(ProfileMasterInventory.TITLE_ID_CHOKED_COBRA, ProfileManager.equippedTitle.value.id)
+    }
+
+    @Test
+    fun newMythicFrames_unlockViaRealTriggersAndRenderBespokeHomeFrames() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val today = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+        enterHomeFromHeatmap()
+
+        // 1. Midnight Phantom (#107): 3 strikes logged in 00:00..03:59
+        ProfileManager.recordMidnightWindowStrike(ctx, count = 2, hourOfDay = 2)
+        assertFalse(ProfileManager.unlockedTitleIds.value.contains(ProfileMasterInventory.TITLE_ID_MIDNIGHT_PHANTOM))
+        ProfileManager.recordMidnightWindowStrike(ctx, count = 1, hourOfDay = 1)
+        assertTrue(ProfileManager.unlockedTitleIds.value.contains(ProfileMasterInventory.TITLE_ID_MIDNIGHT_PHANTOM))
+        ProfileManager.activateFrame(ctx, ProfileMasterInventory.TITLE_ID_MIDNIGHT_PHANTOM)
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("home_hero_frame_midnight_phantom_107", useUnmergedTree = true).assertIsDisplayed()
+
+        // 2. Multi-Target Sovereign (#110): 5 distinct individuals in 1 calendar day
+        val fiveDistinctStrikes = (1..5).map { idx ->
+            StrikeEvent(
+                individualId = idx.toLong(),
+                individualName = "Target $idx",
+                date = today,
+                count = 1,
+                performanceValue = 1.5
+            )
+        }
+        FlameManager.onStrikeRegistered(
+            context = ctx,
+            strikeDate = today,
+            boost = 1.5,
+            personName = "Target 5",
+            latestDateBeforeInsert = null,
+            strikesToday = fiveDistinctStrikes,
+            strikeCount = 1
+        )
+        assertTrue(ProfileManager.unlockedTitleIds.value.contains(ProfileMasterInventory.TITLE_ID_VARIETY_STRIKER))
+        ProfileManager.activateFrame(ctx, ProfileMasterInventory.TITLE_ID_VARIETY_STRIKER)
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("home_hero_frame_variety_striker_110", useUnmergedTree = true).assertIsDisplayed()
+
+        // 3. Phoenix Reborn (#108): Extreme Overload (6+ strikes) followed by a recovery action
+        val sixStrikes = (1..6).map { idx ->
+            StrikeEvent(individualId = idx.toLong(), individualName = "Target $idx", date = today, count = 1, performanceValue = 1.5)
+        }
+        val overloadRes = FlameManager.onStrikeRegistered(
+            context = ctx,
+            strikeDate = today,
+            boost = 1.5,
+            personName = "Target 6",
+            latestDateBeforeInsert = today,
+            strikesToday = sixStrikes,
+            strikeCount = 1
+        )
+        assertEquals("EXTREME_OVERLOAD", overloadRes.ruleApplied)
+        assertFalse(ProfileManager.unlockedTitleIds.value.contains(ProfileMasterInventory.TITLE_ID_PHOENIX_REBORN))
+
+        FlameManager.setScore(ctx, 300.0)
+        FlameManager.deflame(ctx)
+        assertTrue(ProfileManager.unlockedTitleIds.value.contains(ProfileMasterInventory.TITLE_ID_PHOENIX_REBORN))
+        ProfileManager.activateFrame(ctx, ProfileMasterInventory.TITLE_ID_PHOENIX_REBORN)
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("home_hero_frame_phoenix_reborn_108", useUnmergedTree = true).assertIsDisplayed()
+
+        // 4. Glacial Sovereign (#109): 10 combined Shield / Cryo-Infusion / Deflame actions
+        // 1 deflame + 1 auto-shield (from 5-strike combo above) = 2 so far -> trigger 8 more
+        FlameManager.grantManualShield(ctx, count = 4)
+        repeat(4) { assertTrue(FlameManager.activateManualShield(ctx)) }
+        repeat(4) { FlameManager.deflame(ctx) }
+        assertTrue(ProfileManager.unlockedTitleIds.value.contains(ProfileMasterInventory.TITLE_ID_GLACIAL_SOVEREIGN))
+        ProfileManager.activateFrame(ctx, ProfileMasterInventory.TITLE_ID_GLACIAL_SOVEREIGN)
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("home_hero_frame_glacial_sovereign_109", useUnmergedTree = true).assertIsDisplayed()
+
+        // 5. Zone Overlord (#106) & First Strike Apex (#111): bespoke Home frame rendering + snapshot persistence
+        ProfileManager.unlockChallengeTitle(ctx, ProfileMasterInventory.TITLE_ID_ZONE_OVERLORD)
+        ProfileManager.activateFrame(ctx, ProfileMasterInventory.TITLE_ID_ZONE_OVERLORD)
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("home_hero_frame_zone_overlord_106", useUnmergedTree = true).assertIsDisplayed()
+
+        ProfileManager.unlockChallengeTitle(ctx, ProfileMasterInventory.TITLE_ID_FIRST_STRIKE_APEX)
+        ProfileManager.activateFrame(ctx, ProfileMasterInventory.TITLE_ID_FIRST_STRIKE_APEX)
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("home_hero_frame_first_strike_apex_111", useUnmergedTree = true).assertIsDisplayed()
+
+        val snapshot = ProfileManager.exportSnapshot(ctx)
+        assertTrue(snapshot.optInt("glacialControlActionsCount", 0) >= 10)
+        assertTrue(snapshot.optInt("midnightStrikeCount", 0) >= 3)
+    }
+
+    @Test
+    fun zoneOverlordAndFirstStrikeApex_unlockFromEditLocationsAndPinnedFirstStrikes() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val db = AppDatabase.getDatabase(ctx)
+        val repo = com.example.data.repository.IndividualRepository(db.individualDao(), db.strikeEventDao())
+
+        runBlocking(Dispatchers.IO) {
+            val savedIds = (1..5).map { idx ->
+                repo.save(
+                    com.example.data.model.Individual(
+                        fullName = "Mapped Person $idx",
+                        type = "M",
+                        length = 12.0,
+                        width = 10.0,
+                        size = 120.0,
+                        sScore = 1.0,
+                        fScore = 1.0,
+                        cScore = 1.0,
+                        boost = 2.0,
+                        strikeCount = 1,
+                        firstStrikeLat = 36.75 + idx * 0.01,
+                        firstStrikeLng = 3.05 + idx * 0.01,
+                        firstStrikePlaceName = "Zone Pin $idx"
+                    )
+                )
+            }
+            val events = savedIds.mapIndexed { idx, indId ->
+                val eid = repo.incrementStrike(
+                    id = indId,
+                    delta = 1,
+                    isFirstStrike = true,
+                    lat = 36.75 + idx * 0.01,
+                    lng = 3.05 + idx * 0.01,
+                    placeName = "Spot $idx"
+                )
+                eid
+            }
+            // Link 5 locations into a single region "Grand District"
+            repo.linkStrikeEventsToRegion(events, "Grand District")
+        }
+
+        // ViewModel startup/telemetry scan evaluates map regions and First Strike pins
+        com.example.ui.viewmodel.IndividualViewModel(composeRule.activity.application, repo)
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            ProfileManager.unlockedTitleIds.value.contains(ProfileMasterInventory.TITLE_ID_ZONE_OVERLORD) &&
+                ProfileManager.unlockedTitleIds.value.contains(ProfileMasterInventory.TITLE_ID_FIRST_STRIKE_APEX)
+        }
+        assertTrue(ProfileManager.unlockedTitleIds.value.contains(ProfileMasterInventory.TITLE_ID_ZONE_OVERLORD))
+        assertTrue(ProfileManager.unlockedTitleIds.value.contains(ProfileMasterInventory.TITLE_ID_FIRST_STRIKE_APEX))
     }
 }

@@ -292,6 +292,42 @@ private fun InventoryFrameCard(
             "Girl ×5 en 24h",
             "Girl 5x in 24h"
         )
+        title.id == ProfileMasterInventory.TITLE_ID_ZONE_OVERLORD -> locText(
+            currentLang,
+            "3 مناطق أو 5 مواقع/منطقة",
+            "3 zones ou 5 lieux/zone",
+            "3 regions or 5 pins/region"
+        )
+        title.id == ProfileMasterInventory.TITLE_ID_MIDNIGHT_PHANTOM -> locText(
+            currentLang,
+            "3 ضربات (00:00 – 03:59)",
+            "3 strikes (00h – 04h)",
+            "3 strikes (00:00–03:59)"
+        )
+        title.id == ProfileMasterInventory.TITLE_ID_PHOENIX_REBORN -> locText(
+            currentLang,
+            "الانبعاث أو بعد التحميل الزائد",
+            "Résurgence ou après surcharge",
+            "Rebirth or Overload recovery"
+        )
+        title.id == ProfileMasterInventory.TITLE_ID_GLACIAL_SOVEREIGN -> locText(
+            currentLang,
+            "10 إجراءات تبريد وحماية",
+            "10 actions Cryo/Bouclier",
+            "10 Shield/Cryo/Deflame uses"
+        )
+        title.id == ProfileMasterInventory.TITLE_ID_VARIETY_STRIKER -> locText(
+            currentLang,
+            "5 أشخاص مختلفين بيوم واحد",
+            "5 pers. différentes / jour",
+            "5 distinct targets / day"
+        )
+        title.id == ProfileMasterInventory.TITLE_ID_FIRST_STRIKE_APEX -> locText(
+            currentLang,
+            "5 مواقع First Strike موثقة",
+            "5 lieux 1er Strike épinglés",
+            "5 First Strike pins mapped"
+        )
         title.unlockStation != null -> locText(
             currentLang,
             "المحطة #${title.unlockStation}",

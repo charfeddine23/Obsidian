@@ -61,6 +61,13 @@ object ProfileManager {
     private const val KEY_KEYS_BRONZE = "key_keys_bronze"
     private const val KEY_KEYS_SILVER = "key_keys_silver"
 
+    // Special Mythic Frame Challenge Trackers
+    private const val KEY_GLACIAL_CONTROL_ACTIONS_COUNT = "key_glacial_control_actions_count"
+    private const val KEY_MIDNIGHT_STRIKE_COUNT = "key_midnight_strike_count"
+    private const val KEY_HAS_PENDING_OVERLOAD_RECOVERY = "key_has_pending_overload_recovery"
+    const val GLACIAL_SOVEREIGN_ACTION_THRESHOLD = 10
+    const val MIDNIGHT_PHANTOM_STRIKE_THRESHOLD = 3
+
     // StateFlows
     private val _userName = MutableStateFlow("Cyber Striker")
     val userName: StateFlow<String> = _userName.asStateFlow()
@@ -391,6 +398,69 @@ object ProfileManager {
                 .apply()
         }
         unlockTitle(context, titleId)
+    }
+
+    /**
+     * Tracks cooling & defensive control actions (Streak Shields, Cryo-Infusion, Deflame presses).
+     * Unlocks Glacial Sovereign (#109) at 10 combined actions.
+     */
+    fun recordGlacialControlAction(context: Context, increment: Int = 1): Int = withStateLock {
+        init(context)
+        val prefs = getPrefs(context)
+        val next = (prefs.safeGetInt(KEY_GLACIAL_CONTROL_ACTIONS_COUNT, 0) + increment.coerceAtLeast(1))
+            .coerceAtLeast(0)
+        prefs.edit().putInt(KEY_GLACIAL_CONTROL_ACTIONS_COUNT, next).apply()
+        if (next >= GLACIAL_SOVEREIGN_ACTION_THRESHOLD) {
+            unlockChallengeTitle(context, ProfileMasterInventory.TITLE_ID_GLACIAL_SOVEREIGN)
+        }
+        next
+    }
+
+    /**
+     * Tracks live strikes logged during the midnight window (00:00..03:59).
+     * Unlocks Midnight Phantom (#107) at 3 midnight strikes.
+     */
+    fun recordMidnightWindowStrike(
+        context: Context,
+        count: Int = 1,
+        hourOfDay: Int = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+    ): Int = withStateLock {
+        init(context)
+        val prefs = getPrefs(context)
+        val current = prefs.safeGetInt(KEY_MIDNIGHT_STRIKE_COUNT, 0)
+        if (hourOfDay !in 0..3) return@withStateLock current
+        val next = (current + count.coerceAtLeast(1)).coerceAtLeast(0)
+        prefs.edit().putInt(KEY_MIDNIGHT_STRIKE_COUNT, next).apply()
+        if (next >= MIDNIGHT_PHANTOM_STRIKE_THRESHOLD) {
+            unlockChallengeTitle(context, ProfileMasterInventory.TITLE_ID_MIDNIGHT_PHANTOM)
+        }
+        next
+    }
+
+    fun checkMidnightStrikeTotalFromHistory(context: Context, totalMidnightStrikes: Int) = withStateLock {
+        init(context)
+        if (totalMidnightStrikes >= MIDNIGHT_PHANTOM_STRIKE_THRESHOLD) {
+            val prefs = getPrefs(context)
+            val saved = prefs.safeGetInt(KEY_MIDNIGHT_STRIKE_COUNT, 0)
+            if (totalMidnightStrikes > saved) {
+                prefs.edit().putInt(KEY_MIDNIGHT_STRIKE_COUNT, totalMidnightStrikes).apply()
+            }
+            unlockChallengeTitle(context, ProfileMasterInventory.TITLE_ID_MIDNIGHT_PHANTOM)
+        }
+    }
+
+    fun markExtremeOverloadExperienced(context: Context) = withStateLock {
+        init(context)
+        getPrefs(context).edit().putBoolean(KEY_HAS_PENDING_OVERLOAD_RECOVERY, true).apply()
+    }
+
+    fun onOverloadRecoveryAction(context: Context) = withStateLock {
+        init(context)
+        val prefs = getPrefs(context)
+        if (prefs.safeGetBoolean(KEY_HAS_PENDING_OVERLOAD_RECOVERY, false)) {
+            prefs.edit().putBoolean(KEY_HAS_PENDING_OVERLOAD_RECOVERY, false).apply()
+            unlockChallengeTitle(context, ProfileMasterInventory.TITLE_ID_PHOENIX_REBORN)
+        }
     }
 
     /**
@@ -745,6 +815,7 @@ object ProfileManager {
             apply()
         }
         com.example.data.roadmap.RoadmapManager.onActionOccurred(context, "POTION")
+        recordGlacialControlAction(context)
         true
     }
 
@@ -769,6 +840,7 @@ object ProfileManager {
         val editor = getPrefs(context).edit()
             .putInt(KEY_POTION_ETERNAL_REBIRTH, newCount)
             .putBoolean(KEY_HAS_REBIRTH_ACTIVE, true)
+            .putBoolean(KEY_HAS_PENDING_OVERLOAD_RECOVERY, false)
         if (_titleRegrindTargets.value.containsKey(50)) {
             val updated = _titleRegrindTargets.value.toMutableMap().apply { remove(50) }
             _titleRegrindTargets.value = updated
@@ -776,6 +848,7 @@ object ProfileManager {
         }
         editor.apply()
         unlockTitle(context, 50) // Unlock Gary Master
+        unlockChallengeTitle(context, ProfileMasterInventory.TITLE_ID_PHOENIX_REBORN)
         com.example.data.roadmap.RoadmapManager.onActionOccurred(context, "POTION")
         com.example.data.roadmap.RoadmapManager.evaluateMilestoneFeats(context, hasRebirthImmunity = true)
         true
@@ -907,6 +980,9 @@ object ProfileManager {
             .putInt(KEY_KEYS_WOODEN, 0)
             .putInt(KEY_KEYS_BRONZE, 0)
             .putInt(KEY_KEYS_SILVER, 0)
+            .putInt(KEY_GLACIAL_CONTROL_ACTIONS_COUNT, 0)
+            .putInt(KEY_MIDNIGHT_STRIKE_COUNT, 0)
+            .putBoolean(KEY_HAS_PENDING_OVERLOAD_RECOVERY, false)
             .apply()
     }
 
@@ -942,6 +1018,9 @@ object ProfileManager {
             put("woodenKeysCount", _woodenKeysCount.value)
             put("bronzeKeysCount", _bronzeKeysCount.value)
             put("silverKeysCount", _silverKeysCount.value)
+            put("glacialControlActionsCount", prefs.safeGetInt(KEY_GLACIAL_CONTROL_ACTIONS_COUNT, 0))
+            put("midnightStrikeCount", prefs.safeGetInt(KEY_MIDNIGHT_STRIKE_COUNT, 0))
+            put("hasPendingOverloadRecovery", prefs.safeGetBoolean(KEY_HAS_PENDING_OVERLOAD_RECOVERY, false))
         }
     }
 
@@ -1023,6 +1102,9 @@ object ProfileManager {
         val wooden = if (replaceExisting) json.optInt("woodenKeysCount", 0) else maxOf(_woodenKeysCount.value, json.optInt("woodenKeysCount", 0))
         val bronze = if (replaceExisting) json.optInt("bronzeKeysCount", 0) else maxOf(_bronzeKeysCount.value, json.optInt("bronzeKeysCount", 0))
         val silver = if (replaceExisting) json.optInt("silverKeysCount", 0) else maxOf(_silverKeysCount.value, json.optInt("silverKeysCount", 0))
+        val glacialCount = if (replaceExisting) json.optInt("glacialControlActionsCount", 0) else maxOf(prefs.safeGetInt(KEY_GLACIAL_CONTROL_ACTIONS_COUNT, 0), json.optInt("glacialControlActionsCount", 0))
+        val midnightCount = if (replaceExisting) json.optInt("midnightStrikeCount", 0) else maxOf(prefs.safeGetInt(KEY_MIDNIGHT_STRIKE_COUNT, 0), json.optInt("midnightStrikeCount", 0))
+        val pendingOverloadRecovery = if (replaceExisting) json.optBoolean("hasPendingOverloadRecovery", false) else (prefs.safeGetBoolean(KEY_HAS_PENDING_OVERLOAD_RECOVERY, false) || json.optBoolean("hasPendingOverloadRecovery", false))
 
         val resolvedUseGooglePhoto = if (json.has("useGoogleAccountPhoto")) {
             json.optBoolean("useGoogleAccountPhoto", true)
@@ -1105,6 +1187,9 @@ object ProfileManager {
             putInt(KEY_KEYS_WOODEN, _woodenKeysCount.value)
             putInt(KEY_KEYS_BRONZE, _bronzeKeysCount.value)
             putInt(KEY_KEYS_SILVER, _silverKeysCount.value)
+            putInt(KEY_GLACIAL_CONTROL_ACTIONS_COUNT, glacialCount.coerceAtLeast(0))
+            putInt(KEY_MIDNIGHT_STRIKE_COUNT, midnightCount.coerceAtLeast(0))
+            putBoolean(KEY_HAS_PENDING_OVERLOAD_RECOVERY, pendingOverloadRecovery)
             apply()
         }
     }

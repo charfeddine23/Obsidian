@@ -520,6 +520,8 @@ object FlameManager {
         if (notifyRoadmapTask) {
             com.example.data.roadmap.RoadmapManager.onActionOccurred(context, "SHIELD")
         }
+        com.example.data.profile.ProfileManager.recordGlacialControlAction(context)
+        com.example.data.profile.ProfileManager.onOverloadRecoveryAction(context)
         true
     }
 
@@ -580,6 +582,8 @@ object FlameManager {
         if (notifyRoadmapTask) {
             com.example.data.roadmap.RoadmapManager.onActionOccurred(context, "SHIELD")
         }
+        com.example.data.profile.ProfileManager.recordGlacialControlAction(context)
+        com.example.data.profile.ProfileManager.onOverloadRecoveryAction(context)
         true
     }
 
@@ -640,6 +644,8 @@ object FlameManager {
         if (notifyRoadmapTask) {
             com.example.data.roadmap.RoadmapManager.onActionOccurred(context, "SHIELD")
         }
+        com.example.data.profile.ProfileManager.recordGlacialControlAction(context)
+        com.example.data.profile.ProfileManager.onOverloadRecoveryAction(context)
         true
     }
 
@@ -670,6 +676,8 @@ object FlameManager {
         editor.apply()
 
         com.example.data.roadmap.RoadmapManager.onActionOccurred(context, "SHIELD")
+        com.example.data.profile.ProfileManager.recordGlacialControlAction(context)
+        com.example.data.profile.ProfileManager.onOverloadRecoveryAction(context)
         newExpires
     }
 
@@ -916,6 +924,8 @@ object FlameManager {
             key = KEY_DEFLAME_24H_TIMESTAMPS,
             titleId = com.example.data.profile.ProfileMasterInventory.TITLE_ID_CHOKED_COBRA
         )
+        com.example.data.profile.ProfileManager.recordGlacialControlAction(context)
+        com.example.data.profile.ProfileManager.onOverloadRecoveryAction(context)
         com.example.data.roadmap.RoadmapManager.onActionOccurred(context, "DEFLAME")
         val pulseElixirBonus = com.example.data.profile.ProfileManager.consumePulseElixirUseIfActive(context)
         val safeDelta = (delta + pulseElixirBonus).coerceAtLeast(0.1)
@@ -946,6 +956,7 @@ object FlameManager {
             key = KEY_GIRL_24H_TIMESTAMPS,
             titleId = com.example.data.profile.ProfileMasterInventory.TITLE_ID_MAIDENS_TORMENTOR
         )
+        com.example.data.profile.ProfileManager.onOverloadRecoveryAction(context)
         com.example.data.roadmap.RoadmapManager.onActionOccurred(context, "GIRL")
         val safeDelta = (delta ?: _girlDeductionPoints.value).coerceAtLeast(0.1)
         val formatted = if (safeDelta % 1.0 == 0.0) "${safeDelta.toInt()}" else String.format(Locale.US, "%.1f", safeDelta)
@@ -1164,6 +1175,13 @@ object FlameManager {
                 strikerName = striker
             )
         }
+        // Check 5+ distinct individuals striking on the same live day -> Multi-Target Sovereign (#110)
+        if (perPersonCounts.size >= 5) {
+            com.example.data.profile.ProfileManager.unlockChallengeTitle(
+                context = context,
+                titleId = com.example.data.profile.ProfileMasterInventory.TITLE_ID_VARIETY_STRIKER
+            )
+        }
 
         fun parseAppliedBasePenalty(notes: String): Double {
             if (!notes.contains("PENALTY:")) return 0.0
@@ -1188,6 +1206,7 @@ object FlameManager {
                     saveDouble(this, KEY_TOTAL_POINTS_EXTINGUISHED, KEY_TOTAL_POINTS_EXTINGUISHED_BITS, updatedExt)
                     apply()
                 }
+                com.example.data.profile.ProfileManager.markExtremeOverloadExperienced(context)
 
                 val namesList = expandedToday.distinctBy { it.individualId to it.id }.joinToString(", ") { it.individualName }
                 val details = "Extreme system overload triggered! $strikesCount strikes registered today ($namesList). Flame score completely reset to 0.0 PTS. Visuals frozen to initial static state. Counting restarts from zero."
@@ -1331,6 +1350,10 @@ object FlameManager {
                     cryoBonusApplied = cryoBonus
                 )
             }
+        }
+
+        if (result.ruleApplied != "EXTREME_OVERLOAD") {
+            com.example.data.profile.ProfileManager.onOverloadRecoveryAction(context)
         }
 
         // Award +100 XP per recorded Strike with concerned individual's name
