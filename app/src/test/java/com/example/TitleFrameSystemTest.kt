@@ -8,6 +8,7 @@ import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
@@ -160,12 +161,18 @@ class TitleFrameSystemTest {
         assertTrue(avatarBounds.top >= topBarBounds.bottom)
         assertTrue((avatarBounds.right - avatarBounds.left) in 100.dp..116.dp)
 
-        // 5. Navigating to Profile displays the active frame label and preview badge
+        // 5. Navigating to Profile preserves clean profile without Equipped Title, Shadow Grip, or Tabs
         composeRule.onNodeWithTag("home_profile_avatar").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("profile_active_frame_label", useUnmergedTree = true)
-            .assertIsDisplayed()
-            .assertTextContains("أجنحة سيد الجمر", substring = true)
+        composeRule.onNodeWithTag("profile_lazy_list").assertIsDisplayed()
+        composeRule.onNodeWithTag("profile_edit_account_info_btn").assertIsDisplayed()
+        assertEquals(0, composeRule.onAllNodesWithTag("profile_equipped_title_text").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("profile_active_frame_label").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("profile_tab_avatars").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("profile_tab_titles").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("profile_tab_arsenal").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("Shadow Grip", substring = true).fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("قبضة الظل", substring = true).fetchSemanticsNodes().size)
     }
 
     @Test
@@ -232,10 +239,8 @@ class TitleFrameSystemTest {
         assertEquals(ProfileMasterInventory.TITLE_ID_PENTA_SAME_STRIKER, ProfileManager.equippedTitle.value.id)
         composeRule.onNodeWithTag("home_hero_frame_demonic_wings_105", useUnmergedTree = true).assertIsDisplayed()
 
-        // Verify Profile also displays dynamic striker name above Equipped Title
-        composeRule.onNodeWithTag("home_profile_avatar").performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("profile_equipped_striker_crest")
+        // Verify Home also keeps displaying dynamic striker name above equipped frame
+        composeRule.onNodeWithTag("home_equipped_striker_crest")
             .assertIsDisplayed()
             .assertTextContains("Youssef", substring = true)
     }
@@ -280,27 +285,42 @@ class TitleFrameSystemTest {
         // Locked Choked Cobra (102) is initially locked
         assertFalse(ProfileManager.unlockedTitleIds.value.contains(ProfileMasterInventory.TITLE_ID_CHOKED_COBRA))
 
-        composeRule.onNodeWithTag("profile_avatar_header_btn").performClick()
+        composeRule.onNodeWithTag("nav_tab_inventory").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("profile_tab_titles").performClick()
+        composeRule.onNodeWithTag("inv_cat_frames").performClick()
         composeRule.waitForIdle()
 
-        val targetCardTag = "profile_title_card_${ProfileMasterInventory.TITLE_ID_CHOKED_COBRA}"
-        composeRule.onNodeWithTag("profile_lazy_list").performScrollToNode(hasTestTag(targetCardTag))
+        val targetCardTag = "inv_frame_card_${ProfileMasterInventory.TITLE_ID_CHOKED_COBRA}"
+        composeRule.onNodeWithTag("inv_subpage_frames").performScrollToNode(hasTestTag(targetCardTag))
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(targetCardTag).assertIsDisplayed()
 
-        // Short hold (~3 seconds) shows countdown UI and does NOT claim early
+        // Hold 1s on locked frame card to open the detail tooltip
         composeRule.onNodeWithTag(targetCardTag).performTouchInput {
+            down(center)
+        }
+        composeRule.mainClock.advanceTimeBy(1_200L)
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(targetCardTag).performTouchInput {
+            up()
+        }
+        composeRule.waitForIdle()
+
+        val claimBtnTag = "inv_tooltip_hold_claim_btn_${ProfileMasterInventory.TITLE_ID_CHOKED_COBRA}"
+        composeRule.onNodeWithTag(claimBtnTag, useUnmergedTree = true).assertIsDisplayed()
+
+        // Short hold (~3 seconds) shows progress UI and does NOT claim early
+        composeRule.onNodeWithTag(claimBtnTag, useUnmergedTree = true).performTouchInput {
             down(center)
         }
         composeRule.mainClock.advanceTimeBy(3_000L)
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("profile_title_claim_countdown_${ProfileMasterInventory.TITLE_ID_CHOKED_COBRA}", useUnmergedTree = true)
-            .assertIsDisplayed()
-        composeRule.onNodeWithTag("profile_title_claim_progress_${ProfileMasterInventory.TITLE_ID_CHOKED_COBRA}", useUnmergedTree = true)
-            .assertIsDisplayed()
-        composeRule.onNodeWithTag(targetCardTag).performTouchInput {
+        composeRule.onNodeWithTag(
+            "inv_tooltip_hold_claim_progress_${ProfileMasterInventory.TITLE_ID_CHOKED_COBRA}",
+            useUnmergedTree = true
+        ).assertIsDisplayed()
+        composeRule.onNodeWithTag(claimBtnTag, useUnmergedTree = true).performTouchInput {
             up()
         }
         composeRule.waitForIdle()
@@ -310,15 +330,11 @@ class TitleFrameSystemTest {
         )
 
         // Full 10-second continuous hold claims & unlocks the locked frame and auto-equips it
-        composeRule.onNodeWithTag(targetCardTag).performTouchInput {
+        composeRule.onNodeWithTag(claimBtnTag, useUnmergedTree = true).performTouchInput {
             down(center)
         }
         composeRule.mainClock.advanceTimeBy(10_200L)
         Shadows.shadowOf(Looper.getMainLooper()).idle()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag(targetCardTag).performTouchInput {
-            up()
-        }
         composeRule.waitForIdle()
 
         assertTrue(

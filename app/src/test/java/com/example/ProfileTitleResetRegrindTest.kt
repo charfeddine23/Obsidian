@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -152,68 +153,26 @@ class ProfileTitleResetRegrindTest {
     }
 
     @Test
-    fun profileScreen_hold10sResetsTitleAndReunlocksAfterEarningXp() {
-        val ctx = ApplicationProvider.getApplicationContext<Context>()
-
+    fun profileScreen_removesEquippedTitleShadowGripAndTabs_whilePreservingHeaderEditAndMetrics() {
         enterMainAppFromHeatmap()
         composeRule.onNodeWithTag("profile_avatar_header_btn").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("profile_tab_titles").performClick()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("profile_titles_hold_reset_hint").assertIsDisplayed()
 
-        composeRule.onNodeWithTag("profile_lazy_list").performScrollToNode(hasTestTag("profile_title_card_3"))
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("profile_title_card_1").assertIsDisplayed()
+        composeRule.onNodeWithTag("profile_lazy_list").assertIsDisplayed()
+        composeRule.onNodeWithTag("profile_username_tap").assertIsDisplayed()
+        composeRule.onNodeWithTag("profile_edit_account_info_btn").assertIsDisplayed()
+        composeRule.onNodeWithTag("profile_cloud_sync_card").performScrollTo().assertIsDisplayed()
 
-        // Short hold (~3 seconds) must NOT reset Title #1
-        composeRule.onNodeWithTag("profile_title_card_1").performTouchInput {
-            down(center)
-        }
-        composeRule.mainClock.advanceTimeBy(3_000L)
-        composeRule.waitForIdle()
-        val countdownNodes = composeRule.onAllNodesWithTag("profile_title_reset_countdown_1", useUnmergedTree = true)
-            .fetchSemanticsNodes()
-        assertTrue(
-            "Expected countdown node after 3s hold, found=${countdownNodes.size}, cardBounds=${composeRule.onNodeWithTag("profile_title_card_1").fetchSemanticsNode().boundsInRoot}",
-            countdownNodes.isNotEmpty()
-        )
-        composeRule.onNodeWithTag("profile_title_reset_countdown_1", useUnmergedTree = true).assertIsDisplayed()
-        composeRule.onNodeWithTag("profile_title_reset_progress_1", useUnmergedTree = true).assertIsDisplayed()
-        composeRule.onNodeWithTag("profile_title_card_1").performTouchInput {
-            up()
-        }
-        composeRule.waitForIdle()
-        assertTrue("Releasing before 10 seconds must keep title unlocked", ProfileManager.unlockedTitleIds.value.contains(1))
-
-        // Full 10-second continuous hold MUST reset Title #1 and show re-grind progress
-        composeRule.onNodeWithTag("profile_title_card_1").performTouchInput {
-            down(center)
-        }
-        composeRule.mainClock.advanceTimeBy(10_200L)
-        Shadows.shadowOf(Looper.getMainLooper()).idle()
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag("profile_title_card_1").performTouchInput {
-            up()
-        }
-        composeRule.waitForIdle()
-
-        assertFalse("10-second hold in Profile must lock Title #1", ProfileManager.unlockedTitleIds.value.contains(1))
-        assertEquals(0, ProfileManager.equippedTitle.value.id)
-        composeRule.onNodeWithTag("profile_lazy_list").performScrollToNode(hasTestTag("profile_equipped_title_text"))
-        composeRule.onNodeWithTag("profile_equipped_title_text").assertTextContains("بدون لقب", substring = false)
-        composeRule.onNodeWithTag("profile_lazy_list").performScrollToNode(hasTestTag("profile_title_regrind_1"))
-        composeRule.onNodeWithTag("profile_title_regrind_1").assertIsDisplayed()
-
-        // Earning the full re-grind XP automatically re-unlocks Title #1
-        RoadmapManager.addXp(ctx, TaskPools.ROADMAP_LEVEL_1_XP)
-        Shadows.shadowOf(Looper.getMainLooper()).idle()
-        composeRule.waitForIdle()
-
-        assertTrue(ProfileManager.unlockedTitleIds.value.contains(1))
-        assertEquals(1, ProfileManager.equippedTitle.value.id)
-        composeRule.onNodeWithTag("profile_lazy_list").performScrollToNode(hasTestTag("profile_title_card_1"))
-        assertEquals(0, composeRule.onAllNodesWithTag("profile_title_regrind_1").fetchSemanticsNodes().size)
+        // Removed sections must not appear on ProfileScreen
+        assertEquals(0, composeRule.onAllNodesWithTag("profile_equipped_title_text").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("profile_active_frame_label").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("profile_tab_avatars").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("profile_tab_titles").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithTag("profile_tab_arsenal").fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("EQUIPPED TITLE", substring = true).fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("Shadow Grip", substring = true).fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("قبضة الظل", substring = true).fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("Potions & Keys", substring = true).fetchSemanticsNodes().size)
     }
 
     @Test
