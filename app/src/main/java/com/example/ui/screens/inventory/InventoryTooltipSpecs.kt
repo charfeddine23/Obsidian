@@ -562,9 +562,9 @@ object InventoryTooltipFactory {
             mechanics = defaultDesc,
             bonuses = locText(
                 lang,
-                "يفعّل تلقائياً «${frameSpec.getLocalizedFrameName(lang)}» (${frameSpec.tier.getLocalizedLabel(lang)}) حول صورتك بمجرد فتح اللقب.",
-                "Active automatiquement le cadre «${frameSpec.getLocalizedFrameName(lang)}» (${frameSpec.tier.getLocalizedLabel(lang)}) autour de votre avatar.",
-                "Automatically equips «${frameSpec.getLocalizedFrameName(lang)}» (${frameSpec.tier.getLocalizedLabel(lang)}) around your avatar when unlocked."
+                "يفتح اللقب وإطار «${frameSpec.getLocalizedFrameName(lang)}» (${frameSpec.tier.getLocalizedLabel(lang)})، مع إمكانية تفعيل اللقب من معلومات الحساب بشكل مستقل أو بدون إطار.",
+                "Débloque le titre et le cadre «${frameSpec.getLocalizedFrameName(lang)}» indépendamment, activables sans cadre depuis Infos du compte.",
+                "Unlocks both the title and its matching «${frameSpec.getLocalizedFrameName(lang)}» frame; titles can be activated independently (or without any frame) in Account Info."
             ),
             expirationRules = if (isUnlocked) {
                 locText(
@@ -593,9 +593,9 @@ object InventoryTooltipFactory {
             title = frameSpec.getLocalizedFrameName(lang),
             subtitle = locText(
                 lang,
-                "${frameSpec.tier.getLocalizedLabel(lang)} • مرتبط بلقب: ${title.getLocalizedTitle(lang)}",
-                "${frameSpec.tier.getLocalizedLabel(lang)} • Lié au titre : ${title.getLocalizedTitle(lang)}",
-                "${frameSpec.tier.getLocalizedLabel(lang)} • Linked to: ${title.getLocalizedTitle(lang)}"
+                "${frameSpec.tier.getLocalizedLabel(lang)} • إطار مستقل عن اللقب",
+                "${frameSpec.tier.getLocalizedLabel(lang)} • Cadre indépendant",
+                "${frameSpec.tier.getLocalizedLabel(lang)} • Independent Frame"
             ),
             accentColor = frameSpec.primaryColorDark,
             secondaryColor = frameSpec.secondaryColorDark,

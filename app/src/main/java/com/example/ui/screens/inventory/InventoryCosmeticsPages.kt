@@ -172,7 +172,7 @@ fun TitlesSubPage(
                         onActivate = {
                             HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                             view.playSoundEffect(SoundEffectConstants.CLICK)
-                            ProfileManager.equipTitle(context, titleItem.id)
+                            ProfileManager.selectTitle(context, titleItem.id)
                         },
                         onLongPress1s = {
                             onShowTooltip(InventoryTooltipFactory.forTitle(titleItem, currentLang, isUnlocked))
@@ -212,8 +212,8 @@ private fun InventoryTitleCard(
         else -> title.rarity.labelEn
     }
     val statusText = when {
-        isEquipped -> locText(currentLang, "مفعّل بملفك (الأقوى)", "Équipé (Plus fort)", "Equipped (Strongest)")
-        isUnlocked -> locText(currentLang, "مفتوح", "Débloqué", "Unlocked")
+        isEquipped -> locText(currentLang, "مفعّل حالياً", "Équipé", "Equipped")
+        isUnlocked -> locText(currentLang, "مفتوح • اضغط للتفعيل", "Débloqué • Activer", "Unlocked • Tap to activate")
         title.id == ProfileMasterInventory.MILESTONE_PEAK_TITLE.id -> locText(
             currentLang,
             "20,000 نقطة شعلة",
@@ -322,20 +322,30 @@ private fun InventoryTitleCard(
                     .padding(12.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
-                val frameSpec = remember(title.id) {
-                    com.example.data.profile.TitleFrameCatalog.frameForTitle(title)
-                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.Top
                 ) {
-                    com.example.ui.components.TitleFramePreviewBadge(
-                        title = title,
-                        isUnlocked = isUnlocked,
-                        size = 40.dp,
-                        isDarkTheme = isDarkTheme
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(palette.softSurface)
+                            .border(
+                                1.2.dp,
+                                if (isUnlocked) accentColor else palette.cardBorder,
+                                CircleShape
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = if (isUnlocked) Icons.Default.MilitaryTech else Icons.Default.Lock,
+                            contentDescription = null,
+                            tint = if (isUnlocked) accentColor else palette.inkMuted,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
 
                     EditorialPillBadge(
                         text = rarityLabel,
@@ -368,16 +378,6 @@ private fun InventoryTitleCard(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         lineHeight = 18.sp
-                    )
-                    Spacer(modifier = Modifier.height(3.dp))
-                    Text(
-                        text = frameSpec.getLocalizedFrameName(currentLang),
-                        fontSize = 10.sp,
-                        fontFamily = PlusJakartaSans,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (isUnlocked) frameSpec.primaryColor(isDarkTheme) else palette.inkMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
@@ -432,19 +432,21 @@ private fun InventoryTitleCard(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(40.dp)
+                                .minimumInteractiveComponentSize()
+                                .heightIn(min = 40.dp)
                                 .clip(RoundedCornerShape(50))
                                 .background(palette.softSurface)
                                 .border(1.dp, palette.cardBorder, RoundedCornerShape(50))
+                                .clickable(onClick = onActivate)
                                 .testTag("inv_title_unlocked_${title.id}"),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = locText(currentLang, "مفتوح", "Débloqué", "Unlocked"),
+                                text = locText(currentLang, "تفعيل", "Activer", "Activate"),
                                 fontSize = 10.5.sp,
                                 fontFamily = PlusJakartaSans,
-                                fontWeight = FontWeight.SemiBold,
-                                color = palette.inkSecondary,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.inkPrimary,
                                 maxLines = 1
                             )
                         }

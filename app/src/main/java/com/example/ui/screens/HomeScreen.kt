@@ -181,6 +181,7 @@ fun HomeScreen(
                     equippedTitle = equippedTitle,
                     equippedFrameTitle = equippedFrameTitle,
                     equippedTitleStrikerName = specialTitleStrikerNames[equippedTitle.id],
+                    flameScore = safeFlameScore,
                     cloudSyncStatus = cloudSyncStatus,
                     isNetworkOnline = isNetworkOnline,
                     currentStation = safeStation,

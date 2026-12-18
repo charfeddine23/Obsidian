@@ -118,9 +118,9 @@ object TitleFrameCatalog {
         titleId = 0,
         tier = FrameLuxuryTier.NONE,
         style = FrameOrnamentStyle.MINIMAL_HAIRLINE,
-        frameNameAr = "إطار بسيط",
-        frameNameFr = "Cadre minimal",
-        frameNameEn = "Minimal Ring",
+        frameNameAr = "بدون إطار",
+        frameNameFr = "Sans cadre",
+        frameNameEn = "No Frame",
         primaryColorDark = Color(0xFF475569),
         secondaryColorDark = Color(0xFF334155),
         accentColorDark = Color(0xFF64748B),
@@ -137,67 +137,6 @@ object TitleFrameCatalog {
         hasFloatingEmbers = false,
         hasCrownHorns = false,
         hasAnimatedDemonicWings = false
-    )
-
-    private val commonNames = listOf(
-        Triple("إطار الفولاذ الصامت", "Cadre Acier Calme", "Plain Steel Ring"),
-        Triple("إطار الرصد الرمادي", "Cadre Veille Grise", "Slate Observer Rim"),
-        Triple("إطار التتبع المعدني", "Cadre Piste Métal", "Brushed Alloy Band"),
-        Triple("إطار الشرارة الأولى", "Cadre Étincelle", "First Spark Bevel"),
-        Triple("إطار النبض الساكن", "Cadre Pouls Sobriété", "Quiet Pulse Frame"),
-        Triple("إطار الصمود البسيط", "Cadre Tenace Simple", "Steadfast Pewter Rim"),
-        Triple("إطار العتمة الهادئة", "Cadre Ombre Douce", "Obsidian Dusk Ring"),
-        Triple("إطار العبور الفضي", "Cadre Passage Argent", "Silver Transit Band"),
-        Triple("إطار سهر النجوم", "Cadre Veilleur Nocturne", "Nightwatch Edge"),
-        Triple("إطار البداية المصقول", "Cadre Départ Net", "Initiate Forged Ring")
-    )
-
-    private val uncommonNames = listOf(
-        Triple("إطار كاسر الروتين", "Cadre Briseur", "Jade Breaker Ring"),
-        Triple("إطار النبض المتصاعد", "Cadre Pouls Montant", "Emerald Surge Rim"),
-        Triple("إطار التأهب الأخضر", "Cadre Alerte Émeraude", "Vanguard Verdant Frame"),
-        Triple("إطار ترويض الشرارة", "Cadre Dompteur", "Tempered Mint Halo"),
-        Triple("إطار حصاد العزم", "Cadre Moisson", "Resolve Jade Bezel"),
-        Triple("إطار العنيد الصاعد", "Cadre Tenace", "Forest Aegis Rim"),
-        Triple("إطار صقل الإرادة", "Cadre Volonté", "Teal Precision Ring"),
-        Triple("إطار درع اليقظة", "Cadre Égide", "Sentinel Emerald Frame"),
-        Triple("إطار فارس الظل", "Cadre Chevalier Ombre", "Shadow-Jade Crest"),
-        Triple("إطار خامد اللهب", "Cadre Calme Braise", "Quenched Core Halo")
-    )
-
-    private val rareNames = listOf(
-        Triple("إطار الانضباط السماوي", "Cadre Discipline Cyan", "Cobalt Discipline Prism"),
-        Triple("إطار قاهر النكسات", "Cadre Vainqueur Azur", "Azure Vanquisher Ring"),
-        Triple("إطار مهندس السيطرة", "Cadre Architecte Bleu", "Control Matrix Halo"),
-        Triple("إطار صائد التردد", "Cadre Chasseur Glace", "Cryo Hunter Orbit"),
-        Triple("إطار العزيمة الفولاذية", "Cadre Acier Bleu", "Titanium Pulse Prism"),
-        Triple("إطار عاصفة الردع", "Cadre Tempête Cyan", "Storm Deterrence Frame"),
-        Triple("إطار البوابة الحصينة", "Cadre Porte Bastion", "Bastion Gate Halo"),
-        Triple("إطار السلسلة الذهبية", "Cadre Chaîne Astrale", "Astral Streak Prism"),
-        Triple("إطار الجلمود الموشوري", "Cadre Granit Cristal", "Crystalline Monolith"),
-        Triple("إطار كاسر القيود", "Cadre Brise-Chaîne", "Plasma Chain Breaker"),
-        Triple("إطار حاكم الطاقة", "Cadre Gouverneur", "Overdrive Orbit Frame"),
-        Triple("إطار ماحي التراجع", "Cadre Annihilateur", "Hyper-Cyan Citadel"),
-        Triple("إطار صاهر الأوهام", "Cadre Brasier Saphir", "Sapphire Nova Halo"),
-        Triple("إطار الحصن السيبراني", "Cadre Bastion Cyber", "Cyber Bastion Frame"),
-        Triple("إطار عملاق الإرادة", "Cadre Titan Volonté", "Titan Astral Halo")
-    )
-
-    private val legendaryNames = listOf(
-        Triple("إطار الصمود الملكي", "Cadre Résilience Or", "Gilded Resilience Crown"),
-        Triple("إطار قاهر بافوميت", "Cadre Pourfendeur", "Baphomet Slayer Crest"),
-        Triple("إطار مشعل النقاء", "Cadre Flambeau", "Purity Torch Sovereign"),
-        Triple("إطار النور المتوهج", "Cadre Lumière Or", "Incandescent Imperial Rim"),
-        Triple("إطار الأفق النيوني", "Cadre Aile Néon", "Solar Wing Aureole"),
-        Triple("إطار التوازن الأسمى", "Cadre Harmonie Royale", "Harmony Sovereign Crown"),
-        Triple("إطار الهاوية المذهّبة", "Cadre Abîme Doré", "Golden Abyss Imperial"),
-        Triple("إطار التاج الناري", "Cadre Couronne Feu", "Blazing Crown Sentinel"),
-        Triple("إطار الجوهر الأسمى", "Cadre Essence Pure", "Supreme Essence Aureole"),
-        Triple("إطار المختار الألفي", "Cadre Élu Millénaire", "Millennium Chosen Crest"),
-        Triple("إطار سفير السماوات", "Cadre Ambassadeur", "Celestial Sovereign Halo"),
-        Triple("إطار نجم الأفق", "Cadre Étoile Horizon", "Horizon Star Crown"),
-        Triple("إطار عرش الثبات", "Cadre Trône Éternel", "Eternal Throne Imperial"),
-        Triple("إطار الأسطورة الخالدة", "Cadre Légende Immortelle", "Immortal Sovereign Crest")
     )
 
     private val commonPalettes = listOf(
@@ -262,9 +201,9 @@ object TitleFrameCatalog {
                 titleId = title.id,
                 tier = FrameLuxuryTier.IMPERIAL,
                 style = FrameOrnamentStyle.TRIPLE_STRIKE_SEAL,
-                frameNameAr = "إطار الثلاثية القرمزية الفخم",
-                frameNameFr = "Cadre Triade Pourpre Royal",
-                frameNameEn = "Crimson Triad Royal Crest",
+                frameNameAr = title.titleAr,
+                frameNameFr = title.getLocalizedTitle("fr"),
+                frameNameEn = title.titleEn,
                 primaryColorDark = Color(0xFFF43F5E),
                 secondaryColorDark = NeonAmber,
                 accentColorDark = Color(0xFFFEF08A),
@@ -287,9 +226,9 @@ object TitleFrameCatalog {
                 titleId = title.id,
                 tier = FrameLuxuryTier.MYTHIC_SPECIAL,
                 style = FrameOrnamentStyle.CHOKED_COBRA,
-                frameNameAr = "إطار الأفعى الكوبرا المختنقة",
-                frameNameFr = "Cadre Cobra Étranglé",
-                frameNameEn = "Choked Cobra Coil",
+                frameNameAr = title.titleAr,
+                frameNameFr = title.getLocalizedTitle("fr"),
+                frameNameEn = title.titleEn,
                 primaryColorDark = NeonEmerald,
                 secondaryColorDark = NeonCyan,
                 accentColorDark = Color(0xFFA7F3D0),
@@ -312,9 +251,9 @@ object TitleFrameCatalog {
                 titleId = title.id,
                 tier = FrameLuxuryTier.MYTHIC_SPECIAL,
                 style = FrameOrnamentStyle.MAIDENS_TORMENTOR,
-                frameNameAr = "إطار معذب الفتيات",
-                frameNameFr = "Cadre Bourreau des Cœurs",
-                frameNameEn = "Maidens' Tormentor Aureole",
+                frameNameAr = title.titleAr,
+                frameNameFr = title.getLocalizedTitle("fr"),
+                frameNameEn = title.titleEn,
                 primaryColorDark = Color(0xFFFB7185),
                 secondaryColorDark = Color(0xFFFBBF24),
                 accentColorDark = Color(0xFFFCE7F3),
@@ -337,9 +276,9 @@ object TitleFrameCatalog {
                 titleId = title.id,
                 tier = FrameLuxuryTier.DEMONIC_WINGS,
                 style = FrameOrnamentStyle.QUAD_STRIKE_AEGIS,
-                frameNameAr = "إطار الرباعية السماوية المجنّح",
-                frameNameFr = "Cadre Ailes Quadruple Égide",
-                frameNameEn = "Quadruple Winged Aegis",
+                frameNameAr = title.titleAr,
+                frameNameFr = title.getLocalizedTitle("fr"),
+                frameNameEn = title.titleEn,
                 primaryColorDark = NeonViolet,
                 secondaryColorDark = NeonAmber,
                 accentColorDark = Color(0xFFFEF9C3),
@@ -363,9 +302,9 @@ object TitleFrameCatalog {
                 titleId = title.id,
                 tier = FrameLuxuryTier.DEMONIC_WINGS,
                 style = FrameOrnamentStyle.PENTA_STRIKE_CATACLYSM,
-                frameNameAr = "إطار إمبراطور الخماسية الملكي المجنّح",
-                frameNameFr = "Cadre Impérial Penta Cataclysme",
-                frameNameEn = "Penta Cataclysm Winged Crown",
+                frameNameAr = title.titleAr,
+                frameNameFr = title.getLocalizedTitle("fr"),
+                frameNameEn = title.titleEn,
                 primaryColorDark = Color(0xFFF59E0B),
                 secondaryColorDark = Color(0xFFFF2E54),
                 accentColorDark = Color(0xFFFFFBEB),
@@ -389,9 +328,9 @@ object TitleFrameCatalog {
                 titleId = title.id,
                 tier = FrameLuxuryTier.MYTHIC_SPECIAL,
                 style = FrameOrnamentStyle.ZONE_OVERLORD,
-                frameNameAr = "إطار رادار المناطق الإمبراطوري",
-                frameNameFr = "Cadre Radar des Zones",
-                frameNameEn = "Zone Overlord Orbital Radar",
+                frameNameAr = title.titleAr,
+                frameNameFr = title.getLocalizedTitle("fr"),
+                frameNameEn = title.titleEn,
                 primaryColorDark = NeonEmerald,
                 secondaryColorDark = NeonAmber,
                 accentColorDark = Color(0xFFA7F3D0),
@@ -414,9 +353,9 @@ object TitleFrameCatalog {
                 titleId = title.id,
                 tier = FrameLuxuryTier.MYTHIC_SPECIAL,
                 style = FrameOrnamentStyle.MIDNIGHT_PHANTOM,
-                frameNameAr = "إطار هلال منتصف الليل",
-                frameNameFr = "Cadre Croissant de Minuit",
-                frameNameEn = "Midnight Crescent Aureole",
+                frameNameAr = title.titleAr,
+                frameNameFr = title.getLocalizedTitle("fr"),
+                frameNameEn = title.titleEn,
                 primaryColorDark = Color(0xFF6366F1),
                 secondaryColorDark = Color(0xFFE2E8F0),
                 accentColorDark = Color(0xFFF8FAFC),
@@ -439,9 +378,9 @@ object TitleFrameCatalog {
                 titleId = title.id,
                 tier = FrameLuxuryTier.MYTHIC_SPECIAL,
                 style = FrameOrnamentStyle.PHOENIX_REBORN,
-                frameNameAr = "إطار أجنحة العنقاء المتوهجة",
-                frameNameFr = "Cadre Ailes du Phénix",
-                frameNameEn = "Phoenix Reborn Blaze Wings",
+                frameNameAr = title.titleAr,
+                frameNameFr = title.getLocalizedTitle("fr"),
+                frameNameEn = title.titleEn,
                 primaryColorDark = Color(0xFFF59E0B),
                 secondaryColorDark = Color(0xFFEF4444),
                 accentColorDark = Color(0xFFFEF08A),
@@ -465,9 +404,9 @@ object TitleFrameCatalog {
                 titleId = title.id,
                 tier = FrameLuxuryTier.MYTHIC_SPECIAL,
                 style = FrameOrnamentStyle.GLACIAL_SOVEREIGN,
-                frameNameAr = "إطار الصقيع الكريستالي الملكي",
-                frameNameFr = "Cadre Souverain Glaciaire",
-                frameNameEn = "Glacial Sovereign Frost Crown",
+                frameNameAr = title.titleAr,
+                frameNameFr = title.getLocalizedTitle("fr"),
+                frameNameEn = title.titleEn,
                 primaryColorDark = Color(0xFF22D3EE),
                 secondaryColorDark = Color(0xFFE0F2FE),
                 accentColorDark = Color(0xFFFFFFFF),
@@ -490,9 +429,9 @@ object TitleFrameCatalog {
                 titleId = title.id,
                 tier = FrameLuxuryTier.MYTHIC_SPECIAL,
                 style = FrameOrnamentStyle.VARIETY_STRIKER,
-                frameNameAr = "إطار الدروع المتشابكة الفولاذي",
-                frameNameFr = "Cadre Boucliers Entrelacés",
-                frameNameEn = "Interlocking Steel Aegis",
+                frameNameAr = title.titleAr,
+                frameNameFr = title.getLocalizedTitle("fr"),
+                frameNameEn = title.titleEn,
                 primaryColorDark = Color(0xFF3B82F6),
                 secondaryColorDark = NeonAmber,
                 accentColorDark = Color(0xFFE2E8F0),
@@ -515,9 +454,9 @@ object TitleFrameCatalog {
                 titleId = title.id,
                 tier = FrameLuxuryTier.MYTHIC_SPECIAL,
                 style = FrameOrnamentStyle.FIRST_STRIKE_APEX,
-                frameNameAr = "إطار عدسة القناص التاجي",
-                frameNameFr = "Cadre Viseur Royal",
-                frameNameEn = "First Strike Apex Reticle",
+                frameNameAr = title.titleAr,
+                frameNameFr = title.getLocalizedTitle("fr"),
+                frameNameEn = title.titleEn,
                 primaryColorDark = NeonAmber,
                 secondaryColorDark = Color(0xFFFF2E54),
                 accentColorDark = Color(0xFFFEF08A),
@@ -542,9 +481,9 @@ object TitleFrameCatalog {
                 titleId = title.id,
                 tier = FrameLuxuryTier.DEMONIC_WINGS,
                 style = FrameOrnamentStyle.HELLFIRE_DEMON_WINGS,
-                frameNameAr = "أجنحة سيد الجمر الشيطانية الأسطورية",
-                frameNameFr = "Ailes Démoniaques Solaire-Braise",
-                frameNameEn = "Hellfire Sovereign Demon Wings",
+                frameNameAr = title.titleAr,
+                frameNameFr = title.getLocalizedTitle("fr"),
+                frameNameEn = title.titleEn,
                 primaryColorDark = Color(0xFFFF3B30),
                 secondaryColorDark = NeonAmber,
                 accentColorDark = Color(0xFFFFE082),
@@ -570,9 +509,9 @@ object TitleFrameCatalog {
                 titleId = title.id,
                 tier = FrameLuxuryTier.DEMONIC_WINGS,
                 style = FrameOrnamentStyle.ABYSSAL_DEMON_WINGS,
-                frameNameAr = "أجنحة الشيطان الكريستالية المطلقة",
-                frameNameFr = "Ailes Démoniaques Abyssales",
-                frameNameEn = "Abyssal Sovereign Demon Wings",
+                frameNameAr = title.titleAr,
+                frameNameFr = title.getLocalizedTitle("fr"),
+                frameNameEn = title.titleEn,
                 primaryColorDark = NeonViolet,
                 secondaryColorDark = NeonRose,
                 accentColorDark = Color(0xFFF5D0FE),
@@ -595,16 +534,15 @@ object TitleFrameCatalog {
 
         return when (title.rarity) {
             TitleRarity.COMMON -> {
-                val idx = (title.id - 1).coerceIn(0, commonNames.lastIndex)
-                val name = commonNames[idx]
+                val idx = (title.id - 1).coerceIn(0, 9)
                 val pal = commonPalettes[idx % commonPalettes.size]
                 TitleFrameSpec(
                     titleId = title.id,
                     tier = FrameLuxuryTier.ORDINARY,
                     style = FrameOrnamentStyle.METALLIC_TICKS,
-                    frameNameAr = name.first,
-                    frameNameFr = name.second,
-                    frameNameEn = name.third,
+                    frameNameAr = title.titleAr,
+                    frameNameFr = title.getLocalizedTitle("fr"),
+                    frameNameEn = title.titleEn,
                     primaryColorDark = pal.primaryDark,
                     secondaryColorDark = pal.secondaryDark,
                     accentColorDark = pal.accentDark,
@@ -625,16 +563,15 @@ object TitleFrameCatalog {
             }
 
             TitleRarity.UNCOMMON -> {
-                val idx = (title.id - 11).coerceIn(0, uncommonNames.lastIndex)
-                val name = uncommonNames[idx]
+                val idx = (title.id - 11).coerceIn(0, 9)
                 val pal = uncommonPalettes[idx % uncommonPalettes.size]
                 TitleFrameSpec(
                     titleId = title.id,
                     tier = FrameLuxuryTier.REFINED,
                     style = FrameOrnamentStyle.CHEVRON_PRONG,
-                    frameNameAr = name.first,
-                    frameNameFr = name.second,
-                    frameNameEn = name.third,
+                    frameNameAr = title.titleAr,
+                    frameNameFr = title.getLocalizedTitle("fr"),
+                    frameNameEn = title.titleEn,
                     primaryColorDark = pal.primaryDark,
                     secondaryColorDark = pal.secondaryDark,
                     accentColorDark = pal.accentDark,
@@ -655,16 +592,15 @@ object TitleFrameCatalog {
             }
 
             TitleRarity.RARE -> {
-                val idx = (title.id - 21).coerceIn(0, rareNames.lastIndex)
-                val name = rareNames[idx]
+                val idx = (title.id - 21).coerceIn(0, 14)
                 val pal = rarePalettes[idx % rarePalettes.size]
                 TitleFrameSpec(
                     titleId = title.id,
                     tier = FrameLuxuryTier.PRISM,
                     style = FrameOrnamentStyle.ORBITAL_PRISM,
-                    frameNameAr = name.first,
-                    frameNameFr = name.second,
-                    frameNameEn = name.third,
+                    frameNameAr = title.titleAr,
+                    frameNameFr = title.getLocalizedTitle("fr"),
+                    frameNameEn = title.titleEn,
                     primaryColorDark = pal.primaryDark,
                     secondaryColorDark = pal.secondaryDark,
                     accentColorDark = pal.accentDark,
@@ -685,16 +621,15 @@ object TitleFrameCatalog {
             }
 
             TitleRarity.LEGENDARY -> {
-                val idx = (title.id - 36).coerceIn(0, legendaryNames.lastIndex)
-                val name = legendaryNames[idx]
+                val idx = (title.id - 36).coerceIn(0, 13)
                 val pal = legendaryPalettes[idx % legendaryPalettes.size]
                 TitleFrameSpec(
                     titleId = title.id,
                     tier = FrameLuxuryTier.IMPERIAL,
                     style = FrameOrnamentStyle.SOVEREIGN_CROWN,
-                    frameNameAr = name.first,
-                    frameNameFr = name.second,
-                    frameNameEn = name.third,
+                    frameNameAr = title.titleAr,
+                    frameNameFr = title.getLocalizedTitle("fr"),
+                    frameNameEn = title.titleEn,
                     primaryColorDark = pal.primaryDark,
                     secondaryColorDark = pal.secondaryDark,
                     accentColorDark = pal.accentDark,

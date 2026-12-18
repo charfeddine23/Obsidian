@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
@@ -82,12 +83,22 @@ class TitleFrameSystemTest {
         val allFrames = TitleFrameCatalog.allDefinedFrames()
         assertEquals(63, allFrames.size)
 
-        // All frame Arabic and English names must be unique and non-blank
+        // All frame Arabic and English names must match their corresponding Title names and remain unique & non-blank
         val arNames = allFrames.map { it.frameNameAr }
         val enNames = allFrames.map { it.frameNameEn }
         assertEquals(allFrames.size, arNames.toSet().size)
         assertEquals(allFrames.size, enNames.toSet().size)
         assertTrue(allFrames.all { it.frameNameAr.isNotBlank() && it.frameNameEn.isNotBlank() && it.frameNameFr.isNotBlank() })
+
+        val allRealTitles = ProfileMasterInventory.MASTER_TITLES +
+            ProfileMasterInventory.MILESTONE_PEAK_TITLE +
+            ProfileMasterInventory.SPECIAL_CHALLENGE_TITLES
+        allRealTitles.forEach { title ->
+            val spec = TitleFrameCatalog.frameForTitle(title)
+            assertEquals("Arabic frame name must match title #${title.id}", title.titleAr, spec.frameNameAr)
+            assertEquals("English frame name must match title #${title.id}", title.titleEn, spec.frameNameEn)
+            assertEquals("French frame name must match title #${title.id}", title.getLocalizedTitle("fr"), spec.frameNameFr)
+        }
 
         // Verify strict luxury tier progression from Common (#1) -> Milestone Peak (#100)
         assertEquals(FrameLuxuryTier.NONE, TitleFrameCatalog.frameForTitleId(0).tier)
@@ -488,5 +499,60 @@ class TitleFrameSystemTest {
         }
         assertTrue(ProfileManager.unlockedTitleIds.value.contains(ProfileMasterInventory.TITLE_ID_ZONE_OVERLORD))
         assertTrue(ProfileManager.unlockedTitleIds.value.contains(ProfileMasterInventory.TITLE_ID_FIRST_STRIKE_APEX))
+    }
+
+    @Test
+    fun accountInfo_selectAndActivateAnyTitle_decoupledFromFrames_displaysOnHome() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        ProfileManager.unlockTitle(ctx, 25)
+        ProfileManager.unlockChallengeTitle(ctx, ProfileMasterInventory.TITLE_ID_MAIDENS_TORMENTOR)
+        enterHomeFromHeatmap()
+
+        // Navigate to Profile -> Account Info via pencil button
+        composeRule.onNodeWithTag("home_profile_avatar").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("profile_edit_account_info_btn").assertIsDisplayed().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("account_info_screen").assertIsDisplayed()
+
+        // Scroll to Title Selector card and disable frame to test activating a title without any frame
+        composeRule.onNodeWithTag("account_info_lazy_list")
+            .performScrollToNode(hasTestTag("account_info_title_selector_card"))
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("account_info_disable_frame_btn").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        assertEquals(0, ProfileManager.equippedFrameTitle.value.id)
+        composeRule.onNodeWithTag("account_info_no_frame_badge").assertIsDisplayed()
+
+        // Activate unlocked Title #1 (even though #103 is stronger) without activating any frame
+        composeRule.onNodeWithTag("account_info_lazy_list")
+            .performScrollToNode(hasTestTag("account_info_title_card_1"))
+        composeRule.onNodeWithTag("account_info_activate_title_1").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        assertEquals(1, ProfileManager.equippedTitle.value.id)
+        assertEquals(0, ProfileManager.equippedFrameTitle.value.id)
+
+        // Now activate Maidens' Tormentor (#103) from Account Info while keeping Frame disabled
+        composeRule.onNodeWithTag("account_info_lazy_list")
+            .performScrollToNode(hasTestTag("account_info_title_card_${ProfileMasterInventory.TITLE_ID_MAIDENS_TORMENTOR}"))
+        composeRule.onNodeWithTag("account_info_activate_title_${ProfileMasterInventory.TITLE_ID_MAIDENS_TORMENTOR}")
+            .performScrollTo().performClick()
+        composeRule.waitForIdle()
+        assertEquals(ProfileMasterInventory.TITLE_ID_MAIDENS_TORMENTOR, ProfileManager.equippedTitle.value.id)
+        assertEquals(0, ProfileManager.equippedFrameTitle.value.id)
+
+        // Navigate back to Profile -> Home and verify Home displays only the title without Active User and with no frame
+        composeRule.onNodeWithTag("account_info_lazy_list")
+            .performScrollToNode(hasTestTag("account_info_back_btn"))
+        composeRule.onNodeWithTag("account_info_back_btn").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("nav_tab_home").performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onNodeWithTag("home_profile_subtitle")
+            .assertIsDisplayed()
+            .assertTextContains("معذب الفتيات", substring = true)
+        assertEquals(0, composeRule.onAllNodesWithText("Active User", substring = true).fetchSemanticsNodes().size)
+        composeRule.onNodeWithTag("home_hero_frame_tier_0", useUnmergedTree = true).assertIsDisplayed()
     }
 }

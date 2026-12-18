@@ -34,10 +34,15 @@ object ProfileManager {
     private const val KEY_USE_GOOGLE_PHOTO = "key_use_google_photo"
     private const val KEY_FRAME_OVERRIDE_MODE = "key_frame_override_mode"
     private const val KEY_EQUIPPED_FRAME_TITLE_ID = "key_equipped_frame_title_id"
+    private const val KEY_TITLE_OVERRIDE_MODE = "key_title_override_mode"
 
     private const val FRAME_MODE_AUTO = "auto"
     private const val FRAME_MODE_MANUAL = "manual"
     private const val FRAME_MODE_DISABLED = "disabled"
+
+    private const val TITLE_MODE_AUTO = "auto"
+    private const val TITLE_MODE_MANUAL = "manual"
+    private const val TITLE_MODE_DISABLED = "disabled"
 
     const val MILESTONE_PEAK_REGRIND_FLAME_GAIN: Long = 5_000L
 
@@ -170,11 +175,21 @@ object ProfileManager {
         _googlePhotoUrl.value = normalizeGooglePhotoUrl(prefs.safeGetString(KEY_GOOGLE_PHOTO_URL, null))
         _useGoogleAccountPhoto.value = prefs.safeGetBoolean(KEY_USE_GOOGLE_PHOTO, true)
 
-        // Equipped title: always enforce the strongest unlocked title (or NO_TITLE_PLACEHOLDER id = 0 if all reset)
-        val eqTitleId = prefs.safeGetInt(KEY_EQUIPPED_TITLE_ID, 1)
+        // Equipped title: respects user manual selection or disabled override, otherwise defaults to strongest
         val strongestTitle = strongestTitleForUnlocked(_unlockedTitleIds.value)
-        _equippedTitle.value = strongestTitle
-        if (eqTitleId != strongestTitle.id) {
+        val titleMode = prefs.safeGetString(KEY_TITLE_OVERRIDE_MODE, TITLE_MODE_AUTO) ?: TITLE_MODE_AUTO
+        val eqTitleId = prefs.safeGetInt(KEY_EQUIPPED_TITLE_ID, strongestTitle.id)
+        val resolvedTitle = when (titleMode) {
+            TITLE_MODE_DISABLED -> ProfileMasterInventory.NO_TITLE_PLACEHOLDER
+            TITLE_MODE_MANUAL -> if (_unlockedTitleIds.value.contains(eqTitleId)) {
+                findTitleSpec(eqTitleId) ?: strongestTitle
+            } else {
+                strongestTitle
+            }
+            else -> strongestTitle
+        }
+        _equippedTitle.value = resolvedTitle
+        if (titleMode == TITLE_MODE_AUTO && eqTitleId != strongestTitle.id) {
             prefs.edit().putInt(KEY_EQUIPPED_TITLE_ID, strongestTitle.id).apply()
         }
 
@@ -287,6 +302,34 @@ object ProfileManager {
         titleId == strongest.id
     }
 
+    /**
+     * Activates any unlocked title independently from the active Avatar Frame,
+     * or passes titleId == 0 to deactivate the displayed title.
+     */
+    fun selectTitle(context: Context, titleId: Int): Boolean = withStateLock {
+        init(context)
+        if (titleId == 0) {
+            _equippedTitle.value = ProfileMasterInventory.NO_TITLE_PLACEHOLDER
+            getPrefs(context).edit()
+                .putString(KEY_TITLE_OVERRIDE_MODE, TITLE_MODE_DISABLED)
+                .remove(KEY_EQUIPPED_TITLE_ID)
+                .apply()
+            return@withStateLock true
+        }
+        if (!_unlockedTitleIds.value.contains(titleId)) return@withStateLock false
+        val spec = findTitleSpec(titleId) ?: return@withStateLock false
+        _equippedTitle.value = spec
+        getPrefs(context).edit()
+            .putString(KEY_TITLE_OVERRIDE_MODE, TITLE_MODE_MANUAL)
+            .putInt(KEY_EQUIPPED_TITLE_ID, spec.id)
+            .apply()
+        true
+    }
+
+    fun deactivateTitle(context: Context) {
+        selectTitle(context, 0)
+    }
+
     fun unlockAvatar(context: Context, avatarId: String) = withStateLock {
         init(context)
         val updated = _unlockedAvatarIds.value.toMutableSet()
@@ -301,9 +344,8 @@ object ProfileManager {
         if (!_unlockedTitleIds.value.contains(titleId)) return@withStateLock false
         val spec = findTitleSpec(titleId) ?: return@withStateLock false
         _equippedFrameTitle.value = spec
-        val nextMode = if (spec.id == _equippedTitle.value.id) FRAME_MODE_AUTO else FRAME_MODE_MANUAL
         getPrefs(context).edit()
-            .putString(KEY_FRAME_OVERRIDE_MODE, nextMode)
+            .putString(KEY_FRAME_OVERRIDE_MODE, FRAME_MODE_MANUAL)
             .putInt(KEY_EQUIPPED_FRAME_TITLE_ID, spec.id)
             .apply()
         true
@@ -326,14 +368,19 @@ object ProfileManager {
         if (newlyAdded) {
             _unlockedTitleIds.value = updated
         }
-        // Automatically activate newly unlocked titles while always keeping the strongest title equipped
+        val prefs = getPrefs(context)
         val strongest = strongestTitleForUnlocked(updated)
-        val equippedChanged = _equippedTitle.value.id != strongest.id
+        val titleMode = prefs.safeGetString(KEY_TITLE_OVERRIDE_MODE, TITLE_MODE_AUTO) ?: TITLE_MODE_AUTO
+        val resolvedTitle = when (titleMode) {
+            TITLE_MODE_DISABLED -> ProfileMasterInventory.NO_TITLE_PLACEHOLDER
+            TITLE_MODE_MANUAL -> if (updated.contains(_equippedTitle.value.id)) _equippedTitle.value else strongest
+            else -> strongest
+        }
+        val equippedChanged = _equippedTitle.value.id != resolvedTitle.id
         if (equippedChanged) {
-            _equippedTitle.value = strongest
+            _equippedTitle.value = resolvedTitle
         }
 
-        val prefs = getPrefs(context)
         val mode = prefs.safeGetString(KEY_FRAME_OVERRIDE_MODE, FRAME_MODE_AUTO) ?: FRAME_MODE_AUTO
         val resolvedFrame = when (mode) {
             FRAME_MODE_DISABLED -> ProfileMasterInventory.NO_TITLE_PLACEHOLDER
@@ -354,7 +401,7 @@ object ProfileManager {
                     putStringSet(KEY_UNLOCKED_TITLES, updated.map { it.toString() }.toSet())
                 }
                 if (equippedChanged) {
-                    putInt(KEY_EQUIPPED_TITLE_ID, strongest.id)
+                    putInt(KEY_EQUIPPED_TITLE_ID, resolvedTitle.id)
                 }
                 apply()
             }
@@ -553,15 +600,21 @@ object ProfileManager {
         }
         _titleRegrindTargets.value = updatedTargets
 
-        val newEquipped = strongestTitleForUnlocked(updatedUnlocked)
+        val prefs = getPrefs(context)
+        val currentTitleMode = prefs.safeGetString(KEY_TITLE_OVERRIDE_MODE, TITLE_MODE_AUTO) ?: TITLE_MODE_AUTO
+        val newEquipped = when {
+            currentTitleMode == TITLE_MODE_DISABLED -> ProfileMasterInventory.NO_TITLE_PLACEHOLDER
+            _equippedTitle.value.id != titleId && updatedUnlocked.contains(_equippedTitle.value.id) -> _equippedTitle.value
+            else -> strongestTitleForUnlocked(updatedUnlocked)
+        }
+        val titleResetToAuto = _equippedTitle.value.id == titleId
         _equippedTitle.value = newEquipped
 
-        val prefs = getPrefs(context)
         val currentMode = prefs.safeGetString(KEY_FRAME_OVERRIDE_MODE, FRAME_MODE_AUTO) ?: FRAME_MODE_AUTO
         val nextFrame = if (currentMode == FRAME_MODE_DISABLED) {
             ProfileMasterInventory.NO_TITLE_PLACEHOLDER
         } else if (_equippedFrameTitle.value.id == titleId || !_unlockedTitleIds.value.contains(_equippedFrameTitle.value.id)) {
-            newEquipped
+            strongestTitleForUnlocked(updatedUnlocked)
         } else {
             _equippedFrameTitle.value
         }
@@ -569,9 +622,16 @@ object ProfileManager {
 
         prefs.edit().apply {
             putStringSet(KEY_UNLOCKED_TITLES, updatedUnlocked.map { it.toString() }.toSet())
-            putInt(KEY_EQUIPPED_TITLE_ID, newEquipped.id)
+            if (newEquipped.id > 0) {
+                putInt(KEY_EQUIPPED_TITLE_ID, newEquipped.id)
+            } else {
+                remove(KEY_EQUIPPED_TITLE_ID)
+            }
+            if (titleResetToAuto && currentTitleMode != TITLE_MODE_DISABLED) {
+                putString(KEY_TITLE_OVERRIDE_MODE, TITLE_MODE_AUTO)
+            }
             putString(KEY_TITLE_REGRIND_TARGETS_JSON, regrindTargetsToJson(updatedTargets).toString())
-            if (currentMode != FRAME_MODE_DISABLED && nextFrame.id == newEquipped.id) {
+            if (currentMode != FRAME_MODE_DISABLED && nextFrame.id == strongestTitleForUnlocked(updatedUnlocked).id && currentMode == FRAME_MODE_AUTO) {
                 putString(KEY_FRAME_OVERRIDE_MODE, FRAME_MODE_AUTO)
                 remove(KEY_EQUIPPED_FRAME_TITLE_ID)
             }
@@ -960,6 +1020,7 @@ object ProfileManager {
             .putString(KEY_EQUIPPED_AVATAR_ID, initialAvatar.id)
             .putBoolean(KEY_USE_GOOGLE_PHOTO, true)
             .putInt(KEY_EQUIPPED_TITLE_ID, initialTitle.id)
+            .putString(KEY_TITLE_OVERRIDE_MODE, TITLE_MODE_AUTO)
             .putString(KEY_FRAME_OVERRIDE_MODE, FRAME_MODE_AUTO)
             .remove(KEY_EQUIPPED_FRAME_TITLE_ID)
             .putStringSet(KEY_UNLOCKED_AVATARS, setOf(initialAvatar.id))
@@ -993,6 +1054,7 @@ object ProfileManager {
             put("userName", _userName.value)
             put("equippedAvatarId", _equippedAvatar.value.id)
             put("equippedTitleId", _equippedTitle.value.id)
+            put("titleOverrideMode", prefs.safeGetString(KEY_TITLE_OVERRIDE_MODE, TITLE_MODE_AUTO) ?: TITLE_MODE_AUTO)
             put("frameOverrideMode", prefs.safeGetString(KEY_FRAME_OVERRIDE_MODE, FRAME_MODE_AUTO) ?: FRAME_MODE_AUTO)
             put("equippedFrameTitleId", _equippedFrameTitle.value.id)
             put("useGoogleAccountPhoto", _useGoogleAccountPhoto.value)
@@ -1069,9 +1131,22 @@ object ProfileManager {
         val resolvedAvatar = ProfileMasterInventory.MASTER_AVATARS.find { it.id == eqAvId && finalAvatars.contains(it.id) }
             ?: ProfileMasterInventory.MASTER_AVATARS.first()
 
-        val resolvedTitle = strongestTitleForUnlocked(finalTitles)
+        val strongestResolvedTitle = strongestTitleForUnlocked(finalTitles)
+        val importedTitleMode = json.optString("titleOverrideMode", "").ifBlank { TITLE_MODE_AUTO }
+        val importedTitleId = json.optInt("equippedTitleId", strongestResolvedTitle.id)
+        val resolvedTitleMode = when (importedTitleMode) {
+            TITLE_MODE_DISABLED -> TITLE_MODE_DISABLED
+            TITLE_MODE_MANUAL -> if (finalTitles.contains(importedTitleId)) TITLE_MODE_MANUAL else TITLE_MODE_AUTO
+            else -> TITLE_MODE_AUTO
+        }
+        val resolvedTitle = when (resolvedTitleMode) {
+            TITLE_MODE_DISABLED -> ProfileMasterInventory.NO_TITLE_PLACEHOLDER
+            TITLE_MODE_MANUAL -> findTitleSpec(importedTitleId) ?: strongestResolvedTitle
+            else -> strongestResolvedTitle
+        }
+
         val importedFrameMode = json.optString("frameOverrideMode", "").ifBlank { FRAME_MODE_AUTO }
-        val importedFrameId = json.optInt("equippedFrameTitleId", resolvedTitle.id)
+        val importedFrameId = json.optInt("equippedFrameTitleId", strongestResolvedTitle.id)
         val resolvedFrameMode = when (importedFrameMode) {
             FRAME_MODE_DISABLED -> FRAME_MODE_DISABLED
             FRAME_MODE_MANUAL -> if (finalTitles.contains(importedFrameId)) FRAME_MODE_MANUAL else FRAME_MODE_AUTO
@@ -1079,8 +1154,8 @@ object ProfileManager {
         }
         val resolvedFrameTitle = when (resolvedFrameMode) {
             FRAME_MODE_DISABLED -> ProfileMasterInventory.NO_TITLE_PLACEHOLDER
-            FRAME_MODE_MANUAL -> findTitleSpec(importedFrameId) ?: resolvedTitle
-            else -> resolvedTitle
+            FRAME_MODE_MANUAL -> findTitleSpec(importedFrameId) ?: strongestResolvedTitle
+            else -> strongestResolvedTitle
         }
 
         val pulse = if (replaceExisting) json.optInt("pulseElixirCount", 0) else maxOf(_pulseElixirCount.value, json.optInt("pulseElixirCount", 0))
@@ -1159,6 +1234,7 @@ object ProfileManager {
             }
             putString(KEY_EQUIPPED_AVATAR_ID, resolvedAvatar.id)
             putInt(KEY_EQUIPPED_TITLE_ID, resolvedTitle.id)
+            putString(KEY_TITLE_OVERRIDE_MODE, resolvedTitleMode)
             putString(KEY_FRAME_OVERRIDE_MODE, resolvedFrameMode)
             if (resolvedFrameMode == FRAME_MODE_MANUAL) {
                 putInt(KEY_EQUIPPED_FRAME_TITLE_ID, resolvedFrameTitle.id)

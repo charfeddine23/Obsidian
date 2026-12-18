@@ -63,6 +63,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.fillMaxSize
+import com.example.data.deviations.DeviationsManager
 import com.example.data.profile.AvatarItem
 import com.example.data.profile.TitleItem
 import com.example.data.remote.CloudSyncStatus
@@ -167,7 +168,8 @@ internal fun HomeProfileHeader(
     googlePhotoUrl: String? = null,
     useGoogleAccountPhoto: Boolean = true,
     equippedTitleStrikerName: String? = null,
-    equippedFrameTitle: TitleItem = equippedTitle
+    equippedFrameTitle: TitleItem = equippedTitle,
+    flameScore: Double = 0.0
 ) {
     val tealGlow = if (isDarkTheme) Color(0xFF2DD4BF) else Color(0xFF0D9488)
     val emeraldGlow = if (isDarkTheme) Color(0xFF14B88A) else Color(0xFF0E9B75)
@@ -186,19 +188,27 @@ internal fun HomeProfileHeader(
     )
 
     val roleSubtitle = remember(equippedTitle, isAr, isFr) {
-        val roleTitle = if (equippedTitle.id == 0) {
+        val lang = if (isAr) "ar" else if (isFr) "fr" else "en"
+        if (equippedTitle.id == 0) {
             when {
-                isAr -> "مشرف النظام"
-                isFr -> "Administrateur"
-                else -> "Administrator"
+                isAr -> "بدون لقب"
+                isFr -> "Sans titre"
+                else -> "No Title"
             }
         } else {
-            equippedTitle.getLocalizedTitle(if (isAr) "ar" else if (isFr) "fr" else "en")
+            equippedTitle.getLocalizedTitle(lang)
         }
-        when {
-            isAr -> "مستخدم نشط • $roleTitle"
-            isFr -> "Utilisateur actif • $roleTitle"
-            else -> "Active User • $roleTitle"
+    }
+
+    val isDarkRankTrack = remember(flameScore) {
+        DeviationsManager.isDarkTrack(flameScore)
+    }
+    val currentRankTitle = remember(flameScore, isAr) {
+        val rankLang = if (isAr) "ar" else "en"
+        if (DeviationsManager.isDarkTrack(flameScore)) {
+            DeviationsManager.getDarkRank(flameScore, rankLang).title
+        } else {
+            DeviationsManager.getLightRank(flameScore, rankLang).title
         }
     }
 
@@ -346,20 +356,67 @@ internal fun HomeProfileHeader(
             Spacer(modifier = Modifier.height(4.dp))
         }
 
-        // 3. Subtle Role / Status Subtitle
-        Text(
-            text = roleSubtitle,
-            fontSize = 12.5.sp,
-            fontWeight = FontWeight.Medium,
-            fontFamily = PlusJakartaSans,
-            color = if (isDarkTheme) Color(0xFF94A3B8) else palette.inkSecondary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center,
+        // 3. Equipped Title & Current Rank Beside Each Other
+        val rankAccent = if (isDarkRankTrack) palette.crimsonAccent else cyanGlow
+        Row(
             modifier = Modifier
-                .padding(horizontal = 16.dp)
-                .testTag("home_profile_subtitle")
-        )
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = roleSubtitle,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = PlusJakartaSans,
+                color = if (equippedTitle.id != 0) {
+                    equippedTitle.rarity.adaptiveColor(isDarkTheme)
+                } else if (isDarkTheme) {
+                    Color(0xFF94A3B8)
+                } else {
+                    palette.inkSecondary
+                },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .testTag("home_profile_subtitle")
+            )
+
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(rankAccent.copy(alpha = if (isDarkTheme) 0.14f else 0.10f))
+                    .border(
+                        width = 0.8.dp,
+                        color = rankAccent.copy(alpha = if (isDarkTheme) 0.40f else 0.32f),
+                        shape = RoundedCornerShape(50)
+                    )
+                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                    .semantics(mergeDescendants = true) {}
+                    .testTag("home_profile_rank"),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(5.dp)
+                        .clip(CircleShape)
+                        .background(rankAccent)
+                )
+                Text(
+                    text = currentRankTitle,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = PlusJakartaSans,
+                    color = rankAccent,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
 
         Spacer(modifier = Modifier.height(14.dp))
 

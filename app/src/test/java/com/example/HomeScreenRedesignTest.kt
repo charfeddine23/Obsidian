@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
+import com.example.data.deviations.DeviationsManager
 import com.example.data.flame.FlameManager
 import com.example.data.graph.KnowledgeGraphManager
 import com.example.data.local.AppDatabase
@@ -129,6 +130,20 @@ class HomeScreenRedesignTest {
         )
         assertTrue("Subtitle must sit below name", subtitleBounds.top >= nameBounds.bottom)
         assertTrue("Level progress bar must sit below subtitle", levelBarBounds.top >= subtitleBounds.bottom)
+        assertEquals(0, composeRule.onAllNodesWithText("Active User", substring = true).fetchSemanticsNodes().size)
+        assertEquals(0, composeRule.onAllNodesWithText("مستخدم نشط", substring = true).fetchSemanticsNodes().size)
+        composeRule.onNodeWithTag("home_profile_subtitle")
+            .assertTextContains(ProfileManager.equippedTitle.value.getLocalizedTitle("ar"), substring = true)
+
+        val expectedRank = DeviationsManager.getDarkRank(FlameManager.flameScore.value, "ar").title
+        val rankBounds = composeRule.onNodeWithTag("home_profile_rank").assertIsDisplayed().getBoundsInRoot()
+        composeRule.onNodeWithTag("home_profile_rank")
+            .assertTextContains(expectedRank, substring = true)
+        assertTrue(
+            "Rank badge must sit horizontally beside title (title=$subtitleBounds, rank=$rankBounds)",
+            rankBounds.top < subtitleBounds.bottom && rankBounds.bottom > subtitleBounds.top
+        )
+        assertTrue("Level progress bar must sit below rank badge", levelBarBounds.top >= rankBounds.bottom)
 
         // Verify cloud badge has NO text label (strictly icon-only)
         val cloudBadgeSemantics = cloudBadgeNode.fetchSemanticsNode()
