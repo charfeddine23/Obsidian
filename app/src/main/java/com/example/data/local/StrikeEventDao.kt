@@ -154,6 +154,23 @@ interface StrikeEventDao {
     @Query("UPDATE strike_events SET regionName = :regionName WHERE id IN (:eventIds)")
     suspend fun updateEventsRegion(eventIds: List<Long>, regionName: String)
 
+    @Query(
+        """
+        UPDATE strike_events
+        SET lat = :lat,
+            lng = :lng,
+            placeName = :placeName,
+            regionName = CASE WHEN :lat IS NULL OR :lng IS NULL THEN '' ELSE regionName END
+        WHERE id IN (:eventIds)
+        """
+    )
+    suspend fun updateEventsLocationBatch(
+        eventIds: List<Long>,
+        lat: Double?,
+        lng: Double?,
+        placeName: String
+    )
+
     @Query("UPDATE strike_events SET regionName = '' WHERE individualId = :individualId AND regionName = :regionName")
     suspend fun clearRegionForIndividual(individualId: Long, regionName: String)
 

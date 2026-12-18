@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddLink
+import androidx.compose.material.icons.filled.AddLocationAlt
 import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.CheckBoxOutlineBlank
 import androidx.compose.material.icons.filled.Close
@@ -68,6 +69,274 @@ data class LinkedLocationRegion(
     val name: String,
     val events: List<StrikeEvent>
 )
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun EditLocationsBatchAssignSection(
+    totalCount: Int,
+    missingCount: Int,
+    isSelectionMode: Boolean,
+    selectedEventIds: Set<Long>,
+    isDarkTheme: Boolean,
+    isAr: Boolean,
+    isFr: Boolean,
+    onToggleSelectionMode: () -> Unit,
+    onSelectAllMissing: () -> Unit,
+    onSelectAllVisible: () -> Unit,
+    onConfirmAssignLocation: () -> Unit
+) {
+    val palette = rememberEditorialProfilePalette(isDarkTheme)
+    val accentColor = palette.amberAccent
+
+    EditorialSectionCard(
+        palette = palette,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("edit_locations_batch_assign_card"),
+        cornerRadius = 22.dp,
+        contentPadding = 16.dp
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(accentColor.copy(alpha = if (isDarkTheme) 0.16f else 0.12f))
+                            .border(1.dp, accentColor.copy(alpha = 0.35f), CircleShape),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AddLocationAlt,
+                            contentDescription = null,
+                            tint = accentColor,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = when {
+                                isAr -> "ربط ضربات بنفس الموقع"
+                                isFr -> "Même lieu pour plusieurs strikes"
+                                else -> "Link Strikes to Same Location"
+                            },
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = PlayfairDisplay,
+                            color = palette.inkPrimary
+                        )
+                        Text(
+                            text = when {
+                                isAr -> "حدد عدة ضربات (مثلاً التي بدون موقع) وعيّن لها نفس الموقع دفعة واحدة"
+                                isFr -> "Sélectionnez plusieurs strikes sans lieu pour leur attribuer un seul lieu"
+                                else -> "Select multiple strikes without locations and set the same location at once"
+                            },
+                            fontSize = 11.sp,
+                            fontFamily = PlusJakartaSans,
+                            color = palette.inkSecondary,
+                            maxLines = 2
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                Button(
+                    onClick = onToggleSelectionMode,
+                    enabled = totalCount > 0,
+                    shape = RoundedCornerShape(50),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (isSelectionMode) palette.softSurface else palette.ctaBackground,
+                        contentColor = if (isSelectionMode) palette.inkPrimary else palette.ctaContent
+                    ),
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .heightIn(min = 48.dp)
+                        .testTag("btn_batch_assign_locations")
+                ) {
+                    Icon(
+                        imageVector = if (isSelectionMode) Icons.Default.Close else Icons.Default.AddLocationAlt,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = if (isSelectionMode) {
+                            when {
+                                isAr -> "إلغاء"
+                                isFr -> "Annuler"
+                                else -> "Cancel"
+                            }
+                        } else {
+                            when {
+                                isAr -> "تحديد ضربات"
+                                isFr -> "Sélectionner"
+                                else -> "Select Strikes"
+                            }
+                        },
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = PlusJakartaSans,
+                        maxLines = 1
+                    )
+                }
+            }
+
+            if (isSelectionMode) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(accentColor.copy(alpha = if (isDarkTheme) 0.14f else 0.08f))
+                        .border(1.dp, accentColor.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+                        .padding(12.dp)
+                        .testTag("edit_locations_batch_selection_bar"),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = when {
+                            isAr -> "الضربات المحددة: ${selectedEventIds.size} من $totalCount"
+                            isFr -> "Strikes sélectionnés : ${selectedEventIds.size} / $totalCount"
+                            else -> "Selected strikes: ${selectedEventIds.size} of $totalCount"
+                        },
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = PlusJakartaSans,
+                        color = palette.inkPrimary
+                    )
+
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (missingCount > 0) {
+                            OutlinedButton(
+                                onClick = onSelectAllMissing,
+                                shape = RoundedCornerShape(50),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                border = BorderStroke(1.dp, accentColor.copy(alpha = 0.6f)),
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .heightIn(min = 48.dp)
+                                    .testTag("btn_batch_select_missing")
+                            ) {
+                                Text(
+                                    text = when {
+                                        isAr -> "بدون موقع ($missingCount)"
+                                        isFr -> "Sans lieu ($missingCount)"
+                                        else -> "Missing ($missingCount)"
+                                    },
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = PlusJakartaSans,
+                                    color = accentColor
+                                )
+                            }
+                        }
+
+                        OutlinedButton(
+                            onClick = onSelectAllVisible,
+                            shape = RoundedCornerShape(50),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            border = BorderStroke(1.dp, palette.cardBorder),
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .heightIn(min = 48.dp)
+                                .testTag("btn_batch_select_all")
+                        ) {
+                            Text(
+                                text = when {
+                                    isAr -> "تحديد الكل"
+                                    isFr -> "Tout"
+                                    else -> "Select All"
+                                },
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = PlusJakartaSans,
+                                color = palette.inkPrimary
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = onToggleSelectionMode,
+                            shape = RoundedCornerShape(50),
+                            border = BorderStroke(1.dp, palette.cardBorder),
+                            modifier = Modifier
+                                .weight(1f)
+                                .minimumInteractiveComponentSize()
+                                .heightIn(min = 48.dp)
+                                .testTag("btn_batch_cancel_selection")
+                        ) {
+                            Text(
+                                text = when {
+                                    isAr -> "إغلاق"
+                                    isFr -> "Fermer"
+                                    else -> "Close"
+                                },
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = PlusJakartaSans,
+                                color = palette.inkSecondary
+                            )
+                        }
+                        Button(
+                            onClick = onConfirmAssignLocation,
+                            enabled = selectedEventIds.isNotEmpty(),
+                            shape = RoundedCornerShape(50),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = palette.ctaBackground,
+                                contentColor = palette.ctaContent
+                            ),
+                            modifier = Modifier
+                                .weight(1.5f)
+                                .minimumInteractiveComponentSize()
+                                .heightIn(min = 48.dp)
+                                .testTag("btn_batch_open_location_picker")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.AddLocationAlt,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = when {
+                                    isAr -> "تعيين نفس الموقع (${selectedEventIds.size})"
+                                    isFr -> "Définir lieu (${selectedEventIds.size})"
+                                    else -> "Set Same Location (${selectedEventIds.size})"
+                                },
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = PlusJakartaSans,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

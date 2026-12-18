@@ -5,6 +5,7 @@ import android.os.Looper
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
@@ -860,5 +861,113 @@ class StrikerDetailScreenTest {
                 db.strikeEventDao().getEventById(eventBId)?.regionName == ""
             }
         }
+    }
+
+    @Test
+    fun editLocations_batchLinksMultipleUnpinnedStrikesAndAssignsSameLocation() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val db = AppDatabase.getDatabase(ctx)
+        var personId = 0L
+        val unpinnedIds = mutableListOf<Long>()
+
+        runBlocking(Dispatchers.IO) {
+            personId = db.individualDao().insert(
+                Individual(
+                    fullName = "Amira Batch",
+                    type = "A",
+                    length = 22.0,
+                    width = 16.0,
+                    size = 3.52,
+                    sScore = 0.0,
+                    fScore = 0.0,
+                    cScore = 0.0,
+                    boost = 2.0,
+                    strikeCount = 5
+                )
+            )
+            repeat(5) { idx ->
+                val eid = db.strikeEventDao().insertEvent(
+                    StrikeEvent(
+                        individualId = personId,
+                        individualName = "Amira Batch",
+                        date = "2026-04-${10 + idx}",
+                        time = "1${idx}:00",
+                        year = 2026,
+                        count = 1,
+                        performanceValue = 2.0,
+                        strikeType = "Routine",
+                        timestamp = System.currentTimeMillis() - idx * 60_000L,
+                        isFirstStrike = idx == 0,
+                        lat = null,
+                        lng = null,
+                        placeName = ""
+                    )
+                )
+                unpinnedIds.add(eid)
+            }
+        }
+
+        composeRule.waitForIdle()
+        if (composeRule.onAllNodesWithTag("heatmap_swipe_up_hide_btn").fetchSemanticsNodes().isNotEmpty()) {
+            composeRule.onNodeWithTag("heatmap_swipe_up_hide_btn").performClick()
+            composeRule.waitForIdle()
+        }
+        composeRule.onNodeWithTag("home_records_btn").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("record_card_$personId").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("record_card_$personId").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("striker_detail_screen").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("detail_section_tab_locations").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("btn_edit_locations_page_$personId").performScrollTo().performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("edit_locations_screen").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        // Open batch selection mode for strikes without locations
+        composeRule.onNodeWithTag("edit_locations_list").performScrollToNode(hasTestTag("btn_batch_assign_locations"))
+        composeRule.onNodeWithTag("btn_batch_assign_locations").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("edit_locations_batch_selection_bar").assertIsDisplayed()
+
+        // One-tap select all 5 missing-location strikes
+        composeRule.onNodeWithTag("btn_batch_select_missing").performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("btn_batch_open_location_picker")
+            .assertIsDisplayed()
+            .assertTextContains("5", substring = true)
+
+        // Open shared location picker and confirm one location for all 5 strikes
+        composeRule.onNodeWithTag("btn_batch_open_location_picker").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            composeRule.onAllNodesWithTag("picker_confirm_btn").fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithTag("picker_confirm_btn").performClick()
+
+        // Verify all 5 strikes in Room DB now share the exact same pinned location
+        composeRule.waitUntil(timeoutMillis = 5_000L) {
+            Shadows.shadowOf(Looper.getMainLooper()).idle()
+            val updated = runBlocking(Dispatchers.IO) {
+                db.strikeEventDao().getEventsByIds(unpinnedIds)
+            }
+            updated.size == 5 && updated.all { it.hasLocation }
+        }
+        val persisted = runBlocking(Dispatchers.IO) { db.strikeEventDao().getEventsByIds(unpinnedIds) }
+        val expectedLat = persisted.first().lat
+        val expectedLng = persisted.first().lng
+        val expectedPlace = persisted.first().placeName
+        assertTrue(persisted.all { it.lat == expectedLat && it.lng == expectedLng && it.placeName == expectedPlace })
+
+        // Verify owner Individual's first-strike location was also synced cleanly
+        val updatedPerson = runBlocking(Dispatchers.IO) { db.individualDao().getIndividualById(personId) }
+        assertEquals(expectedLat, updatedPerson?.firstStrikeLat)
+        assertEquals(expectedLng, updatedPerson?.firstStrikeLng)
     }
 }

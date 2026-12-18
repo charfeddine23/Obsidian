@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.model.StrikeEvent
 import com.example.data.repository.IndividualRepository
+import com.example.ui.components.BatchStrikeLocationDialogHost
 import com.example.ui.components.GlassTypeBadge
 import com.example.ui.components.StrikeEventLocationDialogHost
 import com.example.ui.theme.EditorialInnerPanel
@@ -121,6 +122,9 @@ fun StrikerEditLocationsScreen(
 
     var selectedFilter by remember(individualId) { mutableStateOf(EditLocationsFilter.ALL) }
     var selectedRegionFilter by remember(individualId) { mutableStateOf<String?>(null) }
+    var isBatchLocationMode by remember(individualId) { mutableStateOf(false) }
+    var selectedEventIdsForBatchLocation by remember(individualId) { mutableStateOf<Set<Long>>(emptySet()) }
+    var batchEventsForLocationAssign by remember { mutableStateOf<List<StrikeEvent>?>(null) }
     var isRegionSelectionMode by remember(individualId) { mutableStateOf(false) }
     var selectedEventIdsForRegion by remember(individualId) { mutableStateOf<Set<Long>>(emptySet()) }
     var strikeEventForLocationEdit by remember { mutableStateOf<StrikeEvent?>(null) }
@@ -128,8 +132,9 @@ fun StrikerEditLocationsScreen(
     var regionToRename by remember { mutableStateOf<String?>(null) }
 
     val pinnedEvents = remember(personStrikeEvents) { personStrikeEvents.filter { it.hasLocation } }
+    val unpinnedEvents = remember(personStrikeEvents) { personStrikeEvents.filter { !it.hasLocation } }
     val pinnedCount = pinnedEvents.size
-    val missingCount = remember(personStrikeEvents) { personStrikeEvents.count { !it.hasLocation } }
+    val missingCount = unpinnedEvents.size
     val linkedRegions = remember(pinnedEvents) {
         pinnedEvents
             .filter { it.regionName.isNotBlank() }
@@ -146,7 +151,7 @@ fun StrikerEditLocationsScreen(
             .sorted()
     }
 
-    LaunchedEffect(pinnedCount, missingCount, linkedRegions, pinnedEvents) {
+    LaunchedEffect(personStrikeEvents, pinnedCount, missingCount, linkedRegions, pinnedEvents) {
         if (selectedFilter == EditLocationsFilter.PINNED && pinnedCount == 0) {
             selectedFilter = EditLocationsFilter.ALL
         } else if (selectedFilter == EditLocationsFilter.MISSING && missingCount == 0) {
@@ -155,6 +160,13 @@ fun StrikerEditLocationsScreen(
         val activeReg = selectedRegionFilter
         if (activeReg != null && linkedRegions.none { it.name.equals(activeReg, ignoreCase = true) }) {
             selectedRegionFilter = null
+        }
+        val allValidIds = personStrikeEvents.map { it.id }.toSet()
+        if (selectedEventIdsForBatchLocation.any { it !in allValidIds }) {
+            selectedEventIdsForBatchLocation = selectedEventIdsForBatchLocation intersect allValidIds
+        }
+        if (allValidIds.isEmpty() && isBatchLocationMode) {
+            isBatchLocationMode = false
         }
         val validPinnedIds = pinnedEvents.map { it.id }.toSet()
         if (selectedEventIdsForRegion.any { it !in validPinnedIds }) {
@@ -461,6 +473,61 @@ fun StrikerEditLocationsScreen(
                 }
             }
 
+            // 2a. Batch Link Multiple Strikes to Same Map Location
+            if (personStrikeEvents.isNotEmpty()) {
+                item(key = "batch_location_assign") {
+                    EditLocationsBatchAssignSection(
+                        totalCount = personStrikeEvents.size,
+                        missingCount = missingCount,
+                        isSelectionMode = isBatchLocationMode,
+                        selectedEventIds = selectedEventIdsForBatchLocation,
+                        isDarkTheme = isDarkTheme,
+                        isAr = isAr,
+                        isFr = isFr,
+                        onToggleSelectionMode = {
+                            HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                            if (isBatchLocationMode) {
+                                isBatchLocationMode = false
+                                selectedEventIdsForBatchLocation = emptySet()
+                            } else {
+                                isBatchLocationMode = true
+                                isRegionSelectionMode = false
+                                selectedEventIdsForRegion = emptySet()
+                                selectedRegionFilter = null
+                                if (selectedFilter == EditLocationsFilter.PINNED && missingCount > 0) {
+                                    selectedFilter = EditLocationsFilter.ALL
+                                }
+                            }
+                        },
+                        onSelectAllMissing = {
+                            HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                            val missingIds = unpinnedEvents.map { it.id }.toSet()
+                            selectedEventIdsForBatchLocation = if (missingIds.isNotEmpty() && selectedEventIdsForBatchLocation == missingIds) {
+                                emptySet()
+                            } else {
+                                missingIds
+                            }
+                        },
+                        onSelectAllVisible = {
+                            HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                            val allIds = filteredEvents.map { it.id }.toSet()
+                            selectedEventIdsForBatchLocation = if (allIds.isNotEmpty() && selectedEventIdsForBatchLocation.containsAll(allIds)) {
+                                emptySet()
+                            } else {
+                                allIds
+                            }
+                        },
+                        onConfirmAssignLocation = {
+                            HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                            val chosen = personStrikeEvents.filter { it.id in selectedEventIdsForBatchLocation }
+                            if (chosen.isNotEmpty()) {
+                                batchEventsForLocationAssign = chosen
+                            }
+                        }
+                    )
+                }
+            }
+
             // 2b. Regions & Multi-Location Linking Section
             if (personStrikeEvents.isNotEmpty()) {
                 item(key = "regions_section") {
@@ -480,6 +547,8 @@ fun StrikerEditLocationsScreen(
                                 selectedEventIdsForRegion = emptySet()
                             } else {
                                 isRegionSelectionMode = true
+                                isBatchLocationMode = false
+                                selectedEventIdsForBatchLocation = emptySet()
                                 selectedRegionFilter = null
                                 if (selectedFilter == EditLocationsFilter.MISSING && pinnedCount > 0) {
                                     selectedFilter = EditLocationsFilter.PINNED
@@ -635,17 +704,31 @@ fun StrikerEditLocationsScreen(
                     items = filteredEvents,
                     key = { _, ev -> ev.id }
                 ) { idx, ev ->
+                    val activeBatchSelect = isBatchLocationMode
+                    val activeRegionSelect = !activeBatchSelect && isRegionSelectionMode && ev.hasLocation
+                    val isRowSelected = when {
+                        activeBatchSelect -> selectedEventIdsForBatchLocation.contains(ev.id)
+                        activeRegionSelect -> selectedEventIdsForRegion.contains(ev.id)
+                        else -> false
+                    }
                     StrikeLocationEditCard(
                         index = idx + 1,
                         event = ev,
                         isDarkTheme = isDarkTheme,
                         isAr = isAr,
                         isFr = isFr,
-                        isSelectionMode = isRegionSelectionMode && ev.hasLocation,
-                        isSelectedForRegion = selectedEventIdsForRegion.contains(ev.id),
-                        onToggleSelectForRegion = {
-                            if (ev.hasLocation) {
-                                HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                        isSelectionMode = activeBatchSelect || activeRegionSelect,
+                        isBatchLocationSelection = activeBatchSelect,
+                        isSelectedForBatch = isRowSelected,
+                        onToggleSelect = {
+                            HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                            if (activeBatchSelect) {
+                                selectedEventIdsForBatchLocation = if (selectedEventIdsForBatchLocation.contains(ev.id)) {
+                                    selectedEventIdsForBatchLocation - ev.id
+                                } else {
+                                    selectedEventIdsForBatchLocation + ev.id
+                                }
+                            } else if (activeRegionSelect) {
                                 selectedEventIdsForRegion = if (selectedEventIdsForRegion.contains(ev.id)) {
                                     selectedEventIdsForRegion - ev.id
                                 } else {
@@ -669,6 +752,40 @@ fun StrikerEditLocationsScreen(
                 }
             }
         }
+    }
+
+    // Batch Location Add / Edit Dialog Host (Same location for multiple selected strikes)
+    batchEventsForLocationAssign?.let { chosenEvents ->
+        BatchStrikeLocationDialogHost(
+            targetEvents = chosenEvents,
+            ownerPerson = individual,
+            personStrikeEvents = personStrikeEvents,
+            currentLang = currentLang,
+            isDarkTheme = isDarkTheme,
+            onConfirm = { lat, lng, place ->
+                viewModel.updateStrikeEventsLocationBatch(
+                    eventIds = chosenEvents.map { it.id },
+                    lat = lat,
+                    lng = lng,
+                    placeName = place
+                )
+                batchEventsForLocationAssign = null
+                isBatchLocationMode = false
+                selectedEventIdsForBatchLocation = emptySet()
+            },
+            onClear = {
+                viewModel.updateStrikeEventsLocationBatch(
+                    eventIds = chosenEvents.map { it.id },
+                    lat = null,
+                    lng = null,
+                    placeName = ""
+                )
+                batchEventsForLocationAssign = null
+                isBatchLocationMode = false
+                selectedEventIdsForBatchLocation = emptySet()
+            },
+            onDismiss = { batchEventsForLocationAssign = null }
+        )
     }
 
     // Location Add / Edit Dialog Host
@@ -785,8 +902,9 @@ private fun StrikeLocationEditCard(
     isAr: Boolean,
     isFr: Boolean,
     isSelectionMode: Boolean,
-    isSelectedForRegion: Boolean,
-    onToggleSelectForRegion: () -> Unit,
+    isBatchLocationSelection: Boolean,
+    isSelectedForBatch: Boolean,
+    onToggleSelect: () -> Unit,
     onEditOrAddLocation: () -> Unit,
     onOpenRegionLink: () -> Unit,
     onUnlinkRegion: () -> Unit
@@ -816,13 +934,15 @@ private fun StrikeLocationEditCard(
         String.format(Locale.US, "%.5f, %.5f", event.lat, event.lng)
     } else null
 
+    val selectionAccent = if (isBatchLocationSelection) palette.amberAccent else palette.verifiedEmerald
+
     EditorialSectionCard(
         palette = palette,
         modifier = Modifier
             .fillMaxWidth()
             .then(
                 if (isSelectionMode) {
-                    Modifier.clickable(onClick = onToggleSelectForRegion)
+                    Modifier.clickable(onClick = onToggleSelect)
                 } else {
                     Modifier
                 }
@@ -831,7 +951,7 @@ private fun StrikeLocationEditCard(
         cornerRadius = 20.dp,
         contentPadding = 14.dp,
         borderColor = when {
-            isSelectedForRegion -> palette.verifiedEmerald
+            isSelectedForBatch -> selectionAccent
             event.hasLocation -> categoryColor.copy(alpha = 0.42f)
             else -> palette.cardBorder
         }
@@ -840,7 +960,7 @@ private fun StrikeLocationEditCard(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Top Row: Index, Category Badge, Count, Date/Time (or Region Select Checkbox)
+            // Top Row: Index, Category Badge, Count, Date/Time (or Selection Checkbox)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -853,17 +973,23 @@ private fun StrikeLocationEditCard(
                 ) {
                     if (isSelectionMode) {
                         IconButton(
-                            onClick = onToggleSelectForRegion,
-                            modifier = Modifier.testTag("edit_locations_select_row_${event.id}")
+                            onClick = onToggleSelect,
+                            modifier = Modifier.testTag(
+                                if (isBatchLocationSelection) {
+                                    "edit_locations_batch_select_row_${event.id}"
+                                } else {
+                                    "edit_locations_select_row_${event.id}"
+                                }
+                            )
                         ) {
                             Icon(
-                                imageVector = if (isSelectedForRegion) {
+                                imageVector = if (isSelectedForBatch) {
                                     Icons.Default.CheckBox
                                 } else {
                                     Icons.Default.CheckBoxOutlineBlank
                                 },
-                                contentDescription = if (isAr) "تحديد الموقع للربط" else "Select location for region",
-                                tint = if (isSelectedForRegion) palette.verifiedEmerald else palette.inkMuted,
+                                contentDescription = if (isAr) "تحديد الضربة" else "Select strike",
+                                tint = if (isSelectedForBatch) selectionAccent else palette.inkMuted,
                                 modifier = Modifier.size(22.dp)
                             )
                         }

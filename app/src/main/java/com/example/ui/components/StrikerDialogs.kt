@@ -1427,3 +1427,73 @@ fun StrikeEventLocationDialogHost(
         )
     }
 }
+
+@Composable
+fun BatchStrikeLocationDialogHost(
+    targetEvents: List<StrikeEvent>,
+    ownerPerson: Individual?,
+    personStrikeEvents: List<StrikeEvent>,
+    currentLang: String,
+    isDarkTheme: Boolean,
+    onConfirm: (lat: Double, lng: Double, placeName: String) -> Unit,
+    onClear: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    if (targetEvents.isEmpty()) return
+    val isAr = currentLang == "ar"
+    val isFr = currentLang == "fr"
+    val count = targetEvents.size
+    val seedEvent = targetEvents.firstOrNull { it.hasLocation } ?: targetEvents.first()
+    val seedLat = seedEvent.lat ?: ownerPerson?.firstStrikeLat
+    val seedLng = seedEvent.lng ?: ownerPerson?.firstStrikeLng
+    val seedPlace = seedEvent.placeName.ifBlank { ownerPerson?.firstStrikePlaceName.orEmpty() }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = true
+        )
+    ) {
+        val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
+        SideEffect {
+            dialogWindow?.setLayout(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            dialogWindow?.setBackgroundDrawableResource(android.R.color.transparent)
+        }
+        val ownerMappedPoints = remember(ownerPerson, personStrikeEvents) {
+            MapStyleHelper.collectAllMappedPoints(
+                listOfNotNull(ownerPerson),
+                personStrikeEvents
+            )
+        }
+        FirstStrikeLocationPickerDialog(
+            initialLat = seedLat,
+            initialLng = seedLng,
+            initialPlaceName = seedPlace,
+            currentLang = currentLang,
+            isDarkTheme = isDarkTheme,
+            titleOverride = when {
+                isAr -> "موقع مشترك لـ $count ضربات (${seedEvent.individualName})"
+                isFr -> "Lieu commun pour $count strikes (${seedEvent.individualName})"
+                else -> "Shared Location for $count Strikes (${seedEvent.individualName})"
+            },
+            confirmLabelOverride = when {
+                isAr -> "تطبيق على $count ضربات"
+                isFr -> "Appliquer à $count strikes"
+                else -> "Apply to $count Strikes"
+            },
+            allowCategorySelection = false,
+            initialIsFirstStrike = false,
+            personName = seedEvent.individualName,
+            existingPersonLocations = ownerMappedPoints,
+            onConfirmWithCategory = null,
+            onConfirm = onConfirm,
+            onClear = onClear,
+            onDismiss = onDismiss
+        )
+    }
+}
+

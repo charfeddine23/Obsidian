@@ -2584,6 +2584,61 @@ class IndividualViewModel(
         }
     }
 
+    fun updateStrikeEventsLocationBatch(
+        eventIds: List<Long>,
+        lat: Double?,
+        lng: Double?,
+        placeName: String
+    ) {
+        val uniqueIds = eventIds.distinct()
+        if (uniqueIds.isEmpty()) return
+        val lang = currentLanguage.value
+        val validCoords = lat != null && lng != null && lat.isFinite() && lng.isFinite()
+        val cleanPlace = com.example.data.map.NominatimGeocoder.stripTifinagh(placeName).trim()
+        viewModelScope.launch {
+            val updatedEvents = withContext(Dispatchers.IO) {
+                val updated = repository.updateStrikeEventsLocationBatch(
+                    eventIds = uniqueIds,
+                    lat = if (validCoords) lat else null,
+                    lng = if (validCoords) lng else null,
+                    placeName = if (validCoords) cleanPlace else ""
+                )
+                val repo = cloudRepository
+                if (repo != null && isAutoCloudSyncEnabled.value && repo.currentUidOrNull() != null) {
+                    updated.forEach { repo.upsertStrikeEvent(it) }
+                    updated.map { it.individualId }.distinct().forEach { ownerId ->
+                        repository.getIndividualById(ownerId)?.let { repo.upsertIndividual(it) }
+                    }
+                }
+                if (validCoords && updated.any { it.isFirstStrike }) {
+                    evaluateMapAndStrikeSpecialFrames()
+                }
+                updated
+            }
+            if (updatedEvents.isNotEmpty()) {
+                val count = updatedEvents.size
+                val label = cleanPlace.ifBlank {
+                    if (validCoords) "%.4f, %.4f".format(Locale.US, lat, lng) else ""
+                }
+                emitMessage(
+                    if (validCoords) {
+                        when (lang) {
+                            "ar" -> "تم تعيين الموقع ($label) لـ $count ضربات"
+                            "fr" -> "Lieu ($label) appliqué à $count strikes"
+                            else -> "Location ($label) assigned to $count strike(s)"
+                        }
+                    } else {
+                        when (lang) {
+                            "ar" -> "تم مسح الموقع لـ $count ضربات"
+                            "fr" -> "Lieu effacé pour $count strikes"
+                            else -> "Location cleared for $count strike(s)"
+                        }
+                    }
+                )
+            }
+        }
+    }
+
     fun linkLocationsToRegion(eventIds: List<Long>, regionName: String) {
         val lang = currentLanguage.value
         val cleanRegion = com.example.data.map.NominatimGeocoder.stripTifinagh(regionName)

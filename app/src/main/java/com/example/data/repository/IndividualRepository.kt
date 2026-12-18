@@ -510,6 +510,41 @@ class IndividualRepository(
         }
     }
 
+    suspend fun updateStrikeEventsLocationBatch(
+        eventIds: List<Long>,
+        lat: Double?,
+        lng: Double?,
+        placeName: String
+    ): List<StrikeEvent> {
+        val uniqueIds = eventIds.distinct()
+        if (uniqueIds.isEmpty()) return emptyList()
+        val hasCoords = lat != null && lng != null && lat.isFinite() && lng.isFinite()
+        val validLat = if (hasCoords) lat else null
+        val validLng = if (hasCoords) lng else null
+        val cleanPlace = if (hasCoords) {
+            com.example.data.map.NominatimGeocoder.stripTifinagh(placeName).trim()
+        } else {
+            ""
+        }
+        strikeEventDao.updateEventsLocationBatch(
+            eventIds = uniqueIds,
+            lat = validLat,
+            lng = validLng,
+            placeName = cleanPlace
+        )
+        val updatedEvents = strikeEventDao.getEventsByIds(uniqueIds)
+        if (hasCoords && validLat != null && validLng != null) {
+            updatedEvents
+                .filter { it.isFirstStrike }
+                .map { it.individualId }
+                .distinct()
+                .forEach { ownerId ->
+                    dao.updateFirstStrikeLocation(ownerId, validLat, validLng, cleanPlace)
+                }
+        }
+        return updatedEvents
+    }
+
     suspend fun getStrikeEventsByIds(eventIds: List<Long>): List<StrikeEvent> {
         val uniqueIds = eventIds.distinct()
         if (uniqueIds.isEmpty()) return emptyList()
