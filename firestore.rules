@@ -110,6 +110,7 @@ service cloud.firestore {
           'cTags',
           'fTags',
           'dType',
+          'syncId',
           'createdAt',
           'updatedAt'
         ]) &&
@@ -120,23 +121,25 @@ service cloud.firestore {
         data.fullName.size() <= 200 &&
         data.type is string &&
         data.type in ['M', 'G', 'TS', 'FG'] &&
-        data.length is number && data.length >= 0 &&
-        data.width is number && data.width >= 0 &&
-        data.size is number && data.size >= 0 &&
-        data.sScore is number && data.sScore >= 0 &&
-        data.fScore is number && data.fScore >= 0 &&
-        data.cScore is number && data.cScore >= 0 &&
-        data.boost is number && data.boost >= 0 &&
-        data.strikeCount is int && data.strikeCount >= 0 &&
+        data.length is number && data.length >= 0 && data.length <= 1000000 &&
+        data.width is number && data.width >= 0 && data.width <= 1000000 &&
+        data.size is number && data.size >= 0 && data.size <= 10000000 &&
+        data.sScore is number && data.sScore >= 0 && data.sScore <= 1000000 &&
+        data.fScore is number && data.fScore >= 0 && data.fScore <= 1000000 &&
+        data.cScore is number && data.cScore >= 0 && data.cScore <= 1000000 &&
+        data.boost is number && data.boost >= 0 && data.boost <= 10000000 &&
+        data.strikeCount is int && data.strikeCount >= 0 && data.strikeCount <= 1000000 &&
         data.phoneNumber is string && data.phoneNumber.size() <= 64 &&
-        data.clientUpdatedAt is int && data.clientUpdatedAt >= 0 &&
+        data.clientUpdatedAt is int && data.clientUpdatedAt >= 0 && data.clientUpdatedAt <= 4102444800000 &&
         (!('firstStrikeLat' in data) || data.firstStrikeLat == null || (data.firstStrikeLat is number && data.firstStrikeLat >= -90 && data.firstStrikeLat <= 90)) &&
         (!('firstStrikeLng' in data) || data.firstStrikeLng == null || (data.firstStrikeLng is number && data.firstStrikeLng >= -180 && data.firstStrikeLng <= 180)) &&
+        (('firstStrikeLat' in data && data.firstStrikeLat != null) == ('firstStrikeLng' in data && data.firstStrikeLng != null)) &&
         data.firstStrikePlaceName is string && data.firstStrikePlaceName.size() <= 250 &&
         data.sTags is string && data.sTags.size() <= 200 &&
         data.cTags is string && data.cTags.size() <= 200 &&
         data.fTags is string && data.fTags.size() <= 200 &&
         (!('dType' in data) || data.dType == null || (data.dType is string && data.dType.size() <= 80)) &&
+        (!('syncId' in data) || data.syncId == null || (data.syncId is string && data.syncId.size() <= 64)) &&
         data.createdAt is timestamp && data.createdAt <= request.time &&
         data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
@@ -176,6 +179,8 @@ service cloud.firestore {
           'placeName',
           'regionName',
           'firstStrike',
+          'syncId',
+          'individualSyncId',
           'createdAt',
           'updatedAt'
         ]) &&
@@ -185,16 +190,19 @@ service cloud.firestore {
         data.year is int && data.year >= 1950 && data.year <= 2100 &&
         data.date is string && data.date.size() >= 1 && data.date.size() <= 32 &&
         data.time is string && data.time.size() <= 32 &&
-        data.count is int && data.count >= 1 &&
+        data.count is int && data.count >= 1 && data.count <= 100000 &&
         data.strikeType is string && data.strikeType.size() >= 1 && data.strikeType.size() <= 64 &&
-        data.performanceValue is number && data.performanceValue >= 0 &&
+        data.performanceValue is number && data.performanceValue >= 0 && data.performanceValue <= 10000000 &&
         data.notes is string && data.notes.size() <= 1000 &&
-        data.clientTimestamp is int && data.clientTimestamp >= 0 &&
+        data.clientTimestamp is int && data.clientTimestamp >= 0 && data.clientTimestamp <= 4102444800000 &&
         (!('lat' in data) || data.lat == null || (data.lat is number && data.lat >= -90 && data.lat <= 90)) &&
         (!('lng' in data) || data.lng == null || (data.lng is number && data.lng >= -180 && data.lng <= 180)) &&
+        (('lat' in data && data.lat != null) == ('lng' in data && data.lng != null)) &&
         data.placeName is string && data.placeName.size() <= 250 &&
         (!('regionName' in data) || data.regionName == null || (data.regionName is string && data.regionName.size() <= 120)) &&
         data.firstStrike is bool &&
+        (!('syncId' in data) || data.syncId == null || (data.syncId is string && data.syncId.size() <= 64)) &&
+        (!('individualSyncId' in data) || data.individualSyncId == null || (data.individualSyncId is string && data.individualSyncId.size() <= 64)) &&
         data.createdAt is timestamp && data.createdAt <= request.time &&
         data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
@@ -217,11 +225,11 @@ service cloud.firestore {
           'updatedAt'
         ]) &&
         data.stateType is string &&
-        data.stateType in ['flame_state', 'profile_state', 'roadmap_state', 'xp_engine_state', 'preferences_state', 'knowledge_graph_state'] &&
+        data.stateType in ['flame_state', 'profile_state', 'roadmap_state', 'xp_engine_state', 'preferences_state', 'knowledge_graph_state', 'tombstones_state'] &&
         data.stateType == stateDocId &&
         data.schemaVersion is int && data.schemaVersion >= 1 && data.schemaVersion <= 100 &&
-        data.clientUpdatedAt is int && data.clientUpdatedAt >= 0 &&
-        data.payload is map &&
+        data.clientUpdatedAt is int && data.clientUpdatedAt >= 0 && data.clientUpdatedAt <= 4102444800000 &&
+        data.payload is map && data.payload.size() <= 100 &&
         data.createdAt is timestamp && data.createdAt <= request.time &&
         data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
@@ -278,6 +286,7 @@ service cloud.firestore {
             'cTags',
             'fTags',
             'dType',
+            'syncId',
             'updatedAt'
           ]);
         allow delete: if isOwner(userId);
@@ -309,6 +318,8 @@ service cloud.firestore {
             'placeName',
             'regionName',
             'firstStrike',
+            'syncId',
+            'individualSyncId',
             'updatedAt'
           ]);
         allow delete: if isOwner(userId);

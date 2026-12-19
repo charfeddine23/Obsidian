@@ -5,7 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.AppDatabase
 import com.example.data.local.DefaultRecordsSeed
-import com.example.data.local.SecurityPreferences
+import com.example.data.local.DefaultRecordsSeedPrefs
 import com.example.data.model.Individual
 import com.example.data.repository.IndividualRepository
 import kotlinx.coroutines.runBlocking
@@ -93,7 +93,7 @@ class DefaultRecordsSeedTest {
 
         // Fresh device DB: seeds all 48 records + 707 yearly historical events
         assertTrue(DefaultRecordsSeed.seedIfEmpty(context, repository, allowInRobolectric = true))
-        val prefs = SecurityPreferences(context)
+        val prefs = DefaultRecordsSeedPrefs(context)
         assertTrue(prefs.hasSeededDefaultRecords)
         assertTrue(prefs.hasAppliedDefaultSpecsV2)
         assertTrue(prefs.hasAppliedDefaultRecordsV3)
@@ -159,7 +159,7 @@ class DefaultRecordsSeedTest {
                 )
             }
         }
-        val prefs = SecurityPreferences(context)
+        val prefs = DefaultRecordsSeedPrefs(context)
         prefs.hasSeededDefaultRecords = true
         prefs.hasAppliedDefaultSpecsV2 = true
         prefs.hasAppliedDefaultRecordsV3 = false
@@ -200,7 +200,7 @@ class DefaultRecordsSeedTest {
         repository.replaceHistoricalStrikesForIndividual(ayachBefore.id, emptyList(), lang = "ar")
         repository.save(ayachBefore.copy(strikeCount = 10))
 
-        val prefs = SecurityPreferences(context)
+        val prefs = DefaultRecordsSeedPrefs(context)
         prefs.hasAppliedDefaultRecordsV3 = true
         prefs.hasAppliedDefaultRecordsV4 = false
 
@@ -238,7 +238,7 @@ class DefaultRecordsSeedTest {
         )
 
         assertFalse(DefaultRecordsSeed.seedIfEmpty(context, repository, allowInRobolectric = true))
-        val prefs = SecurityPreferences(context)
+        val prefs = DefaultRecordsSeedPrefs(context)
         assertTrue(prefs.hasSeededDefaultRecords)
         assertTrue(prefs.hasAppliedDefaultRecordsV3)
         val individuals = repository.getAllIndividualsList()

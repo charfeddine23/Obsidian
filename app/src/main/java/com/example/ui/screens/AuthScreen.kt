@@ -118,12 +118,12 @@ fun ObsidianAuthScreen(
 
     // Form inputs
     var loginEmail by rememberSaveable { mutableStateOf("") }
-    var loginPassword by rememberSaveable { mutableStateOf("") }
+    var loginPassword by remember { mutableStateOf("") }
     var regFirstName by rememberSaveable { mutableStateOf("") }
     var regLastName by rememberSaveable { mutableStateOf("") }
     var regEmail by rememberSaveable { mutableStateOf("") }
-    var regPassword by rememberSaveable { mutableStateOf("") }
-    var regConfirmPassword by rememberSaveable { mutableStateOf("") }
+    var regPassword by remember { mutableStateOf("") }
+    var regConfirmPassword by remember { mutableStateOf("") }
     var resetEmail by rememberSaveable { mutableStateOf("") }
     var guestUsername by rememberSaveable { mutableStateOf("") }
 

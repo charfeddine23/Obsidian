@@ -372,7 +372,7 @@ class RulesAuditFixesTest {
         repository.replaceHistoricalStrikesForIndividual(ayach.id, listOf(2012 to 2, 2013 to 3), "ar")
         repository.save(repository.getIndividualById(ayach.id)!!.copy(strikeCount = 8))
 
-        val prefs = SecurityPreferences(app)
+        val prefs = com.example.data.local.DefaultRecordsSeedPrefs(app)
         prefs.hasAppliedDefaultRecordsV4 = false
 
         assertTrue(DefaultRecordsSeed.seedIfEmpty(app, repository, allowInRobolectric = true))

@@ -2,9 +2,6 @@ package com.example.ui.viewmodel
 
 import android.app.Application
 import android.content.Context
-import android.net.ConnectivityManager
-import android.net.Network
-import android.net.NetworkCapabilities
 import android.net.Uri
 import android.util.Log
 import androidx.compose.runtime.mutableStateOf
@@ -32,9 +29,11 @@ import com.example.data.roadmap.RewardType
 import com.example.data.roadmap.TaskItem
 import com.example.data.roadmap.XpCalculationEngine
 import com.example.data.roadmap.XpHistoryEntry
+import com.example.data.remote.CloudModelMapper
 import com.example.data.remote.CloudSyncStatus
 import com.example.data.remote.FirestoreCloudRepository
 import com.example.ui.map.isRobolectricRuntime
+import com.example.util.ConnectivityMonitor
 import com.example.util.SmartSearchMatcher
 import com.example.data.update.AppUpdateManager
 import com.example.data.update.AppUpdateState
@@ -115,9 +114,8 @@ class IndividualViewModel(
 
     // Security, Fingerprint Authentication, Screenshot Protection, Haptics & Auto-Update
     val isFingerprintLockEnabled = mutableStateOf(securityPrefs.isFingerprintLockEnabled)
-    val isScreenshotBlockingEnabled = mutableStateOf(securityPrefs.isScreenshotBlockingEnabled)
-    private val _isScreenshotBlockingEnabledFlow = MutableStateFlow(securityPrefs.isScreenshotBlockingEnabled)
-    val isScreenshotBlockingEnabledFlow: StateFlow<Boolean> = _isScreenshotBlockingEnabledFlow.asStateFlow()
+    private val _isScreenshotBlockingEnabled = MutableStateFlow(securityPrefs.isScreenshotBlockingEnabled)
+    val isScreenshotBlockingEnabled: StateFlow<Boolean> = _isScreenshotBlockingEnabled.asStateFlow()
     val isHapticFeedbackEnabled = mutableStateOf(securityPrefs.isHapticFeedbackEnabled)
     val isAutoUpdateEnabled = mutableStateOf(securityPrefs.isAutoUpdateEnabled)
     val isAutoCloudSyncEnabled = mutableStateOf(securityPrefs.isAutoCloudSyncEnabled)
@@ -147,20 +145,24 @@ class IndividualViewModel(
     val cloudSyncStatus: StateFlow<CloudSyncStatus> = _cloudSyncStatus.asStateFlow()
     private var syncedSessionUid: String? = null
     private var authSyncJob: Job? = null
+    private var offlineWipeJob: Job? = null
     private var manualCloudSyncJob: Job? = null
     private var manualCloudRestoreJob: Job? = null
     private var cloudSubsystemsDebounceJob: Job? = null
     private var realtimePullDebounceJob: Job? = null
     private var cloudRetryJob: Job? = null
     private var detachRealtimeListeners: (() -> Unit)? = null
-    private var registeredConnectivityManager: ConnectivityManager? = null
-    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private var connectivityMonitor: ConnectivityMonitor? = null
 
     private val retryLock = Any()
     private val pendingUpsertIndividualIds = LinkedHashSet<Long>()
     private val pendingUpsertEventIds = LinkedHashSet<Long>()
-    private val pendingDeleteEventIds = LinkedHashSet<Long>()
+    private val pendingDeleteEventDocIds = LinkedHashSet<String>()
+    private val pendingDeleteIndividualDocs = LinkedHashMap<String, List<String>>()
     private var pendingSubsystemsDirty: Boolean = false
+
+    private val _isSigningOut = MutableStateFlow(false)
+    val isSigningOut: StateFlow<Boolean> = _isSigningOut.asStateFlow()
 
     @Volatile
     private var isSigningOutSession: Boolean = false
@@ -178,13 +180,7 @@ class IndividualViewModel(
 
     private fun computeInitialNetworkOnline(app: Application): Boolean {
         testNetworkOnlineOverride?.let { return it }
-        if (isRobolectricRuntime()) return true
-        val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
-        return runCatching {
-            val active = cm.activeNetwork ?: return false
-            val caps = cm.getNetworkCapabilities(active) ?: return false
-            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-        }.getOrDefault(false)
+        return ConnectivityMonitor.isNetworkValidatedOnline(app)
     }
 
     private fun offlineModeErrorMessage(lang: String): String = when (lang) {
@@ -216,40 +212,13 @@ class IndividualViewModel(
 
     private fun registerConnectivityObserver(app: Application) {
         if (isRobolectricRuntime()) return
-        val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
-        val callback = object : ConnectivityManager.NetworkCallback() {
-            override fun onAvailable(network: Network) {
-                if (testNetworkOnlineOverride != null) return
-                handleNetworkStateTransition(true)
-            }
-
-            override fun onLost(network: Network) {
-                if (testNetworkOnlineOverride != null) return
-                val stillOnline = runCatching {
-                    val active = cm.activeNetwork ?: return@runCatching false
-                    val caps = cm.getNetworkCapabilities(active) ?: return@runCatching false
-                    caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                }.getOrDefault(false)
-                handleNetworkStateTransition(stillOnline)
-            }
-
-            override fun onCapabilitiesChanged(
-                network: Network,
-                networkCapabilities: NetworkCapabilities
-            ) {
-                if (testNetworkOnlineOverride != null) return
-                val online = networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                handleNetworkStateTransition(online)
-            }
+        connectivityMonitor?.stop()
+        val monitor = ConnectivityMonitor(app) { online ->
+            if (testNetworkOnlineOverride != null) return@ConnectivityMonitor
+            handleNetworkStateTransition(online)
         }
-        val registered = runCatching {
-            cm.registerDefaultNetworkCallback(callback)
-            true
-        }.getOrDefault(false)
-        if (registered) {
-            registeredConnectivityManager = cm
-            networkCallback = callback
-        }
+        monitor.start()
+        connectivityMonitor = monitor
     }
 
     private fun handleNetworkStateTransition(online: Boolean) {
@@ -268,7 +237,8 @@ class IndividualViewModel(
         synchronized(retryLock) {
             pendingUpsertIndividualIds.clear()
             pendingUpsertEventIds.clear()
-            pendingDeleteEventIds.clear()
+            pendingDeleteEventDocIds.clear()
+            pendingDeleteIndividualDocs.clear()
             pendingSubsystemsDirty = false
         }
         cloudRetryJob?.cancel()
@@ -278,14 +248,21 @@ class IndividualViewModel(
     private fun enqueueCloudRetry(
         individualIds: Collection<Long> = emptyList(),
         eventIds: Collection<Long> = emptyList(),
-        deleteEventIds: Collection<Long> = emptyList(),
+        deleteEventDocIds: Collection<String> = emptyList(),
+        deleteIndividualDocs: Map<String, List<String>> = emptyMap(),
         subsystemsDirty: Boolean = false
     ) {
         if (!_isNetworkOnline.value || isOfflineBlanked || isSigningOutSession) return
         synchronized(retryLock) {
             pendingUpsertIndividualIds.addAll(individualIds.filter { it > 0L })
             pendingUpsertEventIds.addAll(eventIds.filter { it > 0L })
-            pendingDeleteEventIds.addAll(deleteEventIds.filter { it > 0L })
+            pendingDeleteEventDocIds.addAll(deleteEventDocIds.filter { it.isNotBlank() })
+            deleteIndividualDocs.forEach { (indDocId, evDocIds) ->
+                if (indDocId.isNotBlank()) {
+                    val existing = pendingDeleteIndividualDocs[indDocId].orEmpty()
+                    pendingDeleteIndividualDocs[indDocId] = (existing + evDocIds).distinct()
+                }
+            }
             if (subsystemsDirty) pendingSubsystemsDirty = true
         }
         schedulePendingCloudRetryLocked()
@@ -306,19 +283,22 @@ class IndividualViewModel(
         if (!_isNetworkOnline.value || isOfflineBlanked || isSigningOutSession || repo.currentUidOrNull() == null) return
         val indIds: List<Long>
         val evtIds: List<Long>
-        val delIds: List<Long>
+        val delEvtDocIds: List<String>
+        val delIndDocs: Map<String, List<String>>
         val subDirty: Boolean
         synchronized(retryLock) {
             indIds = pendingUpsertIndividualIds.toList()
             evtIds = pendingUpsertEventIds.toList()
-            delIds = pendingDeleteEventIds.toList()
+            delEvtDocIds = pendingDeleteEventDocIds.toList()
+            delIndDocs = LinkedHashMap(pendingDeleteIndividualDocs)
             subDirty = pendingSubsystemsDirty
             pendingUpsertIndividualIds.clear()
             pendingUpsertEventIds.clear()
-            pendingDeleteEventIds.clear()
+            pendingDeleteEventDocIds.clear()
+            pendingDeleteIndividualDocs.clear()
             pendingSubsystemsDirty = false
         }
-        if (indIds.isEmpty() && evtIds.isEmpty() && delIds.isEmpty() && !subDirty) return
+        if (indIds.isEmpty() && evtIds.isEmpty() && delEvtDocIds.isEmpty() && delIndDocs.isEmpty() && !subDirty) return
 
         val inds = indIds.mapNotNull { repository.getIndividualById(it) }
         val evts = if (evtIds.isNotEmpty()) repository.getStrikeEventsByIds(evtIds) else emptyList()
@@ -332,11 +312,20 @@ class IndividualViewModel(
                 lastLocalCloudWriteCompletedAtMillis = System.currentTimeMillis()
             }
         }
-        for (delId in delIds) {
-            val ok = repo.deleteStrikeEvent(delId)
+        for ((indDocId, evDocIds) in delIndDocs) {
+            val ok = repo.deleteIndividualDocs(indDocId, evDocIds)
             if (!ok) {
                 allOk = false
-                enqueueCloudRetry(deleteEventIds = listOf(delId))
+                enqueueCloudRetry(deleteIndividualDocs = mapOf(indDocId to evDocIds))
+            } else {
+                lastLocalCloudWriteCompletedAtMillis = System.currentTimeMillis()
+            }
+        }
+        for (delDocId in delEvtDocIds) {
+            val ok = repo.deleteStrikeEventDoc(delDocId)
+            if (!ok) {
+                allOk = false
+                enqueueCloudRetry(deleteEventDocIds = listOf(delDocId))
             } else {
                 lastLocalCloudWriteCompletedAtMillis = System.currentTimeMillis()
             }
@@ -392,9 +381,16 @@ class IndividualViewModel(
         _focusedIndividualId.value = null
         _isDataEntryOpen.value = false
         _cloudSyncStatus.value = CloudSyncStatus.Error(offlineModeErrorMessage(currentLanguage.value))
-        viewModelScope.launch(Dispatchers.IO) {
+        offlineWipeJob?.cancel()
+        offlineWipeJob = viewModelScope.launch(Dispatchers.IO) {
             runCatching { repository.clearAllLocalRecords() }
                 .onFailure { Log.w("IndividualViewModel", "Offline Room wipe failed", it) }
+            runCatching {
+                appCtx.getSharedPreferences("obsidian_crash_diag", Context.MODE_PRIVATE)
+                    .edit()
+                    .clear()
+                    .commit()
+            }
             suppressCloudAutoSyncUntilMillis = System.currentTimeMillis() + 2_000L
         }
     }
@@ -423,12 +419,12 @@ class IndividualViewModel(
         detachRealtimeListeners?.invoke()
         detachRealtimeListeners = repo.startRealtimeListeners(uid) { _ ->
             if (!_isNetworkOnline.value || isOfflineBlanked || isSigningOutSession) return@startRealtimeListeners
-            if (System.currentTimeMillis() - lastLocalCloudWriteCompletedAtMillis < 2_500L) return@startRealtimeListeners
+            if (repo.isInFlightOrRecentWrite()) return@startRealtimeListeners
             realtimePullDebounceJob?.cancel()
             realtimePullDebounceJob = viewModelScope.launch {
                 delay(650L)
                 if (!_isNetworkOnline.value || isOfflineBlanked || isSigningOutSession) return@launch
-                if (System.currentTimeMillis() - lastLocalCloudWriteCompletedAtMillis < 2_500L) return@launch
+                if (repo.isInFlightOrRecentWrite()) return@launch
                 try {
                     isApplyingCloudSnapshot = true
                     suppressCloudAutoSyncUntilMillis = System.currentTimeMillis() + 4_000L
@@ -477,8 +473,7 @@ class IndividualViewModel(
         _themeMode.value = securityPrefs.themeMode
         _liquidGlassConfig.value = securityPrefs.liquidGlassConfig
         isFingerprintLockEnabled.value = securityPrefs.isFingerprintLockEnabled
-        isScreenshotBlockingEnabled.value = securityPrefs.isScreenshotBlockingEnabled
-        _isScreenshotBlockingEnabledFlow.value = securityPrefs.isScreenshotBlockingEnabled
+        _isScreenshotBlockingEnabled.value = securityPrefs.isScreenshotBlockingEnabled
         isHapticFeedbackEnabled.value = securityPrefs.isHapticFeedbackEnabled
         isAutoUpdateEnabled.value = securityPrefs.isAutoUpdateEnabled
         isAutoCloudSyncEnabled.value = securityPrefs.isAutoCloudSyncEnabled
@@ -507,6 +502,12 @@ class IndividualViewModel(
                 }
             )
             try {
+                // Ensure any in-flight offline Room wipe finishes before restoring cloud records
+                offlineWipeJob?.let { pendingWipe ->
+                    pendingWipe.cancel()
+                    runCatching { pendingWipe.join() }
+                    offlineWipeJob = null
+                }
                 isApplyingCloudSnapshot = true
                 suppressCloudAutoSyncUntilMillis = System.currentTimeMillis() + 4_000L
                 val result = repo.initialSyncOnSignIn(repository, currentLanguage.value)
@@ -645,8 +646,29 @@ class IndividualViewModel(
             return SignOutSyncResult.Blocked(msg)
         }
         val repo = cloudRepository ?: return SignOutSyncResult.Allowed
-        val uid = repo.currentUidOrNull() ?: return SignOutSyncResult.Allowed
+        val uid = repo.currentUidOrNull() ?: run {
+            val msg = signOutBlockedFailedMessage(
+                lang,
+                when (lang) {
+                    "ar" -> "لا توجد جلسة مصادقة نشطة."
+                    "fr" -> "Aucune session authentifiée active."
+                    else -> "No active authenticated session."
+                }
+            )
+            _cloudSyncStatus.value = CloudSyncStatus.Error(msg)
+            return SignOutSyncResult.Blocked(msg)
+        }
+        if (authSyncJob?.isActive == true || isApplyingCloudSnapshot) {
+            val busyMsg = when (lang) {
+                "ar" -> "جاري تنفيذ مزامنة حالية، يرجى الانتظار لحظة ثم إعادة المحاولة."
+                "fr" -> "Synchronisation en cours, veuillez patienter avant de vous déconnecter."
+                else -> "Initial sync is still running. Please wait a moment and retry sign-out."
+            }
+            _cloudSyncStatus.value = CloudSyncStatus.Syncing(busyMsg)
+            return SignOutSyncResult.Blocked(busyMsg)
+        }
 
+        _isSigningOut.value = true
         manualCloudSyncJob?.cancel()
         manualCloudSyncJob = null
         manualCloudRestoreJob?.cancel()
@@ -699,6 +721,8 @@ class IndividualViewModel(
             val err = signOutBlockedFailedMessage(lang, t.localizedMessage ?: "Network error")
             _cloudSyncStatus.value = CloudSyncStatus.Error(err)
             SignOutSyncResult.Blocked(err)
+        } finally {
+            _isSigningOut.value = false
         }
     }
 
@@ -973,8 +997,11 @@ class IndividualViewModel(
                 if (isSigningOutSession || isOfflineBlanked || !_isNetworkOnline.value) return@launch
                 val ind = repository.getIndividualById(individualId)
                 val events = if (eventId > 0L) {
-                    repository.getEventsForIndividualList(individualId)
-                        .filter { it.id == eventId || it.timestamp >= System.currentTimeMillis() - 10_000L }
+                    repository.getRecentEventsForIndividual(
+                        individualId = individualId,
+                        eventId = eventId,
+                        sinceMillis = System.currentTimeMillis() - 10_000L
+                    )
                 } else {
                     emptyList()
                 }
@@ -1446,13 +1473,8 @@ class IndividualViewModel(
         super.onCleared()
         detachRealtimeListeners?.invoke()
         detachRealtimeListeners = null
-        val cm = registeredConnectivityManager
-        val cb = networkCallback
-        if (cm != null && cb != null) {
-            runCatching { cm.unregisterNetworkCallback(cb) }
-        }
-        registeredConnectivityManager = null
-        networkCallback = null
+        connectivityMonitor?.stop()
+        connectivityMonitor = null
     }
 
     private suspend fun syncTelemetryWithEngine(
@@ -2255,8 +2277,7 @@ class IndividualViewModel(
 
     fun setScreenshotBlockingEnabled(enabled: Boolean) {
         securityPrefs.isScreenshotBlockingEnabled = enabled
-        isScreenshotBlockingEnabled.value = enabled
-        _isScreenshotBlockingEnabledFlow.value = enabled
+        _isScreenshotBlockingEnabled.value = enabled
         scheduleSubsystemsCloudSync()
         viewModelScope.launch {
             val msg = if (enabled) {
@@ -3001,15 +3022,20 @@ class IndividualViewModel(
     fun deleteIndividual(individual: Individual) {
         if (!isCloudMutationAllowed()) return
         viewModelScope.launch {
-            val eventIds = withContext(Dispatchers.IO) {
-                repository.getEventsForIndividualList(individual.id).map { it.id }
+            val eventDocIds = withContext(Dispatchers.IO) {
+                repository.getEventsForIndividualList(individual.id).map { CloudModelMapper.strikeEventDocId(it) }
             }
+            val indDocId = CloudModelMapper.individualDocId(individual)
             repository.delete(individual)
             cloudRepository?.takeIf { isAutoCloudSyncEnabled.value && it.currentUidOrNull() != null }
                 ?.let { repo ->
                     withContext(Dispatchers.IO) {
-                        val ok = repo.deleteIndividualAndEvents(individual.id, eventIds)
-                        if (ok) lastLocalCloudWriteCompletedAtMillis = System.currentTimeMillis()
+                        val ok = repo.deleteIndividualDocs(indDocId, eventDocIds)
+                        if (ok) {
+                            lastLocalCloudWriteCompletedAtMillis = System.currentTimeMillis()
+                        } else {
+                            enqueueCloudRetry(deleteIndividualDocs = mapOf(indDocId to eventDocIds))
+                        }
                     }
                 }
             if (_selectedStrikeId.value == individual.id) {
@@ -3445,7 +3471,8 @@ class IndividualViewModel(
             cloudRepository?.takeIf { isAutoCloudSyncEnabled.value && it.currentUidOrNull() != null && _isNetworkOnline.value && !isOfflineBlanked }
                 ?.let { repo ->
                     withContext(Dispatchers.IO) {
-                        val delOk = repo.deleteStrikeEvent(event.id)
+                        val evDocId = CloudModelMapper.strikeEventDocId(event)
+                        val delOk = repo.deleteStrikeEventDoc(evDocId)
                         val person = repository.getIndividualById(event.individualId)
                         val personOk = person?.let { repo.upsertIndividual(it) } ?: true
                         if (delOk && personOk) {
@@ -3453,7 +3480,7 @@ class IndividualViewModel(
                         } else {
                             enqueueCloudRetry(
                                 individualIds = if (!personOk) listOfNotNull(person?.id) else emptyList(),
-                                deleteEventIds = if (!delOk) listOf(event.id) else emptyList()
+                                deleteEventDocIds = if (!delOk) listOf(evDocId) else emptyList()
                             )
                         }
                     }
@@ -3638,7 +3665,7 @@ class IndividualViewModel(
         val app = getApplication<android.app.Application>()
         viewModelScope.launch {
             val existingIds = withContext(Dispatchers.IO) {
-                repository.getAllIndividualsList().map { it.id }.toSet()
+                repository.getAllIndividualIds().toSet()
             }
             RoadmapManager.resetAllLevelsToZero(app, existingIds)
             FlameManager.resetAllLevelsToZero(app)
@@ -3765,15 +3792,7 @@ class IndividualViewModel(
             val lang = currentLanguage.value
             val result = backupManager.importBackup(context, sourceUri, replaceExisting, lang)
             if (result.success) {
-                _currentLanguage.value = securityPrefs.selectedLanguage
-                _themeMode.value = securityPrefs.themeMode
-                _sortOrder.value = runCatching { SortOrder.valueOf(securityPrefs.recordsSortOrderName) }
-                    .getOrDefault(SortOrder.SCORE_DESC)
-                _liquidGlassConfig.value = securityPrefs.liquidGlassConfig
-                isFingerprintLockEnabled.value = securityPrefs.isFingerprintLockEnabled
-                isScreenshotBlockingEnabled.value = securityPrefs.isScreenshotBlockingEnabled
-                isHapticFeedbackEnabled.value = securityPrefs.isHapticFeedbackEnabled
-                isAutoUpdateEnabled.value = securityPrefs.isAutoUpdateEnabled
+                refreshLocalPreferencesIntoState()
                 _isAppUnlocked.value = true
                 withContext(Dispatchers.IO) {
                     syncTelemetryWithEngine(

@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.map
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
+import java.util.UUID
 
 class IndividualRepository(
     private val dao: IndividualDao,
@@ -51,6 +52,16 @@ class IndividualRepository(
 
     suspend fun getIndividualById(id: Long): Individual? = dao.getIndividualById(id)
 
+    suspend fun getIndividualBySyncId(syncId: String): Individual? = dao.getIndividualBySyncId(syncId)
+
+    suspend fun getAllIndividualIds(): List<Long> = dao.getAllIndividualIds()
+
+    suspend fun getRecentEventsForIndividual(
+        individualId: Long,
+        eventId: Long,
+        sinceMillis: Long
+    ): List<StrikeEvent> = strikeEventDao.getRecentEventsForIndividual(individualId, eventId, sinceMillis)
+
     fun getIndividualFlow(id: Long): Flow<Individual?> = dao.getIndividualFlow(id)
 
     fun getStrikeEventsForIndividual(id: Long): Flow<List<StrikeEvent>> =
@@ -64,7 +75,9 @@ class IndividualRepository(
             individual.cScore,
             calculatedSize
         )
+        val resolvedSyncId = individual.syncId.ifBlank { UUID.randomUUID().toString() }
         val prepared = individual.copy(
+            syncId = resolvedSyncId,
             size = calculatedSize,
             boost = calculatedBoost,
             updatedAt = System.currentTimeMillis()
@@ -89,7 +102,14 @@ class IndividualRepository(
     }
 
     suspend fun restoreStrikeEvent(event: StrikeEvent): Long {
-        val insertedId = strikeEventDao.insertEvent(event)
+        val parentSyncId = event.individualSyncId.ifBlank {
+            dao.getIndividualById(event.individualId)?.syncId.orEmpty()
+        }
+        val preparedEvent = event.copy(
+            syncId = event.syncId.ifBlank { UUID.randomUUID().toString() },
+            individualSyncId = parentSyncId
+        )
+        val insertedId = strikeEventDao.insertEvent(preparedEvent)
         dao.incrementStrike(event.individualId, event.count)
         return insertedId
     }
@@ -111,6 +131,7 @@ class IndividualRepository(
         dao.incrementStrike(id, countDelta)
 
         val individual = dao.getIndividualById(id)
+        val parentSyncId = individual?.syncId.orEmpty()
         val now = Calendar.getInstance()
         val year = now.get(Calendar.YEAR)
         val dateStr = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(now.time)
@@ -149,7 +170,9 @@ class IndividualRepository(
                 lat = if (hasCoords) validLat else null,
                 lng = if (hasCoords) validLng else null,
                 placeName = cleanPlace,
-                isFirstStrike = isFirstStrike
+                isFirstStrike = isFirstStrike,
+                syncId = UUID.randomUUID().toString(),
+                individualSyncId = parentSyncId
             )
             return strikeEventDao.insertEvent(event)
         }
@@ -180,7 +203,9 @@ class IndividualRepository(
                     lat = if (hasCoords) validLat else null,
                     lng = if (hasCoords) validLng else null,
                     placeName = cleanPlace,
-                    isFirstStrike = isFirstStrike
+                    isFirstStrike = isFirstStrike,
+                    syncId = UUID.randomUUID().toString(),
+                    individualSyncId = parentSyncId
                 )
             )
         }
@@ -200,7 +225,9 @@ class IndividualRepository(
                     lat = if (hasCoords) validLat else null,
                     lng = if (hasCoords) validLng else null,
                     placeName = cleanPlace,
-                    isFirstStrike = isFirstStrike
+                    isFirstStrike = isFirstStrike,
+                    syncId = UUID.randomUUID().toString(),
+                    individualSyncId = parentSyncId
                 )
             )
         }
@@ -236,6 +263,7 @@ class IndividualRepository(
         lang: String = "ar"
     ) {
         val individual = dao.getIndividualById(individualId)
+        val parentSyncId = individual?.syncId.orEmpty()
         val name = individual?.fullName ?: "Target #$individualId"
         val boostVal = individual?.boost ?: 0.0
         val currentYear = Calendar.getInstance().get(Calendar.YEAR)
@@ -265,7 +293,9 @@ class IndividualRepository(
                         } else {
                             "Historical literal strike $year (${idx + 1}/$rawCount)"
                         },
-                        timestamp = yearBaseMillis + idx
+                        timestamp = yearBaseMillis + idx,
+                        syncId = UUID.randomUUID().toString(),
+                        individualSyncId = parentSyncId
                     )
                 )
             }
@@ -285,7 +315,9 @@ class IndividualRepository(
                         } else {
                             "Historical overflow archive $year (+$overflowCount)"
                         },
-                        timestamp = yearBaseMillis + takeLiteral
+                        timestamp = yearBaseMillis + takeLiteral,
+                        syncId = UUID.randomUUID().toString(),
+                        individualSyncId = parentSyncId
                     )
                 )
             }
@@ -378,20 +410,22 @@ class IndividualRepository(
                 val remainder = expandCount - take
                 for (i in 0 until take) {
                     newEvents.add(
-                        ev.copy(
-                            id = 0L,
-                            count = 1,
-                            strikeType = if (ev.strikeType.startsWith("Historical")) "Historical Entry" else "Strike +1",
-                            timestamp = ev.timestamp + i
-                        )
-                    )
+                ev.copy(
+                    id = 0L,
+                    count = 1,
+                    strikeType = if (ev.strikeType.startsWith("Historical")) "Historical Entry" else "Strike +1",
+                    timestamp = ev.timestamp + i,
+                    syncId = UUID.randomUUID().toString()
+                )
+            )
                 }
                 if (remainder > 0) {
                     newEvents.add(
                         ev.copy(
                             id = 0L,
                             count = remainder,
-                            timestamp = ev.timestamp + take
+                            timestamp = ev.timestamp + take,
+                            syncId = UUID.randomUUID().toString()
                         )
                     )
                 }
@@ -416,6 +450,7 @@ class IndividualRepository(
     ): Long {
         val individual = dao.getIndividualById(individualId)
         val individualName = individual?.fullName ?: "Unknown"
+        val parentSyncId = individual?.syncId.orEmpty()
 
         dao.incrementStrike(individualId, 1)
 
@@ -433,7 +468,9 @@ class IndividualRepository(
             strikeType = strikeType,
             performanceValue = performanceValue,
             notes = notes,
-            timestamp = System.currentTimeMillis()
+            timestamp = System.currentTimeMillis(),
+            syncId = UUID.randomUUID().toString(),
+            individualSyncId = parentSyncId
         )
         return strikeEventDao.insertEvent(event)
     }

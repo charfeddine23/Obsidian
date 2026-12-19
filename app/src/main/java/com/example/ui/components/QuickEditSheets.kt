@@ -97,6 +97,7 @@ fun LuxuryGlassConfirmDialog(
     icon: ImageVector = Icons.Default.Warning,
     accentColor: Color? = null,
     isDestructive: Boolean = false,
+    confirmEnabled: Boolean = true,
     isDarkTheme: Boolean = true,
     useDialogWindow: Boolean = false,
     dialogTestTag: String = "luxury_confirm_dialog",
@@ -257,10 +258,13 @@ fun LuxuryGlassConfirmDialog(
 
                     GlassButton(
                         onClick = onConfirm,
+                        enabled = confirmEnabled,
                         shape = RoundedCornerShape(50),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = confirmBg,
-                            contentColor = confirmContentColor
+                            contentColor = confirmContentColor,
+                            disabledContainerColor = confirmBg.copy(alpha = 0.38f),
+                            disabledContentColor = confirmContentColor.copy(alpha = 0.60f)
                         ),
                         modifier = Modifier
                             .weight(if (cancelLabel.isNullOrBlank() && secondaryActionLabel.isNullOrBlank()) 1f else 1.25f)

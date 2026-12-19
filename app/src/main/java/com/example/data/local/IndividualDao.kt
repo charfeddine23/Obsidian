@@ -54,6 +54,12 @@ interface IndividualDao {
     @Query("SELECT * FROM individuals")
     suspend fun getAllIndividualsList(): List<Individual>
 
+    @Query("SELECT id FROM individuals")
+    suspend fun getAllIndividualIds(): List<Long>
+
+    @Query("SELECT * FROM individuals WHERE syncId = :syncId LIMIT 1")
+    suspend fun getIndividualBySyncId(syncId: String): Individual?
+
     @Query("SELECT * FROM individuals WHERE phoneNumber IS NOT NULL AND phoneNumber != ''")
     suspend fun getIndividualsWithPhone(): List<Individual>
 

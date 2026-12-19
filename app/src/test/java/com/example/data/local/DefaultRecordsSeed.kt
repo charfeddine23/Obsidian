@@ -16,6 +16,26 @@ data class DefaultRecordSeedEntry(
     val recordsByYear: Map<Int, Int> = emptyMap()
 )
 
+class DefaultRecordsSeedPrefs(context: Context) {
+    private val prefs = context.getSharedPreferences("strikepulse_security_prefs", Context.MODE_PRIVATE)
+
+    var hasSeededDefaultRecords: Boolean
+        get() = prefs.getBoolean("default_records_seeded", false)
+        set(value) = prefs.edit().putBoolean("default_records_seeded", value).apply()
+
+    var hasAppliedDefaultSpecsV2: Boolean
+        get() = prefs.getBoolean("default_specs_v2_applied", false)
+        set(value) = prefs.edit().putBoolean("default_specs_v2_applied", value).apply()
+
+    var hasAppliedDefaultRecordsV3: Boolean
+        get() = prefs.getBoolean("default_records_v3_applied", false)
+        set(value) = prefs.edit().putBoolean("default_records_v3_applied", value).apply()
+
+    var hasAppliedDefaultRecordsV4: Boolean
+        get() = prefs.getBoolean("default_records_v4_applied", false)
+        set(value) = prefs.edit().putBoolean("default_records_v4_applied", value).apply()
+}
+
 /**
  * Test fixture containing the 48-individual legacy default Records & yearly historical strike
  * breakdowns (moved out of src/main so production APK carries zero bundled seed data).
@@ -438,7 +458,7 @@ object DefaultRecordsSeed {
     ): Boolean {
         if (!allowInRobolectric && isRobolectricRuntime()) return false
         return seedMutex.withLock {
-            val prefs = SecurityPreferences(context)
+            val prefs = DefaultRecordsSeedPrefs(context)
             val existing = repository.getAllIndividualsList()
 
             if (existing.isEmpty() && !prefs.hasSeededDefaultRecords) {

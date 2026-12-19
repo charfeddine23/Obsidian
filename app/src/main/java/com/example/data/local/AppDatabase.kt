@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.data.model.Individual
 import com.example.data.model.StrikeEvent
 
-@Database(entities = [Individual::class, StrikeEvent::class], version = 10, exportSchema = false)
+@Database(entities = [Individual::class, StrikeEvent::class], version = 11, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun individualDao(): IndividualDao
     abstract fun strikeEventDao(): StrikeEventDao
@@ -85,6 +85,14 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                addColumnIfMissing(db, "individuals", "syncId", "TEXT NOT NULL DEFAULT ''")
+                addColumnIfMissing(db, "strike_events", "syncId", "TEXT NOT NULL DEFAULT ''")
+                addColumnIfMissing(db, "strike_events", "individualSyncId", "TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -98,7 +106,8 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_6_7,
                         MIGRATION_7_8,
                         MIGRATION_8_9,
-                        MIGRATION_9_10
+                        MIGRATION_9_10,
+                        MIGRATION_10_11
                     )
                     .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1, 2, 3)
                     .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)

@@ -85,6 +85,7 @@ import com.example.util.CallNotificationHelper
 import com.example.util.FingerprintAuthHelper
 import com.example.util.rememberFragmentActivity
 import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -115,8 +116,26 @@ internal fun SettingsMainSubPage(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
-    val firebaseUser = remember {
-        if (isRobolectricRuntime()) null else runCatching { Firebase.auth.currentUser }.getOrNull()
+    var firebaseUser by remember {
+        mutableStateOf(
+            if (isRobolectricRuntime()) null else runCatching { Firebase.auth.currentUser }.getOrNull()
+        )
+    }
+    if (!isRobolectricRuntime()) {
+        DisposableEffect(Unit) {
+            val authInstance = runCatching { Firebase.auth }.getOrNull()
+            if (authInstance == null) {
+                onDispose { }
+            } else {
+                val listener = FirebaseAuth.AuthStateListener { fa ->
+                    firebaseUser = fa.currentUser
+                }
+                runCatching { authInstance.addAuthStateListener(listener) }
+                onDispose {
+                    runCatching { authInstance.removeAuthStateListener(listener) }
+                }
+            }
+        }
     }
     val permissionsToRequest = rememberCallPermissionsList()
     var callPermissionsGranted by remember {
@@ -377,10 +396,29 @@ internal fun SettingsCloudSyncSubPage(
     val lastCloudSyncAtMillis by viewModel.lastCloudSyncAtMillis
     val cloudSyncStatus by viewModel.cloudSyncStatus.collectAsStateWithLifecycle()
     val isNetworkOnline by viewModel.isNetworkOnline.collectAsStateWithLifecycle()
-    val firebaseUser = remember(isNetworkOnline) {
-        if (!isNetworkOnline || isRobolectricRuntime()) null
-        else runCatching { Firebase.auth.currentUser }.getOrNull()
+    val isSigningOut by viewModel.isSigningOut.collectAsStateWithLifecycle()
+    var rawFirebaseUser by remember {
+        mutableStateOf(
+            if (isRobolectricRuntime()) null else runCatching { Firebase.auth.currentUser }.getOrNull()
+        )
     }
+    if (!isRobolectricRuntime()) {
+        DisposableEffect(Unit) {
+            val authInstance = runCatching { Firebase.auth }.getOrNull()
+            if (authInstance == null) {
+                onDispose { }
+            } else {
+                val listener = FirebaseAuth.AuthStateListener { fa ->
+                    rawFirebaseUser = fa.currentUser
+                }
+                runCatching { authInstance.addAuthStateListener(listener) }
+                onDispose {
+                    runCatching { authInstance.removeAuthStateListener(listener) }
+                }
+            }
+        }
+    }
+    val firebaseUser = if (isNetworkOnline) rawFirebaseUser else null
     var showCloudRestoreConfirmDialog by remember { mutableStateOf(false) }
     var showSignOutConfirmDialog by remember { mutableStateOf(false) }
 
@@ -671,20 +709,23 @@ internal fun SettingsCloudSyncSubPage(
             cancelLabel = stringResource(R.string.cancel),
             icon = Icons.AutoMirrored.Filled.Logout,
             isDestructive = true,
+            confirmEnabled = isNetworkOnline && !isSigningOut,
             isDarkTheme = palette.isDarkTheme,
             useDialogWindow = true,
             dialogTestTag = "sign_out_confirm_dialog",
             confirmTestTag = "confirm_sign_out_btn",
             cancelTestTag = "cancel_sign_out_btn",
             onConfirm = {
-                if (!isNetworkOnline) {
-                    viewModel.notifyMessage(blockedOfflineMsg)
+                if (!isNetworkOnline || isSigningOut) {
+                    if (!isNetworkOnline) viewModel.notifyMessage(blockedOfflineMsg)
                     return@LuxuryGlassConfirmDialog
                 }
                 showSignOutConfirmDialog = false
                 onSignOut()
             },
-            onDismiss = { showSignOutConfirmDialog = false }
+            onDismiss = {
+                if (!isSigningOut) showSignOutConfirmDialog = false
+            }
         )
     }
 }
@@ -843,7 +884,7 @@ internal fun SettingsSecurityPrivacySubPage(
     val hostActivity = rememberFragmentActivity()
     val lifecycleOwner = LocalLifecycleOwner.current
     val isFingerprintLockEnabled by viewModel.isFingerprintLockEnabled
-    val isScreenshotBlockingEnabled by viewModel.isScreenshotBlockingEnabled
+    val isScreenshotBlockingEnabled by viewModel.isScreenshotBlockingEnabled.collectAsStateWithLifecycle()
     val promptTitleStr = stringResource(R.string.fingerprint_prompt_title)
     val setupSubtitleStr = stringResource(R.string.fingerprint_setup_subtitle)
     val cancelLabelStr = stringResource(R.string.cancel)

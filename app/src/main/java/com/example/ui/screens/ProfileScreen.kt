@@ -118,6 +118,7 @@ fun ProfileScreen(
     val allIndividuals by viewModel.allIndividuals.collectAsStateWithLifecycle()
     val allTimeStrikesCount by viewModel.allTimeStrikesCount.collectAsStateWithLifecycle()
     val lastCloudSyncAtMillis by viewModel.lastCloudSyncAtMillis
+    val isSigningOut by viewModel.isSigningOut.collectAsStateWithLifecycle()
     var showProfileSignOutConfirm by remember { mutableStateOf(false) }
     var showProfileRestoreConfirm by remember { mutableStateOf(false) }
     var firebaseUser by remember {
@@ -564,20 +565,23 @@ fun ProfileScreen(
             cancelLabel = stringResource(R.string.cancel),
             icon = Icons.AutoMirrored.Filled.Logout,
             isDestructive = true,
+            confirmEnabled = isNetworkOnline && !isSigningOut,
             isDarkTheme = isDarkTheme,
             useDialogWindow = true,
             dialogTestTag = "profile_sign_out_confirm_dialog",
             confirmTestTag = "profile_confirm_sign_out_btn",
             cancelTestTag = "profile_cancel_sign_out_btn",
             onConfirm = {
-                if (!isNetworkOnline) {
-                    viewModel.notifyMessage(blockedOfflineMsg)
+                if (!isNetworkOnline || isSigningOut) {
+                    if (!isNetworkOnline) viewModel.notifyMessage(blockedOfflineMsg)
                     return@LuxuryGlassConfirmDialog
                 }
                 showProfileSignOutConfirm = false
                 onSignOut()
             },
-            onDismiss = { showProfileSignOutConfirm = false }
+            onDismiss = {
+                if (!isSigningOut) showProfileSignOutConfirm = false
+            }
         )
     }
 

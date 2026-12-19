@@ -216,7 +216,7 @@ class CloudOnlyOfflineEmptyTest {
         composeRule.onNodeWithTag("offline_shimmer_back_btn").performClick()
         composeRule.waitForIdle()
 
-        val activeLocale = java.util.Locale(viewModel.currentLanguage.value)
+        val activeLocale = java.util.Locale.forLanguageTag(viewModel.currentLanguage.value)
         val localizedConfig = android.content.res.Configuration(ctx.resources.configuration).apply {
             setLocale(activeLocale)
         }

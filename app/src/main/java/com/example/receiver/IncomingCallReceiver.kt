@@ -5,14 +5,15 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import android.os.Build
 import android.telephony.TelephonyManager
 import android.util.Log
 import androidx.core.content.ContextCompat
+import com.example.data.flame.FlameManager
 import com.example.data.local.AppDatabase
+import com.example.data.remote.FirestoreCloudRepository
 import com.example.util.CallNotificationHelper
+import com.example.util.ConnectivityMonitor
 import com.example.util.PhoneNumberMatcher
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
@@ -26,6 +27,10 @@ import kotlinx.coroutines.withTimeoutOrNull
  * BroadcastReceiver monitoring incoming phone calls.
  * Triggers a custom notification ("A striker is calling") when an incoming
  * call matches a phone number linked to an individual profile.
+ *
+ * Note: Migration to API 29+ CallScreeningService (replacing deprecated
+ * EXTRA_INCOMING_NUMBER) is deferred because AndroidManifest.xml is intentionally
+ * locked by user instruction.
  */
 class IncomingCallReceiver : BroadcastReceiver() {
 
@@ -51,18 +56,14 @@ class IncomingCallReceiver : BroadcastReceiver() {
             if (!incomingNumber.isNullOrBlank()) {
                 val pendingResult = goAsync()
                 val appContext = context.applicationContext
-                CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                val scopeJob = SupervisorJob()
+                CoroutineScope(scopeJob + Dispatchers.IO).launch {
                     try {
                         val completed = withTimeoutOrNull(8_000L) {
                             val isAuthenticated = runCatching {
                                 Firebase.auth.currentUser != null
                             }.getOrDefault(false)
-                            val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-                            val isOnline = runCatching {
-                                val network = cm?.activeNetwork ?: return@runCatching false
-                                val caps = cm.getNetworkCapabilities(network) ?: return@runCatching false
-                                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                            }.getOrDefault(false)
+                            val isOnline = ConnectivityMonitor.isNetworkValidatedOnline(appContext)
                             if (!isAuthenticated || !isOnline) return@withTimeoutOrNull
 
                             val db = AppDatabase.getDatabase(appContext)
@@ -73,7 +74,15 @@ class IncomingCallReceiver : BroadcastReceiver() {
                             }
 
                             if (matchedStriker != null) {
-                                com.example.data.flame.FlameManager.onContactCallDetected(appContext, matchedStriker.fullName)
+                                FlameManager.onContactCallDetected(appContext, matchedStriker.fullName)
+                                runCatching {
+                                    FirestoreCloudRepository(appContext).upsertCloudState(
+                                        FirestoreCloudRepository.STATE_FLAME,
+                                        FlameManager.exportSnapshot(appContext)
+                                    )
+                                }.onFailure { err ->
+                                    Log.w(TAG, "Failed pushing STATE_FLAME after call detection", err)
+                                }
                                 CallNotificationHelper.showStrikerCallNotification(appContext, matchedStriker)
                             }
                         }
@@ -83,6 +92,7 @@ class IncomingCallReceiver : BroadcastReceiver() {
                     } catch (e: Exception) {
                         Log.e(TAG, "Error processing incoming call state (${e.javaClass.simpleName})", e)
                     } finally {
+                        scopeJob.cancel()
                         runCatching { pendingResult.finish() }
                     }
                 }
