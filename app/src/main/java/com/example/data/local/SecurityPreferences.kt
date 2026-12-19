@@ -145,6 +145,7 @@ class SecurityPreferences(context: Context) {
             put("isHapticFeedbackEnabled", isHapticFeedbackEnabled)
             put("isAutoUpdateEnabled", isAutoUpdateEnabled)
             put("isScreenshotBlockingEnabled", isScreenshotBlockingEnabled)
+            put("isAutoCloudSyncEnabled", isAutoCloudSyncEnabled)
             put("themeMode", themeMode.prefValue)
             put("recordsSortOrder", recordsSortOrderName)
             put("customGlassEnabled", glass.customGlassEnabled)
@@ -168,6 +169,7 @@ class SecurityPreferences(context: Context) {
         val haptic = json.optBoolean("isHapticFeedbackEnabled", isHapticFeedbackEnabled)
         val autoUpdate = json.optBoolean("isAutoUpdateEnabled", isAutoUpdateEnabled)
         val screenshotBlocking = json.optBoolean("isScreenshotBlockingEnabled", isScreenshotBlockingEnabled)
+        val autoCloudSync = json.optBoolean("isAutoCloudSyncEnabled", isAutoCloudSyncEnabled)
         val restoredThemeMode = AppThemeMode.fromPref(json.optString("themeMode", themeMode.prefValue))
         val restoredSortOrder = json.optString("recordsSortOrder", recordsSortOrderName)
         val currentGlass = liquidGlassConfig
@@ -193,6 +195,7 @@ class SecurityPreferences(context: Context) {
             putBoolean(KEY_HAPTIC_ENABLED, haptic)
             putBoolean(KEY_AUTO_UPDATE_ENABLED, autoUpdate)
             putBoolean(KEY_SCREENSHOT_BLOCKING_ENABLED, screenshotBlocking)
+            putBoolean(KEY_AUTO_CLOUD_SYNC_ENABLED, autoCloudSync)
             putString(KEY_THEME_MODE, restoredThemeMode.prefValue)
             putString(KEY_RECORDS_SORT_ORDER, restoredSortOrder)
             putBoolean(KEY_CUSTOM_GLASS_ENABLED, restoredGlass.customGlassEnabled)
@@ -206,7 +209,15 @@ class SecurityPreferences(context: Context) {
             putFloat(KEY_GLASS_LENS_ZOOM, restoredGlass.lensZoom)
             putFloat(KEY_GLASS_REFRACTION_CURVE, restoredGlass.refractionCurve)
             putFloat(KEY_GLASS_DISPERSION, restoredGlass.dispersion)
-            apply()
+            commit()
         }
+    }
+
+    /**
+     * Erases all locally persisted app preferences (language, theme, lock, optics, sync metadata, flags)
+     * synchronously so zero user configuration remains on device after sign-out.
+     */
+    fun clearAllPreferences() {
+        prefs.edit().clear().commit()
     }
 }

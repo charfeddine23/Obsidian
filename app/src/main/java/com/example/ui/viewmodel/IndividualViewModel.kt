@@ -515,6 +515,7 @@ class IndividualViewModel(
                     var didSeedAndUpload = false
 
                     if (result.cloudWasEmpty) {
+                        // Default app state stays completely empty (0 individuals, 0 strikes)
                         RoadmapManager.resetStateForFreshOnlineSession(appCtx)
                         runCatching { FlameManager.init(appCtx) }
                         runCatching { ProfileManager.init(appCtx) }
@@ -522,11 +523,6 @@ class IndividualViewModel(
                         runCatching { KnowledgeGraphManager.ensureInitialized(appCtx) }
 
                         withContext(Dispatchers.IO) {
-                            DefaultRecordsSeed.seedIfEmpty(
-                                context = appCtx,
-                                repository = repository,
-                                lang = currentLanguage.value
-                            )
                             repository.normalizeBatchStrikeEventsToLiteral()
                             val latestStrikeDate = repository.getLatestStrikeDate()
                             FlameManager.evaluateDailyInactivity(appCtx, latestStrikeDate)
@@ -612,6 +608,140 @@ class IndividualViewModel(
         syncedSessionUid = null
         suppressCloudAutoSyncUntilMillis = System.currentTimeMillis() + 5_000L
         _cloudSyncStatus.value = CloudSyncStatus.Idle
+    }
+
+    sealed class SignOutSyncResult {
+        data object Allowed : SignOutSyncResult()
+        data class Blocked(val reason: String) : SignOutSyncResult()
+    }
+
+    private fun signOutBlockedOfflineMessage(lang: String): String = when (lang) {
+        "ar" -> "لا يمكن تسجيل الخروج بدون اتصال بالإنترنت. يرجى الاتصال بالإنترنت لمزامنة ورفع جميع البيانات والإعدادات إلى السحابة أولاً."
+        "fr" -> "Impossible de se déconnecter sans Internet. Connectez-vous pour synchroniser toutes vos données vers le cloud d'abord."
+        else -> "Cannot sign out without an internet connection. Connect to the internet so all data and settings can be synced to the cloud first."
+    }
+
+    private fun signOutBlockedFailedMessage(lang: String, detail: String): String = when (lang) {
+        "ar" -> "تم منع تسجيل الخروج لعدم اكتمال المزامنة مع السحابة: $detail"
+        "fr" -> "Déconnexion bloquée : échec de synchronisation cloud : $detail"
+        else -> "Sign-out blocked: failed to sync everything to Firebase Cloud: $detail"
+    }
+
+    /**
+     * Mandatory pre-sign-out cloud sync gate:
+     * Uploads literally everything (individuals, strikes, flame, profile, titles/frames,
+     * roadmap, XP engine, knowledge graph, and all settings/language/theme/optics)
+     * and blocks sign-out if offline or if the server commit does not succeed.
+     */
+    suspend fun syncAllBeforeSignOut(): SignOutSyncResult {
+        val lang = currentLanguage.value
+        if (!_isNetworkOnline.value || isOfflineBlanked) {
+            val msg = signOutBlockedOfflineMessage(lang)
+            _cloudSyncStatus.value = CloudSyncStatus.Error(msg)
+            return SignOutSyncResult.Blocked(msg)
+        }
+        val repo = cloudRepository ?: return SignOutSyncResult.Allowed
+        val uid = repo.currentUidOrNull() ?: return SignOutSyncResult.Allowed
+
+        manualCloudSyncJob?.cancel()
+        manualCloudSyncJob = null
+        manualCloudRestoreJob?.cancel()
+        manualCloudRestoreJob = null
+        cloudSubsystemsDebounceJob?.cancel()
+        cloudSubsystemsDebounceJob = null
+        realtimePullDebounceJob?.cancel()
+        realtimePullDebounceJob = null
+        cloudRetryJob?.cancel()
+        cloudRetryJob = null
+
+        _cloudSyncStatus.value = CloudSyncStatus.Syncing(
+            when (lang) {
+                "ar" -> "جاري مزامنة ورفع كل البيانات والإعدادات قبل تسجيل الخروج…"
+                "fr" -> "Synchronisation complète avant déconnexion…"
+                else -> "Syncing all data and settings before signing out…"
+            }
+        )
+
+        return try {
+            val result = repo.pushFullBackupToCloud(
+                localRepo = repository,
+                lang = lang,
+                pruneDeleted = true
+            )
+            if (result.success && _isNetworkOnline.value && repo.currentUidOrNull() == uid) {
+                lastLocalCloudWriteCompletedAtMillis = System.currentTimeMillis()
+                clearPendingCloudRetries()
+                val ts = securityPrefs.lastCloudSyncAtMillis.takeIf { it > 0L } ?: System.currentTimeMillis()
+                lastCloudSyncAtMillis.value = ts
+                _cloudSyncStatus.value = CloudSyncStatus.Synced(
+                    syncedAtMillis = ts,
+                    individualsCount = result.individualsCount,
+                    strikeEventsCount = result.strikeEventsCount,
+                    message = result.message
+                )
+                SignOutSyncResult.Allowed
+            } else {
+                val err = if (!_isNetworkOnline.value) {
+                    signOutBlockedOfflineMessage(lang)
+                } else {
+                    signOutBlockedFailedMessage(lang, result.message.ifBlank { "Sync incomplete" })
+                }
+                _cloudSyncStatus.value = CloudSyncStatus.Error(err)
+                SignOutSyncResult.Blocked(err)
+            }
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (t: Throwable) {
+            val err = signOutBlockedFailedMessage(lang, t.localizedMessage ?: "Network error")
+            _cloudSyncStatus.value = CloudSyncStatus.Error(err)
+            SignOutSyncResult.Blocked(err)
+        }
+    }
+
+    /**
+     * Completely erases all local app records, manager state, and SharedPreferences
+     * (including language, theme, settings, profile, flame, roadmap, and knowledge graph)
+     * synchronously after a verified pre-sign-out cloud sync.
+     */
+    suspend fun wipeAllLocalDataAfterSignOut() {
+        val appCtx = getApplication<Application>()
+        prepareForSignOut()
+        isApplyingCloudSnapshot = true
+        try {
+            withContext(Dispatchers.IO) {
+                repository.clearAllLocalRecords()
+                FlameManager.clearForOfflineState(appCtx)
+                ProfileManager.clearForOfflineState(appCtx)
+                RoadmapManager.clearForOfflineState(appCtx)
+                XpCalculationEngine.clearForOfflineState(appCtx)
+                KnowledgeGraphManager.clearForOfflineState(appCtx)
+                listOf(
+                    "strikepulse_profile_prefs",
+                    "strikepulse_flame_prefs",
+                    "strikepulse_roadmap_prefs",
+                    "strikepulse_xp_engine_prefs",
+                    "strikepulse_knowledge_graph_prefs",
+                    "strikepulse_security_prefs"
+                ).forEach { prefsName ->
+                    runCatching {
+                        appCtx.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
+                            .edit()
+                            .clear()
+                            .commit()
+                    }
+                }
+            }
+            _selectedStrikeId.value = null
+            _personAId.value = null
+            _personBId.value = null
+            _focusedIndividualId.value = null
+            _isDataEntryOpen.value = false
+            isOfflineBlanked = !_isNetworkOnline.value && !isRobolectricRuntime()
+            refreshLocalPreferencesIntoState()
+            _cloudSyncStatus.value = CloudSyncStatus.Idle
+        } finally {
+            isApplyingCloudSnapshot = false
+        }
     }
 
     fun setAutoCloudSyncEnabled(enabled: Boolean) {
@@ -1264,13 +1394,7 @@ class IndividualViewModel(
                 withContext(Dispatchers.IO) {
                     try {
                         if (!_isNetworkOnline.value || isOfflineBlanked) return@withContext
-                        if (isRobolectricRuntime()) {
-                            DefaultRecordsSeed.seedIfEmpty(
-                                context = application,
-                                repository = repository,
-                                lang = currentLanguage.value
-                            )
-                        }
+                        // App default state is strictly empty (no pre-seeded individuals or strikes)
                         repository.normalizeBatchStrikeEventsToLiteral()
                         val latestStrikeDate = repository.getLatestStrikeDate()
                         FlameManager.evaluateDailyInactivity(application, latestStrikeDate)

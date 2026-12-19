@@ -268,4 +268,47 @@
     <string name="offline_cloud_mode_title">Aucune connexion Internet</string>
     <string name="offline_cloud_mode_desc">L\'application fonctionne uniquement en mode Cloud. Reconnectez-vous à Internet pour charger vos données.</string>
     <string name="offline_profile_placeholder">Hors ligne</string>
+
+    <!-- Redesigned Auth Flow -->
+    <string name="auth_welcome_heading">Bienvenue</string>
+    <string name="auth_welcome_to_prefix">Sur</string>
+    <string name="auth_chip_cloud">Sync Cloud</string>
+    <string name="auth_chip_radar">Radar Direct</string>
+    <string name="auth_chip_vault">Coffre Privé</string>
+    <string name="auth_register_now_cta">S\'inscrire !</string>
+    <string name="auth_have_account_cta">J\'ai un compte</string>
+    <string name="auth_guest_mode_cta">Mode Invité</string>
+    <string name="auth_login_title">Connexion</string>
+    <string name="auth_login_subtitle">Connectez-vous pour continuer</string>
+    <string name="auth_email_hint">Votre adresse e-mail</string>
+    <string name="auth_email_short_hint">Adresse e-mail</string>
+    <string name="auth_password_hint">Mot de passe</string>
+    <string name="auth_confirm_password_hint">Confirmer le mot de passe</string>
+    <string name="auth_first_name_hint">Prénom</string>
+    <string name="auth_last_name_hint">Nom</string>
+    <string name="auth_username_hint">Nom d\'utilisateur</string>
+    <string name="auth_forgot_password">Mot de passe oublié ?</string>
+    <string name="auth_register_title">Inscription</string>
+    <string name="auth_sign_in_btn">Se connecter</string>
+    <string name="auth_back_btn">Retour</string>
+    <string name="auth_cancel_btn">Annuler</string>
+    <string name="auth_reset_password_title">Réinitialiser le mot de passe</string>
+    <string name="auth_reset_password_desc">Saisissez votre adresse e-mail pour recevoir un lien de réinitialisation.</string>
+    <string name="auth_send_link_btn">Envoyer le lien</string>
+    <string name="auth_guest_subtitle">Entrez votre nom d\'utilisateur pour continuer</string>
+    <string name="auth_guest_info_notice">Cette application fonctionne en mode Cloud Firebase uniquement. Connectez-vous avec Google pour sauvegarder et synchroniser vos données.</string>
+    <string name="auth_confirm_enter_btn">Confirmer &amp; Entrer</string>
+    <string name="auth_google_only_notice">Cet environnement utilise uniquement Google Sign-In pour l\'authentification cloud. L\'e-mail/mot de passe et le mode invité anonyme nécessitent une activation dans la console Firebase.</string>
+    <string name="auth_enter_valid_email">Veuillez saisir une adresse e-mail valide.</string>
+    <string name="auth_enter_username">Veuillez d\'abord saisir un nom d\'utilisateur.</string>
+    <string name="auth_fill_required_fields">Veuillez remplir tous les champs requis.</string>
+    <string name="auth_passwords_mismatch">Les mots de passe ne correspondent pas.</string>
+    <string name="auth_toggle_theme">Changer de thème</string>
+    <string name="auth_select_language">Choisir la langue</string>
+    <string name="auth_toggle_password_visibility">Afficher ou masquer le mot de passe</string>
+    <string name="sign_out_confirm_msg_wipe">Toutes vos données, y compris les paramètres et la langue, seront d\'abord synchronisées vers Firebase Cloud puis effacées de cet appareil. Tout sera restauré à votre prochaine connexion.</string>
+    <string name="sign_out_syncing_msg">Synchronisation complète vers Firebase Cloud avant déconnexion…</string>
+    <string name="sign_out_blocked_offline">Impossible de se déconnecter sans Internet. Connectez-vous pour synchroniser toutes vos données vers le cloud d\'abord.</string>
+    <string name="sign_out_blocked_sync_failed">Déconnexion bloquée : la synchronisation cloud a échoué. Réessayez avant de vous déconnecter.</string>
+    <string name="sign_out_retry_sync_btn">Synchroniser &amp; Quitter</string>
 </resources>

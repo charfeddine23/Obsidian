@@ -401,6 +401,11 @@ class MainActivity : FragmentActivity() {
                             isDarkTheme = isDarkTheme,
                             allowAutoSignIn = !suppressAutoSignIn,
                             onSelectLanguage = { viewModel.setLanguage(it) },
+                            onToggleTheme = {
+                                viewModel.setThemeMode(
+                                    if (isDarkTheme) AppThemeMode.LIGHT else AppThemeMode.DARK
+                                )
+                            },
                             onAuthenticated = { signedInUser ->
                                 suppressAutoSignIn = false
                                 currentUser = signedInUser
@@ -438,18 +443,24 @@ class MainActivity : FragmentActivity() {
                                     onSignOut = {
                                         if (!isSigningOut) {
                                             isSigningOut = true
-                                            suppressAutoSignIn = true
-                                            viewModel.prepareForSignOut()
                                             authScope.launch {
                                                 try {
-                                                    // Wait deterministically for drawer/dialog windows to detach across two frames before unmounting
-                                                    kotlinx.coroutines.yield()
-                                                    withFrameNanos { }
-                                                    GoogleAuthManager.signOut(applicationContext) {
-                                                        ProfileManager.updateGooglePhotoUrl(applicationContext, null)
-                                                        viewModel.prepareForSignOut()
+                                                    when (val gate = viewModel.syncAllBeforeSignOut()) {
+                                                        is IndividualViewModel.SignOutSyncResult.Blocked -> {
+                                                            viewModel.notifyMessage(gate.reason)
+                                                        }
+                                                        is IndividualViewModel.SignOutSyncResult.Allowed -> {
+                                                            suppressAutoSignIn = true
+                                                            // Wait deterministically for drawer/dialog windows to detach across two frames before unmounting
+                                                            kotlinx.coroutines.yield()
+                                                            withFrameNanos { }
+                                                            viewModel.wipeAllLocalDataAfterSignOut()
+                                                            GoogleAuthManager.signOut(applicationContext) {
+                                                                ProfileManager.updateGooglePhotoUrl(applicationContext, null)
+                                                            }
+                                                            currentUser = null
+                                                        }
                                                     }
-                                                    currentUser = null
                                                 } finally {
                                                     isSigningOut = false
                                                 }

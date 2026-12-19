@@ -268,4 +268,47 @@
     <string name="offline_cloud_mode_title">لا يوجد اتصال بالإنترنت</string>
     <string name="offline_cloud_mode_desc">يعمل التطبيق بالوضع السحابي الكامل فقط. أعد الاتصال بالإنترنت لاسترجاع جميع بياناتك وعرضها.</string>
     <string name="offline_profile_placeholder">غير متصل</string>
+
+    <!-- Redesigned Auth Flow -->
+    <string name="auth_welcome_heading">مرحباً بك</string>
+    <string name="auth_welcome_to_prefix">في</string>
+    <string name="auth_chip_cloud">مزامنة سحابية</string>
+    <string name="auth_chip_radar">رادار مباشر</string>
+    <string name="auth_chip_vault">خزنة خاصة</string>
+    <string name="auth_register_now_cta">سجّل الآن !</string>
+    <string name="auth_have_account_cta">لديّ حساب</string>
+    <string name="auth_guest_mode_cta">وضع الضيف</string>
+    <string name="auth_login_title">تسجيل الدخول</string>
+    <string name="auth_login_subtitle">سجّل الدخول للمتابعة</string>
+    <string name="auth_email_hint">بريدك الإلكتروني</string>
+    <string name="auth_email_short_hint">البريد الإلكتروني</string>
+    <string name="auth_password_hint">كلمة المرور</string>
+    <string name="auth_confirm_password_hint">تأكيد كلمة المرور</string>
+    <string name="auth_first_name_hint">الاسم الأول</string>
+    <string name="auth_last_name_hint">اللقب</string>
+    <string name="auth_username_hint">اسم المستخدم</string>
+    <string name="auth_forgot_password">نسيت كلمة المرور؟</string>
+    <string name="auth_register_title">إنشاء حساب</string>
+    <string name="auth_sign_in_btn">دخول</string>
+    <string name="auth_back_btn">رجوع</string>
+    <string name="auth_cancel_btn">إلغاء</string>
+    <string name="auth_reset_password_title">إعادة تعيين كلمة المرور</string>
+    <string name="auth_reset_password_desc">أدخل بريدك الإلكتروني وسنرسل لك رابطاً لإعادة تعيين كلمة المرور.</string>
+    <string name="auth_send_link_btn">إرسال الرابط</string>
+    <string name="auth_guest_subtitle">أدخل اسم المستخدم للمتابعة إلى التطبيق</string>
+    <string name="auth_guest_info_notice">يعتمد التطبيق كلياً على التخزين السحابي عبر Firebase. يلزم تسجيل الدخول بحساب Google لحفظ بياناتك ومزامنتها وحمايتها عبر أجهزتك.</string>
+    <string name="auth_confirm_enter_btn">تأكيد ودخول</string>
+    <string name="auth_google_only_notice">تعمل المصادقة السحابية في هذه البيئة عبر حساب Google فقط. يتطلب البريد الإلكتروني/كلمة المرور أو وضع الضيف المجهول تفعيلاً يدوياً من لوحة Firebase. اضغط المتابعة باستخدام Google للدخول بأمان.</string>
+    <string name="auth_enter_valid_email">يرجى إدخال بريد إلكتروني صحيح.</string>
+    <string name="auth_enter_username">يرجى إدخال اسم المستخدم أولاً.</string>
+    <string name="auth_fill_required_fields">يرجى ملء جميع الحقول المطلوبة.</string>
+    <string name="auth_passwords_mismatch">كلمتا المرور غير متطابقتين.</string>
+    <string name="auth_toggle_theme">تبديل المظهر</string>
+    <string name="auth_select_language">اختيار اللغة</string>
+    <string name="auth_toggle_password_visibility">إظهار أو إخفاء كلمة المرور</string>
+    <string name="sign_out_confirm_msg_wipe">سيتم أولاً مزامنة ورفع جميع بيانات التطبيق بما فيها الإعدادات واللغة إلى سحابة Firebase، ثم حذف كل المعلومات نهائياً من الجهاز. عند تسجيل الدخول بنفس الحساب سيُستعاد كل شيء بالكامل.</string>
+    <string name="sign_out_syncing_msg">جاري مزامنة ورفع كل البيانات والإعدادات إلى السحابة قبل تسجيل الخروج…</string>
+    <string name="sign_out_blocked_offline">لا يمكن تسجيل الخروج بدون اتصال بالإنترنت. يرجى الاتصال بالإنترنت لمزامنة ورفع جميع البيانات والإعدادات إلى السحابة أولاً.</string>
+    <string name="sign_out_blocked_sync_failed">تم منع تسجيل الخروج لعدم اكتمال المزامنة مع السحابة. تحقق من الاتصال وأعد المحاولة قبل الخروج.</string>
+    <string name="sign_out_retry_sync_btn">مزامنة ثم خروج</string>
 </resources>

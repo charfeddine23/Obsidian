@@ -268,4 +268,47 @@
     <string name="offline_cloud_mode_title">No Internet Connection</string>
     <string name="offline_cloud_mode_desc">This app operates strictly in Cloud-only mode. Reconnect to the internet to load your synced data.</string>
     <string name="offline_profile_placeholder">Offline</string>
+
+    <!-- Redesigned Auth Flow -->
+    <string name="auth_welcome_heading">Welcome</string>
+    <string name="auth_welcome_to_prefix">To</string>
+    <string name="auth_chip_cloud">Cloud Sync</string>
+    <string name="auth_chip_radar">Live Radar</string>
+    <string name="auth_chip_vault">Private Vault</string>
+    <string name="auth_register_now_cta">Register now !</string>
+    <string name="auth_have_account_cta">Have an account</string>
+    <string name="auth_guest_mode_cta">Guest Mode</string>
+    <string name="auth_login_title">Login</string>
+    <string name="auth_login_subtitle">Sign in to continue</string>
+    <string name="auth_email_hint">Your Email Address</string>
+    <string name="auth_email_short_hint">Email Address</string>
+    <string name="auth_password_hint">Password</string>
+    <string name="auth_confirm_password_hint">Confirm password</string>
+    <string name="auth_first_name_hint">First name</string>
+    <string name="auth_last_name_hint">Last name</string>
+    <string name="auth_username_hint">Username</string>
+    <string name="auth_forgot_password">Forgot password?</string>
+    <string name="auth_register_title">Register</string>
+    <string name="auth_sign_in_btn">Sign in</string>
+    <string name="auth_back_btn">Back</string>
+    <string name="auth_cancel_btn">Cancel</string>
+    <string name="auth_reset_password_title">Reset Password</string>
+    <string name="auth_reset_password_desc">Enter your email address and we will send you a password reset link.</string>
+    <string name="auth_send_link_btn">Send Link</string>
+    <string name="auth_guest_subtitle">Enter your username to continue to the app</string>
+    <string name="auth_guest_info_notice">This app uses Firebase Cloud-only storage. Sign in with Google to save, sync, and protect your records across devices.</string>
+    <string name="auth_confirm_enter_btn">Confirm &amp; Enter</string>
+    <string name="auth_google_only_notice">This workspace authenticates cloud accounts through Google Sign-In only. Email/password and anonymous guest login require manual setup in Firebase Console. Tap Continue with Google to sign in securely.</string>
+    <string name="auth_enter_valid_email">Please enter a valid email address.</string>
+    <string name="auth_enter_username">Please enter a username first.</string>
+    <string name="auth_fill_required_fields">Please fill in all required fields.</string>
+    <string name="auth_passwords_mismatch">Passwords do not match.</string>
+    <string name="auth_toggle_theme">Toggle theme</string>
+    <string name="auth_select_language">Select language</string>
+    <string name="auth_toggle_password_visibility">Toggle password visibility</string>
+    <string name="sign_out_confirm_msg_wipe">All app data—including settings, language, and records—will be synced to Firebase Cloud first, then completely erased from this device. Everything will be restored when you sign back in.</string>
+    <string name="sign_out_syncing_msg">Syncing all data and settings to Firebase Cloud before signing out…</string>
+    <string name="sign_out_blocked_offline">Cannot sign out without an internet connection. Connect to the internet so all data and settings can be synced to the cloud first.</string>
+    <string name="sign_out_blocked_sync_failed">Sign-out blocked: failed to sync everything to Firebase Cloud. Fix the connection and retry before signing out.</string>
+    <string name="sign_out_retry_sync_btn">Sync &amp; Sign Out</string>
 </resources>

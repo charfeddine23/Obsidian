@@ -811,14 +811,6 @@ class FirestoreCloudRepository(private val appContext: Context) {
         try {
             val uid = requireUserId()
             val user = Firebase.auth.currentUser
-            if (user != null) {
-                ensureUserAccountDocument(
-                    user = user,
-                    selectedLanguage = prefs.selectedLanguage,
-                    themeModePref = prefs.themeMode.prefValue,
-                    autoCloudSyncEnabled = prefs.isAutoCloudSyncEnabled
-                )
-            }
 
             val indSnap = awaitTask(individualsCol(uid).get(Source.SERVER))
             val evtSnap = awaitTask(strikeEventsCol(uid).get(Source.SERVER))
@@ -846,6 +838,25 @@ class FirestoreCloudRepository(private val appContext: Context) {
                 }
                 val payload = data["payload"] as? Map<*, *> ?: continue
                 cloudStatesMap[doc.id] = CloudModelMapper.firestoreMapToJsonObject(payload)
+            }
+
+            if (user != null) {
+                val cloudPrefs = cloudStatesMap[STATE_PREFS]
+                val effectiveLang = cloudPrefs?.optString("selectedLanguage")
+                    ?.takeIf { it in setOf("ar", "fr", "en") } ?: prefs.selectedLanguage
+                val effectiveTheme = cloudPrefs?.optString("themeMode")
+                    ?.takeIf { it.isNotBlank() } ?: prefs.themeMode.prefValue
+                val effectiveAutoSync = if (cloudPrefs != null && cloudPrefs.has("isAutoCloudSyncEnabled")) {
+                    cloudPrefs.optBoolean("isAutoCloudSyncEnabled", prefs.isAutoCloudSyncEnabled)
+                } else {
+                    prefs.isAutoCloudSyncEnabled
+                }
+                ensureUserAccountDocument(
+                    user = user,
+                    selectedLanguage = effectiveLang,
+                    themeModePref = effectiveTheme,
+                    autoCloudSyncEnabled = effectiveAutoSync
+                )
             }
 
             val localInds = localRepo.getAllIndividualsList()

@@ -548,10 +548,19 @@ fun ProfileScreen(
     }
 
     if (showProfileSignOutConfirm) {
+        val blockedOfflineMsg = stringResource(R.string.sign_out_blocked_offline)
         LuxuryGlassConfirmDialog(
             title = stringResource(R.string.sign_out_confirm_title),
-            message = stringResource(R.string.sign_out_confirm_msg),
-            confirmLabel = stringResource(R.string.sign_out_confirm_action),
+            message = if (isNetworkOnline) {
+                stringResource(R.string.sign_out_confirm_msg_wipe)
+            } else {
+                blockedOfflineMsg
+            },
+            confirmLabel = if (isNetworkOnline) {
+                stringResource(R.string.sign_out_retry_sync_btn)
+            } else {
+                stringResource(R.string.offline_profile_placeholder)
+            },
             cancelLabel = stringResource(R.string.cancel),
             icon = Icons.AutoMirrored.Filled.Logout,
             isDestructive = true,
@@ -561,6 +570,10 @@ fun ProfileScreen(
             confirmTestTag = "profile_confirm_sign_out_btn",
             cancelTestTag = "profile_cancel_sign_out_btn",
             onConfirm = {
+                if (!isNetworkOnline) {
+                    viewModel.notifyMessage(blockedOfflineMsg)
+                    return@LuxuryGlassConfirmDialog
+                }
                 showProfileSignOutConfirm = false
                 onSignOut()
             },
