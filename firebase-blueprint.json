@@ -240,6 +240,10 @@
           "type": "string",
           "maxLength": 250
         },
+        "regionName": {
+          "type": "string",
+          "maxLength": 120
+        },
         "firstStrike": {
           "type": "boolean"
         },

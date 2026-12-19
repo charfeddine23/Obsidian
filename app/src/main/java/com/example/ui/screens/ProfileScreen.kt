@@ -29,6 +29,8 @@ import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LocalFireDepartment
@@ -71,6 +73,7 @@ import com.example.data.roadmap.RoadmapManager
 import com.example.data.roadmap.TaskPools
 import com.example.ui.components.LuxuryGlassConfirmDialog
 import com.example.ui.components.ProfileAvatarHeaderIcon
+import com.example.ui.components.ProfileTelemetryShimmerSkeleton
 import com.example.ui.map.isRobolectricRuntime
 import com.example.ui.theme.EditorialCapsuleButton
 import com.example.ui.theme.EditorialInnerPanel
@@ -111,8 +114,12 @@ fun ProfileScreen(
     val isHapticEnabled by viewModel.isHapticFeedbackEnabled
     val currentLang by viewModel.currentLanguage.collectAsStateWithLifecycle()
     val cloudSyncStatus by viewModel.cloudSyncStatus.collectAsStateWithLifecycle()
+    val isNetworkOnline by viewModel.isNetworkOnline.collectAsStateWithLifecycle()
+    val allIndividuals by viewModel.allIndividuals.collectAsStateWithLifecycle()
+    val allTimeStrikesCount by viewModel.allTimeStrikesCount.collectAsStateWithLifecycle()
     val lastCloudSyncAtMillis by viewModel.lastCloudSyncAtMillis
     var showProfileSignOutConfirm by remember { mutableStateOf(false) }
+    var showProfileRestoreConfirm by remember { mutableStateOf(false) }
     var firebaseUser by remember {
         mutableStateOf(
             if (isRobolectricRuntime()) null else runCatching { Firebase.auth.currentUser }.getOrNull()
@@ -140,10 +147,16 @@ fun ProfileScreen(
 
     // Profile state flows
     val userName by ProfileManager.userName.collectAsStateWithLifecycle()
+    val offlinePlaceholder = stringResource(R.string.offline_profile_placeholder)
+    val displayedName = if (!isNetworkOnline) offlinePlaceholder else userName.ifBlank { "Obsidian User" }
     val equippedAvatar by ProfileManager.equippedAvatar.collectAsStateWithLifecycle()
     val googlePhotoUrl by ProfileManager.googlePhotoUrl.collectAsStateWithLifecycle()
     val useGoogleAccountPhoto by ProfileManager.useGoogleAccountPhoto.collectAsStateWithLifecycle()
-    val resolvedGooglePhotoUrl = googlePhotoUrl ?: firebaseUser?.photoUrl?.toString()
+    val resolvedGooglePhotoUrl = if (isNetworkOnline) {
+        googlePhotoUrl ?: firebaseUser?.photoUrl?.toString()
+    } else {
+        null
+    }
 
     // Telemetry metrics
     val flameScore by viewModel.flameScore.collectAsStateWithLifecycle()
@@ -200,7 +213,7 @@ fun ProfileScreen(
                                     avatar = equippedAvatar,
                                     title = ProfileMasterInventory.NO_TITLE_PLACEHOLDER,
                                     googlePhotoUrl = resolvedGooglePhotoUrl,
-                                    useGoogleAccountPhoto = useGoogleAccountPhoto,
+                                    useGoogleAccountPhoto = isNetworkOnline && useGoogleAccountPhoto,
                                     onClick = {},
                                     size = 78.dp
                                 )
@@ -217,15 +230,17 @@ fun ProfileScreen(
                                         .clickable {
                                             HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                                             view.playSoundEffect(SoundEffectConstants.CLICK)
-                                            tempName = userName
-                                            showEditNameDialog = true
+                                            if (viewModel.isCloudMutationAllowed()) {
+                                                tempName = userName
+                                                showEditNameDialog = true
+                                            }
                                         }
                                         .padding(horizontal = 4.dp, vertical = 6.dp)
                                         .testTag("profile_username_tap"),
                                     contentAlignment = Alignment.CenterStart
                                 ) {
                                     Text(
-                                        text = userName,
+                                        text = displayedName,
                                         fontSize = 23.sp,
                                         fontWeight = FontWeight.Bold,
                                         fontFamily = PlayfairDisplay,
@@ -267,82 +282,87 @@ fun ProfileScreen(
                 }
             }
 
-            // 2. STRIKERS METRICS PANEL
+            // 2. STRIKERS METRICS PANEL (Shimmer Skeleton when offline)
             item {
-                EditorialSectionCard(
-                    palette = palette,
-                    modifier = Modifier.fillMaxWidth(),
-                    cornerRadius = 22.dp,
-                    contentPadding = 16.dp
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Timeline,
-                            contentDescription = null,
-                            tint = palette.inkPrimary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
-                            text = if (isAr) "مؤشرات وقياس أداء اللاعب" else "Strikers Metrics Telemetry",
-                            fontSize = 16.sp,
-                            fontFamily = PlayfairDisplay,
-                            fontWeight = FontWeight.Bold,
-                            color = palette.inkPrimary
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Row(
+                if (!isNetworkOnline) {
+                    ProfileTelemetryShimmerSkeleton(isDarkTheme = isDarkTheme)
+                } else {
+                    EditorialSectionCard(
+                        palette = palette,
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        cornerRadius = 22.dp,
+                        contentPadding = 16.dp
                     ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Timeline,
+                                contentDescription = null,
+                                tint = palette.inkPrimary,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = if (isAr) "مؤشرات وقياس أداء اللاعب" else "Strikers Metrics Telemetry",
+                                fontSize = 16.sp,
+                                fontFamily = PlayfairDisplay,
+                                fontWeight = FontWeight.Bold,
+                                color = palette.inkPrimary
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            MetricTile(
+                                modifier = Modifier.weight(1f),
+                                label = if (isAr) "نقاط الشعلة" else "Flame Score",
+                                value = String.format(Locale.US, "%,.0f", flameScore),
+                                sub = if (flameScore > 20000.0) {
+                                    if (isAr) "تخطى حاجز 20k ⚡ (∞)" else "Beyond 20k ⚡ (∞)"
+                                } else {
+                                    "${String.format(Locale.US, "%.1f", (flameScore / 20000.0) * 100)}%"
+                                },
+                                icon = Icons.Default.LocalFireDepartment,
+                                color = accentAmber,
+                                palette = palette
+                            )
+
+                            val stageProg = remember(totalXp) { RoadmapManager.getStageProgress(totalXp) }
+                            MetricTile(
+                                modifier = Modifier.weight(1f),
+                                label = if (isAr) "XP المحطة ${stageProg.nextStationId}" else "LVL ${stageProg.nextStationId} XP",
+                                value = "${stageProg.currentStageXp} / ${stageProg.nextStageRequiredXp}",
+                                sub = if (isAr) "الإجمالي: $totalXp XP" else "Total: $totalXp XP",
+                                icon = Icons.Default.Bolt,
+                                color = palette.inkPrimary,
+                                palette = palette
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
                         MetricTile(
-                            modifier = Modifier.weight(1f),
-                            label = if (isAr) "نقاط الشعلة" else "Flame Score",
-                            value = String.format(Locale.US, "%,.0f", flameScore),
-                            sub = if (flameScore > 20000.0) {
-                                if (isAr) "تخطى حاجز 20k ⚡ (∞)" else "Beyond 20k ⚡ (∞)"
-                            } else {
-                                "${String.format(Locale.US, "%.1f", (flameScore / 20000.0) * 100)}%"
-                            },
-                            icon = Icons.Default.LocalFireDepartment,
-                            color = accentAmber,
+                            modifier = Modifier.fillMaxWidth(),
+                            label = if (isAr) "المحطة النشطة" else "Active Station",
+                            value = if (isAr) "محطة #$unlockedStation" else "Station #$unlockedStation",
+                            sub = if (isAr) "من ${TaskPools.TOTAL_STATIONS_COUNT} محطة" else "of ${TaskPools.TOTAL_STATIONS_COUNT} Stations",
+                            icon = Icons.Default.AutoAwesome,
+                            color = palette.verifiedEmerald,
                             palette = palette
                         )
-
-                        val stageProg = remember(totalXp) { RoadmapManager.getStageProgress(totalXp) }
-                        MetricTile(
-                            modifier = Modifier.weight(1f),
-                            label = if (isAr) "XP المحطة ${stageProg.nextStationId}" else "LVL ${stageProg.nextStationId} XP",
-                            value = "${stageProg.currentStageXp} / ${stageProg.nextStageRequiredXp}",
-                            sub = if (isAr) "الإجمالي: $totalXp XP" else "Total: $totalXp XP",
-                            icon = Icons.Default.Bolt,
-                            color = palette.inkPrimary,
-                            palette = palette
-                        )
                     }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    MetricTile(
-                        modifier = Modifier.fillMaxWidth(),
-                        label = if (isAr) "المحطة النشطة" else "Active Station",
-                        value = if (isAr) "محطة #$unlockedStation" else "Station #$unlockedStation",
-                        sub = if (isAr) "من ${TaskPools.TOTAL_STATIONS_COUNT} محطة" else "of ${TaskPools.TOTAL_STATIONS_COUNT} Stations",
-                        icon = Icons.Default.AutoAwesome,
-                        color = palette.verifiedEmerald,
-                        palette = palette
-                    )
                 }
             }
 
             // 3. GOOGLE CLOUD ACCOUNT & SYNC CARD
             item(key = "profile_cloud_sync_section") {
                 val isSyncingNow = cloudSyncStatus is CloudSyncStatus.Syncing
+                val cloudErrorMsg = (cloudSyncStatus as? CloudSyncStatus.Error)?.message
                 val formattedLastSync = remember(lastCloudSyncAtMillis) {
                     if (lastCloudSyncAtMillis > 0L) {
                         SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
@@ -372,42 +392,60 @@ fun ProfileScreen(
                                 modifier = Modifier
                                     .size(40.dp)
                                     .clip(CircleShape)
-                                    .background(palette.sagePillBg)
+                                    .background(
+                                        if (!isNetworkOnline || cloudErrorMsg != null) {
+                                            palette.crimsonAccent.copy(alpha = 0.14f)
+                                        } else {
+                                            palette.sagePillBg
+                                        }
+                                    )
                                     .border(1.dp, palette.cardBorder, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = Icons.Default.CloudDone,
+                                    imageVector = if (!isNetworkOnline) Icons.Default.CloudOff else Icons.Default.CloudDone,
                                     contentDescription = stringResource(R.string.cloud_sync_nav_title),
-                                    tint = palette.verifiedEmerald,
+                                    tint = if (!isNetworkOnline || cloudErrorMsg != null) {
+                                        palette.crimsonAccent
+                                    } else {
+                                        palette.verifiedEmerald
+                                    },
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = firebaseUser?.displayName?.takeIf { it.isNotBlank() }
-                                        ?: stringResource(
-                                            if (firebaseUser != null) R.string.cloud_account_connected
-                                            else R.string.cloud_sync_nav_title
-                                        ),
+                                    text = if (!isNetworkOnline) {
+                                        stringResource(R.string.offline_cloud_mode_title)
+                                    } else {
+                                        firebaseUser?.displayName?.takeIf { it.isNotBlank() }
+                                            ?: stringResource(
+                                                if (firebaseUser != null) R.string.cloud_account_connected
+                                                else R.string.cloud_sync_nav_title
+                                            )
+                                    },
                                     fontSize = 14.sp,
                                     fontFamily = PlayfairDisplay,
                                     fontWeight = FontWeight.Bold,
                                     color = palette.inkPrimary
                                 )
                                 Text(
-                                    text = buildString {
-                                        val email = firebaseUser?.email?.takeIf { it.isNotBlank() }
-                                        if (email != null) {
-                                            append(email)
-                                            if (formattedLastSync.isNotBlank()) append(" • ")
-                                        }
-                                        if (isSyncingNow) {
-                                            append(stringResource(R.string.cloud_syncing_now))
-                                        } else if (formattedLastSync.isNotBlank()) {
-                                            append(stringResource(R.string.cloud_last_sync_label, formattedLastSync))
-                                        } else if (email == null) {
-                                            append(stringResource(R.string.cloud_never_synced))
+                                    text = if (!isNetworkOnline) {
+                                        stringResource(R.string.offline_cloud_mode_desc)
+                                    } else {
+                                        buildString {
+                                            val email = firebaseUser?.email?.takeIf { it.isNotBlank() }
+                                            if (email != null) {
+                                                append(email)
+                                                if (formattedLastSync.isNotBlank()) append(" • ")
+                                            }
+                                            if (isSyncingNow) {
+                                                append(stringResource(R.string.cloud_syncing_now))
+                                            } else if (formattedLastSync.isNotBlank()) {
+                                                append(stringResource(R.string.cloud_last_sync_label, formattedLastSync))
+                                            } else if (email == null) {
+                                                append(stringResource(R.string.cloud_never_synced))
+                                            }
                                         }
                                     },
                                     fontSize = 11.sp,
@@ -421,7 +459,24 @@ fun ProfileScreen(
                                     strokeWidth = 2.dp,
                                     color = palette.inkPrimary
                                 )
+                            } else if (isNetworkOnline && (allIndividuals.isNotEmpty() || allTimeStrikesCount > 0)) {
+                                EditorialPillBadge(
+                                    text = "${allIndividuals.size} • $allTimeStrikesCount",
+                                    palette = palette,
+                                    dotColor = palette.verifiedEmerald
+                                )
                             }
+                        }
+
+                        if (!cloudErrorMsg.isNullOrBlank() && isNetworkOnline) {
+                            Text(
+                                text = cloudErrorMsg,
+                                fontSize = 11.sp,
+                                fontFamily = PlusJakartaSans,
+                                fontWeight = FontWeight.SemiBold,
+                                color = palette.crimsonAccent,
+                                modifier = Modifier.testTag("profile_cloud_error_banner")
+                            )
                         }
 
                         Row(
@@ -432,27 +487,64 @@ fun ProfileScreen(
                                 text = stringResource(R.string.cloud_sync_upload_now),
                                 icon = Icons.Default.CloudUpload,
                                 onClick = { viewModel.syncAllToCloud(silent = false) },
-                                enabled = !isSyncingNow,
+                                enabled = !isSyncingNow && isNetworkOnline,
                                 palette = palette,
                                 testTag = "profile_sync_now_btn",
                                 modifier = Modifier.weight(1f)
                             )
 
-                            EditorialCapsuleButton(
-                                text = stringResource(R.string.sign_out_btn),
-                                icon = Icons.AutoMirrored.Filled.Logout,
-                                onClick = { showProfileSignOutConfirm = true },
+                            EditorialOutlinedCapsuleButton(
+                                text = stringResource(R.string.cloud_sync_restore_now),
+                                icon = Icons.Default.CloudDownload,
+                                onClick = { showProfileRestoreConfirm = true },
+                                enabled = !isSyncingNow && isNetworkOnline,
                                 palette = palette,
-                                containerColor = palette.crimsonAccent,
-                                contentColor = Color.White,
-                                testTag = "profile_sign_out_btn",
+                                testTag = "profile_restore_cloud_btn",
                                 modifier = Modifier.weight(1f)
                             )
                         }
+
+                        EditorialCapsuleButton(
+                            text = stringResource(R.string.sign_out_btn),
+                            icon = Icons.AutoMirrored.Filled.Logout,
+                            onClick = { showProfileSignOutConfirm = true },
+                            palette = palette,
+                            containerColor = palette.crimsonAccent,
+                            contentColor = Color.White,
+                            testTag = "profile_sign_out_btn",
+                            modifier = Modifier.fillMaxWidth()
+                        )
                     }
                 }
             }
         }
+    }
+
+    if (showProfileRestoreConfirm) {
+        LuxuryGlassConfirmDialog(
+            title = stringResource(R.string.restore_dialog_title),
+            message = stringResource(R.string.restore_dialog_msg),
+            confirmLabel = stringResource(R.string.restore_merge),
+            cancelLabel = stringResource(R.string.cancel),
+            secondaryActionLabel = stringResource(R.string.restore_replace),
+            icon = Icons.Default.CloudDownload,
+            accentColor = accentAmber,
+            isDarkTheme = isDarkTheme,
+            useDialogWindow = true,
+            dialogTestTag = "profile_cloud_restore_dialog",
+            confirmTestTag = "profile_restore_merge_btn",
+            secondaryActionTestTag = "profile_restore_replace_btn",
+            cancelTestTag = "profile_restore_cancel_btn",
+            onSecondaryAction = {
+                showProfileRestoreConfirm = false
+                viewModel.restoreFromCloud(replaceExisting = true)
+            },
+            onConfirm = {
+                showProfileRestoreConfirm = false
+                viewModel.restoreFromCloud(replaceExisting = false)
+            },
+            onDismiss = { showProfileRestoreConfirm = false }
+        )
     }
 
     if (showProfileSignOutConfirm) {

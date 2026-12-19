@@ -95,6 +95,13 @@ object XpCalculationEngine {
         init(context)
     }
 
+    fun clearForOfflineState(context: Context) = withStateLock {
+        _creditedTelemetryXp.value = 0L
+        _lastBreakdown.value = RetroactiveXpBreakdown()
+        getPrefs(context).edit().clear().apply()
+        isInitialized = true
+    }
+
     @JvmOverloads
     fun resetAllToZero(
         context: Context,

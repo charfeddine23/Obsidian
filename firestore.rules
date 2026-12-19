@@ -174,6 +174,7 @@ service cloud.firestore {
           'lat',
           'lng',
           'placeName',
+          'regionName',
           'firstStrike',
           'createdAt',
           'updatedAt'
@@ -192,6 +193,7 @@ service cloud.firestore {
         (!('lat' in data) || data.lat == null || (data.lat is number && data.lat >= -90 && data.lat <= 90)) &&
         (!('lng' in data) || data.lng == null || (data.lng is number && data.lng >= -180 && data.lng <= 180)) &&
         data.placeName is string && data.placeName.size() <= 250 &&
+        (!('regionName' in data) || data.regionName == null || (data.regionName is string && data.regionName.size() <= 120)) &&
         data.firstStrike is bool &&
         data.createdAt is timestamp && data.createdAt <= request.time &&
         data.updatedAt is timestamp && data.updatedAt <= request.time;
@@ -305,6 +307,7 @@ service cloud.firestore {
             'lat',
             'lng',
             'placeName',
+            'regionName',
             'firstStrike',
             'updatedAt'
           ]);

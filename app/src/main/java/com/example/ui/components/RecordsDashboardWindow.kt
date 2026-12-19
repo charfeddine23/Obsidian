@@ -114,6 +114,7 @@ fun RecordsDashboardExpandablePanel(
 
     val yearlyStats by viewModel.yearlyStrikeStats.collectAsStateWithLifecycle()
     val allTimeStrikes by viewModel.allTimeStrikesCount.collectAsStateWithLifecycle()
+    val isNetworkOnline by viewModel.isNetworkOnline.collectAsStateWithLifecycle()
 
     var showYearlyAnalytics by remember { mutableStateOf(false) }
     var pendingDeleteEvent by remember { mutableStateOf<com.example.data.model.StrikeEvent?>(null) }
@@ -321,7 +322,9 @@ fun RecordsDashboardExpandablePanel(
                     },
                     label = "dashboard_modal_page_switch"
                 ) { showingYearly ->
-                    if (!showingYearly) {
+                    if (!isNetworkOnline) {
+                        RecordsDashboardShimmerSkeleton(isDarkTheme = isDarkTheme)
+                    } else if (!showingYearly) {
                         // Dashboard Overview Page
                         Column(
                             modifier = Modifier

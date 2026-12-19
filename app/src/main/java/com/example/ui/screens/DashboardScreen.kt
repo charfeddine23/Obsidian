@@ -28,6 +28,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -65,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.ui.components.DirectoryListShimmerSkeleton
 import com.example.ui.components.StrikerStatus
 import com.example.ui.map.MapStyleHelper
 import com.example.ui.theme.LocalAppDarkTheme
@@ -100,6 +102,7 @@ fun DashboardScreen(
     val allStrikeEvents by viewModel.allStrikeEvents.collectAsStateWithLifecycle()
     val eventsByIndividual = remember(allStrikeEvents) { allStrikeEvents.groupBy { it.individualId } }
     val isDataEntryOpen by viewModel.isDataEntryOpen.collectAsStateWithLifecycle()
+    val isNetworkOnline by viewModel.isNetworkOnline.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val isHapticFeedbackEnabled by viewModel.isHapticFeedbackEnabled
     val currentLang by viewModel.currentLanguage.collectAsStateWithLifecycle()
@@ -593,14 +596,35 @@ fun DashboardScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        EditorialEmptyDirectoryArtwork(
-                            cobaltColor = palette.sageCircle,
-                            cardColor = palette.cardBackground,
-                            borderColor = palette.cardBorder
-                        )
+                        if (!isNetworkOnline) {
+                            Box(
+                                modifier = Modifier
+                                    .size(64.dp)
+                                    .clip(CircleShape)
+                                    .background(palette.sageCircle)
+                                    .border(1.dp, palette.cardBorder, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.CloudOff,
+                                    contentDescription = stringResource(R.string.offline_cloud_mode_title),
+                                    tint = palette.inkSecondary,
+                                    modifier = Modifier.size(30.dp)
+                                )
+                            }
+                        } else {
+                            EditorialEmptyDirectoryArtwork(
+                                cobaltColor = palette.sageCircle,
+                                cardColor = palette.cardBackground,
+                                borderColor = palette.cardBorder
+                            )
+                        }
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = stringResource(R.string.empty_records_title),
+                            text = stringResource(
+                                if (!isNetworkOnline) R.string.offline_cloud_mode_title
+                                else R.string.empty_records_title
+                            ),
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
                             fontFamily = PlayfairDisplay,
@@ -608,12 +632,23 @@ fun DashboardScreen(
                             textAlign = TextAlign.Center
                         )
                         Text(
-                            text = stringResource(R.string.empty_records_desc),
+                            text = stringResource(
+                                if (!isNetworkOnline) R.string.offline_cloud_mode_desc
+                                else R.string.empty_records_desc
+                            ),
                             fontSize = 12.5.sp,
                             fontFamily = PlusJakartaSans,
                             color = palette.inkSecondary,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.padding(horizontal = 12.dp)
+                        )
+                    }
+                }
+                if (!isNetworkOnline) {
+                    item(key = "offline_records_shimmer_list") {
+                        DirectoryListShimmerSkeleton(
+                            count = 5,
+                            isDarkTheme = isDarkTheme
                         )
                     }
                 }

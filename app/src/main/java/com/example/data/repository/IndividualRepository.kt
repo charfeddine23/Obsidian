@@ -464,6 +464,11 @@ class IndividualRepository(
         return Pair(individuals.size, strikeEvents.size)
     }
 
+    suspend fun clearAllLocalRecords() {
+        dao.clearAll()
+        strikeEventDao.clearAll()
+    }
+
     suspend fun getIndividualsWithPhone(): List<Individual> = dao.getIndividualsWithPhone()
 
     suspend fun updateFirstStrikeLocation(

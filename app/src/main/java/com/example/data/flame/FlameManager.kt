@@ -384,6 +384,30 @@ object FlameManager {
         init(context)
     }
 
+    /**
+     * Clears all displayed in-memory and cached local Flame data when offline
+     * so zero user/gameplay data renders without an internet connection.
+     */
+    fun clearForOfflineState(context: Context) = withStateLock {
+        _preSimulationScore.value = null
+        _isSimulating.value = false
+        _flameScore.value = 0.0
+        _peakScore.value = 0.0
+        _totalPointsGained.value = 0.0
+        _totalPointsExtinguished.value = 0.0
+        _flameLogs.value = emptyList()
+        _isStreakShieldActive.value = false
+        _activeShieldExpiresAt.value = null
+        _activeShieldType.value = ActiveShieldType.NONE
+        _availableManualShields.value = 0
+        _available48hShields.value = 0
+        _available1DayShields.value = 0
+        _sevenDayAutoShieldCount.value = 0
+        _girlDeductionPoints.value = 3.0
+        getPrefs(context).edit().clear().apply()
+        isInitialized = true
+    }
+
     fun resetShieldsInventoryToZero(context: Context) = withStateLock {
         init(context)
         _availableManualShields.value = 0

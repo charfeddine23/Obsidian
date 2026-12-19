@@ -21,6 +21,7 @@ const {
   collection,
   query,
   where,
+  writeBatch,
   serverTimestamp,
 } = firestoreRequire("firebase/firestore");
 
@@ -223,11 +224,72 @@ test("owner CRUD on strike_events and cloud_states with native map payload", asy
       lat: 36.75,
       lng: 3.05,
       placeName: "Algiers",
+      regionName: "North Sector",
       firstStrike: true,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     })
   );
+
+  await assertSucceeds(
+    updateDoc(evRef, {
+      regionName: "Central Zone",
+      updatedAt: serverTimestamp(),
+    })
+  );
+
+  await assertFails(
+    updateDoc(evRef, {
+      regionName: "R".repeat(121),
+      updatedAt: serverTimestamp(),
+    })
+  );
+
+  // Atomic batch write across individuals and multiple strike events with regionName
+  const batch = writeBatch(db);
+  batch.set(doc(db, "users", "user_alice", "individuals", "ind_11"), {
+    localId: 11,
+    fullName: "Batch Target",
+    type: "M",
+    length: 12.0,
+    width: 10.0,
+    size: 120.0,
+    sScore: 1.0,
+    fScore: 1.0,
+    cScore: 1.0,
+    boost: 10.0,
+    strikeCount: 2,
+    phoneNumber: "",
+    clientUpdatedAt: 1700000001500,
+    firstStrikePlaceName: "",
+    sTags: "",
+    cTags: "",
+    fTags: "",
+    dType: "",
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  batch.set(doc(db, "users", "user_alice", "strike_events", "evt_11"), {
+    localId: 11,
+    individualLocalId: 11,
+    individualName: "Batch Target",
+    year: 2026,
+    date: "2026-12-09",
+    time: "15:00:00",
+    count: 1,
+    strikeType: "Strike +1",
+    performanceValue: 10.0,
+    notes: "",
+    clientTimestamp: 1700000001500,
+    lat: 36.76,
+    lng: 3.06,
+    placeName: "Hydra",
+    regionName: "Zone A",
+    firstStrike: false,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  await assertSucceeds(batch.commit());
 
   const stateRef = doc(db, "users", "user_alice", "cloud_states", "flame_state");
   await assertSucceeds(

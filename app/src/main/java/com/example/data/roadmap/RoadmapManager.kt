@@ -336,6 +336,34 @@ object RoadmapManager {
         init(context)
     }
 
+    fun resetStateForFreshOnlineSession(context: Context) = withStateLock {
+        isInitialized = false
+        XpCalculationEngine.resetForTesting(context)
+        init(context)
+    }
+
+    /**
+     * Clears all displayed in-memory and cached local Roadmap XP, stations, tasks, and shields
+     * when offline so zero user/progression data renders without internet.
+     */
+    fun clearForOfflineState(context: Context) = withStateLock {
+        XpCalculationEngine.clearForOfflineState(context)
+        _totalXp.value = 0L
+        _claimedStations.value = emptySet()
+        _completedTaskIds.value = emptySet()
+        _completedTaskTimestamps.value = emptyMap()
+        _dailyTasks.value = emptyList()
+        _weeklyTasks.value = emptyList()
+        _monthlyTasks.value = emptyList()
+        _yearlyTasks.value = emptyList()
+        _shields24h.value = 0
+        _shields48h.value = 0
+        _shields72h.value = 0
+        _xpHistory.value = emptyList()
+        getPrefs(context).edit().clear().apply()
+        isInitialized = true
+    }
+
     fun resetInventoryToZero(context: Context) = withStateLock {
         init(context)
         ProfileManager.resetSkipKeysToZero(context)

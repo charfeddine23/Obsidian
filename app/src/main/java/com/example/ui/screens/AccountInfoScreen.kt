@@ -240,11 +240,13 @@ fun AccountInfoScreen(
                         },
                         onSave = { updated ->
                             HapticHelper.triggerActionHaptic(context, isHapticEnabled)
-                            viewModel.updateSourceGProfile(updated)
-                            if (updated.name.isNotBlank()) {
-                                ProfileManager.setUserName(context, updated.name)
+                            if (viewModel.isCloudMutationAllowed()) {
+                                viewModel.updateSourceGProfile(updated)
+                                if (updated.name.isNotBlank()) {
+                                    ProfileManager.setUserName(context, updated.name)
+                                }
+                                onNavigateBack()
                             }
-                            onNavigateBack()
                         }
                     )
                 }

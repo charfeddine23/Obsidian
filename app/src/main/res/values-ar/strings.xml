@@ -265,4 +265,7 @@
     <string name="sign_out_confirm_title">تسجيل الخروج من حساب Google؟</string>
     <string name="sign_out_confirm_msg">ستعود إلى شاشة تسجيل الدخول. تبقى جميع بياناتك السحابية محفوظة بأمان على حسابك.</string>
     <string name="sign_out_confirm_action">تسجيل الخروج</string>
+    <string name="offline_cloud_mode_title">لا يوجد اتصال بالإنترنت</string>
+    <string name="offline_cloud_mode_desc">يعمل التطبيق بالوضع السحابي الكامل فقط. أعد الاتصال بالإنترنت لاسترجاع جميع بياناتك وعرضها.</string>
+    <string name="offline_profile_placeholder">غير متصل</string>
 </resources>

@@ -84,6 +84,7 @@ data class CloudStrikeEvent(
     val lat: Double? = null,
     val lng: Double? = null,
     val placeName: String = "",
+    val regionName: String = "",
     val firstStrike: Boolean = false,
     val createdAt: Timestamp? = null,
     val updatedAt: Timestamp? = null

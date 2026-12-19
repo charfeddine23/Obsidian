@@ -2,6 +2,9 @@ package com.example.ui.viewmodel
 
 import android.app.Application
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.util.Log
 import androidx.compose.runtime.mutableStateOf
@@ -122,10 +125,23 @@ class IndividualViewModel(
     private val _isAppUnlocked = MutableStateFlow(!securityPrefs.isFingerprintLockEnabled)
     val isAppUnlocked: StateFlow<Boolean> = _isAppUnlocked.asStateFlow()
 
+    private val _isNetworkOnline = MutableStateFlow(computeInitialNetworkOnline(application))
+    val isNetworkOnline: StateFlow<Boolean> = _isNetworkOnline.asStateFlow()
+
+    @Volatile
+    private var testNetworkOnlineOverride: Boolean? = null
+
+    @Volatile
+    private var isOfflineBlanked: Boolean = !_isNetworkOnline.value && !isRobolectricRuntime()
+
     private val _cloudSyncStatus = MutableStateFlow<CloudSyncStatus>(
-        securityPrefs.lastCloudSyncAtMillis.takeIf { it > 0L }?.let {
-            CloudSyncStatus.Synced(syncedAtMillis = it)
-        } ?: CloudSyncStatus.Idle
+        if (_isNetworkOnline.value) {
+            securityPrefs.lastCloudSyncAtMillis.takeIf { it > 0L }?.let {
+                CloudSyncStatus.Synced(syncedAtMillis = it)
+            } ?: CloudSyncStatus.Idle
+        } else {
+            CloudSyncStatus.Error(offlineModeErrorMessage(securityPrefs.selectedLanguage))
+        }
     )
     val cloudSyncStatus: StateFlow<CloudSyncStatus> = _cloudSyncStatus.asStateFlow()
     private var syncedSessionUid: String? = null
@@ -133,15 +149,323 @@ class IndividualViewModel(
     private var manualCloudSyncJob: Job? = null
     private var manualCloudRestoreJob: Job? = null
     private var cloudSubsystemsDebounceJob: Job? = null
+    private var realtimePullDebounceJob: Job? = null
+    private var cloudRetryJob: Job? = null
+    private var detachRealtimeListeners: (() -> Unit)? = null
+    private var registeredConnectivityManager: ConnectivityManager? = null
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+
+    private val retryLock = Any()
+    private val pendingUpsertIndividualIds = LinkedHashSet<Long>()
+    private val pendingUpsertEventIds = LinkedHashSet<Long>()
+    private val pendingDeleteEventIds = LinkedHashSet<Long>()
+    private var pendingSubsystemsDirty: Boolean = false
+
     @Volatile
     private var isSigningOutSession: Boolean = false
     @Volatile
+    private var isApplyingCloudSnapshot: Boolean = false
+    @Volatile
     private var suppressCloudAutoSyncUntilMillis: Long = 0L
+    @Volatile
+    private var lastLocalCloudWriteCompletedAtMillis: Long = 0L
 
     private val _uiEvents = MutableSharedFlow<UiEvent>()
     val uiEvents: SharedFlow<UiEvent> = _uiEvents.asSharedFlow()
 
     val titleRegrindTargets = com.example.data.profile.ProfileManager.titleRegrindTargets
+
+    private fun computeInitialNetworkOnline(app: Application): Boolean {
+        testNetworkOnlineOverride?.let { return it }
+        if (isRobolectricRuntime()) return true
+        val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+        return runCatching {
+            val active = cm.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(active) ?: return false
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        }.getOrDefault(false)
+    }
+
+    private fun offlineModeErrorMessage(lang: String): String = when (lang) {
+        "ar" -> "لا يوجد اتصال بالإنترنت — التطبيق في وضع السحابة ولا يعرض أي بيانات بدون اتصال."
+        "fr" -> "Hors ligne — Mode cloud actif, aucune donnée disponible sans Internet."
+        else -> "Offline — Cloud-only mode shows no data without Internet."
+    }
+
+    private fun offlineMutationBlockedMessage(lang: String): String = when (lang) {
+        "ar" -> "يتطلب التعديل اتصالاً بالإنترنت (الوضع السحابي الكامل)."
+        "fr" -> "Connexion Internet requise pour modifier les données cloud."
+        else -> "Internet connection required in Cloud-only mode."
+    }
+
+    fun isCloudMutationAllowed(emitBlockedMessage: Boolean = true): Boolean {
+        if (_isNetworkOnline.value && !isOfflineBlanked) return true
+        if (emitBlockedMessage) {
+            viewModelScope.launch {
+                emitMessage(offlineMutationBlockedMessage(currentLanguage.value))
+            }
+        }
+        return false
+    }
+
+    internal fun setNetworkOnlineForTesting(online: Boolean) {
+        testNetworkOnlineOverride = online
+        handleNetworkStateTransition(online)
+    }
+
+    private fun registerConnectivityObserver(app: Application) {
+        if (isRobolectricRuntime()) return
+        val cm = app.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+        val callback = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                if (testNetworkOnlineOverride != null) return
+                handleNetworkStateTransition(true)
+            }
+
+            override fun onLost(network: Network) {
+                if (testNetworkOnlineOverride != null) return
+                val stillOnline = runCatching {
+                    val active = cm.activeNetwork ?: return@runCatching false
+                    val caps = cm.getNetworkCapabilities(active) ?: return@runCatching false
+                    caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                }.getOrDefault(false)
+                handleNetworkStateTransition(stillOnline)
+            }
+
+            override fun onCapabilitiesChanged(
+                network: Network,
+                networkCapabilities: NetworkCapabilities
+            ) {
+                if (testNetworkOnlineOverride != null) return
+                val online = networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                handleNetworkStateTransition(online)
+            }
+        }
+        val registered = runCatching {
+            cm.registerDefaultNetworkCallback(callback)
+            true
+        }.getOrDefault(false)
+        if (registered) {
+            registeredConnectivityManager = cm
+            networkCallback = callback
+        }
+    }
+
+    private fun handleNetworkStateTransition(online: Boolean) {
+        val prev = _isNetworkOnline.value
+        _isNetworkOnline.value = online
+        if (!online) {
+            if (!isOfflineBlanked || prev) {
+                enterOfflineBlankState()
+            }
+        } else if (!prev || isOfflineBlanked) {
+            recoverOnlineCloudState()
+        }
+    }
+
+    private fun clearPendingCloudRetries() {
+        synchronized(retryLock) {
+            pendingUpsertIndividualIds.clear()
+            pendingUpsertEventIds.clear()
+            pendingDeleteEventIds.clear()
+            pendingSubsystemsDirty = false
+        }
+        cloudRetryJob?.cancel()
+        cloudRetryJob = null
+    }
+
+    private fun enqueueCloudRetry(
+        individualIds: Collection<Long> = emptyList(),
+        eventIds: Collection<Long> = emptyList(),
+        deleteEventIds: Collection<Long> = emptyList(),
+        subsystemsDirty: Boolean = false
+    ) {
+        if (!_isNetworkOnline.value || isOfflineBlanked || isSigningOutSession) return
+        synchronized(retryLock) {
+            pendingUpsertIndividualIds.addAll(individualIds.filter { it > 0L })
+            pendingUpsertEventIds.addAll(eventIds.filter { it > 0L })
+            pendingDeleteEventIds.addAll(deleteEventIds.filter { it > 0L })
+            if (subsystemsDirty) pendingSubsystemsDirty = true
+        }
+        schedulePendingCloudRetryLocked()
+    }
+
+    private fun schedulePendingCloudRetryLocked() {
+        val repo = cloudRepository ?: return
+        if (!_isNetworkOnline.value || isOfflineBlanked || isSigningOutSession || repo.currentUidOrNull() == null) return
+        if (cloudRetryJob?.isActive == true) return
+        cloudRetryJob = viewModelScope.launch(Dispatchers.IO) {
+            delay(3_000L)
+            flushPendingCloudRetries()
+        }
+    }
+
+    private suspend fun flushPendingCloudRetries() {
+        val repo = cloudRepository ?: return
+        if (!_isNetworkOnline.value || isOfflineBlanked || isSigningOutSession || repo.currentUidOrNull() == null) return
+        val indIds: List<Long>
+        val evtIds: List<Long>
+        val delIds: List<Long>
+        val subDirty: Boolean
+        synchronized(retryLock) {
+            indIds = pendingUpsertIndividualIds.toList()
+            evtIds = pendingUpsertEventIds.toList()
+            delIds = pendingDeleteEventIds.toList()
+            subDirty = pendingSubsystemsDirty
+            pendingUpsertIndividualIds.clear()
+            pendingUpsertEventIds.clear()
+            pendingDeleteEventIds.clear()
+            pendingSubsystemsDirty = false
+        }
+        if (indIds.isEmpty() && evtIds.isEmpty() && delIds.isEmpty() && !subDirty) return
+
+        val inds = indIds.mapNotNull { repository.getIndividualById(it) }
+        val evts = if (evtIds.isNotEmpty()) repository.getStrikeEventsByIds(evtIds) else emptyList()
+        var allOk = true
+        if (inds.isNotEmpty() || evts.isNotEmpty()) {
+            val ok = repo.upsertBatch(inds, evts)
+            if (!ok) {
+                allOk = false
+                enqueueCloudRetry(individualIds = indIds, eventIds = evtIds)
+            } else {
+                lastLocalCloudWriteCompletedAtMillis = System.currentTimeMillis()
+            }
+        }
+        for (delId in delIds) {
+            val ok = repo.deleteStrikeEvent(delId)
+            if (!ok) {
+                allOk = false
+                enqueueCloudRetry(deleteEventIds = listOf(delId))
+            } else {
+                lastLocalCloudWriteCompletedAtMillis = System.currentTimeMillis()
+            }
+        }
+        if (subDirty) {
+            val ok = repo.pushAllSubsystemsToCloud()
+            if (!ok) {
+                allOk = false
+                enqueueCloudRetry(subsystemsDirty = true)
+            } else {
+                lastLocalCloudWriteCompletedAtMillis = System.currentTimeMillis()
+            }
+        }
+        if (allOk) {
+            val ts = System.currentTimeMillis()
+            securityPrefs.lastCloudSyncAtMillis = ts
+            lastCloudSyncAtMillis.value = ts
+        }
+    }
+
+    private fun enterOfflineBlankState() {
+        val appCtx = getApplication<Application>()
+        isOfflineBlanked = true
+        authSyncJob?.cancel()
+        authSyncJob = null
+        manualCloudSyncJob?.cancel()
+        manualCloudSyncJob = null
+        manualCloudRestoreJob?.cancel()
+        manualCloudRestoreJob = null
+        cloudSubsystemsDebounceJob?.cancel()
+        cloudSubsystemsDebounceJob = null
+        realtimePullDebounceJob?.cancel()
+        realtimePullDebounceJob = null
+        detachRealtimeListeners?.invoke()
+        detachRealtimeListeners = null
+        clearPendingCloudRetries()
+        cloudRepository?.clearKnownIdsCache()
+        syncedSessionUid = null
+        suppressCloudAutoSyncUntilMillis = System.currentTimeMillis() + 6_000L
+        isApplyingCloudSnapshot = true
+        try {
+            FlameManager.clearForOfflineState(appCtx)
+            ProfileManager.clearForOfflineState(appCtx)
+            RoadmapManager.clearForOfflineState(appCtx)
+            XpCalculationEngine.clearForOfflineState(appCtx)
+            KnowledgeGraphManager.clearForOfflineState(appCtx)
+        } finally {
+            isApplyingCloudSnapshot = false
+        }
+        _selectedStrikeId.value = null
+        _personAId.value = null
+        _personBId.value = null
+        _focusedIndividualId.value = null
+        _isDataEntryOpen.value = false
+        _cloudSyncStatus.value = CloudSyncStatus.Error(offlineModeErrorMessage(currentLanguage.value))
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { repository.clearAllLocalRecords() }
+                .onFailure { Log.w("IndividualViewModel", "Offline Room wipe failed", it) }
+            suppressCloudAutoSyncUntilMillis = System.currentTimeMillis() + 2_000L
+        }
+    }
+
+    private fun recoverOnlineCloudState() {
+        val appCtx = getApplication<Application>()
+        isOfflineBlanked = false
+        suppressCloudAutoSyncUntilMillis = System.currentTimeMillis() + 3_500L
+        val repo = cloudRepository
+        val uid = repo?.currentUidOrNull()
+        if (uid != null) {
+            syncedSessionUid = null
+            onUserAuthenticated(uid)
+        } else {
+            _cloudSyncStatus.value = CloudSyncStatus.Idle
+            RoadmapManager.resetStateForFreshOnlineSession(appCtx)
+            runCatching { FlameManager.init(appCtx) }
+            runCatching { ProfileManager.init(appCtx) }
+            runCatching { XpCalculationEngine.init(appCtx) }
+            runCatching { KnowledgeGraphManager.ensureInitialized(appCtx) }
+        }
+    }
+
+    private fun startCloudRealtimeSync(uid: String) {
+        val repo = cloudRepository ?: return
+        detachRealtimeListeners?.invoke()
+        detachRealtimeListeners = repo.startRealtimeListeners(uid) { _ ->
+            if (!_isNetworkOnline.value || isOfflineBlanked || isSigningOutSession) return@startRealtimeListeners
+            if (System.currentTimeMillis() - lastLocalCloudWriteCompletedAtMillis < 2_500L) return@startRealtimeListeners
+            realtimePullDebounceJob?.cancel()
+            realtimePullDebounceJob = viewModelScope.launch {
+                delay(650L)
+                if (!_isNetworkOnline.value || isOfflineBlanked || isSigningOutSession) return@launch
+                if (System.currentTimeMillis() - lastLocalCloudWriteCompletedAtMillis < 2_500L) return@launch
+                try {
+                    isApplyingCloudSnapshot = true
+                    suppressCloudAutoSyncUntilMillis = System.currentTimeMillis() + 4_000L
+                    val pullResult = repo.pullFullBackupFromCloud(
+                        localRepo = repository,
+                        replaceExisting = true,
+                        lang = currentLanguage.value,
+                        clearLocalIfCloudEmpty = true
+                    )
+                    if (pullResult.success && _isNetworkOnline.value && !isOfflineBlanked) {
+                        suppressCloudAutoSyncUntilMillis = System.currentTimeMillis() + 3_000L
+                        refreshLocalPreferencesIntoState()
+                        withContext(Dispatchers.IO) {
+                            syncTelemetryWithEngine(
+                                recalculateExactIfDated = false,
+                                triggerReasonAr = "تحديث لحظي من سحابة Firebase",
+                                triggerReasonEn = "Real-time Firebase Cloud sync"
+                            )
+                        }
+                        val ts = securityPrefs.lastCloudSyncAtMillis.takeIf { it > 0L } ?: System.currentTimeMillis()
+                        lastCloudSyncAtMillis.value = ts
+                        _cloudSyncStatus.value = CloudSyncStatus.Synced(
+                            syncedAtMillis = ts,
+                            individualsCount = pullResult.individualsCount,
+                            strikeEventsCount = pullResult.strikeEventsCount,
+                            message = pullResult.message
+                        )
+                    }
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (t: Throwable) {
+                    Log.w("IndividualViewModel", "Realtime cloud pull failed", t)
+                } finally {
+                    isApplyingCloudSnapshot = false
+                }
+            }
+        }
+    }
 
     private suspend fun emitMessage(msg: String) {
         _uiEvents.emit(UiEvent.ShowMessage(msg))
@@ -162,6 +486,10 @@ class IndividualViewModel(
     fun onUserAuthenticated(uid: String) {
         val repo = cloudRepository ?: return
         if (uid.isBlank()) return
+        if (!_isNetworkOnline.value || isOfflineBlanked) {
+            _cloudSyncStatus.value = CloudSyncStatus.Error(offlineModeErrorMessage(currentLanguage.value))
+            return
+        }
         isSigningOutSession = false
         if (syncedSessionUid == uid) return
         syncedSessionUid = uid
@@ -175,40 +503,92 @@ class IndividualViewModel(
                 }
             )
             try {
-                suppressCloudAutoSyncUntilMillis = System.currentTimeMillis() + 3500L
+                isApplyingCloudSnapshot = true
+                suppressCloudAutoSyncUntilMillis = System.currentTimeMillis() + 4_000L
                 val result = repo.initialSyncOnSignIn(repository, currentLanguage.value)
-                if (isSigningOutSession) return@launch
+                if (isSigningOutSession || !_isNetworkOnline.value || isOfflineBlanked) return@launch
                 if (result.success) {
-                    if (result.restoredFromCloud) {
-                        suppressCloudAutoSyncUntilMillis = System.currentTimeMillis() + 3500L
-                        refreshLocalPreferencesIntoState()
+                    val appCtx = getApplication<Application>()
+                    var finalIndividualsCount = result.individualsCount
+                    var finalEventsCount = result.strikeEventsCount
+                    var finalMessage = result.message
+                    var didSeedAndUpload = false
+
+                    if (result.cloudWasEmpty) {
+                        RoadmapManager.resetStateForFreshOnlineSession(appCtx)
+                        runCatching { FlameManager.init(appCtx) }
+                        runCatching { ProfileManager.init(appCtx) }
+                        runCatching { XpCalculationEngine.init(appCtx) }
+                        runCatching { KnowledgeGraphManager.ensureInitialized(appCtx) }
+
                         withContext(Dispatchers.IO) {
+                            DefaultRecordsSeed.seedIfEmpty(
+                                context = appCtx,
+                                repository = repository,
+                                lang = currentLanguage.value
+                            )
+                            repository.normalizeBatchStrikeEventsToLiteral()
+                            val latestStrikeDate = repository.getLatestStrikeDate()
+                            FlameManager.evaluateDailyInactivity(appCtx, latestStrikeDate)
                             syncTelemetryWithEngine(
                                 recalculateExactIfDated = false,
+                                triggerReasonAr = "تهيئة حساب السحابة الجديد",
+                                triggerReasonEn = "Initial cloud account setup"
+                            )
+                        }
+                        val pushed = repo.pushFullBackupToCloud(
+                            localRepo = repository,
+                            lang = currentLanguage.value,
+                            pruneDeleted = false
+                        )
+                        if (pushed.success) {
+                            lastLocalCloudWriteCompletedAtMillis = System.currentTimeMillis()
+                            finalIndividualsCount = pushed.individualsCount
+                            finalEventsCount = pushed.strikeEventsCount
+                            finalMessage = pushed.message
+                            didSeedAndUpload = true
+                        }
+                    } else if (result.restoredFromCloud) {
+                        suppressCloudAutoSyncUntilMillis = System.currentTimeMillis() + 3_500L
+                        refreshLocalPreferencesIntoState()
+                        withContext(Dispatchers.IO) {
+                            repository.normalizeBatchStrikeEventsToLiteral()
+                            val latestStrikeDate = repository.getLatestStrikeDate()
+                            FlameManager.evaluateDailyInactivity(appCtx, latestStrikeDate)
+                            syncTelemetryWithEngine(
+                                recalculateExactIfDated = false,
+                                triggerPersonName = null,
                                 triggerReasonAr = "مزامنة السجلات من سحابة Firebase",
                                 triggerReasonEn = "Sync records from Firebase Cloud"
                             )
                         }
                     }
+
                     val ts = securityPrefs.lastCloudSyncAtMillis.takeIf { it > 0L } ?: System.currentTimeMillis()
                     lastCloudSyncAtMillis.value = ts
                     _cloudSyncStatus.value = CloudSyncStatus.Synced(
                         syncedAtMillis = ts,
-                        individualsCount = result.individualsCount,
-                        strikeEventsCount = result.strikeEventsCount,
-                        message = result.message
+                        individualsCount = finalIndividualsCount,
+                        strikeEventsCount = finalEventsCount,
+                        message = finalMessage
                     )
-                    if (result.message.isNotBlank() && (result.restoredFromCloud || result.uploadedToCloud)) {
-                        emitMessage(result.message)
+                    if (finalMessage.isNotBlank() && (result.restoredFromCloud || result.uploadedToCloud || didSeedAndUpload)) {
+                        emitMessage(finalMessage)
                     }
+                    startCloudRealtimeSync(uid)
+                    flushPendingCloudRetries()
                 } else {
+                    syncedSessionUid = null
                     _cloudSyncStatus.value = CloudSyncStatus.Error(result.message)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (t: Throwable) {
+                syncedSessionUid = null
                 Log.w("IndividualViewModel", "onUserAuthenticated failed", t)
                 _cloudSyncStatus.value = CloudSyncStatus.Error(t.localizedMessage ?: "Cloud sync error")
+            } finally {
+                isApplyingCloudSnapshot = false
             }
         }
     }
@@ -223,11 +603,19 @@ class IndividualViewModel(
         manualCloudRestoreJob = null
         cloudSubsystemsDebounceJob?.cancel()
         cloudSubsystemsDebounceJob = null
+        realtimePullDebounceJob?.cancel()
+        realtimePullDebounceJob = null
+        detachRealtimeListeners?.invoke()
+        detachRealtimeListeners = null
+        clearPendingCloudRetries()
+        cloudRepository?.clearKnownIdsCache()
         syncedSessionUid = null
+        suppressCloudAutoSyncUntilMillis = System.currentTimeMillis() + 5_000L
         _cloudSyncStatus.value = CloudSyncStatus.Idle
     }
 
     fun setAutoCloudSyncEnabled(enabled: Boolean) {
+        if (!isCloudMutationAllowed()) return
         securityPrefs.isAutoCloudSyncEnabled = enabled
         isAutoCloudSyncEnabled.value = enabled
         viewModelScope.launch {
@@ -253,6 +641,12 @@ class IndividualViewModel(
     }
 
     fun syncAllToCloud(silent: Boolean = false) {
+        if (!_isNetworkOnline.value || isOfflineBlanked) {
+            if (!silent) {
+                viewModelScope.launch { emitMessage(offlineModeErrorMessage(currentLanguage.value)) }
+            }
+            return
+        }
         val repo = cloudRepository ?: return
         if (repo.currentUidOrNull() == null) {
             if (!silent) {
@@ -279,6 +673,8 @@ class IndividualViewModel(
                 )
                 val result = repo.pushFullBackupToCloud(repository, currentLanguage.value)
                 if (result.success) {
+                    lastLocalCloudWriteCompletedAtMillis = System.currentTimeMillis()
+                    clearPendingCloudRetries()
                     val ts = securityPrefs.lastCloudSyncAtMillis.takeIf { it > 0L } ?: System.currentTimeMillis()
                     lastCloudSyncAtMillis.value = ts
                     _cloudSyncStatus.value = CloudSyncStatus.Synced(
@@ -307,6 +703,10 @@ class IndividualViewModel(
     }
 
     fun restoreFromCloud(replaceExisting: Boolean = false) {
+        if (!_isNetworkOnline.value) {
+            viewModelScope.launch { emitMessage(offlineModeErrorMessage(currentLanguage.value)) }
+            return
+        }
         val repo = cloudRepository ?: return
         if (repo.currentUidOrNull() == null) {
             viewModelScope.launch {
@@ -322,6 +722,7 @@ class IndividualViewModel(
         manualCloudRestoreJob?.cancel()
         manualCloudRestoreJob = viewModelScope.launch {
             try {
+                isApplyingCloudSnapshot = true
                 _cloudSyncStatus.value = CloudSyncStatus.Syncing(
                     when (currentLanguage.value) {
                         "ar" -> "جاري الاستعادة من سحابة Firebase…"
@@ -329,11 +730,12 @@ class IndividualViewModel(
                         else -> "Restoring from Firebase Cloud…"
                     }
                 )
-                suppressCloudAutoSyncUntilMillis = System.currentTimeMillis() + 3500L
+                suppressCloudAutoSyncUntilMillis = System.currentTimeMillis() + 3_500L
                 val result = repo.pullFullBackupFromCloud(repository, replaceExisting, currentLanguage.value)
                 if (result.success) {
+                    isOfflineBlanked = false
                     if (result.restoredFromCloud) {
-                        suppressCloudAutoSyncUntilMillis = System.currentTimeMillis() + 3500L
+                        suppressCloudAutoSyncUntilMillis = System.currentTimeMillis() + 3_500L
                         refreshLocalPreferencesIntoState()
                         withContext(Dispatchers.IO) {
                             syncTelemetryWithEngine(
@@ -364,64 +766,97 @@ class IndividualViewModel(
                 val errMsg = t.localizedMessage ?: "Cloud restore error"
                 _cloudSyncStatus.value = CloudSyncStatus.Error(errMsg)
                 emitMessage(errMsg)
+            } finally {
+                isApplyingCloudSnapshot = false
             }
         }
     }
 
     private fun scheduleSubsystemsCloudSync() {
         val repo = cloudRepository ?: return
-        if (isSigningOutSession) return
+        if (isSigningOutSession || isApplyingCloudSnapshot || isOfflineBlanked || !_isNetworkOnline.value) return
         if (System.currentTimeMillis() < suppressCloudAutoSyncUntilMillis) return
         if (!isAutoCloudSyncEnabled.value || repo.currentUidOrNull() == null) return
         cloudSubsystemsDebounceJob?.cancel()
         cloudSubsystemsDebounceJob = viewModelScope.launch {
             try {
                 delay(1500L)
-                if (isSigningOutSession || repo.currentUidOrNull() == null) return@launch
-                repo.pushAllSubsystemsToCloud()
-                securityPrefs.lastCloudSyncAtMillis = System.currentTimeMillis()
-                lastCloudSyncAtMillis.value = securityPrefs.lastCloudSyncAtMillis
-                _cloudSyncStatus.value = CloudSyncStatus.Synced(syncedAtMillis = lastCloudSyncAtMillis.value)
+                if (isSigningOutSession || isApplyingCloudSnapshot || isOfflineBlanked || !_isNetworkOnline.value || repo.currentUidOrNull() == null) return@launch
+                val ok = repo.pushAllSubsystemsToCloud()
+                if (ok) {
+                    lastLocalCloudWriteCompletedAtMillis = System.currentTimeMillis()
+                    securityPrefs.lastCloudSyncAtMillis = lastLocalCloudWriteCompletedAtMillis
+                    lastCloudSyncAtMillis.value = lastLocalCloudWriteCompletedAtMillis
+                    _cloudSyncStatus.value = CloudSyncStatus.Synced(syncedAtMillis = lastCloudSyncAtMillis.value)
+                } else {
+                    enqueueCloudRetry(subsystemsDirty = true)
+                }
             } catch (ce: CancellationException) {
                 throw ce
             } catch (t: Throwable) {
                 Log.w("IndividualViewModel", "scheduleSubsystemsCloudSync failed", t)
+                enqueueCloudRetry(subsystemsDirty = true)
             }
         }
     }
 
     private fun syncIndividualToCloudAsync(individualId: Long) {
         val repo = cloudRepository ?: return
-        if (isSigningOutSession || !isAutoCloudSyncEnabled.value || repo.currentUidOrNull() == null || individualId <= 0L) return
+        if (isSigningOutSession || isApplyingCloudSnapshot || isOfflineBlanked || !_isNetworkOnline.value) return
+        if (!isAutoCloudSyncEnabled.value || repo.currentUidOrNull() == null || individualId <= 0L) return
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                if (isSigningOutSession) return@launch
+                if (isSigningOutSession || isOfflineBlanked || !_isNetworkOnline.value) return@launch
                 val ind = repository.getIndividualById(individualId) ?: return@launch
-                repo.upsertIndividual(ind)
+                val ok = repo.upsertIndividual(ind)
+                if (ok) {
+                    lastLocalCloudWriteCompletedAtMillis = System.currentTimeMillis()
+                } else {
+                    enqueueCloudRetry(individualIds = listOf(individualId))
+                }
             } catch (ce: CancellationException) {
                 throw ce
             } catch (t: Throwable) {
                 Log.w("IndividualViewModel", "syncIndividualToCloudAsync failed", t)
+                enqueueCloudRetry(individualIds = listOf(individualId))
             }
         }
     }
 
     private fun syncStrikeEventAndPersonAsync(individualId: Long, eventId: Long) {
         val repo = cloudRepository ?: return
-        if (isSigningOutSession || !isAutoCloudSyncEnabled.value || repo.currentUidOrNull() == null) return
+        if (isSigningOutSession || isApplyingCloudSnapshot || isOfflineBlanked || !_isNetworkOnline.value) return
+        if (!isAutoCloudSyncEnabled.value || repo.currentUidOrNull() == null) return
         viewModelScope.launch(Dispatchers.IO) {
             try {
-                if (isSigningOutSession) return@launch
-                repository.getIndividualById(individualId)?.let { repo.upsertIndividual(it) }
-                if (eventId > 0L) {
+                if (isSigningOutSession || isOfflineBlanked || !_isNetworkOnline.value) return@launch
+                val ind = repository.getIndividualById(individualId)
+                val events = if (eventId > 0L) {
                     repository.getEventsForIndividualList(individualId)
                         .filter { it.id == eventId || it.timestamp >= System.currentTimeMillis() - 10_000L }
-                        .forEach { repo.upsertStrikeEvent(it) }
+                } else {
+                    emptyList()
+                }
+                val ok = repo.upsertBatch(
+                    individuals = listOfNotNull(ind),
+                    strikeEvents = events
+                )
+                if (ok) {
+                    lastLocalCloudWriteCompletedAtMillis = System.currentTimeMillis()
+                } else {
+                    enqueueCloudRetry(
+                        individualIds = listOfNotNull(ind?.id),
+                        eventIds = events.map { it.id }
+                    )
                 }
             } catch (ce: CancellationException) {
                 throw ce
             } catch (t: Throwable) {
                 Log.w("IndividualViewModel", "syncStrikeEventAndPersonAsync failed", t)
+                enqueueCloudRetry(
+                    individualIds = listOf(individualId),
+                    eventIds = listOf(eventId).filter { it > 0L }
+                )
             }
         }
     }
@@ -811,34 +1246,42 @@ class IndividualViewModel(
 
 
     init {
-        runCatching { FlameManager.init(application) }
-            .onFailure { Log.e("IndividualViewModel", "FlameManager.init failed", it) }
-        runCatching { ProfileManager.init(application) }
-            .onFailure { Log.e("IndividualViewModel", "ProfileManager.init failed", it) }
-        runCatching { RoadmapManager.init(application) }
-            .onFailure { Log.e("IndividualViewModel", "RoadmapManager.init failed", it) }
-        runCatching { XpCalculationEngine.init(application) }
-            .onFailure { Log.e("IndividualViewModel", "XpCalculationEngine.init failed", it) }
-        runCatching { KnowledgeGraphManager.ensureInitialized(application) }
-            .onFailure { Log.e("IndividualViewModel", "KnowledgeGraphManager.ensureInitialized failed", it) }
-        viewModelScope.launch {
-            withContext(Dispatchers.IO) {
-                try {
-                    DefaultRecordsSeed.seedIfEmpty(
-                        context = application,
-                        repository = repository,
-                        lang = currentLanguage.value
-                    )
-                    repository.normalizeBatchStrikeEventsToLiteral()
-                    val latestStrikeDate = repository.getLatestStrikeDate()
-                    FlameManager.evaluateDailyInactivity(application, latestStrikeDate)
-                    syncTelemetryWithEngine(
-                        recalculateExactIfDated = false,
-                        triggerReasonAr = "مزامنة السجلات عند التشغيل",
-                        triggerReasonEn = "Startup telemetry scan"
-                    )
-                } catch (t: Throwable) {
-                    Log.e("IndividualViewModel", "Startup initialization sync failed", t)
+        registerConnectivityObserver(application)
+        if (!_isNetworkOnline.value && !isRobolectricRuntime()) {
+            enterOfflineBlankState()
+        } else {
+            runCatching { FlameManager.init(application) }
+                .onFailure { Log.e("IndividualViewModel", "FlameManager.init failed", it) }
+            runCatching { ProfileManager.init(application) }
+                .onFailure { Log.e("IndividualViewModel", "ProfileManager.init failed", it) }
+            runCatching { RoadmapManager.init(application) }
+                .onFailure { Log.e("IndividualViewModel", "RoadmapManager.init failed", it) }
+            runCatching { XpCalculationEngine.init(application) }
+                .onFailure { Log.e("IndividualViewModel", "XpCalculationEngine.init failed", it) }
+            runCatching { KnowledgeGraphManager.ensureInitialized(application) }
+                .onFailure { Log.e("IndividualViewModel", "KnowledgeGraphManager.ensureInitialized failed", it) }
+            viewModelScope.launch {
+                withContext(Dispatchers.IO) {
+                    try {
+                        if (!_isNetworkOnline.value || isOfflineBlanked) return@withContext
+                        if (isRobolectricRuntime()) {
+                            DefaultRecordsSeed.seedIfEmpty(
+                                context = application,
+                                repository = repository,
+                                lang = currentLanguage.value
+                            )
+                        }
+                        repository.normalizeBatchStrikeEventsToLiteral()
+                        val latestStrikeDate = repository.getLatestStrikeDate()
+                        FlameManager.evaluateDailyInactivity(application, latestStrikeDate)
+                        syncTelemetryWithEngine(
+                            recalculateExactIfDated = false,
+                            triggerReasonAr = "مزامنة السجلات عند التشغيل",
+                            triggerReasonEn = "Startup telemetry scan"
+                        )
+                    } catch (t: Throwable) {
+                        Log.e("IndividualViewModel", "Startup initialization sync failed", t)
+                    }
                 }
             }
         }
@@ -862,6 +1305,19 @@ class IndividualViewModel(
                 scheduleSubsystemsCloudSync()
             }
         }
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        detachRealtimeListeners?.invoke()
+        detachRealtimeListeners = null
+        val cm = registeredConnectivityManager
+        val cb = networkCallback
+        if (cm != null && cb != null) {
+            runCatching { cm.unregisterNetworkCallback(cb) }
+        }
+        registeredConnectivityManager = null
+        networkCallback = null
     }
 
     private suspend fun syncTelemetryWithEngine(
@@ -986,6 +1442,7 @@ class IndividualViewModel(
      * "Deflame" Button: Decreases the total Flame score by [points] (default 3.0) plus any active Pulse Elixir (+5.0).
      */
     fun deflame(points: Double = 3.0) {
+        if (!isCloudMutationAllowed()) return
         if (FlameManager.flameScore.value <= 0.0) {
             viewModelScope.launch {
                 val msg = when (currentLanguage.value) {
@@ -1020,6 +1477,7 @@ class IndividualViewModel(
      * Saves the deduction value used on subsequent taps of the "Girl" button without immediately deducting points.
      */
     fun setGirlDeductionPoints(points: Double) {
+        if (!isCloudMutationAllowed()) return
         val saved = FlameManager.setGirlDeductionPoints(getApplication(), points)
         scheduleSubsystemsCloudSync()
         viewModelScope.launch {
@@ -1037,6 +1495,7 @@ class IndividualViewModel(
      * "Girl" Button: Decreases the total Flame score by [points] (defaults to saved girlDeductionPoints).
      */
     fun girl(points: Double? = null) {
+        if (!isCloudMutationAllowed()) return
         if (FlameManager.flameScore.value <= 0.0) {
             viewModelScope.launch {
                 val msg = when (currentLanguage.value) {
@@ -1079,6 +1538,7 @@ class IndividualViewModel(
     }
 
     fun updateSourceGProfile(profile: SourceGProfile) {
+        if (!isCloudMutationAllowed()) return
         val saved = KnowledgeGraphManager.updateSourceG(getApplication(), profile)
         scheduleSubsystemsCloudSync()
         viewModelScope.launch {
@@ -1098,6 +1558,7 @@ class IndividualViewModel(
         label: String = "",
         strikeWeight: Int = 1
     ): Boolean {
+        if (!isCloudMutationAllowed()) return false
         if (!KnowledgeGraphManager.canLinkIndividuals(striker, receiver)) {
             viewModelScope.launch {
                 val msg = when (currentLanguage.value) {
@@ -1138,6 +1599,7 @@ class IndividualViewModel(
     }
 
     fun removeKnowledgeGraphLink(linkId: String) {
+        if (!isCloudMutationAllowed()) return
         KnowledgeGraphManager.removeLink(getApplication(), linkId)
         scheduleSubsystemsCloudSync()
     }
@@ -1149,6 +1611,7 @@ class IndividualViewModel(
         label: String = "",
         strikeCount: Int = 1
     ): Boolean {
+        if (!isCloudMutationAllowed()) return false
         if (strikerA.id == strikerB.id) {
             viewModelScope.launch {
                 val msg = when (currentLanguage.value) {
@@ -1205,6 +1668,7 @@ class IndividualViewModel(
     }
 
     fun removeKnowledgeGraphDoubleStrike(doubleStrikeId: String) {
+        if (!isCloudMutationAllowed()) return
         KnowledgeGraphManager.removeDoubleStrike(getApplication(), doubleStrikeId)
         scheduleSubsystemsCloudSync()
     }
@@ -1215,6 +1679,7 @@ class IndividualViewModel(
         label: String = "",
         strikeCount: Int = 1
     ): Boolean {
+        if (!isCloudMutationAllowed()) return false
         if (personA.id == personB.id) {
             viewModelScope.launch {
                 val msg = when (currentLanguage.value) {
@@ -1246,11 +1711,13 @@ class IndividualViewModel(
     }
 
     fun removeKnowledgeGraphSwapStrike(swapStrikeId: String) {
+        if (!isCloudMutationAllowed()) return
         KnowledgeGraphManager.removeSwapStrike(getApplication(), swapStrikeId)
         scheduleSubsystemsCloudSync()
     }
 
     fun saveKnowledgeGraphNodePosition(nodeKey: String, x: Float, y: Float) {
+        if (!isCloudMutationAllowed(emitBlockedMessage = false)) return
         KnowledgeGraphManager.saveNodePosition(getApplication(), nodeKey, x, y)
     }
 
@@ -1259,12 +1726,14 @@ class IndividualViewModel(
             FlameManager.previewSimulatedScore(getApplication(), score)
             return
         }
+        if (!isCloudMutationAllowed()) return
         val label = if (currentLanguage.value == "ar") "محاكي النقاط التفاعلي" else "Interactive Score Simulator"
         FlameManager.setScore(getApplication(), score, "SIMULATION", label)
         scheduleSubsystemsCloudSync()
     }
 
     fun clearFlameLogs() {
+        if (!isCloudMutationAllowed()) return
         FlameManager.clearLogs(getApplication())
         scheduleSubsystemsCloudSync()
     }
@@ -1327,6 +1796,12 @@ class IndividualViewModel(
         deflameRange: com.example.data.flame.DateRangeConfig? = null,
         girlDeductionPerPress: Double = girlDeductionPoints.value
     ): com.example.data.flame.FlameRecalculationResult {
+        if (!isCloudMutationAllowed()) {
+            return previewStartDateRecalculation(
+                startDateStr, girlPerMonth, deflamePerMonth, endDateStr,
+                inactivityRange, strikesRange, girlRange, deflameRange, girlDeductionPerPress
+            )
+        }
         val eventsForCalc = allStrikeEventsUnlimited.value.ifEmpty { allStrikeEvents.value }
         val result = FlameManager.recalculateFromStartDate(
             context = getApplication(),
@@ -1388,6 +1863,7 @@ class IndividualViewModel(
     }
 
     fun activateManualShield() {
+        if (!isCloudMutationAllowed()) return
         val success = FlameManager.activateManualShield(getApplication(), days = 3)
         if (success) scheduleSubsystemsCloudSync()
         viewModelScope.launch {
@@ -1403,6 +1879,7 @@ class IndividualViewModel(
     }
 
     fun activate1DayShield() {
+        if (!isCloudMutationAllowed()) return
         val success = FlameManager.activate1DayShield(getApplication())
         if (success) scheduleSubsystemsCloudSync()
         viewModelScope.launch {
@@ -1418,6 +1895,7 @@ class IndividualViewModel(
     }
 
     fun activate48hShield() {
+        if (!isCloudMutationAllowed()) return
         val success = FlameManager.activate48hShield(getApplication())
         if (success) scheduleSubsystemsCloudSync()
         viewModelScope.launch {
@@ -1433,6 +1911,7 @@ class IndividualViewModel(
     }
 
     fun hardResetAllTaskCompletionStates() {
+        if (!isCloudMutationAllowed()) return
         RoadmapManager.hardResetAllTaskCompletionStates(getApplication())
         scheduleSubsystemsCloudSync()
         viewModelScope.launch {
@@ -1446,6 +1925,7 @@ class IndividualViewModel(
     }
 
     fun grant1DayShield(count: Int = 1) {
+        if (!isCloudMutationAllowed()) return
         val newCount = FlameManager.grant1DayShield(getApplication(), count)
         scheduleSubsystemsCloudSync()
         viewModelScope.launch {
@@ -1459,6 +1939,7 @@ class IndividualViewModel(
     }
 
     fun setStreakShieldActive(active: Boolean) {
+        if (!isCloudMutationAllowed()) return
         FlameManager.setStreakShieldActive(getApplication(), active)
         scheduleSubsystemsCloudSync()
         viewModelScope.launch {
@@ -1472,11 +1953,13 @@ class IndividualViewModel(
     }
 
     fun refreshTaskCycles() {
+        if (isOfflineBlanked || !_isNetworkOnline.value) return
         RoadmapManager.refreshCyclesIfNeeded(getApplication())
     }
 
     // 500-Station Wavy Roadmap & Task Actions
     fun claimStation(stationId: Int) {
+        if (!isCloudMutationAllowed()) return
         val reward = RoadmapManager.claimStationReward(getApplication(), stationId)
         if (reward != null) {
             scheduleSubsystemsCloudSync()
@@ -1494,6 +1977,7 @@ class IndividualViewModel(
     }
 
     fun claimTaskReward(taskId: String) {
+        if (!isCloudMutationAllowed()) return
         val success = RoadmapManager.claimTaskReward(getApplication(), taskId)
         if (success) {
             scheduleSubsystemsCloudSync()
@@ -1509,6 +1993,7 @@ class IndividualViewModel(
     }
 
     fun completeTask(taskId: String) {
+        if (!isCloudMutationAllowed()) return
         val success = RoadmapManager.completeTask(getApplication(), taskId)
         if (success) {
             scheduleSubsystemsCloudSync()
@@ -1524,6 +2009,7 @@ class IndividualViewModel(
     }
 
     fun toggleTaskCompletionLedger(taskId: String) {
+        if (!isCloudMutationAllowed()) return
         val newCompletedState = RoadmapManager.toggleTaskCompletionPreservingXp(getApplication(), taskId)
         if (newCompletedState != null) {
             scheduleSubsystemsCloudSync()
@@ -1551,6 +2037,7 @@ class IndividualViewModel(
     }
 
     fun useSkipKeyForTask(taskId: String) {
+        if (!isCloudMutationAllowed()) return
         val allTasks = RoadmapManager.dailyTasks.value + RoadmapManager.weeklyTasks.value + RoadmapManager.monthlyTasks.value + RoadmapManager.yearlyTasks.value
         val task = allTasks.find { it.id == taskId }
         if (task != null && !task.canBeSkipped) {
@@ -1598,6 +2085,7 @@ class IndividualViewModel(
     }
 
     fun addXp(amount: Int) {
+        if (!isCloudMutationAllowed()) return
         RoadmapManager.addXp(getApplication(), amount)
         scheduleSubsystemsCloudSync()
     }
@@ -1820,6 +2308,7 @@ class IndividualViewModel(
         lng: Double? = null,
         placeName: String = ""
     ) {
+        if (!isCloudMutationAllowed()) return
         val lang = currentLanguage.value
         val validLat = lat?.takeIf { it.isFinite() && it in -90.0..90.0 }
         val validLng = lng?.takeIf { it.isFinite() && it in -180.0..180.0 }
@@ -1982,6 +2471,7 @@ class IndividualViewModel(
         entries: List<Pair<Int, Int>>,
         onSuccess: () -> Unit = {}
     ) {
+        if (!isCloudMutationAllowed()) return
         val lang = currentLanguage.value
         viewModelScope.launch {
             try {
@@ -2169,6 +2659,7 @@ class IndividualViewModel(
 
     fun saveCurrentForm(onSuccess: () -> Unit) {
         if (_isSavingForm.value) return
+        if (!isCloudMutationAllowed()) return
 
         val lang = currentLanguage.value
         val name = formName.value.trim()
@@ -2267,6 +2758,7 @@ class IndividualViewModel(
 
         viewModelScope.launch {
             try {
+                var savedEffectiveId: Long? = null
                 withContext(Dispatchers.IO) {
                     val activeEditingId = currentEditingId?.takeIf { !isNewRecord }
                     val preparedIndividual = if (activeEditingId != null) {
@@ -2281,6 +2773,7 @@ class IndividualViewModel(
                     }
                     val savedId = repository.save(preparedIndividual)
                     val effectiveId = activeEditingId ?: savedId
+                    savedEffectiveId = effectiveId
 
                     val appCtx = getApplication<Application>()
                     val oldHistTotalForSave = if (activeEditingId != null && historicalChanged) {
@@ -2346,10 +2839,11 @@ class IndividualViewModel(
                     "fr" -> "Enregistrement sauvegardé avec succès"
                     else -> "Record saved successfully"
                 }
+                val savedId = savedEffectiveId ?: 0L
                 emitMessage(savedMsg)
                 _isDataEntryOpen.value = false
-                if (currentEditingId != null && currentEditingId > 0L && !historicalChanged) {
-                    syncIndividualToCloudAsync(currentEditingId)
+                if (!historicalChanged && savedId > 0L) {
+                    syncIndividualToCloudAsync(savedId)
                     scheduleSubsystemsCloudSync()
                 } else if (isAutoCloudSyncEnabled.value && cloudRepository?.currentUidOrNull() != null) {
                     syncAllToCloud(silent = true)
@@ -2368,6 +2862,7 @@ class IndividualViewModel(
     }
 
     fun deleteIndividual(individual: Individual) {
+        if (!isCloudMutationAllowed()) return
         viewModelScope.launch {
             val eventIds = withContext(Dispatchers.IO) {
                 repository.getEventsForIndividualList(individual.id).map { it.id }
@@ -2376,7 +2871,8 @@ class IndividualViewModel(
             cloudRepository?.takeIf { isAutoCloudSyncEnabled.value && it.currentUidOrNull() != null }
                 ?.let { repo ->
                     withContext(Dispatchers.IO) {
-                        repo.deleteIndividualAndEvents(individual.id, eventIds)
+                        val ok = repo.deleteIndividualAndEvents(individual.id, eventIds)
+                        if (ok) lastLocalCloudWriteCompletedAtMillis = System.currentTimeMillis()
                     }
                 }
             if (_selectedStrikeId.value == individual.id) {
@@ -2403,6 +2899,7 @@ class IndividualViewModel(
         lng: Double?,
         placeName: String
     ) {
+        if (!isCloudMutationAllowed()) return
         val lang = currentLanguage.value
         val validCoords = lat != null && lng != null && lat.isFinite() && lng.isFinite()
         val cleanPlace = com.example.data.map.NominatimGeocoder.stripTifinagh(placeName)
@@ -2441,6 +2938,7 @@ class IndividualViewModel(
         categoryKey: String,
         selectedButtons: Set<String>
     ) {
+        if (!isCloudMutationAllowed()) return
         val lang = currentLanguage.value
         val key = categoryKey.uppercase(Locale.US)
         viewModelScope.launch {
@@ -2488,6 +2986,7 @@ class IndividualViewModel(
         width: Double,
         dType: String? = null
     ) {
+        if (!isCloudMutationAllowed()) return
         if (!length.isFinite() || length <= 0.0 || !width.isFinite() || width <= 0.0) return
         val lang = currentLanguage.value
         val cleanedDType = dType?.trim()?.take(80)
@@ -2516,6 +3015,7 @@ class IndividualViewModel(
         individualId: Long,
         phoneNumber: String
     ) {
+        if (!isCloudMutationAllowed()) return
         val lang = currentLanguage.value
         val cleaned = phoneNumber.trim()
         viewModelScope.launch {
@@ -2543,6 +3043,7 @@ class IndividualViewModel(
         placeName: String,
         isFirstStrike: Boolean
     ) {
+        if (!isCloudMutationAllowed()) return
         val lang = currentLanguage.value
         val validCoords = lat != null && lng != null && lat.isFinite() && lng.isFinite()
         val cleanPlace = com.example.data.map.NominatimGeocoder.stripTifinagh(placeName)
@@ -2556,11 +3057,22 @@ class IndividualViewModel(
                     isFirstStrike = isFirstStrike
                 )
                 val repo = cloudRepository
-                if (repo != null && isAutoCloudSyncEnabled.value && repo.currentUidOrNull() != null) {
+                if (repo != null && isAutoCloudSyncEnabled.value && repo.currentUidOrNull() != null && _isNetworkOnline.value && !isOfflineBlanked) {
                     val updatedEvent = repository.getStrikeEventById(eventId)
                     if (updatedEvent != null) {
-                        repo.upsertStrikeEvent(updatedEvent)
-                        repository.getIndividualById(updatedEvent.individualId)?.let { repo.upsertIndividual(it) }
+                        val owner = repository.getIndividualById(updatedEvent.individualId)
+                        val ok = repo.upsertBatch(
+                            individuals = listOfNotNull(owner),
+                            strikeEvents = listOf(updatedEvent)
+                        )
+                        if (ok) {
+                            lastLocalCloudWriteCompletedAtMillis = System.currentTimeMillis()
+                        } else {
+                            enqueueCloudRetry(
+                                individualIds = listOfNotNull(owner?.id),
+                                eventIds = listOf(updatedEvent.id)
+                            )
+                        }
                     }
                 }
                 if (validCoords && isFirstStrike) {
@@ -2590,6 +3102,7 @@ class IndividualViewModel(
         lng: Double?,
         placeName: String
     ) {
+        if (!isCloudMutationAllowed()) return
         val uniqueIds = eventIds.distinct()
         if (uniqueIds.isEmpty()) return
         val lang = currentLanguage.value
@@ -2604,10 +3117,16 @@ class IndividualViewModel(
                     placeName = if (validCoords) cleanPlace else ""
                 )
                 val repo = cloudRepository
-                if (repo != null && isAutoCloudSyncEnabled.value && repo.currentUidOrNull() != null) {
-                    updated.forEach { repo.upsertStrikeEvent(it) }
-                    updated.map { it.individualId }.distinct().forEach { ownerId ->
-                        repository.getIndividualById(ownerId)?.let { repo.upsertIndividual(it) }
+                if (repo != null && isAutoCloudSyncEnabled.value && repo.currentUidOrNull() != null && _isNetworkOnline.value && !isOfflineBlanked && updated.isNotEmpty()) {
+                    val owners = updated.map { it.individualId }.distinct().mapNotNull { repository.getIndividualById(it) }
+                    val ok = repo.upsertBatch(individuals = owners, strikeEvents = updated)
+                    if (ok) {
+                        lastLocalCloudWriteCompletedAtMillis = System.currentTimeMillis()
+                    } else {
+                        enqueueCloudRetry(
+                            individualIds = owners.map { it.id },
+                            eventIds = updated.map { it.id }
+                        )
                     }
                 }
                 if (validCoords && updated.any { it.isFirstStrike }) {
@@ -2640,6 +3159,7 @@ class IndividualViewModel(
     }
 
     fun linkLocationsToRegion(eventIds: List<Long>, regionName: String) {
+        if (!isCloudMutationAllowed()) return
         val lang = currentLanguage.value
         val cleanRegion = com.example.data.map.NominatimGeocoder.stripTifinagh(regionName)
             .trim()
@@ -2649,8 +3169,13 @@ class IndividualViewModel(
             val updatedEvents = withContext(Dispatchers.IO) {
                 val updated = repository.linkStrikeEventsToRegion(eventIds, cleanRegion)
                 val repo = cloudRepository
-                if (repo != null && isAutoCloudSyncEnabled.value && repo.currentUidOrNull() != null) {
-                    updated.forEach { repo.upsertStrikeEvent(it) }
+                if (repo != null && isAutoCloudSyncEnabled.value && repo.currentUidOrNull() != null && _isNetworkOnline.value && !isOfflineBlanked && updated.isNotEmpty()) {
+                    val ok = repo.upsertBatch(strikeEvents = updated)
+                    if (ok) {
+                        lastLocalCloudWriteCompletedAtMillis = System.currentTimeMillis()
+                    } else {
+                        enqueueCloudRetry(eventIds = updated.map { it.id })
+                    }
                 }
                 if (updated.isNotEmpty()) {
                     evaluateMapAndStrikeSpecialFrames()
@@ -2671,13 +3196,19 @@ class IndividualViewModel(
     }
 
     fun unlinkLocationFromRegion(eventId: Long) {
+        if (!isCloudMutationAllowed()) return
         val lang = currentLanguage.value
         viewModelScope.launch {
             withContext(Dispatchers.IO) {
                 val updated = repository.unlinkStrikeEventRegion(eventId)
                 val repo = cloudRepository
-                if (updated != null && repo != null && isAutoCloudSyncEnabled.value && repo.currentUidOrNull() != null) {
-                    repo.upsertStrikeEvent(updated)
+                if (updated != null && repo != null && isAutoCloudSyncEnabled.value && repo.currentUidOrNull() != null && _isNetworkOnline.value && !isOfflineBlanked) {
+                    val ok = repo.upsertStrikeEvent(updated)
+                    if (ok) {
+                        lastLocalCloudWriteCompletedAtMillis = System.currentTimeMillis()
+                    } else {
+                        enqueueCloudRetry(eventIds = listOf(updated.id))
+                    }
                 }
             }
             emitMessage(
@@ -2691,6 +3222,7 @@ class IndividualViewModel(
     }
 
     fun dissolveLocationRegion(individualId: Long, regionName: String) {
+        if (!isCloudMutationAllowed()) return
         val lang = currentLanguage.value
         val clean = regionName.trim()
         if (clean.isBlank()) return
@@ -2698,8 +3230,13 @@ class IndividualViewModel(
             withContext(Dispatchers.IO) {
                 val updated = repository.dissolveRegionForIndividual(individualId, clean)
                 val repo = cloudRepository
-                if (repo != null && isAutoCloudSyncEnabled.value && repo.currentUidOrNull() != null) {
-                    updated.forEach { repo.upsertStrikeEvent(it) }
+                if (repo != null && isAutoCloudSyncEnabled.value && repo.currentUidOrNull() != null && _isNetworkOnline.value && !isOfflineBlanked && updated.isNotEmpty()) {
+                    val ok = repo.upsertBatch(strikeEvents = updated)
+                    if (ok) {
+                        lastLocalCloudWriteCompletedAtMillis = System.currentTimeMillis()
+                    } else {
+                        enqueueCloudRetry(eventIds = updated.map { it.id })
+                    }
                 }
             }
             emitMessage(
@@ -2713,6 +3250,7 @@ class IndividualViewModel(
     }
 
     fun renameLocationRegion(individualId: Long, oldName: String, newName: String) {
+        if (!isCloudMutationAllowed()) return
         val lang = currentLanguage.value
         val cleanNew = com.example.data.map.NominatimGeocoder.stripTifinagh(newName).trim().take(120)
         if (oldName.isBlank() || cleanNew.isBlank()) return
@@ -2720,8 +3258,13 @@ class IndividualViewModel(
             val updated = withContext(Dispatchers.IO) {
                 val list = repository.renameRegionForIndividual(individualId, oldName, cleanNew)
                 val repo = cloudRepository
-                if (repo != null && isAutoCloudSyncEnabled.value && repo.currentUidOrNull() != null) {
-                    list.forEach { repo.upsertStrikeEvent(it) }
+                if (repo != null && isAutoCloudSyncEnabled.value && repo.currentUidOrNull() != null && _isNetworkOnline.value && !isOfflineBlanked && list.isNotEmpty()) {
+                    val ok = repo.upsertBatch(strikeEvents = list)
+                    if (ok) {
+                        lastLocalCloudWriteCompletedAtMillis = System.currentTimeMillis()
+                    } else {
+                        enqueueCloudRetry(eventIds = list.map { it.id })
+                    }
                 }
                 list
             }
@@ -2743,6 +3286,7 @@ class IndividualViewModel(
      * and updates both the database and the UI instantly.
      */
     fun deleteStrikeEvent(event: StrikeEvent) {
+        if (!isCloudMutationAllowed()) return
         viewModelScope.launch {
             val isHistoricalWithoutPenalty = IndividualRepository.isHistoricalStrikeType(event.strikeType) &&
                 !event.notes.contains("PENALTY:")
@@ -2761,11 +3305,20 @@ class IndividualViewModel(
 
             // 1. Update database
             repository.deleteStrikeEvent(event)
-            cloudRepository?.takeIf { isAutoCloudSyncEnabled.value && it.currentUidOrNull() != null }
+            cloudRepository?.takeIf { isAutoCloudSyncEnabled.value && it.currentUidOrNull() != null && _isNetworkOnline.value && !isOfflineBlanked }
                 ?.let { repo ->
                     withContext(Dispatchers.IO) {
-                        repo.deleteStrikeEvent(event.id)
-                        repository.getIndividualById(event.individualId)?.let { repo.upsertIndividual(it) }
+                        val delOk = repo.deleteStrikeEvent(event.id)
+                        val person = repository.getIndividualById(event.individualId)
+                        val personOk = person?.let { repo.upsertIndividual(it) } ?: true
+                        if (delOk && personOk) {
+                            lastLocalCloudWriteCompletedAtMillis = System.currentTimeMillis()
+                        } else {
+                            enqueueCloudRetry(
+                                individualIds = if (!personOk) listOfNotNull(person?.id) else emptyList(),
+                                deleteEventIds = if (!delOk) listOf(event.id) else emptyList()
+                            )
+                        }
                     }
                 }
 
@@ -2809,6 +3362,7 @@ class IndividualViewModel(
     }
 
     fun undoDeleteStrikeEvent(event: StrikeEvent) {
+        if (!isCloudMutationAllowed()) return
         viewModelScope.launch {
             val isHistoricalWithoutPenalty = IndividualRepository.isHistoricalStrikeType(event.strikeType) &&
                 !event.notes.contains("PENALTY:")
@@ -2943,6 +3497,7 @@ class IndividualViewModel(
      * back to their initial base state WITHOUT touching individuals or strike records.
      */
     fun resetAllGameLevelsToZero() {
+        if (!isCloudMutationAllowed()) return
         val app = getApplication<android.app.Application>()
         viewModelScope.launch {
             val existingIds = withContext(Dispatchers.IO) {
@@ -2966,6 +3521,7 @@ class IndividualViewModel(
      * to unlock it again (triggered ONLY after a 10-second continuous hold on Profile titles).
      */
     fun resetTitleForReGrind(titleId: Int) {
+        if (!isCloudMutationAllowed()) return
         val app = getApplication<Application>()
         val target = ProfileManager.resetTitleForReGrind(app, titleId) ?: return
         scheduleSubsystemsCloudSync()
@@ -3002,6 +3558,7 @@ class IndividualViewModel(
      * For same-day multi-strike titles (101/104/105), attempts to bind the matching striker name from history.
      */
     fun claimPastTitle(titleId: Int) {
+        if (!isCloudMutationAllowed()) return
         val app = getApplication<Application>()
         val strikeThreshold = when (titleId) {
             com.example.data.profile.ProfileMasterInventory.TITLE_ID_TRIPLE_SAME_STRIKER -> 3
@@ -3066,6 +3623,7 @@ class IndividualViewModel(
         replaceExisting: Boolean,
         onResult: ((BackupResult) -> Unit)? = null
     ) {
+        if (!isCloudMutationAllowed()) return
         viewModelScope.launch {
             val lang = currentLanguage.value
             val result = backupManager.importBackup(context, sourceUri, replaceExisting, lang)

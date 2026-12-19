@@ -265,4 +265,7 @@
     <string name="sign_out_confirm_title">Sign Out of Google?</string>
     <string name="sign_out_confirm_msg">You will be returned to the sign-in screen. Your cloud data stays safely backed up to your Google account.</string>
     <string name="sign_out_confirm_action">Sign Out</string>
+    <string name="offline_cloud_mode_title">No Internet Connection</string>
+    <string name="offline_cloud_mode_desc">This app operates strictly in Cloud-only mode. Reconnect to the internet to load your synced data.</string>
+    <string name="offline_profile_placeholder">Offline</string>
 </resources>

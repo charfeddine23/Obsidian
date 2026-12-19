@@ -1395,4 +1395,40 @@ object ProfileManager {
         isInitialized = false
         init(context)
     }
+
+    /**
+     * Clears all cached local Profile state in memory and SharedPreferences when offline
+     * so zero personal or progression data renders without internet.
+     */
+    fun clearForOfflineState(context: Context) = withStateLock {
+        _userName.value = ""
+        _equippedAvatar.value = ProfileMasterInventory.MASTER_AVATARS.first()
+        _equippedTitle.value = ProfileMasterInventory.NO_TITLE_PLACEHOLDER
+        _equippedFrameTitle.value = ProfileMasterInventory.NO_TITLE_PLACEHOLDER
+        _unlockedAvatarIds.value = emptySet()
+        _unlockedTitleIds.value = emptySet()
+        _titleRegrindTargets.value = emptyMap()
+        _specialTitleStrikerNames.value = emptyMap()
+        _googlePhotoUrl.value = null
+        _useGoogleAccountPhoto.value = false
+
+        _pulseElixirCount.value = 0
+        _shadowSerumCount.value = 0
+        _gabrielDropletCount.value = 0
+        _cryoInfusionCount.value = 0
+        _eternalRebirthCount.value = 0
+
+        _pulseElixirUsesLeft.value = 0
+        _shadowSerumExpiresAt.value = null
+        _gabrielDropletExpiresAt.value = null
+        _hasCryoBuffArmed.value = false
+        _hasRebirthImmunity.value = false
+
+        _woodenKeysCount.value = 0
+        _bronzeKeysCount.value = 0
+        _silverKeysCount.value = 0
+
+        getPrefs(context).edit().clear().apply()
+        isInitialized = true
+    }
 }

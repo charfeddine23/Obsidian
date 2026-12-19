@@ -401,6 +401,15 @@ object KnowledgeGraphManager {
         }
     }
 
+    fun clearForOfflineState(context: Context) {
+        synchronized(stateLock) {
+            val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            prefs.edit().clear().apply()
+            _state.value = KnowledgeGraphState()
+            initialized = true
+        }
+    }
+
     private fun toJson(state: KnowledgeGraphState): JSONObject {
         val root = JSONObject()
         val sg = JSONObject().apply {

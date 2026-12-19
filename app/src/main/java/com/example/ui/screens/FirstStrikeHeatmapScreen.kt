@@ -180,6 +180,7 @@ fun FirstStrikeHeatmapScreen(
 
     val allIndividuals by viewModel.allIndividuals.collectAsStateWithLifecycle()
     val allStrikeEvents by viewModel.allStrikeEvents.collectAsStateWithLifecycle()
+    val isNetworkOnline by viewModel.isNetworkOnline.collectAsStateWithLifecycle()
 
     var selectedStrikeKindFilter by remember { mutableStateOf(HeatmapStrikeKindFilter.ALL) }
     var selectedTypeFilter by remember { mutableStateOf("ALL") }
@@ -1133,6 +1134,13 @@ fun FirstStrikeHeatmapScreen(
                     }
                 }
             }
+        }
+
+        if (!isNetworkOnline) {
+            com.example.ui.components.HeatmapOfflineShimmerOverlay(
+                isDarkTheme = isAppDarkTheme,
+                modifier = Modifier.fillMaxSize()
+            )
         }
 
         // 3. Lower HUD & Entry Control: Elevated "Swipe up to hide map" pill centered at bottom

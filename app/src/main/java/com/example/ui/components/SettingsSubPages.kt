@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.CloudDownload
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.DarkMode
@@ -375,8 +376,10 @@ internal fun SettingsCloudSyncSubPage(
     val isAutoCloudSyncEnabled by viewModel.isAutoCloudSyncEnabled
     val lastCloudSyncAtMillis by viewModel.lastCloudSyncAtMillis
     val cloudSyncStatus by viewModel.cloudSyncStatus.collectAsStateWithLifecycle()
-    val firebaseUser = remember {
-        if (isRobolectricRuntime()) null else runCatching { Firebase.auth.currentUser }.getOrNull()
+    val isNetworkOnline by viewModel.isNetworkOnline.collectAsStateWithLifecycle()
+    val firebaseUser = remember(isNetworkOnline) {
+        if (!isNetworkOnline || isRobolectricRuntime()) null
+        else runCatching { Firebase.auth.currentUser }.getOrNull()
     }
     var showCloudRestoreConfirmDialog by remember { mutableStateOf(false) }
     var showSignOutConfirmDialog by remember { mutableStateOf(false) }
@@ -413,26 +416,34 @@ internal fun SettingsCloudSyncSubPage(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Default.Person,
+                    imageVector = if (!isNetworkOnline) Icons.Default.CloudOff else Icons.Default.Person,
                     contentDescription = stringResource(R.string.cloud_sync_nav_title),
-                    tint = palette.activeTurquoise,
+                    tint = if (!isNetworkOnline) palette.sensitiveRed else palette.activeTurquoise,
                     modifier = Modifier.size(20.dp)
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = firebaseUser?.displayName?.takeIf { it.isNotBlank() }
-                        ?: stringResource(
-                            if (firebaseUser != null) R.string.cloud_account_connected
-                            else R.string.cloud_account_guest
-                        ),
+                    text = if (!isNetworkOnline) {
+                        stringResource(R.string.offline_cloud_mode_title)
+                    } else {
+                        firebaseUser?.displayName?.takeIf { it.isNotBlank() }
+                            ?: stringResource(
+                                if (firebaseUser != null) R.string.cloud_account_connected
+                                else R.string.cloud_account_guest
+                            )
+                    },
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp,
                     color = palette.titleColor
                 )
                 Text(
-                    text = firebaseUser?.email?.takeIf { it.isNotBlank() }
-                        ?: stringResource(R.string.cloud_sync_section_title),
+                    text = if (!isNetworkOnline) {
+                        stringResource(R.string.offline_cloud_mode_desc)
+                    } else {
+                        firebaseUser?.email?.takeIf { it.isNotBlank() }
+                            ?: stringResource(R.string.cloud_sync_section_title)
+                    },
                     fontSize = 11.sp,
                     color = palette.descColor
                 )
@@ -468,6 +479,15 @@ internal fun SettingsCloudSyncSubPage(
                 fontSize = 11.sp,
                 color = if (!errorMsg.isNullOrBlank()) palette.sensitiveRed else palette.descColor
             )
+            if (!isNetworkOnline) {
+                ShimmerBlock(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp),
+                    brush = rememberOfflineShimmerBrush(palette.isDarkTheme),
+                    shape = RoundedCornerShape(50)
+                )
+            }
         }
     }
 
@@ -508,6 +528,7 @@ internal fun SettingsCloudSyncSubPage(
         Switch(
             checked = isAutoCloudSyncEnabled,
             onCheckedChange = { viewModel.setAutoCloudSyncEnabled(it) },
+            enabled = isNetworkOnline,
             modifier = Modifier.testTag("settings_auto_cloud_sync_switch"),
             colors = SwitchDefaults.colors(
                 checkedThumbColor = palette.cardBg,
@@ -523,7 +544,7 @@ internal fun SettingsCloudSyncSubPage(
     ) {
         GlassButton(
             onClick = { viewModel.syncAllToCloud(silent = false) },
-            enabled = !isSyncingNow,
+            enabled = !isSyncingNow && isNetworkOnline,
             modifier = Modifier
                 .weight(1f)
                 .height(48.dp)
@@ -552,7 +573,7 @@ internal fun SettingsCloudSyncSubPage(
 
         GlassOutlinedButton(
             onClick = { showCloudRestoreConfirmDialog = true },
-            enabled = !isSyncingNow,
+            enabled = !isSyncingNow && isNetworkOnline,
             modifier = Modifier
                 .weight(1f)
                 .height(48.dp)

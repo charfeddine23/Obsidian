@@ -581,6 +581,7 @@ fun LiquidGlassApp(
     val snackbarHostState = remember { SnackbarHostState() }
     val liquidGlassConfig by viewModel.liquidGlassConfig.collectAsStateWithLifecycle()
     val allIndividuals by viewModel.allIndividuals.collectAsStateWithLifecycle()
+    val isNetworkOnline by viewModel.isNetworkOnline.collectAsStateWithLifecycle()
     val isDataEntryOpen by viewModel.isDataEntryOpen.collectAsStateWithLifecycle()
     val focusedIndividualId by viewModel.focusedIndividualId.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -1040,7 +1041,13 @@ fun LiquidGlassApp(
                         onNavigateBack = { currentScreen = AppScreen.HOME }
                     )
 
-                    AppScreen.STRIKER_DETAIL -> StrikerDetailScreen(
+                    AppScreen.STRIKER_DETAIL -> if (!isNetworkOnline) {
+                        com.example.ui.components.OfflineAppScreenShimmerSkeleton(
+                            screen = screen,
+                            isDarkTheme = isDarkTheme,
+                            onNavigateBack = { currentScreen = strikerDetailReturnScreen }
+                        )
+                    } else StrikerDetailScreen(
                         individualId = selectedStrikerDetailId ?: 0L,
                         viewModel = viewModel,
                         onNavigateBack = { currentScreen = strikerDetailReturnScreen },
@@ -1069,14 +1076,29 @@ fun LiquidGlassApp(
                         isDarkTheme = isDarkTheme
                     )
 
-                    AppScreen.STRIKES_LOG -> StrikesLogScreen(
+                    AppScreen.STRIKES_LOG -> if (!isNetworkOnline) {
+                        com.example.ui.components.OfflineAppScreenShimmerSkeleton(
+                            screen = screen,
+                            isDarkTheme = isDarkTheme,
+                            onNavigateBack = { currentScreen = AppScreen.STRIKER_DETAIL }
+                        )
+                    } else StrikesLogScreen(
                         individualId = selectedStrikerDetailId ?: 0L,
                         viewModel = viewModel,
                         onNavigateBack = { currentScreen = AppScreen.STRIKER_DETAIL },
                         isDarkTheme = isDarkTheme
                     )
 
-                    AppScreen.STRIKER_EDIT_LOCATIONS -> StrikerEditLocationsScreen(
+                    AppScreen.STRIKER_EDIT_LOCATIONS -> if (!isNetworkOnline) {
+                        com.example.ui.components.OfflineAppScreenShimmerSkeleton(
+                            screen = screen,
+                            isDarkTheme = isDarkTheme,
+                            onNavigateBack = {
+                                strikerDetailInitialTab = com.example.ui.screens.StrikerDetailTab.LOCATIONS
+                                currentScreen = AppScreen.STRIKER_DETAIL
+                            }
+                        )
+                    } else StrikerEditLocationsScreen(
                         individualId = selectedStrikerDetailId ?: 0L,
                         viewModel = viewModel,
                         onNavigateBack = {
@@ -1086,62 +1108,122 @@ fun LiquidGlassApp(
                         isDarkTheme = isDarkTheme
                     )
 
-                    AppScreen.INVENTORY -> InventoryScreen(
+                    AppScreen.INVENTORY -> if (!isNetworkOnline) {
+                        com.example.ui.components.OfflineAppScreenShimmerSkeleton(
+                            screen = screen,
+                            isDarkTheme = isDarkTheme,
+                            onNavigateBack = { currentScreen = AppScreen.PROFILE }
+                        )
+                    } else InventoryScreen(
                         viewModel = viewModel,
                         isDarkTheme = isDarkTheme
                     )
 
-                    AppScreen.STRIKE -> StrikeScreen(
+                    AppScreen.STRIKE -> if (!isNetworkOnline) {
+                        com.example.ui.components.OfflineAppScreenShimmerSkeleton(
+                            screen = screen,
+                            isDarkTheme = isDarkTheme,
+                            onNavigateBack = { currentScreen = AppScreen.HOME }
+                        )
+                    } else StrikeScreen(
                         viewModel = viewModel,
                         isDarkTheme = isDarkTheme,
                         onNavigateBack = { currentScreen = AppScreen.HOME }
                     )
 
-                    AppScreen.COMPARISON -> ComparisonScreen(
+                    AppScreen.COMPARISON -> if (!isNetworkOnline) {
+                        com.example.ui.components.OfflineAppScreenShimmerSkeleton(
+                            screen = screen,
+                            isDarkTheme = isDarkTheme,
+                            onNavigateBack = { currentScreen = AppScreen.HOME }
+                        )
+                    } else ComparisonScreen(
                         viewModel = viewModel,
                         isDarkTheme = isDarkTheme,
                         onNavigateBack = { currentScreen = AppScreen.HOME }
                     )
 
-                    AppScreen.FLAME -> FlameScreen(
+                    AppScreen.FLAME -> if (!isNetworkOnline) {
+                        com.example.ui.components.OfflineAppScreenShimmerSkeleton(
+                            screen = screen,
+                            isDarkTheme = isDarkTheme,
+                            onNavigateBack = { currentScreen = AppScreen.HOME }
+                        )
+                    } else FlameScreen(
                         viewModel = viewModel,
                         isDarkTheme = isDarkTheme,
                         onOpenRules = { currentScreen = AppScreen.FLAME_RULES },
                         onOpenActivityLog = { currentScreen = AppScreen.FLAME_ACTIVITY_LOG }
                     )
 
-                    AppScreen.FLAME_RULES -> FlameRulesScreen(
+                    AppScreen.FLAME_RULES -> if (!isNetworkOnline) {
+                        com.example.ui.components.OfflineAppScreenShimmerSkeleton(
+                            screen = screen,
+                            isDarkTheme = isDarkTheme,
+                            onNavigateBack = { currentScreen = AppScreen.FLAME }
+                        )
+                    } else FlameRulesScreen(
                         viewModel = viewModel,
                         onNavigateBack = { currentScreen = AppScreen.FLAME },
                         isDarkTheme = isDarkTheme
                     )
 
-                    AppScreen.FLAME_ACTIVITY_LOG -> FlameActivityLogScreen(
+                    AppScreen.FLAME_ACTIVITY_LOG -> if (!isNetworkOnline) {
+                        com.example.ui.components.OfflineAppScreenShimmerSkeleton(
+                            screen = screen,
+                            isDarkTheme = isDarkTheme,
+                            onNavigateBack = { currentScreen = AppScreen.FLAME }
+                        )
+                    } else FlameActivityLogScreen(
                         viewModel = viewModel,
                         onNavigateBack = { currentScreen = AppScreen.FLAME },
                         isDarkTheme = isDarkTheme
                     )
 
-                    AppScreen.DEVIATIONS -> DeviationsScreen(
+                    AppScreen.DEVIATIONS -> if (!isNetworkOnline) {
+                        com.example.ui.components.OfflineAppScreenShimmerSkeleton(
+                            screen = screen,
+                            isDarkTheme = isDarkTheme,
+                            onNavigateBack = { currentScreen = AppScreen.HOME }
+                        )
+                    } else DeviationsScreen(
                         viewModel = viewModel,
                         isDarkTheme = isDarkTheme
                     )
 
-                    AppScreen.TASKS -> TasksScreen(
+                    AppScreen.TASKS -> if (!isNetworkOnline) {
+                        com.example.ui.components.OfflineAppScreenShimmerSkeleton(
+                            screen = screen,
+                            isDarkTheme = isDarkTheme,
+                            onNavigateBack = { currentScreen = AppScreen.HOME }
+                        )
+                    } else TasksScreen(
                         viewModel = viewModel,
                         isDarkTheme = isDarkTheme,
                         initialTab = tasksHubTab,
                         onTabChanged = { tasksHubTab = it }
                     )
 
-                    AppScreen.ROADMAP -> RoadmapScreen(
+                    AppScreen.ROADMAP -> if (!isNetworkOnline) {
+                        com.example.ui.components.OfflineAppScreenShimmerSkeleton(
+                            screen = screen,
+                            isDarkTheme = isDarkTheme,
+                            onNavigateBack = { currentScreen = AppScreen.HOME }
+                        )
+                    } else RoadmapScreen(
                         viewModel = viewModel,
                         isDarkTheme = isDarkTheme,
                         initialMainTab = roadmapMainTab,
                         onMainTabChanged = { roadmapMainTab = it }
                     )
 
-                    AppScreen.KNOWLEDGE_GRAPH -> com.example.ui.screens.KnowledgeGraphScreen(
+                    AppScreen.KNOWLEDGE_GRAPH -> if (!isNetworkOnline) {
+                        com.example.ui.components.OfflineAppScreenShimmerSkeleton(
+                            screen = screen,
+                            isDarkTheme = isDarkTheme,
+                            onNavigateBack = { currentScreen = AppScreen.HOME }
+                        )
+                    } else com.example.ui.screens.KnowledgeGraphScreen(
                         viewModel = viewModel,
                         onNavigateBack = { currentScreen = AppScreen.HOME },
                         onOpenStrikerDetail = { personId ->
@@ -1162,7 +1244,13 @@ fun LiquidGlassApp(
                         onSignOut = onSignOut
                     )
 
-                    AppScreen.ACCOUNT_INFO -> com.example.ui.screens.AccountInfoScreen(
+                    AppScreen.ACCOUNT_INFO -> if (!isNetworkOnline) {
+                        com.example.ui.components.OfflineAppScreenShimmerSkeleton(
+                            screen = screen,
+                            isDarkTheme = isDarkTheme,
+                            onNavigateBack = { currentScreen = AppScreen.PROFILE }
+                        )
+                    } else com.example.ui.screens.AccountInfoScreen(
                         viewModel = viewModel,
                         onNavigateBack = { currentScreen = AppScreen.PROFILE },
                         isDarkTheme = isDarkTheme

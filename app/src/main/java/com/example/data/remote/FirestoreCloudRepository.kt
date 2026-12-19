@@ -19,6 +19,13 @@ import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.FirebaseFirestoreSettings
+import com.google.firebase.firestore.ListenerRegistration
+import com.google.firebase.firestore.MemoryCacheSettings
+import com.google.firebase.firestore.MetadataChanges
+import com.google.firebase.firestore.Source
+import com.google.firebase.firestore.WriteBatch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -34,6 +41,7 @@ data class CloudSyncResult(
     val statesCount: Int = 0,
     val restoredFromCloud: Boolean = false,
     val uploadedToCloud: Boolean = false,
+    val cloudWasEmpty: Boolean = false,
     val message: String = ""
 )
 
@@ -55,7 +63,70 @@ class FirestoreCloudRepository(private val appContext: Context) {
     }
 
     private val db: FirebaseFirestore by lazy {
-        FirebaseFirestore.getInstance(databaseId)
+        FirebaseFirestore.getInstance(databaseId).apply {
+            // Literal Cloud-Only mode: use in-memory cache only, zero persistent disk cache
+            runCatching {
+                firestoreSettings = FirebaseFirestoreSettings.Builder()
+                    .setLocalCacheSettings(MemoryCacheSettings.newBuilder().build())
+                    .build()
+            }.onFailure {
+                Log.w(TAG, "Unable to configure MemoryCacheSettings: ${it.localizedMessage}")
+            }
+        }
+    }
+
+    private val knownCacheLock = Any()
+    private var knownCacheUid: String? = null
+    private val knownIndividualIds = HashSet<String>()
+    private val knownEventIds = HashSet<String>()
+    private val knownStateIds = HashSet<String>()
+
+    fun clearKnownIdsCache() {
+        synchronized(knownCacheLock) {
+            knownCacheUid = null
+            knownIndividualIds.clear()
+            knownEventIds.clear()
+            knownStateIds.clear()
+        }
+    }
+
+    private fun ensureKnownUidLocked(uid: String) {
+        if (knownCacheUid != uid) {
+            knownCacheUid = uid
+            knownIndividualIds.clear()
+            knownEventIds.clear()
+            knownStateIds.clear()
+        }
+    }
+
+    private fun isKnown(uid: String, target: MutableSet<String>, docId: String): Boolean {
+        synchronized(knownCacheLock) {
+            ensureKnownUidLocked(uid)
+            return docId in target
+        }
+    }
+
+    private fun markKnown(uid: String, target: MutableSet<String>, docId: String) {
+        synchronized(knownCacheLock) {
+            ensureKnownUidLocked(uid)
+            target.add(docId)
+        }
+    }
+
+    private fun markUnknown(uid: String, target: MutableSet<String>, docId: String) {
+        synchronized(knownCacheLock) {
+            if (knownCacheUid == uid) {
+                target.remove(docId)
+            }
+        }
+    }
+
+    private fun replaceKnown(uid: String, target: MutableSet<String>, ids: Collection<String>) {
+        synchronized(knownCacheLock) {
+            ensureKnownUidLocked(uid)
+            target.clear()
+            target.addAll(ids)
+        }
     }
 
     fun currentUidOrNull(): String? =
@@ -97,9 +168,9 @@ class FirestoreCloudRepository(private val appContext: Context) {
         selectedLanguage: String,
         themeModePref: String,
         autoCloudSyncEnabled: Boolean
-    ) {
+    ): Boolean {
         val uid = user.uid
-        if (uid.isBlank()) return
+        if (uid.isBlank()) return false
         val path = "users/$uid"
         val ref = userDocRef(uid)
         val safeLang = if (selectedLanguage in setOf("ar", "fr", "en")) selectedLanguage else "ar"
@@ -108,8 +179,8 @@ class FirestoreCloudRepository(private val appContext: Context) {
             ?: user.email?.substringBefore("@")
             ?: "Obsidian User").take(200)
 
-        try {
-            val snap = awaitTask(ref.get())
+        return try {
+            val snap = awaitTask(ref.get(Source.SERVER))
             val data = linkedMapOf<String, Any>(
                 "displayName" to safeName,
                 "selectedLanguage" to safeLang,
@@ -127,119 +198,287 @@ class FirestoreCloudRepository(private val appContext: Context) {
             } else {
                 awaitTask(ref.update(data))
             }
+            true
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            FirestoreErrorHandler.handleFirestoreError(e, OperationType.WRITE, path)
+            FirestoreErrorHandler.logFirestoreError(e, OperationType.WRITE, path)
+            false
         }
     }
 
-    suspend fun upsertIndividual(individual: Individual) {
-        val uid = currentUidOrNull() ?: return
-        if (individual.id <= 0L) return
+    suspend fun upsertIndividual(individual: Individual): Boolean {
+        val uid = currentUidOrNull() ?: return false
+        if (individual.id <= 0L) return false
         val docId = CloudModelMapper.individualDocId(individual.id)
         val path = "users/$uid/individuals/$docId"
         val ref = individualsCol(uid).document(docId)
-        try {
-            val exists = awaitTask(ref.get()).exists()
-            val payload = CloudModelMapper.individualToMap(individual, includeCreatedAt = !exists)
-            if (exists) {
-                awaitTask(ref.update(payload))
+        return try {
+            if (isKnown(uid, knownIndividualIds, docId)) {
+                try {
+                    awaitTask(ref.update(CloudModelMapper.individualToMap(individual, includeCreatedAt = false)))
+                } catch (fe: FirebaseFirestoreException) {
+                    if (fe.code == FirebaseFirestoreException.Code.NOT_FOUND) {
+                        awaitTask(ref.set(CloudModelMapper.individualToMap(individual, includeCreatedAt = true)))
+                    } else {
+                        throw fe
+                    }
+                }
             } else {
-                awaitTask(ref.set(payload))
+                val exists = awaitTask(ref.get(Source.SERVER)).exists()
+                val payload = CloudModelMapper.individualToMap(individual, includeCreatedAt = !exists)
+                if (exists) {
+                    awaitTask(ref.update(payload))
+                } else {
+                    awaitTask(ref.set(payload))
+                }
+                markKnown(uid, knownIndividualIds, docId)
             }
+            true
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             FirestoreErrorHandler.logFirestoreError(e, OperationType.WRITE, path)
+            false
         }
     }
 
-    suspend fun deleteIndividualAndEvents(individualLocalId: Long, eventIdsToDelete: List<Long>) {
-        val uid = currentUidOrNull() ?: return
-        if (individualLocalId <= 0L) return
+    suspend fun deleteIndividualAndEvents(individualLocalId: Long, eventIdsToDelete: List<Long>): Boolean {
+        val uid = currentUidOrNull() ?: return false
+        if (individualLocalId <= 0L) return false
         val docId = CloudModelMapper.individualDocId(individualLocalId)
         val path = "users/$uid/individuals/$docId"
-        try {
-            awaitTask(individualsCol(uid).document(docId).delete())
-            if (eventIdsToDelete.isNotEmpty()) {
-                eventIdsToDelete.chunked(BATCH_CHUNK_LIMIT).forEach { chunk ->
-                    val batch = db.batch()
-                    chunk.forEach { evId ->
-                        if (evId > 0L) {
-                            batch.delete(strikeEventsCol(uid).document(CloudModelMapper.strikeEventDocId(evId)))
-                        }
+        return try {
+            val refsToDelete = buildList {
+                add(individualsCol(uid).document(docId))
+                eventIdsToDelete.forEach { evId ->
+                    if (evId > 0L) {
+                        add(strikeEventsCol(uid).document(CloudModelMapper.strikeEventDocId(evId)))
                     }
-                    awaitTask(batch.commit())
                 }
             }
+            refsToDelete.chunked(BATCH_CHUNK_LIMIT).forEach { chunk ->
+                val batch = db.batch()
+                chunk.forEach { ref -> batch.delete(ref) }
+                awaitTask(batch.commit())
+            }
+            markUnknown(uid, knownIndividualIds, docId)
+            eventIdsToDelete.forEach { evId ->
+                if (evId > 0L) markUnknown(uid, knownEventIds, CloudModelMapper.strikeEventDocId(evId))
+            }
+            true
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             FirestoreErrorHandler.logFirestoreError(e, OperationType.DELETE, path)
+            false
         }
     }
 
-    suspend fun upsertStrikeEvent(event: StrikeEvent) {
-        val uid = currentUidOrNull() ?: return
-        if (event.id <= 0L) return
+    suspend fun upsertStrikeEvent(event: StrikeEvent): Boolean {
+        val uid = currentUidOrNull() ?: return false
+        if (event.id <= 0L) return false
         val docId = CloudModelMapper.strikeEventDocId(event.id)
         val path = "users/$uid/strike_events/$docId"
         val ref = strikeEventsCol(uid).document(docId)
-        try {
-            val exists = awaitTask(ref.get()).exists()
-            val payload = CloudModelMapper.strikeEventToMap(event, includeCreatedAt = !exists)
-            if (exists) {
-                awaitTask(ref.update(payload))
+        return try {
+            if (isKnown(uid, knownEventIds, docId)) {
+                try {
+                    awaitTask(ref.update(CloudModelMapper.strikeEventToMap(event, includeCreatedAt = false)))
+                } catch (fe: FirebaseFirestoreException) {
+                    if (fe.code == FirebaseFirestoreException.Code.NOT_FOUND) {
+                        awaitTask(ref.set(CloudModelMapper.strikeEventToMap(event, includeCreatedAt = true)))
+                    } else {
+                        throw fe
+                    }
+                }
             } else {
-                awaitTask(ref.set(payload))
+                val exists = awaitTask(ref.get(Source.SERVER)).exists()
+                val payload = CloudModelMapper.strikeEventToMap(event, includeCreatedAt = !exists)
+                if (exists) {
+                    awaitTask(ref.update(payload))
+                } else {
+                    awaitTask(ref.set(payload))
+                }
+                markKnown(uid, knownEventIds, docId)
             }
+            true
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             FirestoreErrorHandler.logFirestoreError(e, OperationType.WRITE, path)
+            false
         }
     }
 
-    suspend fun deleteStrikeEvent(eventId: Long) {
-        val uid = currentUidOrNull() ?: return
-        if (eventId <= 0L) return
+    suspend fun deleteStrikeEvent(eventId: Long): Boolean {
+        val uid = currentUidOrNull() ?: return false
+        if (eventId <= 0L) return false
         val docId = CloudModelMapper.strikeEventDocId(eventId)
         val path = "users/$uid/strike_events/$docId"
-        try {
+        return try {
             awaitTask(strikeEventsCol(uid).document(docId).delete())
+            markUnknown(uid, knownEventIds, docId)
+            true
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             FirestoreErrorHandler.logFirestoreError(e, OperationType.DELETE, path)
+            false
         }
     }
 
-    suspend fun upsertCloudState(stateType: String, jsonPayload: JSONObject) {
-        val uid = currentUidOrNull() ?: return
+    suspend fun upsertBatch(
+        individuals: List<Individual> = emptyList(),
+        strikeEvents: List<StrikeEvent> = emptyList()
+    ): Boolean = withContext(Dispatchers.IO) {
+        val uid = currentUidOrNull() ?: return@withContext false
+        val validInds = individuals.filter { it.id > 0L }.distinctBy { it.id }
+        val validEvts = strikeEvents.filter { it.id > 0L }.distinctBy { it.id }
+        if (validInds.isEmpty() && validEvts.isEmpty()) return@withContext true
+
+        try {
+            val needIndCheck = validInds.any { !isKnown(uid, knownIndividualIds, CloudModelMapper.individualDocId(it.id)) }
+            val serverIndIds = if (needIndCheck) {
+                awaitTask(individualsCol(uid).get(Source.SERVER)).documents.map { it.id }.toSet().also {
+                    replaceKnown(uid, knownIndividualIds, it)
+                }
+            } else {
+                emptySet()
+            }
+
+            val needEvtCheck = validEvts.any { !isKnown(uid, knownEventIds, CloudModelMapper.strikeEventDocId(it.id)) }
+            val serverEvtIds = if (needEvtCheck) {
+                awaitTask(strikeEventsCol(uid).get(Source.SERVER)).documents.map { it.id }.toSet().also {
+                    replaceKnown(uid, knownEventIds, it)
+                }
+            } else {
+                emptySet()
+            }
+
+            data class BatchDocOp(
+                val docId: String,
+                val isEvent: Boolean,
+                val assumeExists: Boolean,
+                val apply: (WriteBatch, Boolean) -> Unit
+            )
+
+            val ops = ArrayList<BatchDocOp>(validInds.size + validEvts.size)
+            for (ind in validInds) {
+                val docId = CloudModelMapper.individualDocId(ind.id)
+                val assumeExists = isKnown(uid, knownIndividualIds, docId) || docId in serverIndIds
+                val ref = individualsCol(uid).document(docId)
+                ops.add(
+                    BatchDocOp(docId, isEvent = false, assumeExists = assumeExists) { batch, useUpdate ->
+                        val payload = CloudModelMapper.individualToMap(ind, includeCreatedAt = !useUpdate)
+                        if (useUpdate) batch.update(ref, payload) else batch.set(ref, payload)
+                    }
+                )
+            }
+            for (ev in validEvts) {
+                val docId = CloudModelMapper.strikeEventDocId(ev.id)
+                val assumeExists = isKnown(uid, knownEventIds, docId) || docId in serverEvtIds
+                val ref = strikeEventsCol(uid).document(docId)
+                ops.add(
+                    BatchDocOp(docId, isEvent = true, assumeExists = assumeExists) { batch, useUpdate ->
+                        val payload = CloudModelMapper.strikeEventToMap(ev, includeCreatedAt = !useUpdate)
+                        if (useUpdate) batch.update(ref, payload) else batch.set(ref, payload)
+                    }
+                )
+            }
+
+            for (chunk in ops.chunked(BATCH_CHUNK_LIMIT)) {
+                try {
+                    val batch = db.batch()
+                    chunk.forEach { op -> op.apply(batch, op.assumeExists) }
+                    awaitTask(batch.commit())
+                } catch (fe: FirebaseFirestoreException) {
+                    if (fe.code == FirebaseFirestoreException.Code.NOT_FOUND) {
+                        val freshIndIds = awaitTask(individualsCol(uid).get(Source.SERVER)).documents.map { it.id }.toSet().also {
+                            replaceKnown(uid, knownIndividualIds, it)
+                        }
+                        val freshEvtIds = awaitTask(strikeEventsCol(uid).get(Source.SERVER)).documents.map { it.id }.toSet().also {
+                            replaceKnown(uid, knownEventIds, it)
+                        }
+                        val retryBatch = db.batch()
+                        chunk.forEach { op ->
+                            val reallyExists = if (op.isEvent) op.docId in freshEvtIds else op.docId in freshIndIds
+                            op.apply(retryBatch, reallyExists)
+                        }
+                        awaitTask(retryBatch.commit())
+                    } else {
+                        throw fe
+                    }
+                }
+            }
+
+            validInds.forEach { markKnown(uid, knownIndividualIds, CloudModelMapper.individualDocId(it.id)) }
+            validEvts.forEach { markKnown(uid, knownEventIds, CloudModelMapper.strikeEventDocId(it.id)) }
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            FirestoreErrorHandler.logFirestoreError(e, OperationType.WRITE, "users/$uid/batch")
+            false
+        }
+    }
+
+    suspend fun upsertCloudState(stateType: String, jsonPayload: JSONObject): Boolean {
+        val uid = currentUidOrNull() ?: return false
         val path = "users/$uid/cloud_states/$stateType"
         val ref = cloudStatesCol(uid).document(stateType)
-        try {
-            val exists = awaitTask(ref.get()).exists()
-            val data = CloudModelMapper.cloudStateToMap(
-                stateType = stateType,
-                payloadJson = jsonPayload,
-                includeCreatedAt = !exists
-            )
-            if (exists) {
-                awaitTask(ref.update(data))
+        return try {
+            if (isKnown(uid, knownStateIds, stateType)) {
+                try {
+                    awaitTask(
+                        ref.update(
+                            CloudModelMapper.cloudStateToMap(
+                                stateType = stateType,
+                                payloadJson = jsonPayload,
+                                includeCreatedAt = false
+                            )
+                        )
+                    )
+                } catch (fe: FirebaseFirestoreException) {
+                    if (fe.code == FirebaseFirestoreException.Code.NOT_FOUND) {
+                        awaitTask(
+                            ref.set(
+                                CloudModelMapper.cloudStateToMap(
+                                    stateType = stateType,
+                                    payloadJson = jsonPayload,
+                                    includeCreatedAt = true
+                                )
+                            )
+                        )
+                    } else {
+                        throw fe
+                    }
+                }
             } else {
-                awaitTask(ref.set(data))
+                val exists = awaitTask(ref.get(Source.SERVER)).exists()
+                val data = CloudModelMapper.cloudStateToMap(
+                    stateType = stateType,
+                    payloadJson = jsonPayload,
+                    includeCreatedAt = !exists
+                )
+                if (exists) {
+                    awaitTask(ref.update(data))
+                } else {
+                    awaitTask(ref.set(data))
+                }
+                markKnown(uid, knownStateIds, stateType)
             }
+            true
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             FirestoreErrorHandler.logFirestoreError(e, OperationType.WRITE, path)
+            false
         }
     }
 
-    suspend fun pushAllSubsystemsToCloud() = withContext(Dispatchers.IO) {
-        if (currentUidOrNull() == null) return@withContext
+    suspend fun pushAllSubsystemsToCloud(): Boolean = withContext(Dispatchers.IO) {
+        val uid = currentUidOrNull() ?: return@withContext false
         val snapshots = listOf(
             STATE_FLAME to FlameManager.exportSnapshot(appContext),
             STATE_PROFILE to ProfileManager.exportSnapshot(appContext),
@@ -248,13 +487,60 @@ class FirestoreCloudRepository(private val appContext: Context) {
             STATE_PREFS to SecurityPreferences(appContext).exportSnapshot(),
             STATE_KNOWLEDGE_GRAPH to KnowledgeGraphManager.exportSnapshot(appContext)
         )
-        for ((stateType, payload) in snapshots) {
-            upsertCloudState(stateType, payload)
+        try {
+            val needCheck = snapshots.any { !isKnown(uid, knownStateIds, it.first) }
+            val existingStateIds = if (needCheck) {
+                awaitTask(cloudStatesCol(uid).get(Source.SERVER)).documents.map { it.id }.toSet().also {
+                    replaceKnown(uid, knownStateIds, it)
+                }
+            } else {
+                emptySet()
+            }
+
+            suspend fun commitStates(useExistingSet: Set<String>?, preferKnown: Boolean) {
+                val batch = db.batch()
+                for ((stateType, payload) in snapshots) {
+                    val ref = cloudStatesCol(uid).document(stateType)
+                    val exists = if (preferKnown) {
+                        isKnown(uid, knownStateIds, stateType) || (useExistingSet?.contains(stateType) == true)
+                    } else {
+                        useExistingSet?.contains(stateType) == true
+                    }
+                    val map = CloudModelMapper.cloudStateToMap(
+                        stateType = stateType,
+                        payloadJson = payload,
+                        includeCreatedAt = !exists
+                    )
+                    if (exists) batch.update(ref, map) else batch.set(ref, map)
+                }
+                awaitTask(batch.commit())
+            }
+
+            try {
+                commitStates(existingStateIds, preferKnown = true)
+            } catch (fe: FirebaseFirestoreException) {
+                if (fe.code == FirebaseFirestoreException.Code.NOT_FOUND) {
+                    val freshIds = awaitTask(cloudStatesCol(uid).get(Source.SERVER)).documents.map { it.id }.toSet().also {
+                        replaceKnown(uid, knownStateIds, it)
+                    }
+                    commitStates(freshIds, preferKnown = false)
+                } else {
+                    throw fe
+                }
+            }
+
+            snapshots.forEach { markKnown(uid, knownStateIds, it.first) }
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            FirestoreErrorHandler.logFirestoreError(e, OperationType.WRITE, "users/$uid/cloud_states")
+            false
         }
     }
 
     /**
-     * Uploads entire local state (Individuals, StrikeEvents, Flame, Profile, Roadmap, XP Engine, Prefs)
+     * Uploads entire local state (Individuals, StrikeEvents, Flame, Profile, Roadmap, XP Engine, Prefs, Graph)
      * into `/users/{uid}/...` in batches <= 450 ops, preserving `createdAt` on existing docs
      * and pruning obsolete cloud items that were deleted locally.
      */
@@ -279,18 +565,18 @@ class FirestoreCloudRepository(private val appContext: Context) {
             val individuals = localRepo.getAllIndividualsList()
             val strikeEvents = localRepo.getAllStrikeEventsList()
 
-            val existingIndSnap = awaitTask(individualsCol(uid).get())
+            val existingIndSnap = awaitTask(individualsCol(uid).get(Source.SERVER))
             val existingIndIds = existingIndSnap.documents.map { it.id }.toSet()
             val localIndIds = individuals.filter { it.id > 0L }.map { CloudModelMapper.individualDocId(it.id) }.toSet()
 
-            val existingEvtSnap = awaitTask(strikeEventsCol(uid).get())
+            val existingEvtSnap = awaitTask(strikeEventsCol(uid).get(Source.SERVER))
             val existingEvtIds = existingEvtSnap.documents.map { it.id }.toSet()
             val localEvtIds = strikeEvents.filter { it.id > 0L }.map { CloudModelMapper.strikeEventDocId(it.id) }.toSet()
 
-            val existingStatesSnap = awaitTask(cloudStatesCol(uid).get())
+            val existingStatesSnap = awaitTask(cloudStatesCol(uid).get(Source.SERVER))
             val existingStateIds = existingStatesSnap.documents.map { it.id }.toSet()
 
-            val ops = mutableListOf<(com.google.firebase.firestore.WriteBatch) -> Unit>()
+            val ops = mutableListOf<(WriteBatch) -> Unit>()
 
             for (ind in individuals) {
                 if (ind.id <= 0L) continue
@@ -347,7 +633,6 @@ class FirestoreCloudRepository(private val appContext: Context) {
                 }
             }
 
-            // Update lastSyncAt on UserAccount
             ops.add { batch ->
                 batch.update(
                     userDocRef(uid),
@@ -364,6 +649,10 @@ class FirestoreCloudRepository(private val appContext: Context) {
                 awaitTask(batch.commit())
             }
 
+            replaceKnown(uid, knownIndividualIds, if (pruneDeleted) localIndIds else (existingIndIds + localIndIds))
+            replaceKnown(uid, knownEventIds, if (pruneDeleted) localEvtIds else (existingEvtIds + localEvtIds))
+            replaceKnown(uid, knownStateIds, states.map { it.first })
+
             prefs.lastCloudSyncAtMillis = System.currentTimeMillis()
             prefs.lastCloudUid = uid
 
@@ -378,6 +667,7 @@ class FirestoreCloudRepository(private val appContext: Context) {
                 strikeEventsCount = strikeEvents.size,
                 statesCount = states.size,
                 uploadedToCloud = true,
+                cloudWasEmpty = false,
                 message = msg
             )
         } catch (e: CancellationException) {
@@ -394,20 +684,39 @@ class FirestoreCloudRepository(private val appContext: Context) {
         }
     }
 
+    private fun applyStatesToLocalManagers(
+        statesMap: Map<String, JSONObject>,
+        replaceExisting: Boolean
+    ) {
+        statesMap[STATE_PROFILE]?.let { ProfileManager.restoreSnapshot(appContext, it, replaceExisting) }
+        statesMap[STATE_FLAME]?.let { FlameManager.restoreSnapshot(appContext, it, replaceExisting) }
+        statesMap[STATE_ROADMAP]?.let { RoadmapManager.restoreSnapshot(appContext, it, replaceExisting) }
+        statesMap[STATE_XP_ENGINE]?.let { XpCalculationEngine.restoreSnapshot(appContext, it, replaceExisting) }
+        statesMap[STATE_KNOWLEDGE_GRAPH]?.let { KnowledgeGraphManager.restoreSnapshot(appContext, it, replaceExisting) }
+        if (replaceExisting) {
+            statesMap[STATE_PREFS]?.let { SecurityPreferences(appContext).restoreSnapshot(it) }
+        }
+    }
+
     /**
-     * Downloads cloud records and subsystem snapshots from `/users/{uid}/...`
+     * Downloads cloud records and subsystem snapshots directly from Firestore server (`Source.SERVER`)
      * and restores them into Room + local managers.
      */
     suspend fun pullFullBackupFromCloud(
         localRepo: IndividualRepository,
         replaceExisting: Boolean,
-        lang: String = "ar"
+        lang: String = "ar",
+        clearLocalIfCloudEmpty: Boolean = false
     ): CloudSyncResult = withContext(Dispatchers.IO) {
         try {
             val uid = requireUserId()
-            val indSnap = awaitTask(individualsCol(uid).get())
-            val evtSnap = awaitTask(strikeEventsCol(uid).get())
-            val stateSnap = awaitTask(cloudStatesCol(uid).get())
+            val indSnap = awaitTask(individualsCol(uid).get(Source.SERVER))
+            val evtSnap = awaitTask(strikeEventsCol(uid).get(Source.SERVER))
+            val stateSnap = awaitTask(cloudStatesCol(uid).get(Source.SERVER))
+
+            replaceKnown(uid, knownIndividualIds, indSnap.documents.map { it.id })
+            replaceKnown(uid, knownEventIds, evtSnap.documents.map { it.id })
+            replaceKnown(uid, knownStateIds, stateSnap.documents.map { it.id })
 
             val individuals = indSnap.documents.mapNotNull { doc ->
                 val data = doc.getData(DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) ?: return@mapNotNull null
@@ -426,6 +735,9 @@ class FirestoreCloudRepository(private val appContext: Context) {
             }
 
             if (individuals.isEmpty() && strikeEvents.isEmpty() && statesMap.isEmpty()) {
+                if (clearLocalIfCloudEmpty && replaceExisting) {
+                    localRepo.clearAllLocalRecords()
+                }
                 val emptyMsg = when (lang) {
                     "ar" -> "لا توجد بيانات محفوظة في السحابة لهذا الحساب بعد."
                     "fr" -> "Aucune donnée cloud trouvée pour ce compte."
@@ -436,6 +748,7 @@ class FirestoreCloudRepository(private val appContext: Context) {
                     individualsCount = 0,
                     strikeEventsCount = 0,
                     statesCount = 0,
+                    cloudWasEmpty = true,
                     message = emptyMsg
                 )
             }
@@ -446,14 +759,7 @@ class FirestoreCloudRepository(private val appContext: Context) {
                 0 to 0
             }
 
-            statesMap[STATE_PROFILE]?.let { ProfileManager.restoreSnapshot(appContext, it, replaceExisting) }
-            statesMap[STATE_FLAME]?.let { FlameManager.restoreSnapshot(appContext, it, replaceExisting) }
-            statesMap[STATE_ROADMAP]?.let { RoadmapManager.restoreSnapshot(appContext, it, replaceExisting) }
-            statesMap[STATE_XP_ENGINE]?.let { XpCalculationEngine.restoreSnapshot(appContext, it, replaceExisting) }
-            statesMap[STATE_KNOWLEDGE_GRAPH]?.let { KnowledgeGraphManager.restoreSnapshot(appContext, it, replaceExisting) }
-            if (replaceExisting) {
-                statesMap[STATE_PREFS]?.let { SecurityPreferences(appContext).restoreSnapshot(it) }
-            }
+            applyStatesToLocalManagers(statesMap, replaceExisting)
 
             val prefs = SecurityPreferences(appContext)
             prefs.lastCloudSyncAtMillis = System.currentTimeMillis()
@@ -470,6 +776,7 @@ class FirestoreCloudRepository(private val appContext: Context) {
                 strikeEventsCount = restoredCounts.second,
                 statesCount = statesMap.size,
                 restoredFromCloud = true,
+                cloudWasEmpty = false,
                 message = msg
             )
         } catch (e: CancellationException) {
@@ -487,11 +794,14 @@ class FirestoreCloudRepository(private val appContext: Context) {
     }
 
     /**
-     * Smart initial reconciliation when a user signs in:
+     * Timestamp-aware bidirectional reconciliation on sign-in or reconnect:
      * - Ensures /users/{uid} account document exists
-     * - If local DB is empty & cloud has records/states -> restores from cloud
-     * - Else if local DB has records & cloud is empty -> uploads local records to cloud
-     * - Else if autoSync enabled & switching from a different UID -> pulls/merges cloud data safely
+     * - If cloud is completely empty and local is empty -> signals `cloudWasEmpty = true`
+     * - If switched UID or local DB is empty while cloud has data -> restores cloud directly
+     * - If local DB has data while cloud is empty -> uploads local records to cloud
+     * - If both local & cloud have data for the same UID -> merges records by timestamp
+     *   (`updatedAt` / `clientTimestamp` / `clientUpdatedAt`), restores newer cloud slices locally,
+     *   and batch-uploads newer local diffs back to Firestore.
      */
     suspend fun initialSyncOnSignIn(
         localRepo: IndividualRepository,
@@ -510,38 +820,187 @@ class FirestoreCloudRepository(private val appContext: Context) {
                 )
             }
 
-            val localIndCount = localRepo.getAllIndividualsList().size
-            val localEvtCount = localRepo.getAllStrikeEventsList().size
+            val indSnap = awaitTask(individualsCol(uid).get(Source.SERVER))
+            val evtSnap = awaitTask(strikeEventsCol(uid).get(Source.SERVER))
+            val stateSnap = awaitTask(cloudStatesCol(uid).get(Source.SERVER))
 
-            val cloudIndCount = awaitTask(individualsCol(uid).get()).size()
-            val cloudStateCount = awaitTask(cloudStatesCol(uid).get()).size()
-            val cloudHasData = cloudIndCount > 0 || cloudStateCount > 0
-            val localHasData = localIndCount > 0 || localEvtCount > 0
+            replaceKnown(uid, knownIndividualIds, indSnap.documents.map { it.id })
+            replaceKnown(uid, knownEventIds, evtSnap.documents.map { it.id })
+            replaceKnown(uid, knownStateIds, stateSnap.documents.map { it.id })
+
+            val cloudInds = indSnap.documents.mapNotNull { doc ->
+                val data = doc.getData(DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) ?: return@mapNotNull null
+                CloudModelMapper.mapToIndividual(data)
+            }
+            val cloudEvts = evtSnap.documents.mapNotNull { doc ->
+                val data = doc.getData(DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) ?: return@mapNotNull null
+                CloudModelMapper.mapToStrikeEvent(data)
+            }
+            val cloudStatesMap = linkedMapOf<String, JSONObject>()
+            var maxCloudStateClientUpdatedAt = 0L
+            for (doc in stateSnap.documents) {
+                val data = doc.getData(DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) ?: continue
+                val clientTs = (data["clientUpdatedAt"] as? Number)?.toLong() ?: 0L
+                if (clientTs > maxCloudStateClientUpdatedAt) {
+                    maxCloudStateClientUpdatedAt = clientTs
+                }
+                val payload = data["payload"] as? Map<*, *> ?: continue
+                cloudStatesMap[doc.id] = CloudModelMapper.firestoreMapToJsonObject(payload)
+            }
+
+            val localInds = localRepo.getAllIndividualsList()
+            val localEvts = localRepo.getAllStrikeEventsList()
+
+            val cloudHasData = cloudInds.isNotEmpty() || cloudEvts.isNotEmpty() || cloudStatesMap.isNotEmpty()
+            val localHasData = localInds.isNotEmpty() || localEvts.isNotEmpty()
             val switchedAccount = prefs.lastCloudUid.isNotBlank() && prefs.lastCloudUid != uid
 
             return@withContext when {
-                switchedAccount && cloudHasData -> {
-                    pullFullBackupFromCloud(localRepo, replaceExisting = true, lang = lang)
+                (switchedAccount || !localHasData) && cloudHasData -> {
+                    val restored = localRepo.restoreBackup(cloudInds, cloudEvts, replaceExisting = true)
+                    applyStatesToLocalManagers(cloudStatesMap, replaceExisting = true)
+                    prefs.lastCloudSyncAtMillis = System.currentTimeMillis()
+                    prefs.lastCloudUid = uid
+                    val msg = when (lang) {
+                        "ar" -> "تمت استعادة البيانات من السحابة (${restored.first} فرد، ${restored.second} سترايك)"
+                        "fr" -> "Données restaurées depuis le cloud (${restored.first} profils, ${restored.second} strikes)"
+                        else -> "Restored from Firebase Cloud (${restored.first} profiles, ${restored.second} strikes)"
+                    }
+                    CloudSyncResult(
+                        success = true,
+                        individualsCount = restored.first,
+                        strikeEventsCount = restored.second,
+                        statesCount = cloudStatesMap.size,
+                        restoredFromCloud = true,
+                        cloudWasEmpty = false,
+                        message = msg
+                    )
                 }
-                !localHasData && cloudHasData -> {
-                    pullFullBackupFromCloud(localRepo, replaceExisting = true, lang = lang)
-                }
+
                 localHasData && !cloudHasData -> {
                     pushFullBackupToCloud(localRepo, lang = lang, pruneDeleted = false)
                 }
-                cloudHasData -> {
+
+                localHasData && cloudHasData -> {
+                    val localIndById = localInds.associateBy { it.id }
+                    val cloudIndById = cloudInds.associateBy { it.id }
+                    val allIndIds = (localIndById.keys + cloudIndById.keys).sorted()
+
+                    val mergedInds = ArrayList<Individual>(allIndIds.size)
+                    val indsToUpload = ArrayList<Individual>()
+                    var localChangedFromCloud = false
+
+                    for (id in allIndIds) {
+                        val loc = localIndById[id]
+                        val cld = cloudIndById[id]
+                        when {
+                            loc != null && cld == null -> {
+                                mergedInds.add(loc)
+                                indsToUpload.add(loc)
+                            }
+                            loc == null && cld != null -> {
+                                mergedInds.add(cld)
+                                localChangedFromCloud = true
+                            }
+                            loc != null && cld != null -> {
+                                if (cld.updatedAt > loc.updatedAt) {
+                                    mergedInds.add(cld)
+                                    if (cld != loc) localChangedFromCloud = true
+                                } else if (loc.updatedAt > cld.updatedAt) {
+                                    mergedInds.add(loc)
+                                    indsToUpload.add(loc)
+                                } else {
+                                    // Same updatedAt timestamp: keep whichever reflects more strikes
+                                    if (cld.strikeCount > loc.strikeCount) {
+                                        mergedInds.add(cld)
+                                        localChangedFromCloud = true
+                                    } else {
+                                        mergedInds.add(loc)
+                                        if (loc != cld) indsToUpload.add(loc)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    val localEvtById = localEvts.associateBy { it.id }
+                    val cloudEvtById = cloudEvts.associateBy { it.id }
+                    val allEvtIds = (localEvtById.keys + cloudEvtById.keys).sorted()
+
+                    val mergedEvts = ArrayList<StrikeEvent>(allEvtIds.size)
+                    val evtsToUpload = ArrayList<StrikeEvent>()
+
+                    for (id in allEvtIds) {
+                        val loc = localEvtById[id]
+                        val cld = cloudEvtById[id]
+                        when {
+                            loc != null && cld == null -> {
+                                mergedEvts.add(loc)
+                                evtsToUpload.add(loc)
+                            }
+                            loc == null && cld != null -> {
+                                mergedEvts.add(cld)
+                                localChangedFromCloud = true
+                            }
+                            loc != null && cld != null -> {
+                                if (cld.timestamp > loc.timestamp) {
+                                    mergedEvts.add(cld)
+                                    if (cld != loc) localChangedFromCloud = true
+                                } else if (loc.timestamp > cld.timestamp) {
+                                    mergedEvts.add(loc)
+                                    evtsToUpload.add(loc)
+                                } else {
+                                    if (cld != loc && (cld.hasLocation && !loc.hasLocation || cld.regionName != loc.regionName)) {
+                                        mergedEvts.add(cld)
+                                        localChangedFromCloud = true
+                                    } else {
+                                        mergedEvts.add(loc)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (localChangedFromCloud) {
+                        localRepo.restoreBackup(mergedInds, mergedEvts, replaceExisting = true)
+                    }
+
+                    val lastSyncAt = prefs.lastCloudSyncAtMillis
+                    val shouldPullCloudStates = maxCloudStateClientUpdatedAt > lastSyncAt || cloudStatesMap.size > 0 && lastSyncAt == 0L
+                    if (shouldPullCloudStates && cloudStatesMap.isNotEmpty()) {
+                        applyStatesToLocalManagers(cloudStatesMap, replaceExisting = false)
+                        localChangedFromCloud = true
+                    }
+
+                    var uploadedDiff = false
+                    if (indsToUpload.isNotEmpty() || evtsToUpload.isNotEmpty()) {
+                        uploadedDiff = upsertBatch(indsToUpload, evtsToUpload)
+                    }
+
                     prefs.lastCloudSyncAtMillis = System.currentTimeMillis()
                     prefs.lastCloudUid = uid
                     CloudSyncResult(
                         success = true,
-                        individualsCount = localIndCount,
-                        strikeEventsCount = localEvtCount,
+                        individualsCount = mergedInds.size,
+                        strikeEventsCount = mergedEvts.size,
+                        statesCount = cloudStatesMap.size,
+                        restoredFromCloud = localChangedFromCloud,
+                        uploadedToCloud = uploadedDiff,
+                        cloudWasEmpty = false,
                         message = ""
                     )
                 }
+
                 else -> {
                     prefs.lastCloudUid = uid
-                    CloudSyncResult(success = true, message = "")
+                    CloudSyncResult(
+                        success = true,
+                        individualsCount = 0,
+                        strikeEventsCount = 0,
+                        statesCount = 0,
+                        cloudWasEmpty = true,
+                        message = ""
+                    )
                 }
             }
         } catch (e: CancellationException) {
@@ -549,6 +1008,62 @@ class FirestoreCloudRepository(private val appContext: Context) {
         } catch (e: Exception) {
             Log.w(TAG, "Initial cloud sync warning: ${e.localizedMessage}")
             CloudSyncResult(success = false, message = e.localizedMessage ?: "Sync error")
+        }
+    }
+
+    /**
+     * Attaches live Firestore snapshot listeners for `individuals`, `strike_events`, and `cloud_states`.
+     * Local pending writes (`metadata.hasPendingWrites()`) and initial cached emissions are ignored so
+     * updates only fire when another client or server commits changes. Returns a detach handle.
+     */
+    fun startRealtimeListeners(
+        uid: String,
+        onRemoteChanged: (collectionName: String) -> Unit
+    ): () -> Unit {
+        if (uid.isBlank()) return {}
+        var indInitialized = false
+        var evtInitialized = false
+        var statesInitialized = false
+
+        val regs = mutableListOf<ListenerRegistration>()
+
+        regs += individualsCol(uid).addSnapshotListener(MetadataChanges.EXCLUDE) { snap, err ->
+            if (err != null || snap == null) return@addSnapshotListener
+            if (snap.metadata.hasPendingWrites() || snap.metadata.isFromCache) return@addSnapshotListener
+            replaceKnown(uid, knownIndividualIds, snap.documents.map { it.id })
+            if (!indInitialized) {
+                indInitialized = true
+            } else {
+                onRemoteChanged("individuals")
+            }
+        }
+
+        regs += strikeEventsCol(uid).addSnapshotListener(MetadataChanges.EXCLUDE) { snap, err ->
+            if (err != null || snap == null) return@addSnapshotListener
+            if (snap.metadata.hasPendingWrites() || snap.metadata.isFromCache) return@addSnapshotListener
+            replaceKnown(uid, knownEventIds, snap.documents.map { it.id })
+            if (!evtInitialized) {
+                evtInitialized = true
+            } else {
+                onRemoteChanged("strike_events")
+            }
+        }
+
+        regs += cloudStatesCol(uid).addSnapshotListener(MetadataChanges.EXCLUDE) { snap, err ->
+            if (err != null || snap == null) return@addSnapshotListener
+            if (snap.metadata.hasPendingWrites() || snap.metadata.isFromCache) return@addSnapshotListener
+            replaceKnown(uid, knownStateIds, snap.documents.map { it.id })
+            if (!statesInitialized) {
+                statesInitialized = true
+            } else {
+                onRemoteChanged("cloud_states")
+            }
+        }
+
+        return {
+            regs.forEach { reg ->
+                runCatching { reg.remove() }
+            }
         }
     }
 }
