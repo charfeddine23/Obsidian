@@ -682,7 +682,6 @@ internal fun SettingsCloudSyncSubPage(
                     return@LuxuryGlassConfirmDialog
                 }
                 showSignOutConfirmDialog = false
-                onDismiss()
                 onSignOut()
             },
             onDismiss = { showSignOutConfirmDialog = false }

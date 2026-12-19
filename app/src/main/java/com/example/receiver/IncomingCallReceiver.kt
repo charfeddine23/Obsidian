@@ -5,6 +5,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.telephony.TelephonyManager
 import android.util.Log
@@ -12,6 +14,8 @@ import androidx.core.content.ContextCompat
 import com.example.data.local.AppDatabase
 import com.example.util.CallNotificationHelper
 import com.example.util.PhoneNumberMatcher
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -50,6 +54,17 @@ class IncomingCallReceiver : BroadcastReceiver() {
                 CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
                     try {
                         val completed = withTimeoutOrNull(8_000L) {
+                            val isAuthenticated = runCatching {
+                                Firebase.auth.currentUser != null
+                            }.getOrDefault(false)
+                            val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                            val isOnline = runCatching {
+                                val network = cm?.activeNetwork ?: return@runCatching false
+                                val caps = cm.getNetworkCapabilities(network) ?: return@runCatching false
+                                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                            }.getOrDefault(false)
+                            if (!isAuthenticated || !isOnline) return@withTimeoutOrNull
+
                             val db = AppDatabase.getDatabase(appContext)
                             val individualsWithPhone = db.individualDao().getIndividualsWithPhone()
 

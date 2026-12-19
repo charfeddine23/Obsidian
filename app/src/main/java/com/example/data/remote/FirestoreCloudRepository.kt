@@ -686,14 +686,15 @@ class FirestoreCloudRepository(private val appContext: Context) {
 
     private fun applyStatesToLocalManagers(
         statesMap: Map<String, JSONObject>,
-        replaceExisting: Boolean
+        replaceExisting: Boolean,
+        restorePrefs: Boolean = replaceExisting
     ) {
         statesMap[STATE_PROFILE]?.let { ProfileManager.restoreSnapshot(appContext, it, replaceExisting) }
         statesMap[STATE_FLAME]?.let { FlameManager.restoreSnapshot(appContext, it, replaceExisting) }
         statesMap[STATE_ROADMAP]?.let { RoadmapManager.restoreSnapshot(appContext, it, replaceExisting) }
         statesMap[STATE_XP_ENGINE]?.let { XpCalculationEngine.restoreSnapshot(appContext, it, replaceExisting) }
         statesMap[STATE_KNOWLEDGE_GRAPH]?.let { KnowledgeGraphManager.restoreSnapshot(appContext, it, replaceExisting) }
-        if (replaceExisting) {
+        if (restorePrefs) {
             statesMap[STATE_PREFS]?.let { SecurityPreferences(appContext).restoreSnapshot(it) }
         }
     }
@@ -979,7 +980,7 @@ class FirestoreCloudRepository(private val appContext: Context) {
                     val lastSyncAt = prefs.lastCloudSyncAtMillis
                     val shouldPullCloudStates = maxCloudStateClientUpdatedAt > lastSyncAt || cloudStatesMap.size > 0 && lastSyncAt == 0L
                     if (shouldPullCloudStates && cloudStatesMap.isNotEmpty()) {
-                        applyStatesToLocalManagers(cloudStatesMap, replaceExisting = false)
+                        applyStatesToLocalManagers(cloudStatesMap, replaceExisting = false, restorePrefs = true)
                         localChangedFromCloud = true
                     }
 

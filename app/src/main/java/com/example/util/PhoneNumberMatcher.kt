@@ -1,6 +1,8 @@
 package com.example.util
 
+import android.os.Build
 import android.telephony.PhoneNumberUtils
+import java.util.Locale
 
 object PhoneNumberMatcher {
 
@@ -13,7 +15,8 @@ object PhoneNumberMatcher {
 
     /**
      * Checks if two phone numbers match.
-     * Uses android.telephony.PhoneNumberUtils.compare as primary check,
+     * Uses android.telephony.PhoneNumberUtils.areSamePhoneNumber on API 31+
+     * (and legacy PhoneNumberUtils.compare on older versions) as primary check,
      * with a robust digit suffix comparison (matching the last 7 to 9 digits)
      * as a fallback for varying international and local dialing prefixes.
      */
@@ -27,7 +30,14 @@ object PhoneNumberMatcher {
 
         // 1. Android official telephony comparison
         try {
-            if (PhoneNumberUtils.compare(trimmedStored, trimmedIncoming)) {
+            val matched = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val defaultCountry = Locale.getDefault().country.ifBlank { "US" }
+                PhoneNumberUtils.areSamePhoneNumber(trimmedStored, trimmedIncoming, defaultCountry)
+            } else {
+                @Suppress("DEPRECATION")
+                PhoneNumberUtils.compare(trimmedStored, trimmedIncoming)
+            }
+            if (matched) {
                 return true
             }
         } catch (_: Exception) {

@@ -13,8 +13,6 @@ class SecurityPreferences(context: Context) {
 
     companion object {
         private const val KEY_FINGERPRINT_LOCK_ENABLED = "fingerprint_lock_enabled"
-        private const val LEGACY_KEY_PATTERN_LOCK_ENABLED = "pattern_lock_enabled"
-        private const val LEGACY_KEY_SAVED_PATTERN = "saved_pattern"
         private const val KEY_APP_LANGUAGE = "app_language"
         private const val KEY_HAPTIC_ENABLED = "haptic_feedback_enabled"
         private const val KEY_AUTO_UPDATE_ENABLED = "auto_update_enabled"
@@ -39,15 +37,6 @@ class SecurityPreferences(context: Context) {
         private const val KEY_DEFAULT_RECORDS_V3_APPLIED = "default_records_v3_applied"
         private const val KEY_DEFAULT_RECORDS_V4_APPLIED = "default_records_v4_applied"
         private const val KEY_RECORDS_SORT_ORDER = "records_sort_order"
-    }
-
-    init {
-        if (prefs.contains(LEGACY_KEY_SAVED_PATTERN) || prefs.contains(LEGACY_KEY_PATTERN_LOCK_ENABLED)) {
-            prefs.edit()
-                .remove(LEGACY_KEY_SAVED_PATTERN)
-                .remove(LEGACY_KEY_PATTERN_LOCK_ENABLED)
-                .apply()
-        }
     }
 
     var isAutoCloudSyncEnabled: Boolean
@@ -190,8 +179,6 @@ class SecurityPreferences(context: Context) {
         prefs.edit().apply {
             putString(KEY_APP_LANGUAGE, lang)
             putBoolean(KEY_FINGERPRINT_LOCK_ENABLED, fingerprintEnabled)
-            remove(LEGACY_KEY_SAVED_PATTERN)
-            remove(LEGACY_KEY_PATTERN_LOCK_ENABLED)
             putBoolean(KEY_HAPTIC_ENABLED, haptic)
             putBoolean(KEY_AUTO_UPDATE_ENABLED, autoUpdate)
             putBoolean(KEY_SCREENSHOT_BLOCKING_ENABLED, screenshotBlocking)

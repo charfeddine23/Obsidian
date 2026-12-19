@@ -304,7 +304,7 @@ class MainActivity : FragmentActivity() {
             val currentLang by viewModel.currentLanguage.collectAsStateWithLifecycle()
             val liquidGlassConfig by viewModel.liquidGlassConfig.collectAsStateWithLifecycle()
             val isAppUnlocked by viewModel.isAppUnlocked.collectAsStateWithLifecycle()
-            val isScreenshotBlockingEnabled = viewModel.isScreenshotBlockingEnabled.value
+            val isScreenshotBlockingEnabled by viewModel.isScreenshotBlockingEnabledFlow.collectAsStateWithLifecycle()
             val isRobolectric = remember { isRobolectricRuntime() }
             var currentUser by remember {
                 mutableStateOf<FirebaseUser?>(
@@ -353,22 +353,33 @@ class MainActivity : FragmentActivity() {
                         }
                     }
                 }
-                LaunchedEffect(isScreenSecureRequired) {
-                    runCatching {
-                        val hasSecureFlag = (window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE) != 0
-                        if (isScreenSecureRequired && !hasSecureFlag) {
-                            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                        } else if (!isScreenSecureRequired && hasSecureFlag) {
-                            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+                DisposableEffect(lifecycleOwner, isScreenSecureRequired) {
+                    fun applySecureFlag() {
+                        runCatching {
+                            val hasSecureFlag = (window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE) != 0
+                            if (isScreenSecureRequired && !hasSecureFlag) {
+                                window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                            } else if (!isScreenSecureRequired && hasSecureFlag) {
+                                window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                            }
                         }
                     }
+                    applySecureFlag()
+                    val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                        if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                            applySecureFlag()
+                        }
+                    }
+                    lifecycleOwner.lifecycle.addObserver(observer)
+                    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
                 }
             }
 
             val locale = when (currentLang) {
-                "ar" -> Locale("ar")
-                "fr" -> Locale("fr")
-                else -> Locale("en")
+                "ar" -> Locale.forLanguageTag("ar")
+                "fr" -> Locale.forLanguageTag("fr")
+                else -> Locale.forLanguageTag("en")
             }
             // Mirror layout automatically: RTL for Arabic, LTR for English/French
             val layoutDirection = if (currentLang == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr

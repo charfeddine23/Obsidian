@@ -21,7 +21,6 @@ import com.example.data.graph.KnowledgeGraphManager
 import com.example.data.graph.KnowledgeGraphState
 import com.example.data.graph.SourceGProfile
 import com.example.data.local.AppDatabase
-import com.example.data.local.DefaultRecordsSeed
 import com.example.data.local.SecurityPreferences
 import com.example.data.model.Individual
 import com.example.data.model.StrikeEvent
@@ -117,6 +116,8 @@ class IndividualViewModel(
     // Security, Fingerprint Authentication, Screenshot Protection, Haptics & Auto-Update
     val isFingerprintLockEnabled = mutableStateOf(securityPrefs.isFingerprintLockEnabled)
     val isScreenshotBlockingEnabled = mutableStateOf(securityPrefs.isScreenshotBlockingEnabled)
+    private val _isScreenshotBlockingEnabledFlow = MutableStateFlow(securityPrefs.isScreenshotBlockingEnabled)
+    val isScreenshotBlockingEnabledFlow: StateFlow<Boolean> = _isScreenshotBlockingEnabledFlow.asStateFlow()
     val isHapticFeedbackEnabled = mutableStateOf(securityPrefs.isHapticFeedbackEnabled)
     val isAutoUpdateEnabled = mutableStateOf(securityPrefs.isAutoUpdateEnabled)
     val isAutoCloudSyncEnabled = mutableStateOf(securityPrefs.isAutoCloudSyncEnabled)
@@ -477,10 +478,13 @@ class IndividualViewModel(
         _liquidGlassConfig.value = securityPrefs.liquidGlassConfig
         isFingerprintLockEnabled.value = securityPrefs.isFingerprintLockEnabled
         isScreenshotBlockingEnabled.value = securityPrefs.isScreenshotBlockingEnabled
+        _isScreenshotBlockingEnabledFlow.value = securityPrefs.isScreenshotBlockingEnabled
         isHapticFeedbackEnabled.value = securityPrefs.isHapticFeedbackEnabled
         isAutoUpdateEnabled.value = securityPrefs.isAutoUpdateEnabled
         isAutoCloudSyncEnabled.value = securityPrefs.isAutoCloudSyncEnabled
         lastCloudSyncAtMillis.value = securityPrefs.lastCloudSyncAtMillis
+        _sortOrder.value = runCatching { SortOrder.valueOf(securityPrefs.recordsSortOrderName) }
+            .getOrDefault(SortOrder.SCORE_DESC)
     }
 
     fun onUserAuthenticated(uid: String) {
@@ -721,7 +725,8 @@ class IndividualViewModel(
                     "strikepulse_roadmap_prefs",
                     "strikepulse_xp_engine_prefs",
                     "strikepulse_knowledge_graph_prefs",
-                    "strikepulse_security_prefs"
+                    "strikepulse_security_prefs",
+                    "obsidian_crash_diag"
                 ).forEach { prefsName ->
                     runCatching {
                         appCtx.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
@@ -766,6 +771,12 @@ class IndividualViewModel(
             emitMessage(msg)
             if (enabled) {
                 syncAllToCloud(silent = true)
+            } else {
+                // Explicitly persist the disabled auto-sync flag to cloud STATE_PREFS once
+                val repo = cloudRepository
+                if (repo != null && repo.currentUidOrNull() != null && _isNetworkOnline.value && !isOfflineBlanked) {
+                    runCatching { repo.pushAllSubsystemsToCloud() }
+                }
             }
         }
     }
@@ -2245,6 +2256,7 @@ class IndividualViewModel(
     fun setScreenshotBlockingEnabled(enabled: Boolean) {
         securityPrefs.isScreenshotBlockingEnabled = enabled
         isScreenshotBlockingEnabled.value = enabled
+        _isScreenshotBlockingEnabledFlow.value = enabled
         scheduleSubsystemsCloudSync()
         viewModelScope.launch {
             val msg = if (enabled) {
@@ -2403,6 +2415,7 @@ class IndividualViewModel(
     fun setSortOrder(order: SortOrder) {
         _sortOrder.value = order
         securityPrefs.recordsSortOrderName = order.name
+        scheduleSubsystemsCloudSync()
     }
 
     fun selectStrikeIndividual(id: Long) {

@@ -92,14 +92,15 @@ class SignOutSyncAndEmptyDefaultTest {
         assertTrue(repo.getAllIndividualsList().isEmpty())
         assertTrue(repo.getAllStrikeEventsList().isEmpty())
 
-        // Verify ALL 6 SharedPreferences files are completely wiped
+        // Verify ALL 7 SharedPreferences files are completely wiped
         listOf(
             "strikepulse_profile_prefs",
             "strikepulse_flame_prefs",
             "strikepulse_roadmap_prefs",
             "strikepulse_xp_engine_prefs",
             "strikepulse_knowledge_graph_prefs",
-            "strikepulse_security_prefs"
+            "strikepulse_security_prefs",
+            "obsidian_crash_diag"
         ).forEach { name ->
             val sp = app.getSharedPreferences(name, Context.MODE_PRIVATE)
             assertTrue("Expected $name to be empty after sign-out wipe", sp.all.isEmpty())
