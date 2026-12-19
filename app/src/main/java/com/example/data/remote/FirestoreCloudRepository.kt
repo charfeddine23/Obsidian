@@ -92,9 +92,7 @@ class FirestoreCloudRepository(private val appContext: Context) {
     @Volatile
     private var lastLocalWriteCompletedAtMillis: Long = 0L
 
-    private val tombstonesLock = Any()
-    private val deletedIndividualDocIds = LinkedHashMap<String, Long>()
-    private val deletedEventDocIds = LinkedHashMap<String, Long>()
+    private val tombstoneStore = FirestoreTombstoneStore(MAX_TOMBSTONES)
 
     fun isInFlightOrRecentWrite(): Boolean {
         if (inFlightLocalWrites.get() > 0) return true
@@ -102,69 +100,11 @@ class FirestoreCloudRepository(private val appContext: Context) {
         return lastLocalWriteCompletedAtMillis > 0L && elapsed in 0L until RECENT_WRITE_ECHO_WINDOW_MS
     }
 
-    fun recordDeletedIndividualTombstone(docId: String, timestamp: Long = System.currentTimeMillis()) {
-        if (docId.isBlank()) return
-        synchronized(tombstonesLock) {
-            deletedIndividualDocIds[docId] = timestamp
-            pruneTombstonesLocked(deletedIndividualDocIds)
-        }
-    }
+    fun recordDeletedIndividualTombstone(docId: String, timestamp: Long = System.currentTimeMillis()) =
+        tombstoneStore.recordDeletedIndividual(docId, timestamp)
 
-    fun recordDeletedEventTombstone(docId: String, timestamp: Long = System.currentTimeMillis()) {
-        if (docId.isBlank()) return
-        synchronized(tombstonesLock) {
-            deletedEventDocIds[docId] = timestamp
-            pruneTombstonesLocked(deletedEventDocIds)
-        }
-    }
-
-    private fun pruneTombstonesLocked(map: LinkedHashMap<String, Long>) {
-        if (map.size <= MAX_TOMBSTONES) return
-        val sortedKeysToDrop = map.entries
-            .sortedBy { it.value }
-            .take(map.size - MAX_TOMBSTONES)
-            .map { it.key }
-        sortedKeysToDrop.forEach { map.remove(it) }
-    }
-
-    private fun buildTombstonesJsonLocked(): JSONObject {
-        val inds = JSONObject()
-        deletedIndividualDocIds.forEach { (k, v) -> inds.put(k, v) }
-        val evts = JSONObject()
-        deletedEventDocIds.forEach { (k, v) -> evts.put(k, v) }
-        return JSONObject().apply {
-            put("individuals", inds)
-            put("events", evts)
-        }
-    }
-
-    private fun mergeTombstonesJson(remote: JSONObject?) {
-        synchronized(tombstonesLock) {
-            remote?.optJSONObject("individuals")?.let { inds ->
-                inds.keys().forEach { key ->
-                    val ts = inds.optLong(key, 0L)
-                    if (ts > (deletedIndividualDocIds[key] ?: 0L)) {
-                        deletedIndividualDocIds[key] = ts
-                    }
-                }
-            }
-            remote?.optJSONObject("events")?.let { evts ->
-                evts.keys().forEach { key ->
-                    val ts = evts.optLong(key, 0L)
-                    if (ts > (deletedEventDocIds[key] ?: 0L)) {
-                        deletedEventDocIds[key] = ts
-                    }
-                }
-            }
-            pruneTombstonesLocked(deletedIndividualDocIds)
-            pruneTombstonesLocked(deletedEventDocIds)
-        }
-    }
-
-    private fun snapshotTombstones(): Pair<Map<String, Long>, Map<String, Long>> =
-        synchronized(tombstonesLock) {
-            LinkedHashMap(deletedIndividualDocIds) to LinkedHashMap(deletedEventDocIds)
-        }
+    fun recordDeletedEventTombstone(docId: String, timestamp: Long = System.currentTimeMillis()) =
+        tombstoneStore.recordDeletedEvent(docId, timestamp)
 
     fun clearKnownIdsCache() {
         synchronized(knownCacheLock) {
@@ -173,10 +113,7 @@ class FirestoreCloudRepository(private val appContext: Context) {
             knownEventIds.clear()
             knownStateIds.clear()
         }
-        synchronized(tombstonesLock) {
-            deletedIndividualDocIds.clear()
-            deletedEventDocIds.clear()
-        }
+        tombstoneStore.clear()
     }
 
     private fun ensureKnownUidLocked(uid: String) {
@@ -376,8 +313,7 @@ class FirestoreCloudRepository(private val appContext: Context) {
                 markUnknown(uid, knownEventIds, evDocId)
                 recordDeletedEventTombstone(evDocId, now)
             }
-            val tombstonesPayload = synchronized(tombstonesLock) { buildTombstonesJsonLocked() }
-            upsertCloudState(STATE_TOMBSTONES, tombstonesPayload)
+            upsertCloudState(STATE_TOMBSTONES, tombstoneStore.toJsonObject())
             true
         } catch (e: CancellationException) {
             throw e
@@ -446,8 +382,7 @@ class FirestoreCloudRepository(private val appContext: Context) {
             awaitTask(strikeEventsCol(uid).document(eventDocId).delete())
             markUnknown(uid, knownEventIds, eventDocId)
             recordDeletedEventTombstone(eventDocId, System.currentTimeMillis())
-            val tombstonesPayload = synchronized(tombstonesLock) { buildTombstonesJsonLocked() }
-            upsertCloudState(STATE_TOMBSTONES, tombstonesPayload)
+            upsertCloudState(STATE_TOMBSTONES, tombstoneStore.toJsonObject())
             true
         } catch (e: CancellationException) {
             throw e
@@ -570,6 +505,7 @@ class FirestoreCloudRepository(private val appContext: Context) {
         val uid = currentUidOrNull() ?: return false
         val path = "users/$uid/cloud_states/$stateType"
         val ref = cloudStatesCol(uid).document(stateType)
+        inFlightLocalWrites.incrementAndGet()
         return try {
             if (isKnown(uid, knownStateIds, stateType)) {
                 try {
@@ -617,6 +553,9 @@ class FirestoreCloudRepository(private val appContext: Context) {
         } catch (e: Exception) {
             FirestoreErrorHandler.logFirestoreError(e, OperationType.WRITE, path)
             false
+        } finally {
+            lastLocalWriteCompletedAtMillis = System.currentTimeMillis()
+            inFlightLocalWrites.decrementAndGet()
         }
     }
 
@@ -630,6 +569,7 @@ class FirestoreCloudRepository(private val appContext: Context) {
             STATE_PREFS to SecurityPreferences(appContext).exportSnapshot(),
             STATE_KNOWLEDGE_GRAPH to KnowledgeGraphManager.exportSnapshot(appContext)
         )
+        inFlightLocalWrites.incrementAndGet()
         try {
             val needCheck = snapshots.any { !isKnown(uid, knownStateIds, it.first) }
             val existingStateIds = if (needCheck) {
@@ -679,6 +619,9 @@ class FirestoreCloudRepository(private val appContext: Context) {
         } catch (e: Exception) {
             FirestoreErrorHandler.logFirestoreError(e, OperationType.WRITE, "users/$uid/cloud_states")
             false
+        } finally {
+            lastLocalWriteCompletedAtMillis = System.currentTimeMillis()
+            inFlightLocalWrites.decrementAndGet()
         }
     }
 
@@ -781,7 +724,7 @@ class FirestoreCloudRepository(private val appContext: Context) {
                 STATE_XP_ENGINE to XpCalculationEngine.exportSnapshot(appContext),
                 STATE_PREFS to prefs.exportSnapshot(),
                 STATE_KNOWLEDGE_GRAPH to KnowledgeGraphManager.exportSnapshot(appContext),
-                STATE_TOMBSTONES to synchronized(tombstonesLock) { buildTombstonesJsonLocked() }
+                STATE_TOMBSTONES to tombstoneStore.toJsonObject()
             )
             for ((stateKey, payload) in states) {
                 val ref = cloudStatesCol(uid).document(stateKey)
@@ -919,7 +862,7 @@ class FirestoreCloudRepository(private val appContext: Context) {
                 val payload = data["payload"] as? Map<*, *> ?: continue
                 val json = CloudModelMapper.firestoreMapToJsonObject(payload)
                 if (doc.id == STATE_TOMBSTONES) {
-                    mergeTombstonesJson(json)
+                    tombstoneStore.mergeFromJson(json)
                 } else {
                     statesMap[doc.id] = json
                 }
@@ -1027,13 +970,13 @@ class FirestoreCloudRepository(private val appContext: Context) {
                 val payload = data["payload"] as? Map<*, *> ?: continue
                 val json = CloudModelMapper.firestoreMapToJsonObject(payload)
                 if (doc.id == STATE_TOMBSTONES) {
-                    mergeTombstonesJson(json)
+                    tombstoneStore.mergeFromJson(json)
                 } else {
                     cloudStatesMap[doc.id] = json
                     cloudStateTimestamps[doc.id] = clientTs
                 }
             }
-            val (indTombstones, evtTombstones) = snapshotTombstones()
+            val (indTombstones, evtTombstones) = tombstoneStore.snapshot()
 
             if (user != null) {
                 val cloudPrefs = cloudStatesMap[STATE_PREFS]
@@ -1088,138 +1031,18 @@ class FirestoreCloudRepository(private val appContext: Context) {
                 }
 
                 localHasData && cloudHasData -> {
-                    fun indMergeKey(item: Individual): String =
-                        item.syncId.takeIf { it.isNotBlank() }?.let { "s:$it" } ?: "id:${item.id}"
-
-                    fun evtMergeKey(item: StrikeEvent): String =
-                        item.syncId.takeIf { it.isNotBlank() }?.let { "s:$it" } ?: "id:${item.id}"
-
-                    val localIndByKey = localInds.associateBy { indMergeKey(it) }
-                    val cloudIndByKey = cloudInds.associateBy { indMergeKey(it) }
-                    val allIndKeys = (localIndByKey.keys + cloudIndByKey.keys).sorted()
-
-                    val mergedInds = ArrayList<Individual>(allIndKeys.size)
-                    val indsToUpload = ArrayList<Individual>()
-                    var localChangedFromCloud = false
-                    var usedLocalId = maxOf(
-                        localInds.maxOfOrNull { it.id } ?: 0L,
-                        cloudInds.maxOfOrNull { it.id } ?: 0L
+                    val outcome = FirestoreSyncMerger.mergeRecords(
+                        localInds = localInds,
+                        cloudInds = cloudInds,
+                        localEvts = localEvts,
+                        cloudEvts = cloudEvts,
+                        indTombstones = indTombstones,
+                        evtTombstones = evtTombstones
                     )
-                    val syncIdToLocalId = LinkedHashMap<String, Long>()
-                    val oldCloudIndIdToMergedId = LinkedHashMap<Long, Long>()
-
-                    for (key in allIndKeys) {
-                        val loc = localIndByKey[key]
-                        val cld = cloudIndByKey[key]
-                        val probe = loc ?: cld ?: continue
-                        val docId = CloudModelMapper.individualDocId(probe)
-                        val tombTs = indTombstones[docId] ?: 0L
-                        val latestTs = maxOf(loc?.updatedAt ?: 0L, cld?.updatedAt ?: 0L)
-                        if (tombTs > 0L && tombTs >= latestTs) {
-                            if (loc != null) localChangedFromCloud = true
-                            continue
-                        }
-                        when {
-                            loc != null && cld == null -> {
-                                mergedInds.add(loc)
-                                indsToUpload.add(loc)
-                                if (loc.syncId.isNotBlank()) syncIdToLocalId[loc.syncId] = loc.id
-                                oldCloudIndIdToMergedId[loc.id] = loc.id
-                            }
-                            loc == null && cld != null -> {
-                                val resolvedId = if (localInds.any { it.id == cld.id }) ++usedLocalId else cld.id
-                                val adapted = if (resolvedId != cld.id) cld.copy(id = resolvedId) else cld
-                                mergedInds.add(adapted)
-                                if (adapted.syncId.isNotBlank()) syncIdToLocalId[adapted.syncId] = adapted.id
-                                oldCloudIndIdToMergedId[cld.id] = adapted.id
-                                localChangedFromCloud = true
-                            }
-                            loc != null && cld != null -> {
-                                val winner = if (cld.updatedAt > loc.updatedAt) {
-                                    if (cld != loc) localChangedFromCloud = true
-                                    cld.copy(id = loc.id)
-                                } else if (loc.updatedAt > cld.updatedAt) {
-                                    indsToUpload.add(loc)
-                                    loc
-                                } else {
-                                    if (cld.strikeCount > loc.strikeCount) {
-                                        localChangedFromCloud = true
-                                        cld.copy(id = loc.id)
-                                    } else {
-                                        if (loc != cld) indsToUpload.add(loc)
-                                        loc
-                                    }
-                                }
-                                mergedInds.add(winner)
-                                if (winner.syncId.isNotBlank()) syncIdToLocalId[winner.syncId] = winner.id
-                                oldCloudIndIdToMergedId[cld.id] = winner.id
-                            }
-                        }
-                    }
-
-                    val localEvtByKey = localEvts.associateBy { evtMergeKey(it) }
-                    val cloudEvtByKey = cloudEvts.associateBy { evtMergeKey(it) }
-                    val allEvtKeys = (localEvtByKey.keys + cloudEvtByKey.keys).sorted()
-
-                    val mergedEvts = ArrayList<StrikeEvent>(allEvtKeys.size)
-                    val evtsToUpload = ArrayList<StrikeEvent>()
-                    var usedEvtId = maxOf(
-                        localEvts.maxOfOrNull { it.id } ?: 0L,
-                        cloudEvts.maxOfOrNull { it.id } ?: 0L
-                    )
-
-                    fun remapCloudEventParent(ev: StrikeEvent): StrikeEvent {
-                        val mappedOwner = ev.individualSyncId.takeIf { it.isNotBlank() }?.let { syncIdToLocalId[it] }
-                            ?: oldCloudIndIdToMergedId[ev.individualId]
-                            ?: ev.individualId
-                        return if (mappedOwner != ev.individualId) ev.copy(individualId = mappedOwner) else ev
-                    }
-
-                    for (key in allEvtKeys) {
-                        val loc = localEvtByKey[key]
-                        val cldRaw = cloudEvtByKey[key]
-                        val cld = cldRaw?.let { remapCloudEventParent(it) }
-                        val probe = loc ?: cld ?: continue
-                        val docId = CloudModelMapper.strikeEventDocId(probe)
-                        val tombTs = evtTombstones[docId] ?: 0L
-                        val latestTs = maxOf(loc?.timestamp ?: 0L, cld?.timestamp ?: 0L)
-                        if (tombTs > 0L && tombTs >= latestTs) {
-                            if (loc != null) localChangedFromCloud = true
-                            continue
-                        }
-                        when {
-                            loc != null && cld == null -> {
-                                mergedEvts.add(loc)
-                                evtsToUpload.add(loc)
-                            }
-                            loc == null && cld != null -> {
-                                val resolvedId = if (localEvts.any { it.id == cld.id }) ++usedEvtId else cld.id
-                                mergedEvts.add(if (resolvedId != cld.id) cld.copy(id = resolvedId) else cld)
-                                localChangedFromCloud = true
-                            }
-                            loc != null && cld != null -> {
-                                if (cld.timestamp > loc.timestamp) {
-                                    val adapted = cld.copy(id = loc.id)
-                                    mergedEvts.add(adapted)
-                                    if (adapted != loc) localChangedFromCloud = true
-                                } else if (loc.timestamp > cld.timestamp) {
-                                    mergedEvts.add(loc)
-                                    evtsToUpload.add(loc)
-                                } else {
-                                    if (cld != loc && (cld.hasLocation && !loc.hasLocation || cld.regionName != loc.regionName)) {
-                                        mergedEvts.add(cld.copy(id = loc.id))
-                                        localChangedFromCloud = true
-                                    } else {
-                                        mergedEvts.add(loc)
-                                        if (loc != cld) evtsToUpload.add(loc)
-                                    }
-                                }
-                            }
-                        }
-                    }
+                    var localChangedFromCloud = outcome.localChangedFromCloud
 
                     if (localChangedFromCloud) {
-                        localRepo.restoreBackup(mergedInds, mergedEvts, replaceExisting = true)
+                        localRepo.restoreBackup(outcome.mergedIndividuals, outcome.mergedEvents, replaceExisting = true)
                     }
 
                     val lastSyncAt = prefs.lastCloudSyncAtMillis
@@ -1237,16 +1060,16 @@ class FirestoreCloudRepository(private val appContext: Context) {
                     }
 
                     var uploadedDiff = false
-                    if (indsToUpload.isNotEmpty() || evtsToUpload.isNotEmpty()) {
-                        uploadedDiff = upsertBatch(indsToUpload, evtsToUpload)
+                    if (outcome.individualsToUpload.isNotEmpty() || outcome.eventsToUpload.isNotEmpty()) {
+                        uploadedDiff = upsertBatch(outcome.individualsToUpload, outcome.eventsToUpload)
                     }
 
                     prefs.lastCloudSyncAtMillis = System.currentTimeMillis()
                     prefs.lastCloudUid = uid
                     CloudSyncResult(
                         success = true,
-                        individualsCount = mergedInds.size,
-                        strikeEventsCount = mergedEvts.size,
+                        individualsCount = outcome.mergedIndividuals.size,
+                        strikeEventsCount = outcome.mergedEvents.size,
                         statesCount = cloudStatesMap.size,
                         restoredFromCloud = localChangedFromCloud,
                         uploadedToCloud = uploadedDiff,

@@ -391,3 +391,166 @@ test("cross-user access is strictly denied across all user subcollections", asyn
     deleteDoc(doc(bobDb, "users", "user_alice", "individuals", "ind_1"))
   );
 });
+
+test("syncId, individualSyncId, coordinate pairs, numeric bounds, and tombstones_state validation", async () => {
+  const db = ownerDb("user_alice");
+  const validInd = {
+    localId: 100,
+    syncId: "550e8400-e29b-41d4-a716-446655440000",
+    fullName: "Synced Target",
+    type: "M",
+    length: 15,
+    width: 10,
+    size: 150,
+    sScore: 2,
+    fScore: 2,
+    cScore: 2,
+    boost: 8,
+    strikeCount: 5,
+    phoneNumber: "",
+    clientUpdatedAt: 1700000000000,
+    firstStrikeLat: 36.75,
+    firstStrikeLng: 3.05,
+    firstStrikePlaceName: "Algiers",
+    sTags: "",
+    cTags: "",
+    fTags: "",
+    dType: "Straight",
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  // Valid individual with syncId and paired coordinates
+  const indRef = doc(db, "users", "user_alice", "individuals", "ind_550e8400-e29b-41d4-a716-446655440000");
+  await assertSucceeds(setDoc(indRef, validInd));
+
+  // syncId > 64 chars fails
+  await assertFails(
+    setDoc(doc(db, "users", "user_alice", "individuals", "ind_bad_sync"), {
+      ...validInd,
+      syncId: "a".repeat(65),
+    })
+  );
+
+  // One-sided coordinate fails
+  await assertFails(
+    setDoc(doc(db, "users", "user_alice", "individuals", "ind_bad_coord"), {
+      ...validInd,
+      firstStrikeLat: 36.75,
+      firstStrikeLng: null,
+    })
+  );
+
+  // Numeric upper bounds fail
+  await assertFails(
+    updateDoc(indRef, {
+      strikeCount: 1000001,
+      updatedAt: serverTimestamp(),
+    })
+  );
+  await assertFails(
+    updateDoc(indRef, {
+      size: 10000001,
+      updatedAt: serverTimestamp(),
+    })
+  );
+  await assertFails(
+    updateDoc(indRef, {
+      clientUpdatedAt: 4102444800001,
+      updatedAt: serverTimestamp(),
+    })
+  );
+
+  const validEvt = {
+    localId: 200,
+    individualLocalId: 100,
+    syncId: "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+    individualSyncId: "550e8400-e29b-41d4-a716-446655440000",
+    individualName: "Synced Target",
+    year: 2026,
+    date: "2026-12-19",
+    time: "10:00:00",
+    count: 1,
+    strikeType: "Strike +1",
+    performanceValue: 8,
+    notes: "",
+    clientTimestamp: 1700000005000,
+    lat: 36.75,
+    lng: 3.05,
+    placeName: "Algiers",
+    regionName: "North",
+    firstStrike: false,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  const evtRef = doc(db, "users", "user_alice", "strike_events", "evt_6ba7b810-9dad-11d1-80b4-00c04fd430c8");
+  await assertSucceeds(setDoc(evtRef, validEvt));
+
+  // individualSyncId > 64 chars fails
+  await assertFails(
+    setDoc(doc(db, "users", "user_alice", "strike_events", "evt_bad_parent"), {
+      ...validEvt,
+      individualSyncId: "p".repeat(65),
+    })
+  );
+
+  // One-sided event coordinate fails
+  await assertFails(
+    setDoc(doc(db, "users", "user_alice", "strike_events", "evt_bad_coord"), {
+      ...validEvt,
+      lat: null,
+      lng: 3.05,
+    })
+  );
+
+  // Event count upper bound fails
+  await assertFails(
+    updateDoc(evtRef, {
+      count: 100001,
+      updatedAt: serverTimestamp(),
+    })
+  );
+
+  // tombstones_state create & update succeeds
+  const tombRef = doc(db, "users", "user_alice", "cloud_states", "tombstones_state");
+  await assertSucceeds(
+    setDoc(tombRef, {
+      stateType: "tombstones_state",
+      schemaVersion: 1,
+      clientUpdatedAt: 1700000006000,
+      payload: {
+        individuals: { ind_old: 1700000005500 },
+        events: { evt_old: 1700000005500 },
+      },
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    })
+  );
+  await assertSucceeds(
+    updateDoc(tombRef, {
+      stateType: "tombstones_state",
+      schemaVersion: 1,
+      clientUpdatedAt: 1700000007000,
+      payload: {
+        individuals: { ind_old: 1700000005500, ind_old2: 1700000006500 },
+        events: {},
+      },
+      updatedAt: serverTimestamp(),
+    })
+  );
+
+  // Payload map > 100 top-level keys must fail
+  const bigPayload = {};
+  for (let i = 0; i < 101; i++) bigPayload[`k${i}`] = i;
+  await assertFails(
+    updateDoc(tombRef, {
+      stateType: "tombstones_state",
+      schemaVersion: 1,
+      clientUpdatedAt: 1700000008000,
+      payload: bigPayload,
+      updatedAt: serverTimestamp(),
+    })
+  );
+});
+
