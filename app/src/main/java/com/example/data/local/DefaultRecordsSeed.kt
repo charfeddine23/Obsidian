@@ -16,29 +16,13 @@ data class DefaultRecordSeedEntry(
     val recordsByYear: Map<Int, Int> = emptyMap()
 )
 
-class DefaultRecordsSeedPrefs(context: Context) {
-    private val prefs = context.getSharedPreferences("strikepulse_security_prefs", Context.MODE_PRIVATE)
-
-    var hasSeededDefaultRecords: Boolean
-        get() = prefs.getBoolean("default_records_seeded", false)
-        set(value) = prefs.edit().putBoolean("default_records_seeded", value).apply()
-
-    var hasAppliedDefaultSpecsV2: Boolean
-        get() = prefs.getBoolean("default_specs_v2_applied", false)
-        set(value) = prefs.edit().putBoolean("default_specs_v2_applied", value).apply()
-
-    var hasAppliedDefaultRecordsV3: Boolean
-        get() = prefs.getBoolean("default_records_v3_applied", false)
-        set(value) = prefs.edit().putBoolean("default_records_v3_applied", value).apply()
-
-    var hasAppliedDefaultRecordsV4: Boolean
-        get() = prefs.getBoolean("default_records_v4_applied", false)
-        set(value) = prefs.edit().putBoolean("default_records_v4_applied", value).apply()
-}
-
 /**
- * Test fixture containing the 48-individual legacy default Records & yearly historical strike
- * breakdowns (moved out of src/main so production APK carries zero bundled seed data).
+ * Complete 48-individual default pre-populated Records & yearly historical strike breakdowns
+ * (including length, width, dType, strike count, and per-year breakdown).
+ * - Fresh installs: automatically seeds all 48 default records when the local database is empty.
+ * - Existing installs from v1/v2 (28 or 38 partial records): non-destructively enriches missing
+ *   dimensions, dType, missing #28-#38 yearly strike data, and adds missing #39-#48 individuals
+ *   without overwriting user-edited or custom records.
  */
 object DefaultRecordsSeed {
 
@@ -458,7 +442,7 @@ object DefaultRecordsSeed {
     ): Boolean {
         if (!allowInRobolectric && isRobolectricRuntime()) return false
         return seedMutex.withLock {
-            val prefs = DefaultRecordsSeedPrefs(context)
+            val prefs = SecurityPreferences(context)
             val existing = repository.getAllIndividualsList()
 
             if (existing.isEmpty() && !prefs.hasSeededDefaultRecords) {
@@ -475,6 +459,7 @@ object DefaultRecordsSeed {
             prefs.hasSeededDefaultRecords = true
             if (prefs.hasAppliedDefaultRecordsV3 && prefs.hasAppliedDefaultRecordsV4) return@withLock false
 
+            // Non-destructive enrichment for devices that already seeded v1/v2/v3
             val existingByKey = existing.associateBy { normalizeNameKey(it.fullName) }
             val matchedSeedKeys = entries.count { normalizeNameKey(it.fullName) in existingByKey }
             var changed = false

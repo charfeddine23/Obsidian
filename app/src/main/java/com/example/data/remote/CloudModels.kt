@@ -1,6 +1,5 @@
 package com.example.data.remote
 
-import android.util.Log
 import androidx.annotation.Keep
 import com.example.data.model.Individual
 import com.example.data.model.StrikeEvent
@@ -63,7 +62,6 @@ data class CloudIndividual(
     val cTags: String = "",
     val fTags: String = "",
     val dType: String = "",
-    val syncId: String = "",
     val createdAt: Timestamp? = null,
     val updatedAt: Timestamp? = null
 )
@@ -88,8 +86,6 @@ data class CloudStrikeEvent(
     val placeName: String = "",
     val regionName: String = "",
     val firstStrike: Boolean = false,
-    val syncId: String = "",
-    val individualSyncId: String = "",
     val createdAt: Timestamp? = null,
     val updatedAt: Timestamp? = null
 )
@@ -106,15 +102,7 @@ object CloudModelMapper {
 
     fun individualDocId(localId: Long): String = "ind_${localId.coerceAtLeast(0L)}"
 
-    fun individualDocId(item: Individual): String =
-        item.syncId.trim().takeIf { it.isNotBlank() && !it.contains('/') }?.let { "ind_${it.take(64)}" }
-            ?: individualDocId(item.id)
-
     fun strikeEventDocId(localId: Long): String = "evt_${localId.coerceAtLeast(0L)}"
-
-    fun strikeEventDocId(item: StrikeEvent): String =
-        item.syncId.trim().takeIf { it.isNotBlank() && !it.contains('/') }?.let { "evt_${it.take(64)}" }
-            ?: strikeEventDocId(item.id)
 
     fun individualToMap(item: Individual, includeCreatedAt: Boolean): Map<String, Any> {
         val validLat = safeCoord(item.firstStrikeLat, -90.0, 90.0)
@@ -141,7 +129,6 @@ object CloudModelMapper {
             "dType" to item.dType.trim().take(80),
             "updatedAt" to FieldValue.serverTimestamp()
         )
-        item.syncId.trim().takeIf { it.isNotBlank() }?.let { map["syncId"] = it.take(64) }
         if (hasCoords) {
             map["firstStrikeLat"] = validLat!!
             map["firstStrikeLng"] = validLng!!
@@ -195,8 +182,7 @@ object CloudModelMapper {
             sTags = (data["sTags"] as? String).orEmpty().take(200),
             cTags = (data["cTags"] as? String).orEmpty().take(200),
             fTags = (data["fTags"] as? String).orEmpty().take(200),
-            dType = (data["dType"] as? String).orEmpty().trim().take(80),
-            syncId = (data["syncId"] as? String).orEmpty().trim().take(64)
+            dType = (data["dType"] as? String).orEmpty().trim().take(80)
         )
     }
 
@@ -221,8 +207,6 @@ object CloudModelMapper {
             "firstStrike" to event.isFirstStrike,
             "updatedAt" to FieldValue.serverTimestamp()
         )
-        event.syncId.trim().takeIf { it.isNotBlank() }?.let { map["syncId"] = it.take(64) }
-        event.individualSyncId.trim().takeIf { it.isNotBlank() }?.let { map["individualSyncId"] = it.take(64) }
         if (hasCoords) {
             map["lat"] = validLat!!
             map["lng"] = validLng!!
@@ -256,9 +240,7 @@ object CloudModelMapper {
             lng = if (hasCoords) lng else null,
             placeName = if (hasCoords) (data["placeName"] as? String).orEmpty().take(250) else "",
             isFirstStrike = (data["firstStrike"] as? Boolean) ?: false,
-            regionName = if (hasCoords) (data["regionName"] as? String).orEmpty().trim().take(120) else "",
-            syncId = (data["syncId"] as? String).orEmpty().trim().take(64),
-            individualSyncId = (data["individualSyncId"] as? String).orEmpty().trim().take(64)
+            regionName = if (hasCoords) (data["regionName"] as? String).orEmpty().trim().take(120) else ""
         )
     }
 
@@ -300,12 +282,6 @@ object CloudModelMapper {
             JSONObject.NULL -> null
             is JSONObject -> jsonObjectToFirestoreMap(raw)
             is JSONArray -> {
-                if (raw.length() > MAX_CLOUD_ARRAY_ITEMS) {
-                    Log.w(
-                        "CloudModelMapper",
-                        "Truncating JSONArray from ${raw.length()} to $MAX_CLOUD_ARRAY_ITEMS items; older entries omitted from cloud snapshot"
-                    )
-                }
                 val list = ArrayList<Any>(minOf(raw.length(), MAX_CLOUD_ARRAY_ITEMS))
                 val startIdx = (raw.length() - MAX_CLOUD_ARRAY_ITEMS).coerceAtLeast(0)
                 for (i in startIdx until raw.length()) {

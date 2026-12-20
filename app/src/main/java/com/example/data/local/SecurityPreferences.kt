@@ -13,6 +13,8 @@ class SecurityPreferences(context: Context) {
 
     companion object {
         private const val KEY_FINGERPRINT_LOCK_ENABLED = "fingerprint_lock_enabled"
+        private const val LEGACY_KEY_PATTERN_LOCK_ENABLED = "pattern_lock_enabled"
+        private const val LEGACY_KEY_SAVED_PATTERN = "saved_pattern"
         private const val KEY_APP_LANGUAGE = "app_language"
         private const val KEY_HAPTIC_ENABLED = "haptic_feedback_enabled"
         private const val KEY_AUTO_UPDATE_ENABLED = "auto_update_enabled"
@@ -32,7 +34,20 @@ class SecurityPreferences(context: Context) {
         private const val KEY_AUTO_CLOUD_SYNC_ENABLED = "auto_cloud_sync_enabled"
         private const val KEY_LAST_CLOUD_SYNC_AT = "last_cloud_sync_at"
         private const val KEY_LAST_CLOUD_UID = "last_cloud_uid"
+        private const val KEY_DEFAULT_RECORDS_SEEDED = "default_records_seeded"
+        private const val KEY_DEFAULT_SPECS_V2_APPLIED = "default_specs_v2_applied"
+        private const val KEY_DEFAULT_RECORDS_V3_APPLIED = "default_records_v3_applied"
+        private const val KEY_DEFAULT_RECORDS_V4_APPLIED = "default_records_v4_applied"
         private const val KEY_RECORDS_SORT_ORDER = "records_sort_order"
+    }
+
+    init {
+        if (prefs.contains(LEGACY_KEY_SAVED_PATTERN) || prefs.contains(LEGACY_KEY_PATTERN_LOCK_ENABLED)) {
+            prefs.edit()
+                .remove(LEGACY_KEY_SAVED_PATTERN)
+                .remove(LEGACY_KEY_PATTERN_LOCK_ENABLED)
+                .apply()
+        }
     }
 
     var isAutoCloudSyncEnabled: Boolean
@@ -46,6 +61,22 @@ class SecurityPreferences(context: Context) {
     var lastCloudUid: String
         get() = prefs.safeGetString(KEY_LAST_CLOUD_UID, "") ?: ""
         set(value) = prefs.edit().putString(KEY_LAST_CLOUD_UID, value).apply()
+
+    var hasSeededDefaultRecords: Boolean
+        get() = prefs.safeGetBoolean(KEY_DEFAULT_RECORDS_SEEDED, false)
+        set(value) = prefs.edit().putBoolean(KEY_DEFAULT_RECORDS_SEEDED, value).apply()
+
+    var hasAppliedDefaultSpecsV2: Boolean
+        get() = prefs.safeGetBoolean(KEY_DEFAULT_SPECS_V2_APPLIED, false)
+        set(value) = prefs.edit().putBoolean(KEY_DEFAULT_SPECS_V2_APPLIED, value).apply()
+
+    var hasAppliedDefaultRecordsV3: Boolean
+        get() = prefs.safeGetBoolean(KEY_DEFAULT_RECORDS_V3_APPLIED, false)
+        set(value) = prefs.edit().putBoolean(KEY_DEFAULT_RECORDS_V3_APPLIED, value).apply()
+
+    var hasAppliedDefaultRecordsV4: Boolean
+        get() = prefs.safeGetBoolean(KEY_DEFAULT_RECORDS_V4_APPLIED, false)
+        set(value) = prefs.edit().putBoolean(KEY_DEFAULT_RECORDS_V4_APPLIED, value).apply()
 
     var isFingerprintLockEnabled: Boolean
         get() = prefs.safeGetBoolean(KEY_FINGERPRINT_LOCK_ENABLED, false)
@@ -159,6 +190,8 @@ class SecurityPreferences(context: Context) {
         prefs.edit().apply {
             putString(KEY_APP_LANGUAGE, lang)
             putBoolean(KEY_FINGERPRINT_LOCK_ENABLED, fingerprintEnabled)
+            remove(LEGACY_KEY_SAVED_PATTERN)
+            remove(LEGACY_KEY_PATTERN_LOCK_ENABLED)
             putBoolean(KEY_HAPTIC_ENABLED, haptic)
             putBoolean(KEY_AUTO_UPDATE_ENABLED, autoUpdate)
             putBoolean(KEY_SCREENSHOT_BLOCKING_ENABLED, screenshotBlocking)

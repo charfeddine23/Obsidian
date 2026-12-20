@@ -27,8 +27,7 @@ data class Individual(
     val sTags: String = "",
     val cTags: String = "",
     val fTags: String = "",
-    val dType: String = "",
-    val syncId: String = ""
+    val dType: String = ""
 ) {
     // Score = boost * strikeCount (النتيجة = ضرب boost في strike)
     val totalScore: Double

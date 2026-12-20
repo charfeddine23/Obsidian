@@ -225,10 +225,7 @@ class GoogleAuthAndCloudSyncTest {
         assertTrue(com.example.data.remote.GoogleAuthManager.isConfigurationOrPlayServicesAbort("16: Caller not configured"))
         assertTrue(com.example.data.remote.GoogleAuthManager.isConfigurationOrPlayServicesAbort("10: Developer error"))
         assertFalse(com.example.data.remote.GoogleAuthManager.isConfigurationOrPlayServicesAbort("Activity is cancelled by the user."))
-        assertFalse(com.example.data.remote.GoogleAuthManager.isConfigurationOrPlayServicesAbort("A network error occurred."))
         assertFalse(com.example.data.remote.GoogleAuthManager.isConfigurationOrPlayServicesAbort(null))
-        assertTrue(com.example.data.remote.GoogleAuthManager.isNetworkError("A network error occurred."))
-        assertFalse(com.example.data.remote.GoogleAuthManager.isNetworkError("10: Developer error"))
 
         val detail = com.example.data.remote.GoogleAuthManager.extractCredentialErrorDetail(
             null,

@@ -351,8 +351,8 @@ fun StrikerDetailScreen(
     }
     val formattedUpdatedAt = remember(individual.updatedAt, currentLang) {
         val locale = when (currentLang) {
-            "ar" -> Locale.forLanguageTag("ar")
-            "fr" -> Locale.forLanguageTag("fr")
+            "ar" -> Locale("ar")
+            "fr" -> Locale("fr")
             else -> Locale.US
         }
         SimpleDateFormat("yyyy-MM-dd • HH:mm", locale).format(Date(individual.updatedAt))

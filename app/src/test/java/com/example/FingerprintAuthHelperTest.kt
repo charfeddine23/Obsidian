@@ -26,7 +26,7 @@ class FingerprintAuthHelperTest {
     @Test
     fun `localized ContextWrapper preserves FragmentActivity and localized resources`() {
         val activity = Robolectric.buildActivity(FragmentActivity::class.java).setup().get()
-        val locale = Locale.forLanguageTag("ar")
+        val locale = Locale("ar")
         val config = Configuration(activity.resources.configuration).apply {
             setLocale(locale)
             setLayoutDirection(locale)

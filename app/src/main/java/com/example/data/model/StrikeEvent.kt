@@ -38,9 +38,7 @@ data class StrikeEvent(
     val lng: Double? = null,
     val placeName: String = "",
     val isFirstStrike: Boolean = false,
-    val regionName: String = "",
-    val syncId: String = "",
-    val individualSyncId: String = ""
+    val regionName: String = ""
 ) {
     val hasLocation: Boolean
         get() = lat != null &&

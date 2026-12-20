@@ -278,15 +278,13 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (BuildConfig.DEBUG) {
-            installCrashDiagnosticHandler()
-            if (!isRobolectricRuntime()) {
-                lastCrashTraceState.value = runCatching {
-                    applicationContext.getSharedPreferences(CRASH_DIAG_PREFS, Context.MODE_PRIVATE)
-                        .getString(KEY_LAST_CRASH_TRACE, null)
-                        ?.takeIf { it.isNotBlank() }
-                }.getOrNull()
-            }
+        installCrashDiagnosticHandler()
+        if (!isRobolectricRuntime()) {
+            lastCrashTraceState.value = runCatching {
+                applicationContext.getSharedPreferences(CRASH_DIAG_PREFS, Context.MODE_PRIVATE)
+                    .getString(KEY_LAST_CRASH_TRACE, null)
+                    ?.takeIf { it.isNotBlank() }
+            }.getOrNull()
         }
         CallNotificationHelper.createNotificationChannel(this)
         pendingNotificationIndividualId.value = extractNotificationIndividualId(intent)
@@ -306,7 +304,7 @@ class MainActivity : FragmentActivity() {
             val currentLang by viewModel.currentLanguage.collectAsStateWithLifecycle()
             val liquidGlassConfig by viewModel.liquidGlassConfig.collectAsStateWithLifecycle()
             val isAppUnlocked by viewModel.isAppUnlocked.collectAsStateWithLifecycle()
-            val isScreenshotBlockingEnabled by viewModel.isScreenshotBlockingEnabled.collectAsStateWithLifecycle()
+            val isScreenshotBlockingEnabled = viewModel.isScreenshotBlockingEnabled.value
             val isRobolectric = remember { isRobolectricRuntime() }
             var currentUser by remember {
                 mutableStateOf<FirebaseUser?>(
@@ -355,33 +353,22 @@ class MainActivity : FragmentActivity() {
                         }
                     }
                 }
-                val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-                DisposableEffect(lifecycleOwner, isScreenSecureRequired) {
-                    fun applySecureFlag() {
-                        runCatching {
-                            val hasSecureFlag = (window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE) != 0
-                            if (isScreenSecureRequired && !hasSecureFlag) {
-                                window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                            } else if (!isScreenSecureRequired && hasSecureFlag) {
-                                window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
-                            }
+                LaunchedEffect(isScreenSecureRequired) {
+                    runCatching {
+                        val hasSecureFlag = (window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE) != 0
+                        if (isScreenSecureRequired && !hasSecureFlag) {
+                            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                        } else if (!isScreenSecureRequired && hasSecureFlag) {
+                            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                         }
                     }
-                    applySecureFlag()
-                    val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-                        if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
-                            applySecureFlag()
-                        }
-                    }
-                    lifecycleOwner.lifecycle.addObserver(observer)
-                    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
                 }
             }
 
             val locale = when (currentLang) {
-                "ar" -> Locale.forLanguageTag("ar")
-                "fr" -> Locale.forLanguageTag("fr")
-                else -> Locale.forLanguageTag("en")
+                "ar" -> Locale("ar")
+                "fr" -> Locale("fr")
+                else -> Locale("en")
             }
             // Mirror layout automatically: RTL for Arabic, LTR for English/French
             val layoutDirection = if (currentLang == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr
@@ -485,46 +472,8 @@ class MainActivity : FragmentActivity() {
                         }
                     }
 
-                    if (isSigningOut) {
-                        androidx.compose.ui.window.Dialog(
-                            onDismissRequest = {},
-                            properties = androidx.compose.ui.window.DialogProperties(
-                                dismissOnBackPress = false,
-                                dismissOnClickOutside = false
-                            )
-                        ) {
-                            androidx.compose.material3.Surface(
-                                shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp),
-                                color = if (isDarkTheme) com.example.ui.theme.CosmicDarkBg else com.example.ui.theme.DayGlassBg,
-                                tonalElevation = 6.dp
-                            ) {
-                                androidx.compose.foundation.layout.Row(
-                                    modifier = Modifier
-                                        .padding(horizontal = 22.dp, vertical = 20.dp)
-                                        .testTag("sign_out_syncing_dialog"),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(16.dp)
-                                ) {
-                                    androidx.compose.material3.CircularProgressIndicator(
-                                        modifier = Modifier.size(24.dp),
-                                        strokeWidth = 2.5.dp
-                                    )
-                                    Text(
-                                        text = when (currentLang) {
-                                            "ar" -> "جاري مزامنة ورفع البيانات قبل تسجيل الخروج…"
-                                            "fr" -> "Synchronisation avant déconnexion…"
-                                            else -> "Syncing all data before signing out…"
-                                        },
-                                        fontSize = 13.sp,
-                                        color = if (isDarkTheme) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.Black
-                                    )
-                                }
-                            }
-                        }
-                    }
-
                     val savedCrashTrace by lastCrashTraceState
-                    if (BuildConfig.DEBUG && !savedCrashTrace.isNullOrBlank()) {
+                    if (!savedCrashTrace.isNullOrBlank()) {
                         val clearCrashLog = {
                             runCatching {
                                 applicationContext.getSharedPreferences(CRASH_DIAG_PREFS, Context.MODE_PRIVATE)

@@ -85,7 +85,6 @@ import com.example.util.CallNotificationHelper
 import com.example.util.FingerprintAuthHelper
 import com.example.util.rememberFragmentActivity
 import com.google.firebase.Firebase
-import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -116,26 +115,8 @@ internal fun SettingsMainSubPage(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
-    var firebaseUser by remember {
-        mutableStateOf(
-            if (isRobolectricRuntime()) null else runCatching { Firebase.auth.currentUser }.getOrNull()
-        )
-    }
-    if (!isRobolectricRuntime()) {
-        DisposableEffect(Unit) {
-            val authInstance = runCatching { Firebase.auth }.getOrNull()
-            if (authInstance == null) {
-                onDispose { }
-            } else {
-                val listener = FirebaseAuth.AuthStateListener { fa ->
-                    firebaseUser = fa.currentUser
-                }
-                runCatching { authInstance.addAuthStateListener(listener) }
-                onDispose {
-                    runCatching { authInstance.removeAuthStateListener(listener) }
-                }
-            }
-        }
+    val firebaseUser = remember {
+        if (isRobolectricRuntime()) null else runCatching { Firebase.auth.currentUser }.getOrNull()
     }
     val permissionsToRequest = rememberCallPermissionsList()
     var callPermissionsGranted by remember {
@@ -385,6 +366,331 @@ internal fun SettingsMainSubPage(
 }
 
 @Composable
+internal fun SettingsCloudSyncSubPage(
+    viewModel: IndividualViewModel,
+    palette: SettingsPalette,
+    customGlassEnabled: Boolean,
+    onDismiss: () -> Unit,
+    onSignOut: () -> Unit
+) {
+    val isAutoCloudSyncEnabled by viewModel.isAutoCloudSyncEnabled
+    val lastCloudSyncAtMillis by viewModel.lastCloudSyncAtMillis
+    val cloudSyncStatus by viewModel.cloudSyncStatus.collectAsStateWithLifecycle()
+    val isNetworkOnline by viewModel.isNetworkOnline.collectAsStateWithLifecycle()
+    val firebaseUser = remember(isNetworkOnline) {
+        if (!isNetworkOnline || isRobolectricRuntime()) null
+        else runCatching { Firebase.auth.currentUser }.getOrNull()
+    }
+    var showCloudRestoreConfirmDialog by remember { mutableStateOf(false) }
+    var showSignOutConfirmDialog by remember { mutableStateOf(false) }
+
+    val isSyncingNow = cloudSyncStatus is CloudSyncStatus.Syncing
+    val formattedLastSync = remember(lastCloudSyncAtMillis) {
+        if (lastCloudSyncAtMillis > 0L) {
+            SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault())
+                .format(Date(lastCloudSyncAtMillis))
+        } else {
+            ""
+        }
+    }
+
+    // Account Status & Last Sync Card
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .settingsGlassOrCard(palette, customGlassEnabled, accent = palette.activeTurquoise)
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .background(palette.activeTurquoise.copy(alpha = 0.16f))
+                    .border(1.dp, palette.activeTurquoise.copy(alpha = 0.45f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = if (!isNetworkOnline) Icons.Default.CloudOff else Icons.Default.Person,
+                    contentDescription = stringResource(R.string.cloud_sync_nav_title),
+                    tint = if (!isNetworkOnline) palette.sensitiveRed else palette.activeTurquoise,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = if (!isNetworkOnline) {
+                        stringResource(R.string.offline_cloud_mode_title)
+                    } else {
+                        firebaseUser?.displayName?.takeIf { it.isNotBlank() }
+                            ?: stringResource(
+                                if (firebaseUser != null) R.string.cloud_account_connected
+                                else R.string.cloud_account_guest
+                            )
+                    },
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp,
+                    color = palette.titleColor
+                )
+                Text(
+                    text = if (!isNetworkOnline) {
+                        stringResource(R.string.offline_cloud_mode_desc)
+                    } else {
+                        firebaseUser?.email?.takeIf { it.isNotBlank() }
+                            ?: stringResource(R.string.cloud_sync_section_title)
+                    },
+                    fontSize = 11.sp,
+                    color = palette.descColor
+                )
+            }
+        }
+
+        if (isSyncingNow) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(15.dp),
+                    strokeWidth = 2.dp,
+                    color = palette.activeCyan
+                )
+                Text(
+                    text = (cloudSyncStatus as CloudSyncStatus.Syncing).message
+                        .ifBlank { stringResource(R.string.cloud_syncing_now) },
+                    fontSize = 11.sp,
+                    color = palette.activeCyan,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        } else {
+            val errorMsg = (cloudSyncStatus as? CloudSyncStatus.Error)?.message
+            Text(
+                text = when {
+                    !errorMsg.isNullOrBlank() -> errorMsg
+                    formattedLastSync.isNotBlank() -> stringResource(R.string.cloud_last_sync_label, formattedLastSync)
+                    else -> stringResource(R.string.cloud_never_synced)
+                },
+                fontSize = 11.sp,
+                color = if (!errorMsg.isNullOrBlank()) palette.sensitiveRed else palette.descColor
+            )
+            if (!isNetworkOnline) {
+                ShimmerBlock(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp),
+                    brush = rememberOfflineShimmerBrush(palette.isDarkTheme),
+                    shape = RoundedCornerShape(50)
+                )
+            }
+        }
+    }
+
+    // Auto Cloud Sync Switch
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .settingsGlassOrCard(palette, customGlassEnabled, accent = palette.activeCyan)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.weight(1f)
+        ) {
+            Icon(
+                imageVector = Icons.Default.CloudSync,
+                contentDescription = null,
+                tint = palette.activeCyan,
+                modifier = Modifier.size(22.dp)
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Column {
+                Text(
+                    text = stringResource(R.string.cloud_auto_sync_title),
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    color = palette.titleColor
+                )
+                Text(
+                    text = stringResource(R.string.cloud_auto_sync_desc),
+                    fontSize = 11.sp,
+                    color = palette.descColor
+                )
+            }
+        }
+        Switch(
+            checked = isAutoCloudSyncEnabled,
+            onCheckedChange = { viewModel.setAutoCloudSyncEnabled(it) },
+            enabled = isNetworkOnline,
+            modifier = Modifier.testTag("settings_auto_cloud_sync_switch"),
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = palette.cardBg,
+                checkedTrackColor = palette.activeTurquoise
+            )
+        )
+    }
+
+    // Upload & Restore Cloud Actions
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        GlassButton(
+            onClick = { viewModel.syncAllToCloud(silent = false) },
+            enabled = !isSyncingNow && isNetworkOnline,
+            modifier = Modifier
+                .weight(1f)
+                .height(48.dp)
+                .testTag("settings_cloud_upload_btn"),
+            shape = RoundedCornerShape(50),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = palette.primaryActionTeal,
+                contentColor = palette.primaryActionContent
+            )
+        ) {
+            Icon(
+                imageVector = Icons.Default.CloudUpload,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+                tint = palette.primaryActionContent
+            )
+            Spacer(modifier = Modifier.width(5.dp))
+            Text(
+                text = stringResource(R.string.cloud_sync_upload_now),
+                fontSize = 11.sp,
+                fontFamily = PlusJakartaSans,
+                fontWeight = FontWeight.Bold,
+                color = palette.primaryActionContent
+            )
+        }
+
+        GlassOutlinedButton(
+            onClick = { showCloudRestoreConfirmDialog = true },
+            enabled = !isSyncingNow && isNetworkOnline,
+            modifier = Modifier
+                .weight(1f)
+                .height(48.dp)
+                .testTag("settings_cloud_restore_btn"),
+            shape = RoundedCornerShape(50),
+            border = androidx.compose.foundation.BorderStroke(1.dp, palette.cardBorder)
+        ) {
+            Icon(
+                imageVector = Icons.Default.CloudDownload,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+                tint = palette.titleColor
+            )
+            Spacer(modifier = Modifier.width(5.dp))
+            Text(
+                text = stringResource(R.string.cloud_sync_restore_now),
+                fontSize = 11.sp,
+                fontFamily = PlusJakartaSans,
+                fontWeight = FontWeight.Bold,
+                color = palette.titleColor
+            )
+        }
+    }
+
+    // Sign Out Button
+    GlassButton(
+        onClick = { showSignOutConfirmDialog = true },
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(48.dp)
+            .testTag("settings_sign_out_btn"),
+        shape = RoundedCornerShape(50),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = palette.sensitiveRed,
+            contentColor = Color.White
+        )
+    ) {
+        Icon(
+            imageVector = Icons.AutoMirrored.Filled.Logout,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(16.dp)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = stringResource(R.string.sign_out_btn),
+            fontSize = 12.sp,
+            fontFamily = PlusJakartaSans,
+            fontWeight = FontWeight.Bold,
+            color = Color.White
+        )
+    }
+
+    if (showCloudRestoreConfirmDialog) {
+        LuxuryGlassConfirmDialog(
+            title = stringResource(R.string.restore_dialog_title),
+            message = stringResource(R.string.restore_dialog_msg),
+            confirmLabel = stringResource(R.string.restore_merge),
+            cancelLabel = stringResource(R.string.cancel),
+            secondaryActionLabel = stringResource(R.string.restore_replace),
+            icon = Icons.Default.CloudDownload,
+            accentColor = palette.activeCyan,
+            isDarkTheme = palette.isDarkTheme,
+            useDialogWindow = true,
+            dialogTestTag = "cloud_restore_confirm_dialog",
+            confirmTestTag = "cloud_restore_merge_btn",
+            secondaryActionTestTag = "cloud_restore_replace_btn",
+            cancelTestTag = "cloud_restore_cancel_btn",
+            onSecondaryAction = {
+                showCloudRestoreConfirmDialog = false
+                viewModel.restoreFromCloud(replaceExisting = true)
+            },
+            onConfirm = {
+                showCloudRestoreConfirmDialog = false
+                viewModel.restoreFromCloud(replaceExisting = false)
+            },
+            onDismiss = { showCloudRestoreConfirmDialog = false }
+        )
+    }
+
+    if (showSignOutConfirmDialog) {
+        val blockedOfflineMsg = stringResource(R.string.sign_out_blocked_offline)
+        LuxuryGlassConfirmDialog(
+            title = stringResource(R.string.sign_out_confirm_title),
+            message = if (isNetworkOnline) {
+                stringResource(R.string.sign_out_confirm_msg_wipe)
+            } else {
+                blockedOfflineMsg
+            },
+            confirmLabel = if (isNetworkOnline) {
+                stringResource(R.string.sign_out_retry_sync_btn)
+            } else {
+                stringResource(R.string.offline_profile_placeholder)
+            },
+            cancelLabel = stringResource(R.string.cancel),
+            icon = Icons.AutoMirrored.Filled.Logout,
+            isDestructive = true,
+            isDarkTheme = palette.isDarkTheme,
+            useDialogWindow = true,
+            dialogTestTag = "sign_out_confirm_dialog",
+            confirmTestTag = "confirm_sign_out_btn",
+            cancelTestTag = "cancel_sign_out_btn",
+            onConfirm = {
+                if (!isNetworkOnline) {
+                    viewModel.notifyMessage(blockedOfflineMsg)
+                    return@LuxuryGlassConfirmDialog
+                }
+                showSignOutConfirmDialog = false
+                onDismiss()
+                onSignOut()
+            },
+            onDismiss = { showSignOutConfirmDialog = false }
+        )
+    }
+}
+
+@Composable
 internal fun SettingsCallDetectionSubPage(
     palette: SettingsPalette,
     customGlassEnabled: Boolean
@@ -526,3 +832,238 @@ internal fun SettingsCallDetectionSubPage(
     }
 }
 
+@Composable
+internal fun SettingsSecurityPrivacySubPage(
+    viewModel: IndividualViewModel,
+    palette: SettingsPalette,
+    customGlassEnabled: Boolean,
+    onDismiss: () -> Unit,
+    onLockAppNow: () -> Unit
+) {
+    val context = LocalContext.current
+    val hostActivity = rememberFragmentActivity()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val isFingerprintLockEnabled by viewModel.isFingerprintLockEnabled
+    val isScreenshotBlockingEnabled by viewModel.isScreenshotBlockingEnabled
+    val promptTitleStr = stringResource(R.string.fingerprint_prompt_title)
+    val setupSubtitleStr = stringResource(R.string.fingerprint_setup_subtitle)
+    val cancelLabelStr = stringResource(R.string.cancel)
+    val notEnrolledMsgStr = stringResource(R.string.fingerprint_not_enrolled)
+    val unavailableMsgStr = stringResource(R.string.fingerprint_unavailable)
+
+    var biometricAvailability by remember(context, hostActivity) {
+        mutableStateOf(FingerprintAuthHelper.checkAvailability(hostActivity ?: context))
+    }
+    DisposableEffect(lifecycleOwner, context, hostActivity) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                biometricAvailability = FingerprintAuthHelper.checkAvailability(hostActivity ?: context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    // 1. Fingerprint Authentication Section
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .settingsGlassOrCard(palette, customGlassEnabled, accent = palette.activeCyan)
+            .padding(14.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Fingerprint,
+                    contentDescription = null,
+                    tint = palette.activeCyan,
+                    modifier = Modifier.size(24.dp)
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Column {
+                    Text(
+                        text = stringResource(R.string.fingerprint_lock),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        color = palette.titleColor
+                    )
+                    Text(
+                        text = stringResource(R.string.fingerprint_lock_desc),
+                        fontSize = 11.sp,
+                        color = palette.descColor
+                    )
+                }
+            }
+
+            Switch(
+                checked = isFingerprintLockEnabled,
+                onCheckedChange = { enabled ->
+                    if (!enabled) {
+                        viewModel.setFingerprintLockEnabled(false)
+                    } else {
+                        val checkContext = hostActivity ?: context
+                        val latestAvailability = FingerprintAuthHelper.checkAvailability(checkContext)
+                        biometricAvailability = latestAvailability
+                        when (latestAvailability) {
+                            BiometricAvailability.AVAILABLE -> {
+                                if (hostActivity != null) {
+                                    FingerprintAuthHelper.showFingerprintPrompt(
+                                        activity = hostActivity,
+                                        title = promptTitleStr,
+                                        subtitle = setupSubtitleStr,
+                                        cancelButtonText = cancelLabelStr,
+                                        onSuccess = {
+                                            viewModel.setFingerprintLockEnabled(true)
+                                        },
+                                        onError = { err ->
+                                            if (err.isNotBlank()) {
+                                                viewModel.notifyMessage(err)
+                                            }
+                                        },
+                                        onCancel = {
+                                            // User dismissed prompt; keep fingerprint lock off cleanly
+                                        }
+                                    )
+                                } else {
+                                    viewModel.notifyMessage(unavailableMsgStr)
+                                }
+                            }
+                            BiometricAvailability.NONE_ENROLLED -> {
+                                viewModel.notifyMessage(notEnrolledMsgStr)
+                            }
+                            BiometricAvailability.UNAVAILABLE -> {
+                                viewModel.notifyMessage(unavailableMsgStr)
+                            }
+                        }
+                    }
+                },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = palette.cardBg,
+                    checkedTrackColor = palette.activeTurquoise
+                ),
+                modifier = Modifier.testTag("fingerprint_lock_switch")
+            )
+        }
+
+        if (biometricAvailability == BiometricAvailability.NONE_ENROLLED) {
+            Spacer(modifier = Modifier.height(10.dp))
+            GlassOutlinedButton(
+                onClick = { FingerprintAuthHelper.openSecuritySettings(context) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("fingerprint_settings_enroll_btn"),
+                shape = RoundedCornerShape(50),
+                border = androidx.compose.foundation.BorderStroke(1.dp, palette.cardBorder)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Fingerprint,
+                    contentDescription = null,
+                    tint = palette.titleColor,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = stringResource(R.string.fingerprint_open_settings),
+                    fontSize = 12.sp,
+                    fontFamily = PlusJakartaSans,
+                    fontWeight = FontWeight.SemiBold,
+                    color = palette.titleColor
+                )
+            }
+        }
+
+        if (isFingerprintLockEnabled) {
+            Spacer(modifier = Modifier.height(10.dp))
+            GlassButton(
+                onClick = {
+                    onDismiss()
+                    onLockAppNow()
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .testTag("lock_app_now_btn"),
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = palette.sensitiveRed,
+                    contentColor = Color.White
+                )
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Lock,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = stringResource(R.string.lock_now),
+                    fontSize = 13.sp,
+                    fontFamily = PlusJakartaSans,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+            }
+        }
+    }
+
+    // 2. Non-Screenshot Protection Setting
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .settingsGlassOrCard(palette, customGlassEnabled, accent = palette.activeCyan)
+            .padding(14.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Security,
+                    contentDescription = null,
+                    tint = palette.activeCyan,
+                    modifier = Modifier.size(24.dp)
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Column {
+                    Text(
+                        text = stringResource(R.string.screenshot_protection_title),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 14.sp,
+                        color = palette.titleColor
+                    )
+                    Text(
+                        text = stringResource(R.string.screenshot_protection_desc),
+                        fontSize = 11.sp,
+                        color = palette.descColor
+                    )
+                }
+            }
+
+            Switch(
+                checked = isScreenshotBlockingEnabled,
+                onCheckedChange = { enabled ->
+                    viewModel.setScreenshotBlockingEnabled(enabled)
+                },
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = palette.cardBg,
+                    checkedTrackColor = palette.activeTurquoise
+                ),
+                modifier = Modifier.testTag("screenshot_blocking_switch")
+            )
+        }
+    }
+}

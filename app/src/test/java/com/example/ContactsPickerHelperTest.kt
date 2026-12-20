@@ -103,7 +103,7 @@ class ContactsPickerHelperTest {
                         ContactsContract.Contacts.HAS_PHONE_NUMBER
                     )
                 ).apply {
-                    addRow(arrayOf<Any?>("7", "Sami Karim", 1))
+                    addRow(arrayOf("7", "Sami Karim", 1))
                 }
             }
 

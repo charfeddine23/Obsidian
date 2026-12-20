@@ -17,7 +17,6 @@ import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentSnapshot
-import com.google.firebase.firestore.FieldPath
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -25,10 +24,8 @@ import com.google.firebase.firestore.FirebaseFirestoreSettings
 import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.MemoryCacheSettings
 import com.google.firebase.firestore.MetadataChanges
-import com.google.firebase.firestore.CollectionReference
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.WriteBatch
-import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -53,16 +50,12 @@ class FirestoreCloudRepository(private val appContext: Context) {
     companion object {
         private const val TAG = "FirestoreCloudRepo"
         private const val BATCH_CHUNK_LIMIT = 450
-        private const val PAGE_SIZE = 500L
-        private const val MAX_TOMBSTONES = 500
-        private const val RECENT_WRITE_ECHO_WINDOW_MS = 1_500L
         const val STATE_FLAME = "flame_state"
         const val STATE_PROFILE = "profile_state"
         const val STATE_ROADMAP = "roadmap_state"
         const val STATE_XP_ENGINE = "xp_engine_state"
         const val STATE_PREFS = "preferences_state"
         const val STATE_KNOWLEDGE_GRAPH = "knowledge_graph_state"
-        const val STATE_TOMBSTONES = "tombstones_state"
     }
 
     private val databaseId: String by lazy {
@@ -88,24 +81,6 @@ class FirestoreCloudRepository(private val appContext: Context) {
     private val knownEventIds = HashSet<String>()
     private val knownStateIds = HashSet<String>()
 
-    private val inFlightLocalWrites = AtomicInteger(0)
-    @Volatile
-    private var lastLocalWriteCompletedAtMillis: Long = 0L
-
-    private val tombstoneStore = FirestoreTombstoneStore(MAX_TOMBSTONES)
-
-    fun isInFlightOrRecentWrite(): Boolean {
-        if (inFlightLocalWrites.get() > 0) return true
-        val elapsed = System.currentTimeMillis() - lastLocalWriteCompletedAtMillis
-        return lastLocalWriteCompletedAtMillis > 0L && elapsed in 0L until RECENT_WRITE_ECHO_WINDOW_MS
-    }
-
-    fun recordDeletedIndividualTombstone(docId: String, timestamp: Long = System.currentTimeMillis()) =
-        tombstoneStore.recordDeletedIndividual(docId, timestamp)
-
-    fun recordDeletedEventTombstone(docId: String, timestamp: Long = System.currentTimeMillis()) =
-        tombstoneStore.recordDeletedEvent(docId, timestamp)
-
     fun clearKnownIdsCache() {
         synchronized(knownCacheLock) {
             knownCacheUid = null
@@ -113,7 +88,6 @@ class FirestoreCloudRepository(private val appContext: Context) {
             knownEventIds.clear()
             knownStateIds.clear()
         }
-        tombstoneStore.clear()
     }
 
     private fun ensureKnownUidLocked(uid: String) {
@@ -153,22 +127,6 @@ class FirestoreCloudRepository(private val appContext: Context) {
             target.clear()
             target.addAll(ids)
         }
-    }
-
-    private suspend fun pullCollectionPaged(collection: CollectionReference): List<DocumentSnapshot> {
-        val allDocs = ArrayList<DocumentSnapshot>()
-        var lastDoc: DocumentSnapshot? = null
-        while (true) {
-            val baseQuery = collection.orderBy(FieldPath.documentId()).limit(PAGE_SIZE)
-            val query = if (lastDoc != null) baseQuery.startAfter(lastDoc) else baseQuery
-            val snap = awaitTask(query.get(Source.SERVER))
-            val docs = snap.documents
-            if (docs.isEmpty()) break
-            allDocs.addAll(docs)
-            if (docs.size < PAGE_SIZE.toInt()) break
-            lastDoc = docs.last()
-        }
-        return allDocs
     }
 
     fun currentUidOrNull(): String? =
@@ -252,10 +210,9 @@ class FirestoreCloudRepository(private val appContext: Context) {
     suspend fun upsertIndividual(individual: Individual): Boolean {
         val uid = currentUidOrNull() ?: return false
         if (individual.id <= 0L) return false
-        val docId = CloudModelMapper.individualDocId(individual)
+        val docId = CloudModelMapper.individualDocId(individual.id)
         val path = "users/$uid/individuals/$docId"
         val ref = individualsCol(uid).document(docId)
-        inFlightLocalWrites.incrementAndGet()
         return try {
             if (isKnown(uid, knownIndividualIds, docId)) {
                 try {
@@ -283,22 +240,21 @@ class FirestoreCloudRepository(private val appContext: Context) {
         } catch (e: Exception) {
             FirestoreErrorHandler.logFirestoreError(e, OperationType.WRITE, path)
             false
-        } finally {
-            lastLocalWriteCompletedAtMillis = System.currentTimeMillis()
-            inFlightLocalWrites.decrementAndGet()
         }
     }
 
-    suspend fun deleteIndividualDocs(indDocId: String, eventDocIds: List<String>): Boolean {
+    suspend fun deleteIndividualAndEvents(individualLocalId: Long, eventIdsToDelete: List<Long>): Boolean {
         val uid = currentUidOrNull() ?: return false
-        if (indDocId.isBlank()) return false
-        val path = "users/$uid/individuals/$indDocId"
-        inFlightLocalWrites.incrementAndGet()
+        if (individualLocalId <= 0L) return false
+        val docId = CloudModelMapper.individualDocId(individualLocalId)
+        val path = "users/$uid/individuals/$docId"
         return try {
             val refsToDelete = buildList {
-                add(individualsCol(uid).document(indDocId))
-                eventDocIds.filter { it.isNotBlank() }.distinct().forEach { evDocId ->
-                    add(strikeEventsCol(uid).document(evDocId))
+                add(individualsCol(uid).document(docId))
+                eventIdsToDelete.forEach { evId ->
+                    if (evId > 0L) {
+                        add(strikeEventsCol(uid).document(CloudModelMapper.strikeEventDocId(evId)))
+                    }
                 }
             }
             refsToDelete.chunked(BATCH_CHUNK_LIMIT).forEach { chunk ->
@@ -306,40 +262,25 @@ class FirestoreCloudRepository(private val appContext: Context) {
                 chunk.forEach { ref -> batch.delete(ref) }
                 awaitTask(batch.commit())
             }
-            val now = System.currentTimeMillis()
-            markUnknown(uid, knownIndividualIds, indDocId)
-            recordDeletedIndividualTombstone(indDocId, now)
-            eventDocIds.filter { it.isNotBlank() }.forEach { evDocId ->
-                markUnknown(uid, knownEventIds, evDocId)
-                recordDeletedEventTombstone(evDocId, now)
+            markUnknown(uid, knownIndividualIds, docId)
+            eventIdsToDelete.forEach { evId ->
+                if (evId > 0L) markUnknown(uid, knownEventIds, CloudModelMapper.strikeEventDocId(evId))
             }
-            upsertCloudState(STATE_TOMBSTONES, tombstoneStore.toJsonObject())
             true
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             FirestoreErrorHandler.logFirestoreError(e, OperationType.DELETE, path)
             false
-        } finally {
-            lastLocalWriteCompletedAtMillis = System.currentTimeMillis()
-            inFlightLocalWrites.decrementAndGet()
         }
-    }
-
-    suspend fun deleteIndividualAndEvents(individualLocalId: Long, eventIdsToDelete: List<Long>): Boolean {
-        if (individualLocalId <= 0L) return false
-        val docId = CloudModelMapper.individualDocId(individualLocalId)
-        val evDocIds = eventIdsToDelete.filter { it > 0L }.map { CloudModelMapper.strikeEventDocId(it) }
-        return deleteIndividualDocs(docId, evDocIds)
     }
 
     suspend fun upsertStrikeEvent(event: StrikeEvent): Boolean {
         val uid = currentUidOrNull() ?: return false
         if (event.id <= 0L) return false
-        val docId = CloudModelMapper.strikeEventDocId(event)
+        val docId = CloudModelMapper.strikeEventDocId(event.id)
         val path = "users/$uid/strike_events/$docId"
         val ref = strikeEventsCol(uid).document(docId)
-        inFlightLocalWrites.incrementAndGet()
         return try {
             if (isKnown(uid, knownEventIds, docId)) {
                 try {
@@ -367,37 +308,24 @@ class FirestoreCloudRepository(private val appContext: Context) {
         } catch (e: Exception) {
             FirestoreErrorHandler.logFirestoreError(e, OperationType.WRITE, path)
             false
-        } finally {
-            lastLocalWriteCompletedAtMillis = System.currentTimeMillis()
-            inFlightLocalWrites.decrementAndGet()
         }
     }
 
-    suspend fun deleteStrikeEventDoc(eventDocId: String): Boolean {
+    suspend fun deleteStrikeEvent(eventId: Long): Boolean {
         val uid = currentUidOrNull() ?: return false
-        if (eventDocId.isBlank()) return false
-        val path = "users/$uid/strike_events/$eventDocId"
-        inFlightLocalWrites.incrementAndGet()
+        if (eventId <= 0L) return false
+        val docId = CloudModelMapper.strikeEventDocId(eventId)
+        val path = "users/$uid/strike_events/$docId"
         return try {
-            awaitTask(strikeEventsCol(uid).document(eventDocId).delete())
-            markUnknown(uid, knownEventIds, eventDocId)
-            recordDeletedEventTombstone(eventDocId, System.currentTimeMillis())
-            upsertCloudState(STATE_TOMBSTONES, tombstoneStore.toJsonObject())
+            awaitTask(strikeEventsCol(uid).document(docId).delete())
+            markUnknown(uid, knownEventIds, docId)
             true
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             FirestoreErrorHandler.logFirestoreError(e, OperationType.DELETE, path)
             false
-        } finally {
-            lastLocalWriteCompletedAtMillis = System.currentTimeMillis()
-            inFlightLocalWrites.decrementAndGet()
         }
-    }
-
-    suspend fun deleteStrikeEvent(eventId: Long): Boolean {
-        if (eventId <= 0L) return false
-        return deleteStrikeEventDoc(CloudModelMapper.strikeEventDocId(eventId))
     }
 
     suspend fun upsertBatch(
@@ -405,24 +333,23 @@ class FirestoreCloudRepository(private val appContext: Context) {
         strikeEvents: List<StrikeEvent> = emptyList()
     ): Boolean = withContext(Dispatchers.IO) {
         val uid = currentUidOrNull() ?: return@withContext false
-        val validInds = individuals.filter { it.id > 0L }.distinctBy { CloudModelMapper.individualDocId(it) }
-        val validEvts = strikeEvents.filter { it.id > 0L }.distinctBy { CloudModelMapper.strikeEventDocId(it) }
+        val validInds = individuals.filter { it.id > 0L }.distinctBy { it.id }
+        val validEvts = strikeEvents.filter { it.id > 0L }.distinctBy { it.id }
         if (validInds.isEmpty() && validEvts.isEmpty()) return@withContext true
 
-        inFlightLocalWrites.incrementAndGet()
         try {
-            val needIndCheck = validInds.any { !isKnown(uid, knownIndividualIds, CloudModelMapper.individualDocId(it)) }
+            val needIndCheck = validInds.any { !isKnown(uid, knownIndividualIds, CloudModelMapper.individualDocId(it.id)) }
             val serverIndIds = if (needIndCheck) {
-                pullCollectionPaged(individualsCol(uid)).map { it.id }.toSet().also {
+                awaitTask(individualsCol(uid).get(Source.SERVER)).documents.map { it.id }.toSet().also {
                     replaceKnown(uid, knownIndividualIds, it)
                 }
             } else {
                 emptySet()
             }
 
-            val needEvtCheck = validEvts.any { !isKnown(uid, knownEventIds, CloudModelMapper.strikeEventDocId(it)) }
+            val needEvtCheck = validEvts.any { !isKnown(uid, knownEventIds, CloudModelMapper.strikeEventDocId(it.id)) }
             val serverEvtIds = if (needEvtCheck) {
-                pullCollectionPaged(strikeEventsCol(uid)).map { it.id }.toSet().also {
+                awaitTask(strikeEventsCol(uid).get(Source.SERVER)).documents.map { it.id }.toSet().also {
                     replaceKnown(uid, knownEventIds, it)
                 }
             } else {
@@ -438,7 +365,7 @@ class FirestoreCloudRepository(private val appContext: Context) {
 
             val ops = ArrayList<BatchDocOp>(validInds.size + validEvts.size)
             for (ind in validInds) {
-                val docId = CloudModelMapper.individualDocId(ind)
+                val docId = CloudModelMapper.individualDocId(ind.id)
                 val assumeExists = isKnown(uid, knownIndividualIds, docId) || docId in serverIndIds
                 val ref = individualsCol(uid).document(docId)
                 ops.add(
@@ -449,7 +376,7 @@ class FirestoreCloudRepository(private val appContext: Context) {
                 )
             }
             for (ev in validEvts) {
-                val docId = CloudModelMapper.strikeEventDocId(ev)
+                val docId = CloudModelMapper.strikeEventDocId(ev.id)
                 val assumeExists = isKnown(uid, knownEventIds, docId) || docId in serverEvtIds
                 val ref = strikeEventsCol(uid).document(docId)
                 ops.add(
@@ -467,10 +394,10 @@ class FirestoreCloudRepository(private val appContext: Context) {
                     awaitTask(batch.commit())
                 } catch (fe: FirebaseFirestoreException) {
                     if (fe.code == FirebaseFirestoreException.Code.NOT_FOUND) {
-                        val freshIndIds = pullCollectionPaged(individualsCol(uid)).map { it.id }.toSet().also {
+                        val freshIndIds = awaitTask(individualsCol(uid).get(Source.SERVER)).documents.map { it.id }.toSet().also {
                             replaceKnown(uid, knownIndividualIds, it)
                         }
-                        val freshEvtIds = pullCollectionPaged(strikeEventsCol(uid)).map { it.id }.toSet().also {
+                        val freshEvtIds = awaitTask(strikeEventsCol(uid).get(Source.SERVER)).documents.map { it.id }.toSet().also {
                             replaceKnown(uid, knownEventIds, it)
                         }
                         val retryBatch = db.batch()
@@ -483,21 +410,16 @@ class FirestoreCloudRepository(private val appContext: Context) {
                         throw fe
                     }
                 }
-                chunk.forEach { op ->
-                    if (op.isEvent) markKnown(uid, knownEventIds, op.docId)
-                    else markKnown(uid, knownIndividualIds, op.docId)
-                }
             }
 
+            validInds.forEach { markKnown(uid, knownIndividualIds, CloudModelMapper.individualDocId(it.id)) }
+            validEvts.forEach { markKnown(uid, knownEventIds, CloudModelMapper.strikeEventDocId(it.id)) }
             true
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             FirestoreErrorHandler.logFirestoreError(e, OperationType.WRITE, "users/$uid/batch")
             false
-        } finally {
-            lastLocalWriteCompletedAtMillis = System.currentTimeMillis()
-            inFlightLocalWrites.decrementAndGet()
         }
     }
 
@@ -505,7 +427,6 @@ class FirestoreCloudRepository(private val appContext: Context) {
         val uid = currentUidOrNull() ?: return false
         val path = "users/$uid/cloud_states/$stateType"
         val ref = cloudStatesCol(uid).document(stateType)
-        inFlightLocalWrites.incrementAndGet()
         return try {
             if (isKnown(uid, knownStateIds, stateType)) {
                 try {
@@ -553,9 +474,6 @@ class FirestoreCloudRepository(private val appContext: Context) {
         } catch (e: Exception) {
             FirestoreErrorHandler.logFirestoreError(e, OperationType.WRITE, path)
             false
-        } finally {
-            lastLocalWriteCompletedAtMillis = System.currentTimeMillis()
-            inFlightLocalWrites.decrementAndGet()
         }
     }
 
@@ -569,7 +487,6 @@ class FirestoreCloudRepository(private val appContext: Context) {
             STATE_PREFS to SecurityPreferences(appContext).exportSnapshot(),
             STATE_KNOWLEDGE_GRAPH to KnowledgeGraphManager.exportSnapshot(appContext)
         )
-        inFlightLocalWrites.incrementAndGet()
         try {
             val needCheck = snapshots.any { !isKnown(uid, knownStateIds, it.first) }
             val existingStateIds = if (needCheck) {
@@ -619,9 +536,6 @@ class FirestoreCloudRepository(private val appContext: Context) {
         } catch (e: Exception) {
             FirestoreErrorHandler.logFirestoreError(e, OperationType.WRITE, "users/$uid/cloud_states")
             false
-        } finally {
-            lastLocalWriteCompletedAtMillis = System.currentTimeMillis()
-            inFlightLocalWrites.decrementAndGet()
         }
     }
 
@@ -636,84 +550,65 @@ class FirestoreCloudRepository(private val appContext: Context) {
         pruneDeleted: Boolean = true
     ): CloudSyncResult = withContext(Dispatchers.IO) {
         val prefs = SecurityPreferences(appContext)
-        inFlightLocalWrites.incrementAndGet()
         try {
             val uid = requireUserId()
             val user = Firebase.auth.currentUser
             if (user != null) {
-                val accountOk = ensureUserAccountDocument(
+                ensureUserAccountDocument(
                     user = user,
                     selectedLanguage = prefs.selectedLanguage,
                     themeModePref = prefs.themeMode.prefValue,
                     autoCloudSyncEnabled = prefs.isAutoCloudSyncEnabled
                 )
-                if (!accountOk) {
-                    val failMsg = when (lang) {
-                        "ar" -> "تعذّر تحديث وثيقة الحساب على السحابة قبل المزامنة."
-                        "fr" -> "Impossible de mettre à jour le document du compte avant la synchronisation."
-                        else -> "Failed to update account document on cloud before syncing."
-                    }
-                    return@withContext CloudSyncResult(success = false, message = failMsg)
-                }
             }
 
             val individuals = localRepo.getAllIndividualsList()
             val strikeEvents = localRepo.getAllStrikeEventsList()
 
-            val existingIndDocs = pullCollectionPaged(individualsCol(uid))
-            val existingIndIds = existingIndDocs.map { it.id }.toSet()
-            val localIndIds = individuals.filter { it.id > 0L }.map { CloudModelMapper.individualDocId(it) }.toSet()
+            val existingIndSnap = awaitTask(individualsCol(uid).get(Source.SERVER))
+            val existingIndIds = existingIndSnap.documents.map { it.id }.toSet()
+            val localIndIds = individuals.filter { it.id > 0L }.map { CloudModelMapper.individualDocId(it.id) }.toSet()
 
-            val existingEvtDocs = pullCollectionPaged(strikeEventsCol(uid))
-            val existingEvtIds = existingEvtDocs.map { it.id }.toSet()
-            val localEvtIds = strikeEvents.filter { it.id > 0L }.map { CloudModelMapper.strikeEventDocId(it) }.toSet()
+            val existingEvtSnap = awaitTask(strikeEventsCol(uid).get(Source.SERVER))
+            val existingEvtIds = existingEvtSnap.documents.map { it.id }.toSet()
+            val localEvtIds = strikeEvents.filter { it.id > 0L }.map { CloudModelMapper.strikeEventDocId(it.id) }.toSet()
 
             val existingStatesSnap = awaitTask(cloudStatesCol(uid).get(Source.SERVER))
             val existingStateIds = existingStatesSnap.documents.map { it.id }.toSet()
 
-            data class SyncOp(
-                val kind: String,
-                val docId: String,
-                val isDelete: Boolean,
-                val apply: (WriteBatch) -> Unit
-            )
-
-            val ops = mutableListOf<SyncOp>()
-            val now = System.currentTimeMillis()
+            val ops = mutableListOf<(WriteBatch) -> Unit>()
 
             for (ind in individuals) {
                 if (ind.id <= 0L) continue
-                val docId = CloudModelMapper.individualDocId(ind)
+                val docId = CloudModelMapper.individualDocId(ind.id)
                 val ref = individualsCol(uid).document(docId)
                 val exists = docId in existingIndIds
                 val map = CloudModelMapper.individualToMap(ind, includeCreatedAt = !exists)
-                ops.add(SyncOp("ind", docId, isDelete = false) { batch ->
+                ops.add { batch ->
                     if (exists) batch.update(ref, map) else batch.set(ref, map)
-                })
+                }
             }
             if (pruneDeleted) {
                 for (staleId in existingIndIds - localIndIds) {
                     val ref = individualsCol(uid).document(staleId)
-                    recordDeletedIndividualTombstone(staleId, now)
-                    ops.add(SyncOp("ind", staleId, isDelete = true) { batch -> batch.delete(ref) })
+                    ops.add { batch -> batch.delete(ref) }
                 }
             }
 
             for (ev in strikeEvents) {
                 if (ev.id <= 0L) continue
-                val docId = CloudModelMapper.strikeEventDocId(ev)
+                val docId = CloudModelMapper.strikeEventDocId(ev.id)
                 val ref = strikeEventsCol(uid).document(docId)
                 val exists = docId in existingEvtIds
                 val map = CloudModelMapper.strikeEventToMap(ev, includeCreatedAt = !exists)
-                ops.add(SyncOp("evt", docId, isDelete = false) { batch ->
+                ops.add { batch ->
                     if (exists) batch.update(ref, map) else batch.set(ref, map)
-                })
+                }
             }
             if (pruneDeleted) {
                 for (staleId in existingEvtIds - localEvtIds) {
                     val ref = strikeEventsCol(uid).document(staleId)
-                    recordDeletedEventTombstone(staleId, now)
-                    ops.add(SyncOp("evt", staleId, isDelete = true) { batch -> batch.delete(ref) })
+                    ops.add { batch -> batch.delete(ref) }
                 }
             }
 
@@ -723,8 +618,7 @@ class FirestoreCloudRepository(private val appContext: Context) {
                 STATE_ROADMAP to RoadmapManager.exportSnapshot(appContext),
                 STATE_XP_ENGINE to XpCalculationEngine.exportSnapshot(appContext),
                 STATE_PREFS to prefs.exportSnapshot(),
-                STATE_KNOWLEDGE_GRAPH to KnowledgeGraphManager.exportSnapshot(appContext),
-                STATE_TOMBSTONES to tombstoneStore.toJsonObject()
+                STATE_KNOWLEDGE_GRAPH to KnowledgeGraphManager.exportSnapshot(appContext)
             )
             for ((stateKey, payload) in states) {
                 val ref = cloudStatesCol(uid).document(stateKey)
@@ -734,12 +628,12 @@ class FirestoreCloudRepository(private val appContext: Context) {
                     payloadJson = payload,
                     includeCreatedAt = !exists
                 )
-                ops.add(SyncOp("state", stateKey, isDelete = false) { batch ->
+                ops.add { batch ->
                     if (exists) batch.update(ref, map) else batch.set(ref, map)
-                })
+                }
             }
 
-            ops.add(SyncOp("user", uid, isDelete = false) { batch ->
+            ops.add { batch ->
                 batch.update(
                     userDocRef(uid),
                     mapOf(
@@ -747,21 +641,17 @@ class FirestoreCloudRepository(private val appContext: Context) {
                         "updatedAt" to FieldValue.serverTimestamp()
                     )
                 )
-            })
+            }
 
             ops.chunked(BATCH_CHUNK_LIMIT).forEach { chunk ->
                 val batch = db.batch()
-                chunk.forEach { op -> op.apply(batch) }
+                chunk.forEach { applyOp -> applyOp(batch) }
                 awaitTask(batch.commit())
-                // Update known ID cache incrementally per committed chunk
-                chunk.forEach { op ->
-                    when (op.kind) {
-                        "ind" -> if (op.isDelete) markUnknown(uid, knownIndividualIds, op.docId) else markKnown(uid, knownIndividualIds, op.docId)
-                        "evt" -> if (op.isDelete) markUnknown(uid, knownEventIds, op.docId) else markKnown(uid, knownEventIds, op.docId)
-                        "state" -> markKnown(uid, knownStateIds, op.docId)
-                    }
-                }
             }
+
+            replaceKnown(uid, knownIndividualIds, if (pruneDeleted) localIndIds else (existingIndIds + localIndIds))
+            replaceKnown(uid, knownEventIds, if (pruneDeleted) localEvtIds else (existingEvtIds + localEvtIds))
+            replaceKnown(uid, knownStateIds, states.map { it.first })
 
             prefs.lastCloudSyncAtMillis = System.currentTimeMillis()
             prefs.lastCloudUid = uid
@@ -791,45 +681,26 @@ class FirestoreCloudRepository(private val appContext: Context) {
                 else -> "Cloud sync failed: ${e.localizedMessage ?: "Network error"}"
             }
             CloudSyncResult(success = false, message = errMsg)
-        } finally {
-            lastLocalWriteCompletedAtMillis = System.currentTimeMillis()
-            inFlightLocalWrites.decrementAndGet()
         }
     }
 
     private fun applyStatesToLocalManagers(
         statesMap: Map<String, JSONObject>,
-        replaceExisting: Boolean,
-        restorePrefs: Boolean = replaceExisting,
-        onlyKeys: Set<String>? = null
+        replaceExisting: Boolean
     ) {
-        fun pick(key: String): JSONObject? =
-            if (onlyKeys == null || key in onlyKeys) statesMap[key] else null
-
-        pick(STATE_PROFILE)?.let { ProfileManager.restoreSnapshot(appContext, it, replaceExisting) }
-        pick(STATE_FLAME)?.let { FlameManager.restoreSnapshot(appContext, it, replaceExisting) }
-        pick(STATE_ROADMAP)?.let { RoadmapManager.restoreSnapshot(appContext, it, replaceExisting) }
-        pick(STATE_XP_ENGINE)?.let { XpCalculationEngine.restoreSnapshot(appContext, it, replaceExisting) }
-        pick(STATE_KNOWLEDGE_GRAPH)?.let { KnowledgeGraphManager.restoreSnapshot(appContext, it, replaceExisting) }
-        if (restorePrefs) {
-            pick(STATE_PREFS)?.let { remotePrefs ->
-                val secPrefs = SecurityPreferences(appContext)
-                if (replaceExisting) {
-                    secPrefs.restoreSnapshot(remotePrefs)
-                } else {
-                    val mergedPrefs = secPrefs.exportSnapshot()
-                    remotePrefs.keys().forEach { key ->
-                        mergedPrefs.put(key, remotePrefs.get(key))
-                    }
-                    secPrefs.restoreSnapshot(mergedPrefs)
-                }
-            }
+        statesMap[STATE_PROFILE]?.let { ProfileManager.restoreSnapshot(appContext, it, replaceExisting) }
+        statesMap[STATE_FLAME]?.let { FlameManager.restoreSnapshot(appContext, it, replaceExisting) }
+        statesMap[STATE_ROADMAP]?.let { RoadmapManager.restoreSnapshot(appContext, it, replaceExisting) }
+        statesMap[STATE_XP_ENGINE]?.let { XpCalculationEngine.restoreSnapshot(appContext, it, replaceExisting) }
+        statesMap[STATE_KNOWLEDGE_GRAPH]?.let { KnowledgeGraphManager.restoreSnapshot(appContext, it, replaceExisting) }
+        if (replaceExisting) {
+            statesMap[STATE_PREFS]?.let { SecurityPreferences(appContext).restoreSnapshot(it) }
         }
     }
 
     /**
      * Downloads cloud records and subsystem snapshots directly from Firestore server (`Source.SERVER`)
-     * and restores them into Room + local managers using bounded pagination.
+     * and restores them into Room + local managers.
      */
     suspend fun pullFullBackupFromCloud(
         localRepo: IndividualRepository,
@@ -839,19 +710,19 @@ class FirestoreCloudRepository(private val appContext: Context) {
     ): CloudSyncResult = withContext(Dispatchers.IO) {
         try {
             val uid = requireUserId()
-            val indDocs = pullCollectionPaged(individualsCol(uid))
-            val evtDocs = pullCollectionPaged(strikeEventsCol(uid))
+            val indSnap = awaitTask(individualsCol(uid).get(Source.SERVER))
+            val evtSnap = awaitTask(strikeEventsCol(uid).get(Source.SERVER))
             val stateSnap = awaitTask(cloudStatesCol(uid).get(Source.SERVER))
 
-            replaceKnown(uid, knownIndividualIds, indDocs.map { it.id })
-            replaceKnown(uid, knownEventIds, evtDocs.map { it.id })
+            replaceKnown(uid, knownIndividualIds, indSnap.documents.map { it.id })
+            replaceKnown(uid, knownEventIds, evtSnap.documents.map { it.id })
             replaceKnown(uid, knownStateIds, stateSnap.documents.map { it.id })
 
-            val individuals = indDocs.mapNotNull { doc ->
+            val individuals = indSnap.documents.mapNotNull { doc ->
                 val data = doc.getData(DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) ?: return@mapNotNull null
                 CloudModelMapper.mapToIndividual(data)
             }
-            val strikeEvents = evtDocs.mapNotNull { doc ->
+            val strikeEvents = evtSnap.documents.mapNotNull { doc ->
                 val data = doc.getData(DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) ?: return@mapNotNull null
                 CloudModelMapper.mapToStrikeEvent(data)
             }
@@ -860,12 +731,7 @@ class FirestoreCloudRepository(private val appContext: Context) {
             for (doc in stateSnap.documents) {
                 val data = doc.getData(DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) ?: continue
                 val payload = data["payload"] as? Map<*, *> ?: continue
-                val json = CloudModelMapper.firestoreMapToJsonObject(payload)
-                if (doc.id == STATE_TOMBSTONES) {
-                    tombstoneStore.mergeFromJson(json)
-                } else {
-                    statesMap[doc.id] = json
-                }
+                statesMap[doc.id] = CloudModelMapper.firestoreMapToJsonObject(payload)
             }
 
             if (individuals.isEmpty() && strikeEvents.isEmpty() && statesMap.isEmpty()) {
@@ -946,37 +812,33 @@ class FirestoreCloudRepository(private val appContext: Context) {
             val uid = requireUserId()
             val user = Firebase.auth.currentUser
 
-            val indDocs = pullCollectionPaged(individualsCol(uid))
-            val evtDocs = pullCollectionPaged(strikeEventsCol(uid))
+            val indSnap = awaitTask(individualsCol(uid).get(Source.SERVER))
+            val evtSnap = awaitTask(strikeEventsCol(uid).get(Source.SERVER))
             val stateSnap = awaitTask(cloudStatesCol(uid).get(Source.SERVER))
 
-            replaceKnown(uid, knownIndividualIds, indDocs.map { it.id })
-            replaceKnown(uid, knownEventIds, evtDocs.map { it.id })
+            replaceKnown(uid, knownIndividualIds, indSnap.documents.map { it.id })
+            replaceKnown(uid, knownEventIds, evtSnap.documents.map { it.id })
             replaceKnown(uid, knownStateIds, stateSnap.documents.map { it.id })
 
-            val cloudInds = indDocs.mapNotNull { doc ->
+            val cloudInds = indSnap.documents.mapNotNull { doc ->
                 val data = doc.getData(DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) ?: return@mapNotNull null
                 CloudModelMapper.mapToIndividual(data)
             }
-            val cloudEvts = evtDocs.mapNotNull { doc ->
+            val cloudEvts = evtSnap.documents.mapNotNull { doc ->
                 val data = doc.getData(DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) ?: return@mapNotNull null
                 CloudModelMapper.mapToStrikeEvent(data)
             }
             val cloudStatesMap = linkedMapOf<String, JSONObject>()
-            val cloudStateTimestamps = linkedMapOf<String, Long>()
+            var maxCloudStateClientUpdatedAt = 0L
             for (doc in stateSnap.documents) {
                 val data = doc.getData(DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) ?: continue
                 val clientTs = (data["clientUpdatedAt"] as? Number)?.toLong() ?: 0L
-                val payload = data["payload"] as? Map<*, *> ?: continue
-                val json = CloudModelMapper.firestoreMapToJsonObject(payload)
-                if (doc.id == STATE_TOMBSTONES) {
-                    tombstoneStore.mergeFromJson(json)
-                } else {
-                    cloudStatesMap[doc.id] = json
-                    cloudStateTimestamps[doc.id] = clientTs
+                if (clientTs > maxCloudStateClientUpdatedAt) {
+                    maxCloudStateClientUpdatedAt = clientTs
                 }
+                val payload = data["payload"] as? Map<*, *> ?: continue
+                cloudStatesMap[doc.id] = CloudModelMapper.firestoreMapToJsonObject(payload)
             }
-            val (indTombstones, evtTombstones) = tombstoneStore.snapshot()
 
             if (user != null) {
                 val cloudPrefs = cloudStatesMap[STATE_PREFS]
@@ -1031,45 +893,107 @@ class FirestoreCloudRepository(private val appContext: Context) {
                 }
 
                 localHasData && cloudHasData -> {
-                    val outcome = FirestoreSyncMerger.mergeRecords(
-                        localInds = localInds,
-                        cloudInds = cloudInds,
-                        localEvts = localEvts,
-                        cloudEvts = cloudEvts,
-                        indTombstones = indTombstones,
-                        evtTombstones = evtTombstones
-                    )
-                    var localChangedFromCloud = outcome.localChangedFromCloud
+                    val localIndById = localInds.associateBy { it.id }
+                    val cloudIndById = cloudInds.associateBy { it.id }
+                    val allIndIds = (localIndById.keys + cloudIndById.keys).sorted()
+
+                    val mergedInds = ArrayList<Individual>(allIndIds.size)
+                    val indsToUpload = ArrayList<Individual>()
+                    var localChangedFromCloud = false
+
+                    for (id in allIndIds) {
+                        val loc = localIndById[id]
+                        val cld = cloudIndById[id]
+                        when {
+                            loc != null && cld == null -> {
+                                mergedInds.add(loc)
+                                indsToUpload.add(loc)
+                            }
+                            loc == null && cld != null -> {
+                                mergedInds.add(cld)
+                                localChangedFromCloud = true
+                            }
+                            loc != null && cld != null -> {
+                                if (cld.updatedAt > loc.updatedAt) {
+                                    mergedInds.add(cld)
+                                    if (cld != loc) localChangedFromCloud = true
+                                } else if (loc.updatedAt > cld.updatedAt) {
+                                    mergedInds.add(loc)
+                                    indsToUpload.add(loc)
+                                } else {
+                                    // Same updatedAt timestamp: keep whichever reflects more strikes
+                                    if (cld.strikeCount > loc.strikeCount) {
+                                        mergedInds.add(cld)
+                                        localChangedFromCloud = true
+                                    } else {
+                                        mergedInds.add(loc)
+                                        if (loc != cld) indsToUpload.add(loc)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    val localEvtById = localEvts.associateBy { it.id }
+                    val cloudEvtById = cloudEvts.associateBy { it.id }
+                    val allEvtIds = (localEvtById.keys + cloudEvtById.keys).sorted()
+
+                    val mergedEvts = ArrayList<StrikeEvent>(allEvtIds.size)
+                    val evtsToUpload = ArrayList<StrikeEvent>()
+
+                    for (id in allEvtIds) {
+                        val loc = localEvtById[id]
+                        val cld = cloudEvtById[id]
+                        when {
+                            loc != null && cld == null -> {
+                                mergedEvts.add(loc)
+                                evtsToUpload.add(loc)
+                            }
+                            loc == null && cld != null -> {
+                                mergedEvts.add(cld)
+                                localChangedFromCloud = true
+                            }
+                            loc != null && cld != null -> {
+                                if (cld.timestamp > loc.timestamp) {
+                                    mergedEvts.add(cld)
+                                    if (cld != loc) localChangedFromCloud = true
+                                } else if (loc.timestamp > cld.timestamp) {
+                                    mergedEvts.add(loc)
+                                    evtsToUpload.add(loc)
+                                } else {
+                                    if (cld != loc && (cld.hasLocation && !loc.hasLocation || cld.regionName != loc.regionName)) {
+                                        mergedEvts.add(cld)
+                                        localChangedFromCloud = true
+                                    } else {
+                                        mergedEvts.add(loc)
+                                    }
+                                }
+                            }
+                        }
+                    }
 
                     if (localChangedFromCloud) {
-                        localRepo.restoreBackup(outcome.mergedIndividuals, outcome.mergedEvents, replaceExisting = true)
+                        localRepo.restoreBackup(mergedInds, mergedEvts, replaceExisting = true)
                     }
 
                     val lastSyncAt = prefs.lastCloudSyncAtMillis
-                    val newerStateKeys = cloudStateTimestamps
-                        .filter { (_, ts) -> lastSyncAt == 0L || ts > lastSyncAt }
-                        .keys
-                    if (newerStateKeys.isNotEmpty()) {
-                        applyStatesToLocalManagers(
-                            statesMap = cloudStatesMap,
-                            replaceExisting = false,
-                            restorePrefs = true,
-                            onlyKeys = newerStateKeys
-                        )
+                    val shouldPullCloudStates = maxCloudStateClientUpdatedAt > lastSyncAt || cloudStatesMap.size > 0 && lastSyncAt == 0L
+                    if (shouldPullCloudStates && cloudStatesMap.isNotEmpty()) {
+                        applyStatesToLocalManagers(cloudStatesMap, replaceExisting = false)
                         localChangedFromCloud = true
                     }
 
                     var uploadedDiff = false
-                    if (outcome.individualsToUpload.isNotEmpty() || outcome.eventsToUpload.isNotEmpty()) {
-                        uploadedDiff = upsertBatch(outcome.individualsToUpload, outcome.eventsToUpload)
+                    if (indsToUpload.isNotEmpty() || evtsToUpload.isNotEmpty()) {
+                        uploadedDiff = upsertBatch(indsToUpload, evtsToUpload)
                     }
 
                     prefs.lastCloudSyncAtMillis = System.currentTimeMillis()
                     prefs.lastCloudUid = uid
                     CloudSyncResult(
                         success = true,
-                        individualsCount = outcome.mergedIndividuals.size,
-                        strikeEventsCount = outcome.mergedEvents.size,
+                        individualsCount = mergedInds.size,
+                        strikeEventsCount = mergedEvts.size,
                         statesCount = cloudStatesMap.size,
                         restoredFromCloud = localChangedFromCloud,
                         uploadedToCloud = uploadedDiff,
@@ -1120,7 +1044,7 @@ class FirestoreCloudRepository(private val appContext: Context) {
             replaceKnown(uid, knownIndividualIds, snap.documents.map { it.id })
             if (!indInitialized) {
                 indInitialized = true
-            } else if (snap.documentChanges.isNotEmpty() && !isInFlightOrRecentWrite()) {
+            } else {
                 onRemoteChanged("individuals")
             }
         }
@@ -1131,7 +1055,7 @@ class FirestoreCloudRepository(private val appContext: Context) {
             replaceKnown(uid, knownEventIds, snap.documents.map { it.id })
             if (!evtInitialized) {
                 evtInitialized = true
-            } else if (snap.documentChanges.isNotEmpty() && !isInFlightOrRecentWrite()) {
+            } else {
                 onRemoteChanged("strike_events")
             }
         }
@@ -1142,7 +1066,7 @@ class FirestoreCloudRepository(private val appContext: Context) {
             replaceKnown(uid, knownStateIds, snap.documents.map { it.id })
             if (!statesInitialized) {
                 statesInitialized = true
-            } else if (snap.documentChanges.isNotEmpty() && !isInFlightOrRecentWrite()) {
+            } else {
                 onRemoteChanged("cloud_states")
             }
         }

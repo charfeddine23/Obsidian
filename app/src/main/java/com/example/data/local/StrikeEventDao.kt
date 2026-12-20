@@ -84,9 +84,6 @@ interface StrikeEventDao {
     @Query("SELECT * FROM strike_events WHERE individualId = :id ORDER BY year DESC, timestamp DESC, id DESC")
     suspend fun getEventsForIndividualList(id: Long): List<StrikeEvent>
 
-    @Query("SELECT * FROM strike_events WHERE individualId = :id AND (id = :eventId OR timestamp >= :sinceMillis) ORDER BY timestamp DESC, id DESC")
-    suspend fun getRecentEventsForIndividual(id: Long, eventId: Long, sinceMillis: Long): List<StrikeEvent>
-
     @Query("SELECT * FROM strike_events WHERE year = :year ORDER BY timestamp DESC, id DESC")
     fun getEventsForYear(year: Int): Flow<List<StrikeEvent>>
 
