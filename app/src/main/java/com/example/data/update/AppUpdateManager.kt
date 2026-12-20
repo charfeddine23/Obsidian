@@ -2,11 +2,14 @@ package com.example.data.update
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.util.Log
 import androidx.core.content.FileProvider
+import java.security.MessageDigest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -1204,6 +1207,77 @@ object AppUpdateManager {
             }
         }
         tracker.addBytesAndMaybeEmit(0L, force = true)
+    }
+
+    sealed class ApkCompatibility {
+        data object Compatible : ApkCompatibility()
+        data class DifferentSignature(val installedSha1: String, val apkSha1: String) : ApkCompatibility()
+        data class LowerVersionCode(val installedCode: Long, val apkCode: Long) : ApkCompatibility()
+        data class PackageMismatch(val expectedPackage: String, val apkPackage: String) : ApkCompatibility()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun extractPackageCertSha1(info: PackageInfo?): String? {
+        if (info == null) return null
+        val certBytes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val signingInfo = info.signingInfo ?: return null
+            val sigs = if (signingInfo.hasMultipleSigners()) {
+                signingInfo.apkContentsSigners
+            } else {
+                signingInfo.signingCertificateHistory
+            }
+            sigs?.firstOrNull()?.toByteArray()
+        } else {
+            info.signatures?.firstOrNull()?.toByteArray()
+        } ?: return null
+        return runCatching {
+            MessageDigest.getInstance("SHA-1")
+                .digest(certBytes)
+                .joinToString(":") { "%02X".format(it) }
+        }.getOrNull()
+    }
+
+    @Suppress("DEPRECATION")
+    private fun extractVersionCode(info: PackageInfo): Long {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            info.longVersionCode
+        } else {
+            info.versionCode.toLong()
+        }
+    }
+
+    /**
+     * Checks whether a downloaded APK can be installed over the currently installed app
+     * (matching package name, non-downgrading versionCode, and matching signing SHA-1).
+     */
+    @Suppress("DEPRECATION")
+    fun checkApkCompatibility(context: Context, apkFile: File): ApkCompatibility {
+        return runCatching {
+            val pm = context.packageManager
+            val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                PackageManager.GET_SIGNING_CERTIFICATES
+            } else {
+                PackageManager.GET_SIGNATURES
+            }
+            val archiveInfo = pm.getPackageArchiveInfo(apkFile.absolutePath, flags)
+                ?: return@runCatching ApkCompatibility.Compatible
+            val apkPkg = archiveInfo.packageName.orEmpty()
+            if (apkPkg.isNotBlank() && apkPkg != context.packageName) {
+                return@runCatching ApkCompatibility.PackageMismatch(context.packageName, apkPkg)
+            }
+            val installedInfo = pm.getPackageInfo(context.packageName, flags)
+            val installedCode = extractVersionCode(installedInfo)
+            val apkCode = extractVersionCode(archiveInfo)
+            if (apkCode in 1 until installedCode) {
+                return@runCatching ApkCompatibility.LowerVersionCode(installedCode, apkCode)
+            }
+            val installedSha1 = extractPackageCertSha1(installedInfo)
+            val apkSha1 = extractPackageCertSha1(archiveInfo)
+            if (!installedSha1.isNullOrBlank() && !apkSha1.isNullOrBlank() && installedSha1 != apkSha1) {
+                return@runCatching ApkCompatibility.DifferentSignature(installedSha1, apkSha1)
+            }
+            ApkCompatibility.Compatible
+        }.getOrDefault(ApkCompatibility.Compatible)
     }
 
     /**

@@ -2369,7 +2369,34 @@ class IndividualViewModel(
     }
 
     fun installAppUpdate(apkFile: File) {
-        val launched = AppUpdateManager.installDownloadedApk(getApplication(), apkFile)
+        val ctx = getApplication<Application>()
+        val compatibility = AppUpdateManager.checkApkCompatibility(ctx, apkFile)
+        if (compatibility !is AppUpdateManager.ApkCompatibility.Compatible) {
+            viewModelScope.launch {
+                val msg = when (compatibility) {
+                    is AppUpdateManager.ApkCompatibility.DifferentSignature -> when (currentLanguage.value) {
+                        "ar" -> "لا يمكن التثبيت فوق النسخة القديمة لأن التحديث موقّع بمفتاح مختلف. احذف النسخة الحالية أولاً ثم ثبّت الجديدة (ولمنع تكرار ذلك ثبّت سر KEYSTORE_BASE64 في GitHub)."
+                        "fr" -> "Mise à jour impossible : l'APK est signé avec une clé différente. Désinstallez d'abord l'ancienne version (et configurez KEYSTORE_BASE64 sur GitHub)."
+                        else -> "Cannot install over existing app: update APK is signed with a different key. Uninstall the old version first (and set KEYSTORE_BASE64 in GitHub Secrets)."
+                    }
+                    is AppUpdateManager.ApkCompatibility.LowerVersionCode -> when (currentLanguage.value) {
+                        "ar" -> "لا يمكن التثبيت لأن رقم إصدار التحديث (${compatibility.apkCode}) أقدم من النسخة المثبّتة (${compatibility.installedCode})."
+                        "fr" -> "Impossible d'installer : versionCode inférieur (${compatibility.apkCode} < ${compatibility.installedCode})."
+                        else -> "Cannot downgrade: update versionCode (${compatibility.apkCode}) is lower than installed (${compatibility.installedCode})."
+                    }
+                    is AppUpdateManager.ApkCompatibility.PackageMismatch -> when (currentLanguage.value) {
+                        "ar" -> "حزمة ملف التحديث (${compatibility.apkPackage}) لا تطابق التطبيق المثبّت."
+                        "fr" -> "Le paquet de mise à jour (${compatibility.apkPackage}) ne correspond pas à l'application installée."
+                        else -> "Update package (${compatibility.apkPackage}) does not match installed app."
+                    }
+                    is AppUpdateManager.ApkCompatibility.Compatible -> ""
+                }
+                if (msg.isNotBlank()) emitMessage(msg)
+            }
+            return
+        }
+
+        val launched = AppUpdateManager.installDownloadedApk(ctx, apkFile)
         if (!launched) {
             viewModelScope.launch {
                 val msg = when (currentLanguage.value) {
