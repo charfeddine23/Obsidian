@@ -2,7 +2,10 @@ package com.example.data.remote
 
 import android.app.Activity
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import android.util.Log
+import java.security.MessageDigest
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
@@ -134,7 +137,7 @@ object GoogleAuthManager {
                     e
                 )
                 isConfigurationOrPlayServicesAbort(detail) -> GoogleAuthOutcome.Error(
-                    localizedAuthError(lang, "config_mismatch", detail),
+                    localizedAuthError(lang, "config_mismatch", enrichConfigMismatchDetail(activity, detail)),
                     e
                 )
                 else -> GoogleAuthOutcome.Cancelled(detail)
@@ -147,7 +150,12 @@ object GoogleAuthManager {
                 isConfigurationOrPlayServicesAbort(detail) -> "config_mismatch"
                 else -> "credential_failed"
             }
-            GoogleAuthOutcome.Error(localizedAuthError(lang, errorCode, detail), e)
+            val displayDetail = if (errorCode == "config_mismatch") {
+                enrichConfigMismatchDetail(activity, detail)
+            } else {
+                detail
+            }
+            GoogleAuthOutcome.Error(localizedAuthError(lang, errorCode, displayDetail), e)
         } catch (e: Exception) {
             Log.e(TAG, "Google Sign-In unexpected error", e)
             GoogleAuthOutcome.Error(localizedAuthError(lang, "unknown", e.localizedMessage ?: e.message), e)
@@ -185,7 +193,7 @@ object GoogleAuthManager {
                     e
                 )
                 isConfigurationOrPlayServicesAbort(detail) -> GoogleAuthOutcome.Error(
-                    localizedAuthError(lang, "config_mismatch", detail),
+                    localizedAuthError(lang, "config_mismatch", enrichConfigMismatchDetail(activity, detail)),
                     e
                 )
                 else -> GoogleAuthOutcome.Cancelled(detail)
@@ -201,7 +209,12 @@ object GoogleAuthManager {
                 isConfigurationOrPlayServicesAbort(detail) -> "config_mismatch"
                 else -> "credential_failed"
             }
-            GoogleAuthOutcome.Error(localizedAuthError(lang, errorCode, detail), e)
+            val displayDetail = if (errorCode == "config_mismatch") {
+                enrichConfigMismatchDetail(activity, detail)
+            } else {
+                detail
+            }
+            GoogleAuthOutcome.Error(localizedAuthError(lang, errorCode, displayDetail), e)
         } catch (e: Exception) {
             Log.e(TAG, "Fallback Google Sign-In unexpected error", e)
             GoogleAuthOutcome.Error(localizedAuthError(lang, "unknown", e.localizedMessage ?: e.message), e)
@@ -281,6 +294,41 @@ object GoogleAuthManager {
         }
     }
 
+    private fun enrichConfigMismatchDetail(context: Context, detail: String?): String {
+        val base = detail?.trim().orEmpty()
+        val sha1 = readSigningSha1(context)
+        val diag = if (!sha1.isNullOrBlank()) {
+            "pkg=${context.packageName} | SHA-1=$sha1"
+        } else {
+            "pkg=${context.packageName}"
+        }
+        return if (base.isNotBlank()) "$base ($diag)" else diag
+    }
+
+    @Suppress("DEPRECATION")
+    internal fun readSigningSha1(context: Context): String? {
+        return runCatching {
+            val pm = context.packageManager
+            val certBytes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                val info = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+                val signingInfo = info.signingInfo ?: return@runCatching null
+                val sigs = if (signingInfo.hasMultipleSigners()) {
+                    signingInfo.apkContentsSigners
+                } else {
+                    signingInfo.signingCertificateHistory
+                }
+                sigs?.firstOrNull()?.toByteArray()
+            } else {
+                val info = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNATURES)
+                info.signatures?.firstOrNull()?.toByteArray()
+            } ?: return@runCatching null
+
+            MessageDigest.getInstance("SHA-1")
+                .digest(certBytes)
+                .joinToString(":") { "%02X".format(it) }
+        }.getOrNull()
+    }
+
     internal fun extractCredentialErrorDetail(vararg candidates: CharSequence?): String? {
         return candidates
             .asSequence()
@@ -349,7 +397,7 @@ object GoogleAuthManager {
         }
 
     private fun localizedAuthError(lang: String, code: String, detail: String? = null): String {
-        val cleanDetail = detail?.take(140).orEmpty()
+        val cleanDetail = detail?.take(220).orEmpty()
         return when (lang) {
             "ar" -> when (code) {
                 "missing_client_id" -> "تعذّر العثور على معرّف Google Web Client في إعدادات Firebase."
