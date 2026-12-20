@@ -1,12 +1,9 @@
 package com.example.data.remote
 
-import androidx.annotation.Keep
 import com.example.data.model.Individual
 import com.example.data.model.StrikeEvent
 import com.google.firebase.Timestamp
-import com.google.firebase.firestore.DocumentId
 import com.google.firebase.firestore.FieldValue
-import com.google.firebase.firestore.IgnoreExtraProperties
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -21,74 +18,6 @@ sealed interface CloudSyncStatus {
     ) : CloudSyncStatus
     data class Error(val message: String) : CloudSyncStatus
 }
-
-@Keep
-@IgnoreExtraProperties
-data class UserAccount(
-    @DocumentId val documentId: String = "",
-    val userId: String = "",
-    val displayName: String = "",
-    val email: String? = null,
-    val photoUrl: String? = null,
-    val selectedLanguage: String = "ar",
-    val themeMode: String = "system",
-    val autoCloudSyncEnabled: Boolean = true,
-    val lastSyncAt: Timestamp? = null,
-    val createdAt: Timestamp? = null,
-    val updatedAt: Timestamp? = null
-)
-
-@Keep
-@IgnoreExtraProperties
-data class CloudIndividual(
-    @DocumentId val documentId: String = "",
-    val localId: Long = 0L,
-    val fullName: String = "",
-    val type: String = "M",
-    val length: Double = 0.0,
-    val width: Double = 0.0,
-    val size: Double = 0.0,
-    val sScore: Double = 0.0,
-    val fScore: Double = 0.0,
-    val cScore: Double = 0.0,
-    val boost: Double = 0.0,
-    val strikeCount: Int = 0,
-    val phoneNumber: String = "",
-    val clientUpdatedAt: Long = 0L,
-    val firstStrikeLat: Double? = null,
-    val firstStrikeLng: Double? = null,
-    val firstStrikePlaceName: String = "",
-    val sTags: String = "",
-    val cTags: String = "",
-    val fTags: String = "",
-    val dType: String = "",
-    val createdAt: Timestamp? = null,
-    val updatedAt: Timestamp? = null
-)
-
-@Keep
-@IgnoreExtraProperties
-data class CloudStrikeEvent(
-    @DocumentId val documentId: String = "",
-    val localId: Long = 0L,
-    val individualLocalId: Long = 0L,
-    val individualName: String = "",
-    val year: Int = 2026,
-    val date: String = "",
-    val time: String = "",
-    val count: Int = 1,
-    val strikeType: String = "Automatic",
-    val performanceValue: Double = 0.0,
-    val notes: String = "",
-    val clientTimestamp: Long = 0L,
-    val lat: Double? = null,
-    val lng: Double? = null,
-    val placeName: String = "",
-    val regionName: String = "",
-    val firstStrike: Boolean = false,
-    val createdAt: Timestamp? = null,
-    val updatedAt: Timestamp? = null
-)
 
 object CloudModelMapper {
 

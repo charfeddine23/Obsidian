@@ -930,7 +930,7 @@ object AppUpdateManager {
             Log.w("AppUpdateManager", "Update download failed (${e.javaClass.simpleName})")
             val err = AppUpdateState.Error(
                 messageAr = "انقطع التحميل: تحقق من الاتصال وحاول مجدداً",
-                fallbackUrl = release.htmlUrl,
+                fallbackUrl = safeFallbackUrl,
                 messageEn = "Download interrupted: check your connection and try again"
             )
             _state.value = err
@@ -1214,6 +1214,7 @@ object AppUpdateManager {
         data class DifferentSignature(val installedSha1: String, val apkSha1: String) : ApkCompatibility()
         data class LowerVersionCode(val installedCode: Long, val apkCode: Long) : ApkCompatibility()
         data class PackageMismatch(val expectedPackage: String, val apkPackage: String) : ApkCompatibility()
+        data object InvalidPackage : ApkCompatibility()
     }
 
     @Suppress("DEPRECATION")
@@ -1226,7 +1227,11 @@ object AppUpdateManager {
             } else {
                 signingInfo.signingCertificateHistory
             }
-            sigs?.firstOrNull()?.toByteArray()
+            if (signingInfo.hasMultipleSigners()) {
+                sigs?.firstOrNull()?.toByteArray()
+            } else {
+                sigs?.lastOrNull()?.toByteArray()
+            }
         } else {
             info.signatures?.firstOrNull()?.toByteArray()
         } ?: return null
@@ -1256,7 +1261,7 @@ object AppUpdateManager {
                 PackageManager.GET_SIGNATURES
             }
             val archiveInfo = pm.getPackageArchiveInfo(apkFile.absolutePath, flags)
-                ?: return@runCatching ApkCompatibility.Compatible
+                ?: return@runCatching ApkCompatibility.InvalidPackage
             val apkPkg = archiveInfo.packageName.orEmpty()
             if (apkPkg.isNotBlank() && apkPkg != context.packageName) {
                 return@runCatching ApkCompatibility.PackageMismatch(context.packageName, apkPkg)
@@ -1273,7 +1278,7 @@ object AppUpdateManager {
                 return@runCatching ApkCompatibility.DifferentSignature(installedSha1, apkSha1)
             }
             ApkCompatibility.Compatible
-        }.getOrDefault(ApkCompatibility.Compatible)
+        }.getOrDefault(ApkCompatibility.InvalidPackage)
     }
 
     /**

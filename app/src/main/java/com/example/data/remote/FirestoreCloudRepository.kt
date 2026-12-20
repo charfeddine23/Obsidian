@@ -230,7 +230,17 @@ class FirestoreCloudRepository(private val appContext: Context) {
                 if (exists) {
                     awaitTask(ref.update(payload))
                 } else {
-                    awaitTask(ref.set(payload))
+                    try {
+                        awaitTask(ref.set(payload))
+                    } catch (fe: FirebaseFirestoreException) {
+                        if (fe.code == FirebaseFirestoreException.Code.ALREADY_EXISTS ||
+                            fe.code == FirebaseFirestoreException.Code.PERMISSION_DENIED
+                        ) {
+                            awaitTask(ref.update(CloudModelMapper.individualToMap(individual, includeCreatedAt = false)))
+                        } else {
+                            throw fe
+                        }
+                    }
                 }
                 markKnown(uid, knownIndividualIds, docId)
             }
@@ -298,7 +308,17 @@ class FirestoreCloudRepository(private val appContext: Context) {
                 if (exists) {
                     awaitTask(ref.update(payload))
                 } else {
-                    awaitTask(ref.set(payload))
+                    try {
+                        awaitTask(ref.set(payload))
+                    } catch (fe: FirebaseFirestoreException) {
+                        if (fe.code == FirebaseFirestoreException.Code.ALREADY_EXISTS ||
+                            fe.code == FirebaseFirestoreException.Code.PERMISSION_DENIED
+                        ) {
+                            awaitTask(ref.update(CloudModelMapper.strikeEventToMap(event, includeCreatedAt = false)))
+                        } else {
+                            throw fe
+                        }
+                    }
                 }
                 markKnown(uid, knownEventIds, docId)
             }
@@ -464,7 +484,25 @@ class FirestoreCloudRepository(private val appContext: Context) {
                 if (exists) {
                     awaitTask(ref.update(data))
                 } else {
-                    awaitTask(ref.set(data))
+                    try {
+                        awaitTask(ref.set(data))
+                    } catch (fe: FirebaseFirestoreException) {
+                        if (fe.code == FirebaseFirestoreException.Code.ALREADY_EXISTS ||
+                            fe.code == FirebaseFirestoreException.Code.PERMISSION_DENIED
+                        ) {
+                            awaitTask(
+                                ref.update(
+                                    CloudModelMapper.cloudStateToMap(
+                                        stateType = stateType,
+                                        payloadJson = jsonPayload,
+                                        includeCreatedAt = false
+                                    )
+                                )
+                            )
+                        } else {
+                            throw fe
+                        }
+                    }
                 }
                 markKnown(uid, knownStateIds, stateType)
             }
@@ -788,6 +826,92 @@ class FirestoreCloudRepository(private val appContext: Context) {
                 "ar" -> "فشل استيراد البيانات من السحابة: ${e.localizedMessage ?: "خطأ في الاتصال"}"
                 "fr" -> "Échec de restauration cloud : ${e.localizedMessage ?: "Erreur réseau"}"
                 else -> "Failed to restore from cloud: ${e.localizedMessage ?: "Network error"}"
+            }
+            CloudSyncResult(success = false, message = errMsg)
+        }
+    }
+
+    /**
+     * Pulls only the specified collections (`individuals`, `strike_events`, `cloud_states`)
+     * so single-collection realtime listener updates do not re-download unrelated collections.
+     */
+    suspend fun pullCollectionsFromCloud(
+        collections: Set<String>,
+        localRepo: IndividualRepository,
+        lang: String = "ar"
+    ): CloudSyncResult = withContext(Dispatchers.IO) {
+        if (collections.isEmpty()) return@withContext CloudSyncResult(success = true)
+        if (collections.containsAll(setOf("individuals", "strike_events", "cloud_states"))) {
+            return@withContext pullFullBackupFromCloud(
+                localRepo = localRepo,
+                replaceExisting = true,
+                lang = lang,
+                clearLocalIfCloudEmpty = true
+            )
+        }
+        try {
+            val uid = requireUserId()
+            var indsCount = 0
+            var evtsCount = 0
+            var statesCount = 0
+
+            if ("individuals" in collections) {
+                val indSnap = awaitTask(individualsCol(uid).get(Source.SERVER))
+                replaceKnown(uid, knownIndividualIds, indSnap.documents.map { it.id })
+                val individuals = indSnap.documents.mapNotNull { doc ->
+                    val data = doc.getData(DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) ?: return@mapNotNull null
+                    CloudModelMapper.mapToIndividual(data)
+                }
+                localRepo.replaceIndividuals(individuals)
+                indsCount = individuals.size
+            }
+            if ("strike_events" in collections) {
+                val evtSnap = awaitTask(strikeEventsCol(uid).get(Source.SERVER))
+                replaceKnown(uid, knownEventIds, evtSnap.documents.map { it.id })
+                val strikeEvents = evtSnap.documents.mapNotNull { doc ->
+                    val data = doc.getData(DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) ?: return@mapNotNull null
+                    CloudModelMapper.mapToStrikeEvent(data)
+                }
+                localRepo.replaceStrikeEvents(strikeEvents)
+                evtsCount = strikeEvents.size
+            }
+            if ("cloud_states" in collections) {
+                val stateSnap = awaitTask(cloudStatesCol(uid).get(Source.SERVER))
+                replaceKnown(uid, knownStateIds, stateSnap.documents.map { it.id })
+                val statesMap = linkedMapOf<String, JSONObject>()
+                for (doc in stateSnap.documents) {
+                    val data = doc.getData(DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) ?: continue
+                    val payload = data["payload"] as? Map<*, *> ?: continue
+                    statesMap[doc.id] = CloudModelMapper.firestoreMapToJsonObject(payload)
+                }
+                if (statesMap.isNotEmpty()) {
+                    applyStatesToLocalManagers(statesMap, replaceExisting = true)
+                }
+                statesCount = statesMap.size
+            }
+
+            val prefs = SecurityPreferences(appContext)
+            prefs.lastCloudSyncAtMillis = System.currentTimeMillis()
+            prefs.lastCloudUid = uid
+
+            CloudSyncResult(
+                success = true,
+                individualsCount = indsCount,
+                strikeEventsCount = evtsCount,
+                statesCount = statesCount,
+                restoredFromCloud = true,
+                cloudWasEmpty = false,
+                message = ""
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val uidForLog = currentUidOrNull() ?: "anonymous"
+            FirestoreErrorHandler.logFirestoreError(e, OperationType.GET, "users/$uidForLog")
+            val errMsg = when (lang) {
+                "ar" -> "فشل التحديث اللحظي من السحابة: ${e.localizedMessage ?: "خطأ في الاتصال"}"
+                "fr" -> "Échec de la mise à jour cloud : ${e.localizedMessage ?: "Erreur réseau"}"
+                else -> "Realtime cloud pull failed: ${e.localizedMessage ?: "Network error"}"
             }
             CloudSyncResult(success = false, message = errMsg)
         }

@@ -38,9 +38,13 @@ jobs:
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD || 'strikepulse2026' }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || 'strikepulse2026' }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          if [ -z "${STORE_PASSWORD:-}" ] || [ -z "${KEY_PASSWORD:-}" ]; then
+            echo "::error::Missing STORE_PASSWORD or KEY_PASSWORD GitHub Secret. Configure both in Repository Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
           # 1. Ensure .env exists for Secrets Gradle plugin (never delete existing .env)
           if [ ! -f ".env" ]; then
             cp .env.example .env 2>/dev/null || touch .env
@@ -116,13 +120,15 @@ jobs:
       - name: Build Release APK with Gradle
         run: |
           export KEYSTORE_PATH="${KEYSTORE_PATH:-$GITHUB_WORKSPACE/my-upload-key.jks}"
-          export STORE_PASSWORD="${STORE_PASSWORD:-strikepulse2026}"
-          export KEY_PASSWORD="${KEY_PASSWORD:-strikepulse2026}"
+          if [ -z "${STORE_PASSWORD:-}" ] || [ -z "${KEY_PASSWORD:-}" ]; then
+            echo "::error::Missing STORE_PASSWORD or KEY_PASSWORD GitHub Secret."
+            exit 1
+          fi
           ./gradlew assembleRelease -PversionCode=${{ github.run_number }} -PversionName=${{ steps.versioning.outputs.version_name }} -Djava.awt.headless=true --stacktrace
         env:
           KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD || 'strikepulse2026' }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || 'strikepulse2026' }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
 
       - name: Locate and Rename APK
         id: find_apk
@@ -148,7 +154,7 @@ jobs:
       - name: Extract Signing Fingerprints (for Firebase Console)
         id: cert_info
         env:
-          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD || 'strikepulse2026' }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
         run: |
           if [ -s "my-upload-key.jks" ]; then
             CERT_OUT=$(keytool -list -v -keystore my-upload-key.jks -alias upload -storepass "$STORE_PASSWORD" 2>/dev/null || true)

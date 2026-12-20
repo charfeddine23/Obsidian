@@ -312,12 +312,12 @@ object GoogleAuthManager {
             val certBytes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                 val info = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
                 val signingInfo = info.signingInfo ?: return@runCatching null
-                val sigs = if (signingInfo.hasMultipleSigners()) {
-                    signingInfo.apkContentsSigners
+                val certBytes = if (signingInfo.hasMultipleSigners()) {
+                    signingInfo.apkContentsSigners?.firstOrNull()?.toByteArray()
                 } else {
-                    signingInfo.signingCertificateHistory
+                    signingInfo.signingCertificateHistory?.lastOrNull()?.toByteArray()
                 }
-                sigs?.firstOrNull()?.toByteArray()
+                certBytes
             } else {
                 val info = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNATURES)
                 info.signatures?.firstOrNull()?.toByteArray()

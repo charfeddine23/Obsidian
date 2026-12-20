@@ -47,7 +47,7 @@ class IncomingCallReceiver : BroadcastReceiver() {
             if (!incomingNumber.isNullOrBlank()) {
                 val pendingResult = goAsync()
                 val appContext = context.applicationContext
-                CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                receiverScope.launch {
                     try {
                         val completed = withTimeoutOrNull(8_000L) {
                             val db = AppDatabase.getDatabase(appContext)
@@ -77,5 +77,6 @@ class IncomingCallReceiver : BroadcastReceiver() {
 
     companion object {
         private const val TAG = "IncomingCallReceiver"
+        private val receiverScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     }
 }

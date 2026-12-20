@@ -12,6 +12,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import androidx.room.withTransaction
 import com.example.BuildConfig
 import com.example.data.backup.BackupManager
 import com.example.data.backup.BackupResult
@@ -43,6 +44,7 @@ import com.example.data.update.GitHubReleaseInfo
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -159,12 +161,24 @@ class IndividualViewModel(
     private val pendingUpsertIndividualIds = LinkedHashSet<Long>()
     private val pendingUpsertEventIds = LinkedHashSet<Long>()
     private val pendingDeleteEventIds = LinkedHashSet<Long>()
+    private val pendingDeleteIndividualEvents = LinkedHashMap<Long, List<Long>>()
     private var pendingSubsystemsDirty: Boolean = false
+    private val dirtyRealtimeCollections = LinkedHashSet<String>()
 
     @Volatile
     private var isSigningOutSession: Boolean = false
-    @Volatile
-    private var isApplyingCloudSnapshot: Boolean = false
+    private val cloudSnapshotApplyDepth = AtomicInteger(0)
+    private val isApplyingCloudSnapshot: Boolean
+        get() = cloudSnapshotApplyDepth.get() > 0
+
+    private fun beginApplyingCloudSnapshot() {
+        cloudSnapshotApplyDepth.incrementAndGet()
+    }
+
+    private fun endApplyingCloudSnapshot() {
+        cloudSnapshotApplyDepth.updateAndGet { current -> (current - 1).coerceAtLeast(0) }
+    }
+
     @Volatile
     private var suppressCloudAutoSyncUntilMillis: Long = 0L
     @Volatile
@@ -268,7 +282,9 @@ class IndividualViewModel(
             pendingUpsertIndividualIds.clear()
             pendingUpsertEventIds.clear()
             pendingDeleteEventIds.clear()
+            pendingDeleteIndividualEvents.clear()
             pendingSubsystemsDirty = false
+            dirtyRealtimeCollections.clear()
         }
         cloudRetryJob?.cancel()
         cloudRetryJob = null
@@ -278,6 +294,7 @@ class IndividualViewModel(
         individualIds: Collection<Long> = emptyList(),
         eventIds: Collection<Long> = emptyList(),
         deleteEventIds: Collection<Long> = emptyList(),
+        deleteIndividualEvents: Map<Long, List<Long>> = emptyMap(),
         subsystemsDirty: Boolean = false
     ) {
         if (!_isNetworkOnline.value || isOfflineBlanked || isSigningOutSession) return
@@ -285,6 +302,12 @@ class IndividualViewModel(
             pendingUpsertIndividualIds.addAll(individualIds.filter { it > 0L })
             pendingUpsertEventIds.addAll(eventIds.filter { it > 0L })
             pendingDeleteEventIds.addAll(deleteEventIds.filter { it > 0L })
+            deleteIndividualEvents.forEach { (indId, evIds) ->
+                if (indId > 0L) {
+                    val existing = pendingDeleteIndividualEvents[indId].orEmpty()
+                    pendingDeleteIndividualEvents[indId] = (existing + evIds.filter { it > 0L }).distinct()
+                }
+            }
             if (subsystemsDirty) pendingSubsystemsDirty = true
         }
         schedulePendingCloudRetryLocked()
@@ -306,18 +329,21 @@ class IndividualViewModel(
         val indIds: List<Long>
         val evtIds: List<Long>
         val delIds: List<Long>
+        val delInds: Map<Long, List<Long>>
         val subDirty: Boolean
         synchronized(retryLock) {
             indIds = pendingUpsertIndividualIds.toList()
             evtIds = pendingUpsertEventIds.toList()
             delIds = pendingDeleteEventIds.toList()
+            delInds = pendingDeleteIndividualEvents.toMap()
             subDirty = pendingSubsystemsDirty
             pendingUpsertIndividualIds.clear()
             pendingUpsertEventIds.clear()
             pendingDeleteEventIds.clear()
+            pendingDeleteIndividualEvents.clear()
             pendingSubsystemsDirty = false
         }
-        if (indIds.isEmpty() && evtIds.isEmpty() && delIds.isEmpty() && !subDirty) return
+        if (indIds.isEmpty() && evtIds.isEmpty() && delIds.isEmpty() && delInds.isEmpty() && !subDirty) return
 
         val inds = indIds.mapNotNull { repository.getIndividualById(it) }
         val evts = if (evtIds.isNotEmpty()) repository.getStrikeEventsByIds(evtIds) else emptyList()
@@ -336,6 +362,15 @@ class IndividualViewModel(
             if (!ok) {
                 allOk = false
                 enqueueCloudRetry(deleteEventIds = listOf(delId))
+            } else {
+                lastLocalCloudWriteCompletedAtMillis = System.currentTimeMillis()
+            }
+        }
+        for ((delIndId, delEvIds) in delInds) {
+            val ok = repo.deleteIndividualAndEvents(delIndId, delEvIds)
+            if (!ok) {
+                allOk = false
+                enqueueCloudRetry(deleteIndividualEvents = mapOf(delIndId to delEvIds))
             } else {
                 lastLocalCloudWriteCompletedAtMillis = System.currentTimeMillis()
             }
@@ -375,7 +410,7 @@ class IndividualViewModel(
         cloudRepository?.clearKnownIdsCache()
         syncedSessionUid = null
         suppressCloudAutoSyncUntilMillis = System.currentTimeMillis() + 6_000L
-        isApplyingCloudSnapshot = true
+        beginApplyingCloudSnapshot()
         try {
             FlameManager.clearForOfflineState(appCtx)
             ProfileManager.clearForOfflineState(appCtx)
@@ -383,7 +418,7 @@ class IndividualViewModel(
             XpCalculationEngine.clearForOfflineState(appCtx)
             KnowledgeGraphManager.clearForOfflineState(appCtx)
         } finally {
-            isApplyingCloudSnapshot = false
+            endApplyingCloudSnapshot()
         }
         _selectedStrikeId.value = null
         _personAId.value = null
@@ -420,26 +455,34 @@ class IndividualViewModel(
     private fun startCloudRealtimeSync(uid: String) {
         val repo = cloudRepository ?: return
         detachRealtimeListeners?.invoke()
-        detachRealtimeListeners = repo.startRealtimeListeners(uid) { _ ->
+        detachRealtimeListeners = repo.startRealtimeListeners(uid) { collectionName ->
             if (!_isNetworkOnline.value || isOfflineBlanked || isSigningOutSession) return@startRealtimeListeners
             if (System.currentTimeMillis() - lastLocalCloudWriteCompletedAtMillis < 2_500L) return@startRealtimeListeners
+            synchronized(retryLock) {
+                dirtyRealtimeCollections.add(collectionName)
+            }
             realtimePullDebounceJob?.cancel()
             realtimePullDebounceJob = viewModelScope.launch {
                 delay(650L)
                 if (!_isNetworkOnline.value || isOfflineBlanked || isSigningOutSession) return@launch
                 if (System.currentTimeMillis() - lastLocalCloudWriteCompletedAtMillis < 2_500L) return@launch
+                val changedCollections = synchronized(retryLock) {
+                    dirtyRealtimeCollections.toSet().also { dirtyRealtimeCollections.clear() }
+                }
+                if (changedCollections.isEmpty()) return@launch
+                beginApplyingCloudSnapshot()
                 try {
-                    isApplyingCloudSnapshot = true
                     suppressCloudAutoSyncUntilMillis = System.currentTimeMillis() + 4_000L
-                    val pullResult = repo.pullFullBackupFromCloud(
+                    val pullResult = repo.pullCollectionsFromCloud(
+                        collections = changedCollections,
                         localRepo = repository,
-                        replaceExisting = true,
-                        lang = currentLanguage.value,
-                        clearLocalIfCloudEmpty = true
+                        lang = currentLanguage.value
                     )
                     if (pullResult.success && _isNetworkOnline.value && !isOfflineBlanked) {
                         suppressCloudAutoSyncUntilMillis = System.currentTimeMillis() + 3_000L
-                        refreshLocalPreferencesIntoState()
+                        if ("cloud_states" in changedCollections) {
+                            refreshLocalPreferencesIntoState()
+                        }
                         withContext(Dispatchers.IO) {
                             syncTelemetryWithEngine(
                                 recalculateExactIfDated = false,
@@ -449,10 +492,11 @@ class IndividualViewModel(
                         }
                         val ts = securityPrefs.lastCloudSyncAtMillis.takeIf { it > 0L } ?: System.currentTimeMillis()
                         lastCloudSyncAtMillis.value = ts
+                        val currentSynced = _cloudSyncStatus.value as? CloudSyncStatus.Synced
                         _cloudSyncStatus.value = CloudSyncStatus.Synced(
                             syncedAtMillis = ts,
-                            individualsCount = pullResult.individualsCount,
-                            strikeEventsCount = pullResult.strikeEventsCount,
+                            individualsCount = if ("individuals" in changedCollections) pullResult.individualsCount else (currentSynced?.individualsCount ?: pullResult.individualsCount),
+                            strikeEventsCount = if ("strike_events" in changedCollections) pullResult.strikeEventsCount else (currentSynced?.strikeEventsCount ?: pullResult.strikeEventsCount),
                             message = pullResult.message
                         )
                     }
@@ -461,7 +505,7 @@ class IndividualViewModel(
                 } catch (t: Throwable) {
                     Log.w("IndividualViewModel", "Realtime cloud pull failed", t)
                 } finally {
-                    isApplyingCloudSnapshot = false
+                    endApplyingCloudSnapshot()
                 }
             }
         }
@@ -502,8 +546,8 @@ class IndividualViewModel(
                     else -> "Syncing account data…"
                 }
             )
+            beginApplyingCloudSnapshot()
             try {
-                isApplyingCloudSnapshot = true
                 suppressCloudAutoSyncUntilMillis = System.currentTimeMillis() + 4_000L
                 val result = repo.initialSyncOnSignIn(repository, currentLanguage.value)
                 if (isSigningOutSession || !_isNetworkOnline.value || isOfflineBlanked) return@launch
@@ -584,7 +628,7 @@ class IndividualViewModel(
                 Log.w("IndividualViewModel", "onUserAuthenticated failed", t)
                 _cloudSyncStatus.value = CloudSyncStatus.Error(t.localizedMessage ?: "Cloud sync error")
             } finally {
-                isApplyingCloudSnapshot = false
+                endApplyingCloudSnapshot()
             }
         }
     }
@@ -706,7 +750,7 @@ class IndividualViewModel(
     suspend fun wipeAllLocalDataAfterSignOut() {
         val appCtx = getApplication<Application>()
         prepareForSignOut()
-        isApplyingCloudSnapshot = true
+        beginApplyingCloudSnapshot()
         try {
             withContext(Dispatchers.IO) {
                 repository.clearAllLocalRecords()
@@ -740,7 +784,7 @@ class IndividualViewModel(
             refreshLocalPreferencesIntoState()
             _cloudSyncStatus.value = CloudSyncStatus.Idle
         } finally {
-            isApplyingCloudSnapshot = false
+            endApplyingCloudSnapshot()
         }
     }
 
@@ -851,8 +895,8 @@ class IndividualViewModel(
         }
         manualCloudRestoreJob?.cancel()
         manualCloudRestoreJob = viewModelScope.launch {
+            beginApplyingCloudSnapshot()
             try {
-                isApplyingCloudSnapshot = true
                 _cloudSyncStatus.value = CloudSyncStatus.Syncing(
                     when (currentLanguage.value) {
                         "ar" -> "جاري الاستعادة من سحابة Firebase…"
@@ -897,7 +941,7 @@ class IndividualViewModel(
                 _cloudSyncStatus.value = CloudSyncStatus.Error(errMsg)
                 emitMessage(errMsg)
             } finally {
-                isApplyingCloudSnapshot = false
+                endApplyingCloudSnapshot()
             }
         }
     }
@@ -2337,9 +2381,11 @@ class IndividualViewModel(
 
     fun installAppUpdate(apkFile: File) {
         val ctx = getApplication<Application>()
-        val compatibility = AppUpdateManager.checkApkCompatibility(ctx, apkFile)
-        if (compatibility !is AppUpdateManager.ApkCompatibility.Compatible) {
-            viewModelScope.launch {
+        viewModelScope.launch {
+            val compatibility = withContext(Dispatchers.IO) {
+                AppUpdateManager.checkApkCompatibility(ctx, apkFile)
+            }
+            if (compatibility !is AppUpdateManager.ApkCompatibility.Compatible) {
                 val msg = when (compatibility) {
                     is AppUpdateManager.ApkCompatibility.DifferentSignature -> when (currentLanguage.value) {
                         "ar" -> "لا يمكن التثبيت فوق النسخة القديمة لأن التحديث موقّع بمفتاح مختلف. احذف النسخة الحالية أولاً ثم ثبّت الجديدة."
@@ -2356,16 +2402,19 @@ class IndividualViewModel(
                         "fr" -> "Le paquet de mise à jour (${compatibility.apkPackage}) ne correspond pas à l'application installée."
                         else -> "Update package (${compatibility.apkPackage}) does not match installed app."
                     }
+                    is AppUpdateManager.ApkCompatibility.InvalidPackage -> when (currentLanguage.value) {
+                        "ar" -> "ملف التحديث تالف أو غير صالح للتثبيت. أعد تنزيل التحديث."
+                        "fr" -> "Le fichier APK de mise à jour est corrompu ou invalide. Téléchargez-le à nouveau."
+                        else -> "Update APK file is corrupted or unreadable. Please download the update again."
+                    }
                     is AppUpdateManager.ApkCompatibility.Compatible -> ""
                 }
                 if (msg.isNotBlank()) emitMessage(msg)
+                return@launch
             }
-            return
-        }
 
-        val launched = AppUpdateManager.installDownloadedApk(ctx, apkFile)
-        if (!launched) {
-            viewModelScope.launch {
+            val launched = AppUpdateManager.installDownloadedApk(ctx, apkFile)
+            if (!launched) {
                 val msg = when (currentLanguage.value) {
                     "ar" -> "يرجى تفعيل إذن تثبيت التطبيقات ثم الضغط على «تثبيت التحديث الآن»"
                     "fr" -> "Veuillez autoriser l'installation d'applications puis réessayer"
@@ -3023,7 +3072,11 @@ class IndividualViewModel(
                 ?.let { repo ->
                     withContext(Dispatchers.IO) {
                         val ok = repo.deleteIndividualAndEvents(individual.id, eventIds)
-                        if (ok) lastLocalCloudWriteCompletedAtMillis = System.currentTimeMillis()
+                        if (ok) {
+                            lastLocalCloudWriteCompletedAtMillis = System.currentTimeMillis()
+                        } else {
+                            enqueueCloudRetry(deleteIndividualEvents = mapOf(individual.id to eventIds))
+                        }
                     }
                 }
             if (_selectedStrikeId.value == individual.id) {
@@ -3834,7 +3887,11 @@ class IndividualViewModel(
                 @Suppress("UNCHECKED_CAST")
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
                     val db = AppDatabase.getDatabase(application)
-                    val repository = IndividualRepository(db.individualDao(), db.strikeEventDao())
+                    val repository = IndividualRepository(
+                        dao = db.individualDao(),
+                        strikeEventDao = db.strikeEventDao(),
+                        runInTransaction = { block -> db.withTransaction { block() } }
+                    )
                     val cloudRepository = FirestoreCloudRepository(application.applicationContext)
                     return IndividualViewModel(application, repository, cloudRepository) as T
                 }

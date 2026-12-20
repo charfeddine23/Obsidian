@@ -15,7 +15,8 @@ import java.util.Locale
 
 class IndividualRepository(
     private val dao: IndividualDao,
-    private val strikeEventDao: StrikeEventDao
+    private val strikeEventDao: StrikeEventDao,
+    private val runInTransaction: suspend (suspend () -> Unit) -> Unit = { block -> block() }
 ) {
     companion object {
         const val MAX_LITERAL_RECENT_STRIKES = 10_000
@@ -243,14 +244,20 @@ class IndividualRepository(
         val existingCount = strikeEventDao.getCount()
         var remainingLiteralBudget = (MAX_LITERAL_RECENT_STRIKES - existingCount).coerceAtLeast(0)
 
-        val eventsToInsert = mutableListOf<StrikeEvent>()
+        val batchBuffer = ArrayList<StrikeEvent>(DB_INSERT_CHUNK_SIZE)
+        suspend fun flushBuffer() {
+            if (batchBuffer.isNotEmpty()) {
+                strikeEventDao.insertAll(batchBuffer.toList())
+                batchBuffer.clear()
+            }
+        }
         for ((year, rawCount) in historicalEntries.sortedByDescending { it.first }) {
             if (rawCount <= 0) continue
             val takeLiteral = minOf(rawCount, remainingLiteralBudget)
             val overflowCount = rawCount - takeLiteral
             val yearBaseMillis = nowMillis - ((currentYear - year).coerceAtLeast(0) * 31_536_000_000L)
             for (idx in 0 until takeLiteral) {
-                eventsToInsert.add(
+                batchBuffer.add(
                     StrikeEvent(
                         individualId = individualId,
                         individualName = name,
@@ -268,9 +275,12 @@ class IndividualRepository(
                         timestamp = yearBaseMillis + idx
                     )
                 )
+                if (batchBuffer.size >= DB_INSERT_CHUNK_SIZE) {
+                    flushBuffer()
+                }
             }
             if (overflowCount > 0) {
-                eventsToInsert.add(
+                batchBuffer.add(
                     StrikeEvent(
                         individualId = individualId,
                         individualName = name,
@@ -288,14 +298,13 @@ class IndividualRepository(
                         timestamp = yearBaseMillis + takeLiteral
                     )
                 )
+                if (batchBuffer.size >= DB_INSERT_CHUNK_SIZE) {
+                    flushBuffer()
+                }
             }
             remainingLiteralBudget = (remainingLiteralBudget - takeLiteral).coerceAtLeast(0)
         }
-        if (eventsToInsert.isNotEmpty()) {
-            eventsToInsert.chunked(DB_INSERT_CHUNK_SIZE).forEach { chunk ->
-                strikeEventDao.insertAll(chunk)
-            }
-        }
+        flushBuffer()
     }
 
     /**
@@ -453,15 +462,33 @@ class IndividualRepository(
         strikeEvents: List<StrikeEvent>,
         replaceExisting: Boolean
     ): Pair<Int, Int> {
-        if (replaceExisting) {
-            dao.clearAll()
-            strikeEventDao.clearAll()
-        }
-        dao.insertAll(individuals)
-        strikeEvents.chunked(DB_INSERT_CHUNK_SIZE).forEach { chunk ->
-            strikeEventDao.insertAll(chunk)
+        runInTransaction {
+            if (replaceExisting) {
+                dao.clearAll()
+                strikeEventDao.clearAll()
+            }
+            dao.insertAll(individuals)
+            strikeEvents.chunked(DB_INSERT_CHUNK_SIZE).forEach { chunk ->
+                strikeEventDao.insertAll(chunk)
+            }
         }
         return Pair(individuals.size, strikeEvents.size)
+    }
+
+    suspend fun replaceIndividuals(individuals: List<Individual>) {
+        runInTransaction {
+            dao.clearAll()
+            dao.insertAll(individuals)
+        }
+    }
+
+    suspend fun replaceStrikeEvents(strikeEvents: List<StrikeEvent>) {
+        runInTransaction {
+            strikeEventDao.clearAll()
+            strikeEvents.chunked(DB_INSERT_CHUNK_SIZE).forEach { chunk ->
+                strikeEventDao.insertAll(chunk)
+            }
+        }
     }
 
     suspend fun clearAllLocalRecords() {
