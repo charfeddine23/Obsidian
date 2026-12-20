@@ -46,12 +46,12 @@ jobs:
             cp .env.example .env 2>/dev/null || touch .env
           fi
 
-          # 1b. Never delete or overwrite app/google-services.json if present; restore from secret only if missing
-          if [ -s "app/google-services.json" ]; then
-            echo "Preserving existing app/google-services.json."
-          elif [ -n "${GOOGLE_SERVICES_JSON:-}" ]; then
-            echo "Restoring app/google-services.json from GOOGLE_SERVICES_JSON secret..."
+          # 1b. Prefer GOOGLE_SERVICES_JSON secret when provided; otherwise preserve existing app/google-services.json
+          if [ -n "${GOOGLE_SERVICES_JSON:-}" ]; then
+            echo "Writing app/google-services.json from GOOGLE_SERVICES_JSON secret..."
             printf '%s\n' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+          elif [ -s "app/google-services.json" ]; then
+            echo "Preserving existing app/google-services.json."
           fi
 
           # 2. Restore permanent release keystore from GitHub Secret (preferred) or local base64 file
