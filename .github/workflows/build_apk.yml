@@ -37,6 +37,9 @@ jobs:
       - name: Prepare Keystore & Build Environment
         env:
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD || 'strikepulse2026' }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || 'strikepulse2026' }}
         run: |
           # 1. Ensure .env exists for Secrets Gradle plugin (never delete existing .env)
           if [ ! -f ".env" ]; then
@@ -51,8 +54,11 @@ jobs:
             printf '%s\n' "$GOOGLE_SERVICES_JSON" > app/google-services.json
           fi
 
-          # 2. Restore permanent release keystore from base64 if needed
-          if [ -f "my-upload-key.jks.base64" ] && [ ! -s "my-upload-key.jks" ]; then
+          # 2. Restore permanent release keystore from GitHub Secret (preferred) or local base64 file
+          if [ -n "${KEYSTORE_BASE64:-}" ] && [ ! -s "my-upload-key.jks" ]; then
+            echo "Restoring my-upload-key.jks from KEYSTORE_BASE64 secret..."
+            printf '%s' "$KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > my-upload-key.jks
+          elif [ -f "my-upload-key.jks.base64" ] && [ ! -s "my-upload-key.jks" ]; then
             echo "Restoring my-upload-key.jks from base64..."
             base64 -d my-upload-key.jks.base64 > my-upload-key.jks 2>/dev/null || true
           fi
@@ -65,8 +71,8 @@ jobs:
 
           # 4. Generate fallback release keystore if missing
           if [ ! -f "my-upload-key.jks" ] || [ ! -s "my-upload-key.jks" ]; then
-            echo "Generating fallback my-upload-key.jks..."
-            keytool -genkey -v -keystore my-upload-key.jks -storepass strikepulse2026 -alias upload -keypass strikepulse2026 -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=StrikePulse,OU=Development,O=Charfeddine,L=Algiers,ST=Algiers,C=DZ"
+            echo "WARNING: KEYSTORE_BASE64 secret not set. Generating temporary my-upload-key.jks (SHA-1 will change every build!)."
+            keytool -genkey -v -keystore my-upload-key.jks -storepass "$STORE_PASSWORD" -alias upload -keypass "$KEY_PASSWORD" -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=StrikePulse,OU=Development,O=Charfeddine,L=Algiers,ST=Algiers,C=DZ"
           fi
 
           # 5. Generate fallback debug.keystore if missing or empty
@@ -131,6 +137,26 @@ jobs:
           echo "Renamed for release: $RELEASE_APK"
           echo "apk_path=${RELEASE_APK}" >> "$GITHUB_OUTPUT"
 
+      - name: Extract Signing Fingerprints (for Firebase Console)
+        id: cert_info
+        env:
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD || 'strikepulse2026' }}
+        run: |
+          if [ -s "my-upload-key.jks" ]; then
+            CERT_OUT=$(keytool -list -v -keystore my-upload-key.jks -alias upload -storepass "$STORE_PASSWORD" 2>/dev/null || true)
+          else
+            CERT_OUT=$(keytool -printcert -jarfile "${{ steps.find_apk.outputs.apk_path }}" 2>/dev/null || true)
+          fi
+          SHA1=$(echo "$CERT_OUT" | grep -m1 -E "SHA1:|SHA-1:" | sed -E 's/.*(SHA1:|SHA-1:)[[:space:]]*//' | tr -d '\r')
+          SHA256=$(echo "$CERT_OUT" | grep -m1 -E "SHA256:|SHA-256:" | sed -E 's/.*(SHA256:|SHA-256:)[[:space:]]*//' | tr -d '\r')
+          echo "sha1=${SHA1:-Unavailable}" >> "$GITHUB_OUTPUT"
+          echo "sha256=${SHA256:-Unavailable}" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Signing Fingerprints (copy to Firebase Console)"
+            echo "- **SHA-1:** \`${SHA1:-Unavailable}\`"
+            echo "- **SHA-256:** \`${SHA256:-Unavailable}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Prune Old Workflow Artifacts to Free Storage Quota
         continue-on-error: true
         run: |
@@ -176,6 +202,10 @@ jobs:
             - **Developer**: Developed by Charfeddine Kahlessenane
             - **Commit**: `${{ steps.versioning.outputs.commit_short }}` (`${{ github.sha }}`)
             - **Date**: $(date -u '+%Y-%m-%d %H:%M UTC')
+
+            ### 🔑 Signing Fingerprints (Firebase Console)
+            - **SHA-1**: `${{ steps.cert_info.outputs.sha1 }}`
+            - **SHA-256**: `${{ steps.cert_info.outputs.sha256 }}`
 
             ### ✨ Features Included
             - 📊 **Dynamic Auto-calculations**: Size (Length × Width), Boost, and Score (Boost × Strike).
