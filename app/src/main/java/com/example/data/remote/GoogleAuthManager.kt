@@ -128,21 +128,24 @@ object GoogleAuthManager {
         } catch (e: GetCredentialCancellationException) {
             val detail = extractCredentialErrorDetail(e.errorMessage, e.message)
             Log.w(TAG, "Google Sign-In flow cancelled or dismissed: type=${e.type}, detail=$detail", e)
-            if (isConfigurationOrPlayServicesAbort(detail)) {
-                GoogleAuthOutcome.Error(
+            when {
+                isNetworkError(detail) -> GoogleAuthOutcome.Error(
+                    localizedAuthError(lang, "network_error", detail),
+                    e
+                )
+                isConfigurationOrPlayServicesAbort(detail) -> GoogleAuthOutcome.Error(
                     localizedAuthError(lang, "config_mismatch", detail),
                     e
                 )
-            } else {
-                GoogleAuthOutcome.Cancelled(detail)
+                else -> GoogleAuthOutcome.Cancelled(detail)
             }
         } catch (e: GetCredentialException) {
             val detail = extractCredentialErrorDetail(e.errorMessage, e.localizedMessage, e.message, e.type)
             Log.e(TAG, "CredentialManager error: ${e.type} / $detail", e)
-            val errorCode = if (isConfigurationOrPlayServicesAbort(detail)) {
-                "config_mismatch"
-            } else {
-                "credential_failed"
+            val errorCode = when {
+                isNetworkError(detail) -> "network_error"
+                isConfigurationOrPlayServicesAbort(detail) -> "config_mismatch"
+                else -> "credential_failed"
             }
             GoogleAuthOutcome.Error(localizedAuthError(lang, errorCode, detail), e)
         } catch (e: Exception) {
@@ -176,10 +179,16 @@ object GoogleAuthManager {
         } catch (e: GetCredentialCancellationException) {
             val detail = extractCredentialErrorDetail(e.errorMessage, e.message)
             Log.w(TAG, "Fallback Google Sign-In cancelled or dismissed: $detail", e)
-            if (isConfigurationOrPlayServicesAbort(detail)) {
-                GoogleAuthOutcome.Error(localizedAuthError(lang, "config_mismatch", detail), e)
-            } else {
-                GoogleAuthOutcome.Cancelled(detail)
+            when {
+                isNetworkError(detail) -> GoogleAuthOutcome.Error(
+                    localizedAuthError(lang, "network_error", detail),
+                    e
+                )
+                isConfigurationOrPlayServicesAbort(detail) -> GoogleAuthOutcome.Error(
+                    localizedAuthError(lang, "config_mismatch", detail),
+                    e
+                )
+                else -> GoogleAuthOutcome.Cancelled(detail)
             }
         } catch (e: NoCredentialException) {
             Log.w(TAG, "No Google account available on device", e)
@@ -187,10 +196,10 @@ object GoogleAuthManager {
         } catch (e: GetCredentialException) {
             val detail = extractCredentialErrorDetail(e.errorMessage, e.localizedMessage, e.message, e.type)
             Log.e(TAG, "Fallback CredentialManager error: ${e.type} / $detail", e)
-            val errorCode = if (isConfigurationOrPlayServicesAbort(detail)) {
-                "config_mismatch"
-            } else {
-                "credential_failed"
+            val errorCode = when {
+                isNetworkError(detail) -> "network_error"
+                isConfigurationOrPlayServicesAbort(detail) -> "config_mismatch"
+                else -> "credential_failed"
             }
             GoogleAuthOutcome.Error(localizedAuthError(lang, errorCode, detail), e)
         } catch (e: Exception) {
@@ -232,8 +241,10 @@ object GoogleAuthManager {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Firebase signInWithCredential failed", e)
+            val detail = e.localizedMessage ?: e.message
+            val errorCode = if (isNetworkError(detail)) "network_error" else "firebase_auth_failed"
             GoogleAuthOutcome.Error(
-                localizedAuthError(lang, "firebase_auth_failed", e.localizedMessage ?: e.message),
+                localizedAuthError(lang, errorCode, detail),
                 e
             )
         }
@@ -277,6 +288,20 @@ object GoogleAuthManager {
             .firstOrNull { it.isNotEmpty() }
     }
 
+    internal fun isNetworkError(detail: String?): Boolean {
+        if (detail.isNullOrBlank()) return false
+        val normalized = detail.lowercase()
+        return listOf(
+            "network",
+            "timeout",
+            "timed out",
+            "unable to resolve host",
+            "no internet",
+            "connection reset",
+            "connection refused"
+        ).any { token -> normalized.contains(token) }
+    }
+
     internal fun isConfigurationOrPlayServicesAbort(detail: String?): Boolean {
         if (detail.isNullOrBlank()) return false
         val normalized = detail.lowercase()
@@ -293,8 +318,7 @@ object GoogleAuthManager {
             "unable to get sync account",
             "cannot find",
             "client_id",
-            "oauth",
-            "network"
+            "oauth"
         ).any { token -> normalized.contains(token) }
     }
 
@@ -330,6 +354,7 @@ object GoogleAuthManager {
             "ar" -> when (code) {
                 "missing_client_id" -> "تعذّر العثور على معرّف Google Web Client في إعدادات Firebase."
                 "no_google_account" -> "لا يوجد حساب Google مسجّل على الجهاز. أضف حساباً في إعدادات الجهاز ثم أعد المحاولة."
+                "network_error" -> "تعذّر الاتصال بخدمات Google. تحقّق من الاتصال بالإنترنت ثم أعد المحاولة${if (cleanDetail.isNotBlank()) ": $cleanDetail" else "."}"
                 "config_mismatch" -> "رفضت خدمات Google المصادقة بسبب عدم تطابق بصمة SHA-1 أو إعدادات OAuth في Firebase${if (cleanDetail.isNotBlank()) ": $cleanDetail" else "."}"
                 "credential_failed" -> "تعذّر إتمام المصادقة عبر Google${if (cleanDetail.isNotBlank()) ": $cleanDetail" else "."}"
                 "unsupported_credential" -> "نوع بيانات الاعتماد غير مدعوم لتسجيل الدخول بـ Google."
@@ -341,6 +366,7 @@ object GoogleAuthManager {
             "fr" -> when (code) {
                 "missing_client_id" -> "ID client Web Google manquant dans la configuration Firebase."
                 "no_google_account" -> "Aucun compte Google configuré sur cet appareil."
+                "network_error" -> "Impossible de joindre les services Google. Vérifiez votre connexion Internet${if (cleanDetail.isNotBlank()) " : $cleanDetail" else "."}"
                 "config_mismatch" -> "Google Sign-In refusé (SHA-1 ou configuration OAuth manquante dans Firebase)${if (cleanDetail.isNotBlank()) " : $cleanDetail" else "."}"
                 "credential_failed" -> "Échec d'authentification Google${if (cleanDetail.isNotBlank()) " : $cleanDetail" else "."}"
                 "unsupported_credential" -> "Type d'identifiant non pris en charge."
@@ -352,6 +378,7 @@ object GoogleAuthManager {
             else -> when (code) {
                 "missing_client_id" -> "Google Web Client ID is missing in Firebase configuration."
                 "no_google_account" -> "No Google account found on this device. Add an account in system settings and try again."
+                "network_error" -> "Could not reach Google services. Check your internet connection and try again${if (cleanDetail.isNotBlank()) ": $cleanDetail" else "."}"
                 "config_mismatch" -> "Google Sign-In was rejected due to SHA-1 / OAuth configuration mismatch in Firebase${if (cleanDetail.isNotBlank()) ": $cleanDetail" else "."}"
                 "credential_failed" -> "Google Sign-In failed${if (cleanDetail.isNotBlank()) ": $cleanDetail" else "."}"
                 "unsupported_credential" -> "Unsupported credential type for Google Sign-In."
