@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.PersonOff
 import androidx.compose.material.icons.filled.Straighten
 import androidx.compose.material.icons.filled.Whatshot
@@ -54,7 +56,11 @@ import com.example.R
 import com.example.data.model.StrikeEvent
 import com.example.data.repository.IndividualRepository
 import com.example.ui.components.GlassTypeBadge
+import com.example.ui.components.StrikerDossierAmbientPageWash
+import com.example.ui.components.StrikerDossierBackground
+import com.example.ui.components.StrikerDossierBackgroundsDialog
 import com.example.ui.components.StrikerStatusBadge
+import com.example.ui.components.evaluateStrikerDossierProgress
 import com.example.ui.theme.DayCyan
 import com.example.ui.theme.DayEmerald
 import com.example.ui.theme.DayOrange
@@ -113,6 +119,7 @@ fun StrikerDetailScreen(
     val lastStrikeMap by viewModel.individualLastStrikeMap.collectAsStateWithLifecycle()
     val allStrikeEvents by viewModel.allStrikeEvents.collectAsStateWithLifecycle()
     val historicalByIndividual by viewModel.historicalStrikesByIndividual.collectAsStateWithLifecycle()
+    val knowledgeGraphState by viewModel.knowledgeGraphState.collectAsStateWithLifecycle()
     val currentLang by viewModel.currentLanguage.collectAsStateWithLifecycle()
     val isHapticFeedbackEnabled by viewModel.isHapticFeedbackEnabled
 
@@ -164,6 +171,7 @@ fun StrikerDetailScreen(
     var editingScoreCategory by remember { mutableStateOf<String?>(null) }
     var showQuickDimensionsSheet by remember { mutableStateOf(false) }
     var showQuickPhoneSheet by remember { mutableStateOf(false) }
+    var showBackgroundsGalleryDialog by remember { mutableStateOf(false) }
 
     if (individual == null) {
         Box(
@@ -268,31 +276,68 @@ fun StrikerDetailScreen(
         SimpleDateFormat("yyyy-MM-dd • HH:mm", locale).format(Date(individual.updatedAt))
     }
 
+    val backgroundProgressList = remember(
+        individual,
+        personStrikeEvents,
+        knowledgeGraphState.doubleStrikes,
+        knowledgeGraphState.swapStrikes,
+        knowledgeGraphState.links
+    ) {
+        evaluateStrikerDossierProgress(
+            individual = individual,
+            strikeEvents = personStrikeEvents,
+            doubleStrikes = knowledgeGraphState.doubleStrikes,
+            swapStrikes = knowledgeGraphState.swapStrikes,
+            graphLinks = knowledgeGraphState.links
+        )
+    }
+    val unlockedBackgrounds = remember(backgroundProgressList) {
+        backgroundProgressList.filter { it.unlocked }.map { it.background }
+    }
+    var selectedDynamicBg by remember(individual.id) {
+        mutableStateOf<StrikerDossierBackground?>(null)
+    }
+    val activeDynamicBg = remember(unlockedBackgrounds, selectedDynamicBg) {
+        selectedDynamicBg?.takeIf { it in unlockedBackgrounds } ?: unlockedBackgrounds.firstOrNull()
+    }
+
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(palette.pageBackground)
-            .padding(
-                top = scaffoldPadding.calculateTopPadding() + 4.dp,
-                bottom = scaffoldPadding.calculateBottomPadding().coerceAtLeast(76.dp)
-            )
             .testTag("striker_detail_screen"),
         contentAlignment = Alignment.TopCenter
     ) {
+        if (activeDynamicBg != null) {
+            StrikerDossierAmbientPageWash(
+                background = activeDynamicBg,
+                isDarkTheme = isDarkTheme,
+                modifier = Modifier.matchParentSize()
+            )
+        }
         val availableViewportHeight = maxHeight
-        Column(
+        Box(
             modifier = Modifier
-                .widthIn(max = 680.dp)
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
                 .padding(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = 4.dp,
-                    bottom = if (selectedSection == StrikerDetailTab.LOCATIONS) 10.dp else 24.dp
+                    top = scaffoldPadding.calculateTopPadding() + 4.dp,
+                    bottom = scaffoldPadding.calculateBottomPadding().coerceAtLeast(76.dp)
                 ),
-            verticalArrangement = Arrangement.spacedBy(if (selectedSection == StrikerDetailTab.LOCATIONS) 10.dp else 14.dp)
+            contentAlignment = Alignment.TopCenter
         ) {
+            Column(
+                modifier = Modifier
+                    .widthIn(max = 680.dp)
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(
+                        start = 16.dp,
+                        end = 16.dp,
+                        top = 4.dp,
+                        bottom = if (selectedSection == StrikerDetailTab.LOCATIONS) 10.dp else 24.dp
+                    ),
+                verticalArrangement = Arrangement.spacedBy(if (selectedSection == StrikerDetailTab.LOCATIONS) 10.dp else 14.dp)
+            ) {
             // 1. Minimalist Editorial Top Utility Row (Records back button removed)
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -432,8 +477,106 @@ fun StrikerDetailScreen(
                     onDeleteClick = {
                         HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
                         showDeleteConfirmDialog = true
-                    }
+                    },
+                    activeDynamicBackground = activeDynamicBg
                 )
+            }
+
+            // 2b. Dynamic Backgrounds Gallery Trigger & Unlocked Switcher
+            if (selectedSection != StrikerDetailTab.LOCATIONS) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .testTag("dossier_bg_selector_row"),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(palette.cardBackground)
+                            .border(
+                                width = 1.dp,
+                                color = activeDynamicBg?.palette?.borderColor ?: palette.cardBorder,
+                                shape = RoundedCornerShape(50)
+                            )
+                            .clickable {
+                                HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                                showBackgroundsGalleryDialog = true
+                            }
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                            .testTag("dossier_bg_gallery_btn"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Palette,
+                            contentDescription = when {
+                                isAr -> "معرض خلفيات الإنجازات"
+                                isFr -> "Galerie des arrière-plans"
+                                else -> "Achievement backgrounds gallery"
+                            },
+                            tint = activeDynamicBg?.palette?.borderColor ?: palette.verifiedEmerald,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = when {
+                                isAr -> "الخلفيات • ${unlockedBackgrounds.size}/${backgroundProgressList.size}"
+                                isFr -> "Thèmes • ${unlockedBackgrounds.size}/${backgroundProgressList.size}"
+                                else -> "Themes • ${unlockedBackgrounds.size}/${backgroundProgressList.size}"
+                            },
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = PlusJakartaSans,
+                            color = palette.inkPrimary,
+                            maxLines = 1
+                        )
+                    }
+
+                    unlockedBackgrounds.forEach { bg ->
+                        val isSelected = bg == activeDynamicBg
+                        Row(
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .defaultMinSize(minHeight = 48.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(
+                                    if (isSelected) bg.palette.midTone else palette.cardBackground
+                                )
+                                .border(
+                                    width = if (isSelected) 1.4.dp else 1.dp,
+                                    color = if (isSelected) bg.palette.accentGlow else palette.cardBorder,
+                                    shape = RoundedCornerShape(50)
+                                )
+                                .clickable {
+                                    HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                                    selectedDynamicBg = bg
+                                }
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                                .testTag("dossier_bg_chip_${bg.name.lowercase()}"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                imageVector = bg.icon,
+                                contentDescription = bg.localizedTitle(isAr, isFr),
+                                tint = if (isSelected) bg.palette.accentGlow else bg.palette.borderColor,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = "${bg.localizedTitle(isAr, isFr)} • ${bg.shortBadgeText(isAr, isFr)}",
+                                fontSize = 11.5.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                fontFamily = PlusJakartaSans,
+                                color = if (isSelected) Color.White else palette.inkPrimary,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
             }
 
             // 3. Single-Row Editorial Segmented Switcher (Specs | Strikes | Locations)
@@ -578,6 +721,7 @@ fun StrikerDetailScreen(
                     onNavigateToEditLocations = onNavigateToEditLocations
                 )
             }
+            }
         }
     }
 
@@ -612,4 +756,19 @@ fun StrikerDetailScreen(
         editingScoreCategory = editingScoreCategory,
         onDismissEditingScoreCategory = { editingScoreCategory = null }
     )
+
+    if (showBackgroundsGalleryDialog) {
+        StrikerDossierBackgroundsDialog(
+            progressItems = backgroundProgressList,
+            activeBackground = activeDynamicBg,
+            palette = palette,
+            isAr = isAr,
+            isFr = isFr,
+            onSelectBackground = { bg ->
+                HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
+                selectedDynamicBg = bg
+            },
+            onDismiss = { showBackgroundsGalleryDialog = false }
+        )
+    }
 }

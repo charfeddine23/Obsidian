@@ -50,17 +50,21 @@ class SignOutSyncAndEmptyDefaultTest {
     }
 
     @Test
-    fun wipeAllLocalDataAfterSignOut_erasesRoomAndAllPrefs_andSnapshotRestoresSettings() = runBlocking {
+    fun wipeAllLocalDataAfterSignOut_erasesAccountData_keepsLocalLanguageAndAppearance() = runBlocking {
         val app = ApplicationProvider.getApplicationContext<Application>()
         val prefs = SecurityPreferences(app)
         prefs.selectedLanguage = "fr"
         prefs.themeMode = AppThemeMode.DARK
+        prefs.liquidGlassConfig = prefs.liquidGlassConfig.copy(customGlassEnabled = true)
         prefs.isAutoCloudSyncEnabled = false
         prefs.isHapticFeedbackEnabled = false
         prefs.recordsSortOrderName = "NAME_ASC"
 
-        // Export full settings snapshot as cloud backup would store it
+        // Export account settings snapshot (must NOT include language, theme, or glass appearance)
         val snapshot = prefs.exportSnapshot()
+        assertFalse(snapshot.has("selectedLanguage"))
+        assertFalse(snapshot.has("themeMode"))
+        assertFalse(snapshot.has("customGlassEnabled"))
 
         val db = AppDatabase.getDatabase(app)
         val repo = IndividualRepository(db.individualDao(), db.strikeEventDao())
@@ -92,23 +96,36 @@ class SignOutSyncAndEmptyDefaultTest {
         assertTrue(repo.getAllIndividualsList().isEmpty())
         assertTrue(repo.getAllStrikeEventsList().isEmpty())
 
-        // Verify ALL 6 SharedPreferences files are completely wiped
+        // Verify ALL 5 account-scoped SharedPreferences files are completely wiped
         listOf(
             "strikepulse_profile_prefs",
             "strikepulse_flame_prefs",
             "strikepulse_roadmap_prefs",
             "strikepulse_xp_engine_prefs",
-            "strikepulse_knowledge_graph_prefs",
-            "strikepulse_security_prefs"
+            "strikepulse_knowledge_graph_prefs"
         ).forEach { name ->
             val sp = app.getSharedPreferences(name, Context.MODE_PRIVATE)
             assertTrue("Expected $name to be empty after sign-out wipe", sp.all.isEmpty())
         }
 
-        // Verify restoring snapshot brings back EVERY preference including language, theme & auto-sync
+        // Verify device-local language, theme, and appearance survived sign-out
+        assertEquals("fr", prefs.selectedLanguage)
+        assertEquals(AppThemeMode.DARK, prefs.themeMode)
+        assertTrue(prefs.liquidGlassConfig.customGlassEnabled)
+
+        // Verify account-scoped prefs were cleared back to defaults
+        assertTrue(prefs.isAutoCloudSyncEnabled)
+        assertTrue(prefs.isHapticFeedbackEnabled)
+        assertEquals("SCORE_DESC", prefs.recordsSortOrderName)
+
+        // Verify restoring a cloud snapshot with foreign language/theme/appearance does NOT overwrite local values
+        snapshot.put("selectedLanguage", "en")
+        snapshot.put("themeMode", "light")
+        snapshot.put("customGlassEnabled", false)
         prefs.restoreSnapshot(snapshot)
         assertEquals("fr", prefs.selectedLanguage)
         assertEquals(AppThemeMode.DARK, prefs.themeMode)
+        assertTrue(prefs.liquidGlassConfig.customGlassEnabled)
         assertFalse(prefs.isAutoCloudSyncEnabled)
         assertFalse(prefs.isHapticFeedbackEnabled)
         assertEquals("NAME_ASC", prefs.recordsSortOrderName)

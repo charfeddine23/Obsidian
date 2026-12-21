@@ -170,7 +170,6 @@ internal fun IndividualViewModel.notifyContactImportedImpl(name: String, phone: 
 internal fun IndividualViewModel.setLanguageImpl(lang: String) {
     _currentLanguage.value = lang
     securityPrefs.selectedLanguage = lang
-    scheduleSubsystemsCloudSync()
     viewModelScope.launch {
         val msg = when (lang) {
             "ar" -> "تم تغيير اللغة إلى العربية"
@@ -185,7 +184,6 @@ internal fun IndividualViewModel.setThemeModeImpl(mode: AppThemeMode) {
     if (_themeMode.value == mode) return
     _themeMode.value = mode
     securityPrefs.themeMode = mode
-    scheduleSubsystemsCloudSync()
     viewModelScope.launch {
         val lang = currentLanguage.value
         val msg = when (mode) {
@@ -214,7 +212,6 @@ internal fun IndividualViewModel.setCustomGlassEnabledImpl(enabled: Boolean) {
     if (_liquidGlassConfig.value == updated) return
     _liquidGlassConfig.value = updated
     securityPrefs.liquidGlassConfig = updated
-    scheduleSubsystemsCloudSync()
     viewModelScope.launch {
         val lang = currentLanguage.value
         val msg = if (enabled) {
@@ -239,14 +236,12 @@ internal fun IndividualViewModel.updateLiquidGlassConfigImpl(transform: (LiquidG
     if (updated == _liquidGlassConfig.value) return
     _liquidGlassConfig.value = updated
     securityPrefs.liquidGlassConfig = updated
-    scheduleSubsystemsCloudSync()
 }
 
 internal fun IndividualViewModel.resetLiquidGlassOpticsImpl() {
     val updated = _liquidGlassConfig.value.resetOpticsDefaults()
     _liquidGlassConfig.value = updated
     securityPrefs.liquidGlassConfig = updated
-    scheduleSubsystemsCloudSync()
     viewModelScope.launch {
         val msg = when (currentLanguage.value) {
             "ar" -> "تمت إعادة ضبط كافة معاملات البصريات والـ AGSL للقيم الافتراضية"

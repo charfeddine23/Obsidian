@@ -69,6 +69,8 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.model.Individual
 import com.example.ui.components.GlassTypeBadge
+import com.example.ui.components.StrikerDossierBackground
+import com.example.ui.components.StrikerDossierHeroDynamicCanvas
 import com.example.ui.components.StrikerStatus
 import com.example.ui.components.StrikerStatusBadge
 import com.example.ui.theme.EditorialActionIconButton
@@ -104,7 +106,8 @@ internal fun StrikerEditorialHeroCard(
     onEditClick: () -> Unit,
     onCompareClick: () -> Unit,
     onDeleteClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    activeDynamicBackground: StrikerDossierBackground? = null
 ) {
     val density = LocalDensity.current
     val layoutDirection = LocalLayoutDirection.current
@@ -172,34 +175,51 @@ internal fun StrikerEditorialHeroCard(
         "$typeWord  •  ${dTypePart.uppercase()}"
     }
 
+    val heroBorderColor = activeDynamicBackground?.palette?.borderColor?.copy(alpha = 0.65f) ?: palette.cardBorder
+    val heroBorderWidth = if (activeDynamicBackground != null) 1.4.dp else 1.dp
+    val heroShadowColor = activeDynamicBackground?.palette?.highlight?.copy(alpha = 0.28f) ?: Color(0x22000000)
+
     Box(
         modifier = modifier
             .fillMaxWidth()
             .shadow(
-                elevation = 12.dp,
+                elevation = if (activeDynamicBackground != null) 16.dp else 12.dp,
                 shape = outerShape,
-                ambientColor = Color(0x18000000),
-                spotColor = Color(0x22000000)
+                ambientColor = heroShadowColor,
+                spotColor = heroShadowColor
             )
             .clip(outerShape)
             .background(palette.cardBackground)
-            .border(1.dp, palette.cardBorder, outerShape)
+            .border(heroBorderWidth, heroBorderColor, outerShape)
             .testTag("striker_detail_hero_card")
     ) {
-        // 1. Upper Sage-Mist Framed Portrait Area
+        // 1. Upper Portrait Area (Dynamic Achievement Canvas or Soft Sage-Mist Default)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(174.dp)
                 .align(Alignment.TopCenter)
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(palette.sageHeroTop, palette.sageHeroBottom),
-                        start = Offset(0f, 0f),
-                        end = Offset(900f, 700f)
-                    )
-                )
+                .let { base ->
+                    if (activeDynamicBackground == null) {
+                        base.background(
+                            Brush.linearGradient(
+                                colors = listOf(palette.sageHeroTop, palette.sageHeroBottom),
+                                start = Offset(0f, 0f),
+                                end = Offset(900f, 700f)
+                            )
+                        )
+                    } else {
+                        base
+                    }
+                }
         ) {
+            if (activeDynamicBackground != null) {
+                StrikerDossierHeroDynamicCanvas(
+                    background = activeDynamicBackground,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+
             // Centered Editorial Arch / Oval Portrait Backdrop & Minimalist Bust Crest
             Box(
                 modifier = Modifier
@@ -211,11 +231,12 @@ internal fun StrikerEditorialHeroCard(
                 EditorialPortraitArtwork(
                     fullName = individual.fullName,
                     isDarkTheme = isDarkTheme,
+                    activeDynamicBackground = activeDynamicBackground,
                     modifier = Modifier.fillMaxSize()
                 )
             }
 
-            // Top-Start Stacked Editorial Micro-Tagline (matches "Good / Design / Brighter / People")
+            // Top-Start Stacked Editorial Micro-Tagline
             Column(
                 modifier = Modifier
                     .align(Alignment.TopStart)
@@ -229,6 +250,11 @@ internal fun StrikerEditorialHeroCard(
                         else -> listOf("Tactical", "Profile", "Class ${individual.type}", "Dossier")
                     }
                 }
+                val taglineColor = if (activeDynamicBackground != null) {
+                    Color.White.copy(alpha = 0.90f)
+                } else {
+                    palette.inkPrimary.copy(alpha = 0.72f)
+                }
                 lines.forEach { line ->
                     Text(
                         text = line,
@@ -237,12 +263,48 @@ internal fun StrikerEditorialHeroCard(
                         fontFamily = PlayfairDisplay,
                         fontStyle = FontStyle.Italic,
                         fontWeight = FontWeight.Medium,
-                        color = palette.inkPrimary.copy(alpha = 0.72f)
+                        color = taglineColor
                     )
                 }
             }
 
-            // Bottom-Start Soft Sage Floating Badge (nod to right card's "PEOPLE / IDEAS / IMPACT" circle)
+            // Top-End Active Dynamic Achievement Badge
+            if (activeDynamicBackground != null) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(end = 14.dp, top = 12.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color(0xB8090C10))
+                        .border(
+                            1.dp,
+                            activeDynamicBackground.palette.accentGlow.copy(alpha = 0.65f),
+                            RoundedCornerShape(50)
+                        )
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                        .testTag("dossier_active_bg_badge"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Icon(
+                        imageVector = activeDynamicBackground.icon,
+                        contentDescription = activeDynamicBackground.localizedTitle(isAr, isFr),
+                        tint = activeDynamicBackground.palette.accentGlow,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Text(
+                        text = activeDynamicBackground.localizedTitle(isAr, isFr),
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = PlusJakartaSans,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            // Bottom-Start Soft Sage / Frosted Dark Floating Badge
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomStart)
@@ -250,15 +312,24 @@ internal fun StrikerEditorialHeroCard(
                     .size(54.dp)
                     .clip(CircleShape)
                     .background(
-                        if (isDarkTheme) Color(0xE625322C) else Color(0xEBDEE6E0)
+                        when {
+                            activeDynamicBackground != null -> Color(0xB8090D12)
+                            isDarkTheme -> Color(0xE625322C)
+                            else -> Color(0xEBDEE6E0)
+                        }
                     )
                     .border(
                         1.dp,
-                        if (isDarkTheme) Color(0x33FFFFFF) else Color(0xFFFFFFFF),
+                        when {
+                            activeDynamicBackground != null -> activeDynamicBackground.palette.accentGlow.copy(alpha = 0.55f)
+                            isDarkTheme -> Color(0x33FFFFFF)
+                            else -> Color(0xFFFFFFFF)
+                        },
                         CircleShape
                     ),
                 contentAlignment = Alignment.Center
             ) {
+                val badgeTextColor = if (activeDynamicBackground != null) Color.White else palette.sagePillText
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
@@ -268,14 +339,14 @@ internal fun StrikerEditorialHeroCard(
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.Black,
                         fontFamily = PlusJakartaSans,
-                        color = palette.sagePillText
+                        color = badgeTextColor
                     )
                     Text(
                         text = "${individual.length.toInt()}×${individual.width.toInt()}",
                         fontSize = 8.5.sp,
                         fontWeight = FontWeight.Bold,
                         fontFamily = PlusJakartaSans,
-                        color = palette.sagePillText.copy(alpha = 0.85f)
+                        color = badgeTextColor.copy(alpha = 0.85f)
                     )
                 }
             }
@@ -614,18 +685,31 @@ private fun EditorialStatColumn(
 private fun EditorialPortraitArtwork(
     fullName: String,
     isDarkTheme: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    activeDynamicBackground: StrikerDossierBackground? = null
 ) {
     val initial = remember(fullName) {
         fullName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "S"
     }
-    val archFill = if (isDarkTheme) Color(0xFF28352F) else Color(0xFFE7EDE9)
-    val archRing = if (isDarkTheme) Color(0x45FFFFFF) else Color(0x88FFFFFF)
+    val archFill = when {
+        activeDynamicBackground != null -> activeDynamicBackground.palette.deepBase.copy(alpha = 0.78f)
+        isDarkTheme -> Color(0xFF28352F)
+        else -> Color(0xFFE7EDE9)
+    }
+    val archRing = when {
+        activeDynamicBackground != null -> activeDynamicBackground.palette.accentGlow.copy(alpha = 0.75f)
+        isDarkTheme -> Color(0x45FFFFFF)
+        else -> Color(0x88FFFFFF)
+    }
     val knitMain = if (isDarkTheme) Color(0xFFDFD7CC) else Color(0xFFEAE3D8)
     val knitShadow = if (isDarkTheme) Color(0xFFC5BCB0) else Color(0xFFD6CEC2)
     val skinTone = if (isDarkTheme) Color(0xFFDCC3B3) else Color(0xFFEBD6C8)
     val silhouetteHair = if (isDarkTheme) Color(0xFF161312) else Color(0xFF2F2825)
-    val hairlineInk = if (isDarkTheme) Color(0x55FFFFFF) else Color(0x28181A1C)
+    val hairlineInk = when {
+        activeDynamicBackground != null -> activeDynamicBackground.palette.accentGlow.copy(alpha = 0.45f)
+        isDarkTheme -> Color(0x55FFFFFF)
+        else -> Color(0x28181A1C)
+    }
 
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
         Canvas(modifier = Modifier.fillMaxSize()) {

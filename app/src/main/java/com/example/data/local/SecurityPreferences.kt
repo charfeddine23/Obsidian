@@ -138,57 +138,27 @@ class SecurityPreferences(context: Context) {
         }
 
     fun exportSnapshot(): JSONObject {
-        val glass = liquidGlassConfig
         return JSONObject().apply {
             put("isFingerprintLockEnabled", isFingerprintLockEnabled)
-            put("selectedLanguage", selectedLanguage)
             put("isHapticFeedbackEnabled", isHapticFeedbackEnabled)
             put("isAutoUpdateEnabled", isAutoUpdateEnabled)
             put("isScreenshotBlockingEnabled", isScreenshotBlockingEnabled)
             put("isAutoCloudSyncEnabled", isAutoCloudSyncEnabled)
-            put("themeMode", themeMode.prefValue)
             put("recordsSortOrder", recordsSortOrderName)
-            put("customGlassEnabled", glass.customGlassEnabled)
-            put("glassCornerRadiusDp", glass.cornerRadiusDp.toDouble())
-            put("glassBlurIntensityDp", glass.blurIntensityDp.toDouble())
-            put("glassRefraction", glass.refraction.toDouble())
-            put("glassSpecularRim", glass.specularRim.toDouble())
-            put("glassTintScrim", glass.tintScrim.toDouble())
-            put("glassAccentGlow", glass.accentGlow.toDouble())
-            put("glassEdgeFalloff", glass.edgeFalloff.toDouble())
-            put("glassLensZoom", glass.lensZoom.toDouble())
-            put("glassRefractionCurve", glass.refractionCurve.toDouble())
-            put("glassDispersion", glass.dispersion.toDouble())
         }
     }
 
     fun restoreSnapshot(json: JSONObject) {
-        val rawLang = json.optString("selectedLanguage", selectedLanguage)
-        val lang = if (rawLang in setOf("ar", "fr", "en")) rawLang else selectedLanguage
         val fingerprintEnabled = json.optBoolean("isFingerprintLockEnabled", isFingerprintLockEnabled)
         val haptic = json.optBoolean("isHapticFeedbackEnabled", isHapticFeedbackEnabled)
         val autoUpdate = json.optBoolean("isAutoUpdateEnabled", isAutoUpdateEnabled)
         val screenshotBlocking = json.optBoolean("isScreenshotBlockingEnabled", isScreenshotBlockingEnabled)
         val autoCloudSync = json.optBoolean("isAutoCloudSyncEnabled", isAutoCloudSyncEnabled)
-        val restoredThemeMode = AppThemeMode.fromPref(json.optString("themeMode", themeMode.prefValue))
         val restoredSortOrder = json.optString("recordsSortOrder", recordsSortOrderName)
-        val currentGlass = liquidGlassConfig
-        val restoredGlass = LiquidGlassConfig(
-            customGlassEnabled = json.optBoolean("customGlassEnabled", currentGlass.customGlassEnabled),
-            cornerRadiusDp = json.optDouble("glassCornerRadiusDp", currentGlass.cornerRadiusDp.toDouble()).toFloat(),
-            blurIntensityDp = json.optDouble("glassBlurIntensityDp", currentGlass.blurIntensityDp.toDouble()).toFloat(),
-            refraction = json.optDouble("glassRefraction", currentGlass.refraction.toDouble()).toFloat(),
-            specularRim = json.optDouble("glassSpecularRim", currentGlass.specularRim.toDouble()).toFloat(),
-            tintScrim = json.optDouble("glassTintScrim", currentGlass.tintScrim.toDouble()).toFloat(),
-            accentGlow = json.optDouble("glassAccentGlow", currentGlass.accentGlow.toDouble()).toFloat(),
-            edgeFalloff = json.optDouble("glassEdgeFalloff", currentGlass.edgeFalloff.toDouble()).toFloat(),
-            lensZoom = json.optDouble("glassLensZoom", currentGlass.lensZoom.toDouble()).toFloat(),
-            refractionCurve = json.optDouble("glassRefractionCurve", currentGlass.refractionCurve.toDouble()).toFloat(),
-            dispersion = json.optDouble("glassDispersion", currentGlass.dispersion.toDouble()).toFloat()
-        ).clamped()
 
+        // Language, theme mode, and Liquid Glass appearance are strictly device-local
+        // and intentionally ignored during cloud/backup restore so switching accounts never interferes.
         prefs.edit().apply {
-            putString(KEY_APP_LANGUAGE, lang)
             putBoolean(KEY_FINGERPRINT_LOCK_ENABLED, fingerprintEnabled)
             remove(LEGACY_KEY_SAVED_PATTERN)
             remove(LEGACY_KEY_PATTERN_LOCK_ENABLED)
@@ -196,26 +166,57 @@ class SecurityPreferences(context: Context) {
             putBoolean(KEY_AUTO_UPDATE_ENABLED, autoUpdate)
             putBoolean(KEY_SCREENSHOT_BLOCKING_ENABLED, screenshotBlocking)
             putBoolean(KEY_AUTO_CLOUD_SYNC_ENABLED, autoCloudSync)
-            putString(KEY_THEME_MODE, restoredThemeMode.prefValue)
             putString(KEY_RECORDS_SORT_ORDER, restoredSortOrder)
-            putBoolean(KEY_CUSTOM_GLASS_ENABLED, restoredGlass.customGlassEnabled)
-            putFloat(KEY_GLASS_CORNER_RADIUS, restoredGlass.cornerRadiusDp)
-            putFloat(KEY_GLASS_BLUR_INTENSITY, restoredGlass.blurIntensityDp)
-            putFloat(KEY_GLASS_REFRACTION, restoredGlass.refraction)
-            putFloat(KEY_GLASS_SPECULAR_RIM, restoredGlass.specularRim)
-            putFloat(KEY_GLASS_TINT_SCRIM, restoredGlass.tintScrim)
-            putFloat(KEY_GLASS_ACCENT_GLOW, restoredGlass.accentGlow)
-            putFloat(KEY_GLASS_EDGE_FALLOFF, restoredGlass.edgeFalloff)
-            putFloat(KEY_GLASS_LENS_ZOOM, restoredGlass.lensZoom)
-            putFloat(KEY_GLASS_REFRACTION_CURVE, restoredGlass.refractionCurve)
-            putFloat(KEY_GLASS_DISPERSION, restoredGlass.dispersion)
+            commit()
+        }
+    }
+
+    /**
+     * Erases account-scoped preferences on sign-out while preserving device-local
+     * appearance (theme mode, Liquid Glass optics) and language settings.
+     */
+    fun clearAccountScopedPreferences() {
+        val savedLanguage = prefs.safeGetString(KEY_APP_LANGUAGE, null)
+        val savedTheme = prefs.safeGetString(KEY_THEME_MODE, null)
+        val hasCustomGlass = prefs.contains(KEY_CUSTOM_GLASS_ENABLED)
+        val savedGlass = liquidGlassConfig
+        val savedGlassKeysPresent = listOf(
+            KEY_GLASS_CORNER_RADIUS,
+            KEY_GLASS_BLUR_INTENSITY,
+            KEY_GLASS_REFRACTION,
+            KEY_GLASS_SPECULAR_RIM,
+            KEY_GLASS_TINT_SCRIM,
+            KEY_GLASS_ACCENT_GLOW,
+            KEY_GLASS_EDGE_FALLOFF,
+            KEY_GLASS_LENS_ZOOM,
+            KEY_GLASS_REFRACTION_CURVE,
+            KEY_GLASS_DISPERSION
+        ).any { prefs.contains(it) }
+
+        prefs.edit().apply {
+            clear()
+            if (savedLanguage != null) putString(KEY_APP_LANGUAGE, savedLanguage)
+            if (savedTheme != null) putString(KEY_THEME_MODE, savedTheme)
+            if (hasCustomGlass || savedGlassKeysPresent) {
+                putBoolean(KEY_CUSTOM_GLASS_ENABLED, savedGlass.customGlassEnabled)
+                putFloat(KEY_GLASS_CORNER_RADIUS, savedGlass.cornerRadiusDp)
+                putFloat(KEY_GLASS_BLUR_INTENSITY, savedGlass.blurIntensityDp)
+                putFloat(KEY_GLASS_REFRACTION, savedGlass.refraction)
+                putFloat(KEY_GLASS_SPECULAR_RIM, savedGlass.specularRim)
+                putFloat(KEY_GLASS_TINT_SCRIM, savedGlass.tintScrim)
+                putFloat(KEY_GLASS_ACCENT_GLOW, savedGlass.accentGlow)
+                putFloat(KEY_GLASS_EDGE_FALLOFF, savedGlass.edgeFalloff)
+                putFloat(KEY_GLASS_LENS_ZOOM, savedGlass.lensZoom)
+                putFloat(KEY_GLASS_REFRACTION_CURVE, savedGlass.refractionCurve)
+                putFloat(KEY_GLASS_DISPERSION, savedGlass.dispersion)
+            }
             commit()
         }
     }
 
     /**
      * Erases all locally persisted app preferences (language, theme, lock, optics, sync metadata, flags)
-     * synchronously so zero user configuration remains on device after sign-out.
+     * synchronously so zero user configuration remains on device.
      */
     fun clearAllPreferences() {
         prefs.edit().clear().commit()

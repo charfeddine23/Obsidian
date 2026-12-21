@@ -61,10 +61,6 @@ internal suspend fun FirestoreCloudRepository.performInitialSyncOnSignIn(
 
         if (user != null) {
             val cloudPrefs = cloudStatesMap[FirestoreCloudRepository.STATE_PREFS]
-            val effectiveLang = cloudPrefs?.optString("selectedLanguage")
-                ?.takeIf { it in setOf("ar", "fr", "en") } ?: prefs.selectedLanguage
-            val effectiveTheme = cloudPrefs?.optString("themeMode")
-                ?.takeIf { it.isNotBlank() } ?: prefs.themeMode.prefValue
             val effectiveAutoSync = if (cloudPrefs != null && cloudPrefs.has("isAutoCloudSyncEnabled")) {
                 cloudPrefs.optBoolean("isAutoCloudSyncEnabled", prefs.isAutoCloudSyncEnabled)
             } else {
@@ -72,8 +68,8 @@ internal suspend fun FirestoreCloudRepository.performInitialSyncOnSignIn(
             }
             ensureUserAccountDocument(
                 user = user,
-                selectedLanguage = effectiveLang,
-                themeModePref = effectiveTheme,
+                selectedLanguage = prefs.selectedLanguage,
+                themeModePref = prefs.themeMode.prefValue,
                 autoCloudSyncEnabled = effectiveAutoSync
             )
         }

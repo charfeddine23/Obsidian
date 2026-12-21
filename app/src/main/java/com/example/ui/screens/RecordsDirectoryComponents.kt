@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.model.Individual
+import com.example.ui.components.StrikerDossierBackground
 import com.example.ui.components.StrikerStatus
 import com.example.ui.theme.PlayfairDisplay
 import com.example.ui.theme.PlusJakartaSans
@@ -130,7 +131,9 @@ internal fun EditorialContactRowCard(
     isHapticFeedbackEnabled: Boolean,
     onOpenProfile: () -> Unit,
     onEdit: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    topDynamicBackground: StrikerDossierBackground? = null,
+    isFr: Boolean = false
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -307,6 +310,28 @@ internal fun EditorialContactRowCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+                if (topDynamicBackground != null) {
+                    Box(
+                        modifier = Modifier
+                            .size(20.dp)
+                            .clip(CircleShape)
+                            .background(topDynamicBackground.palette.deepBase.copy(alpha = 0.92f))
+                            .border(
+                                width = 1.dp,
+                                color = topDynamicBackground.palette.borderColor,
+                                shape = CircleShape
+                            )
+                            .testTag("record_bg_badge_${individual.id}"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = topDynamicBackground.icon,
+                            contentDescription = topDynamicBackground.localizedTitle(isAr, isFr),
+                            tint = topDynamicBackground.palette.accentGlow,
+                            modifier = Modifier.size(12.dp)
+                        )
+                    }
+                }
             }
 
             Text(
@@ -351,7 +376,9 @@ internal fun EditorialContactGridCard(
     isDarkTheme: Boolean,
     isAr: Boolean,
     onOpenProfile: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    topDynamicBackground: StrikerDossierBackground? = null,
+    isFr: Boolean = false
 ) {
     val cardShape = RoundedCornerShape(22.dp)
     val dossierPalette = rememberEditorialProfilePalette(isDarkTheme)
@@ -415,6 +442,30 @@ internal fun EditorialContactGridCard(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
+            if (topDynamicBackground != null) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(4.dp)
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .background(topDynamicBackground.palette.deepBase.copy(alpha = 0.92f))
+                        .border(
+                            width = 1.dp,
+                            color = topDynamicBackground.palette.borderColor,
+                            shape = CircleShape
+                        )
+                        .testTag("record_bg_badge_${individual.id}"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = topDynamicBackground.icon,
+                        contentDescription = topDynamicBackground.localizedTitle(isAr, isFr),
+                        tint = topDynamicBackground.palette.accentGlow,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+            }
             EditorialContactAvatar(
                 fullName = individual.fullName,
                 status = status,

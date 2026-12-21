@@ -226,9 +226,9 @@ class IndividualViewModel(
     suspend fun syncAllBeforeSignOut(): SignOutSyncResult = syncAllBeforeSignOutImpl()
 
     /**
-     * Completely erases all local app records, manager state, and SharedPreferences
-     * (including language, theme, settings, profile, flame, roadmap, and knowledge graph)
-     * synchronously after a verified pre-sign-out cloud sync.
+     * Erases all account-scoped local app records, manager state, and account preferences
+     * synchronously after a verified pre-sign-out cloud sync, while keeping device-local
+     * language, theme mode, and appearance settings intact.
      */
     suspend fun wipeAllLocalDataAfterSignOut() = wipeAllLocalDataAfterSignOutImpl()
     fun setAutoCloudSyncEnabled(enabled: Boolean) = setAutoCloudSyncEnabledImpl(enabled)

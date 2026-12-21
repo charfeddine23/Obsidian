@@ -68,6 +68,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.ui.components.DirectoryListShimmerSkeleton
 import com.example.ui.components.StrikerStatus
+import com.example.ui.components.evaluateStrikerDossierBackgrounds
 import com.example.ui.map.MapStyleHelper
 import com.example.ui.theme.LocalAppDarkTheme
 import com.example.ui.theme.LocalScaffoldContentPadding
@@ -101,6 +102,24 @@ fun DashboardScreen(
     val lastStrikeMap by viewModel.individualLastStrikeMap.collectAsStateWithLifecycle()
     val allStrikeEvents by viewModel.allStrikeEvents.collectAsStateWithLifecycle()
     val eventsByIndividual = remember(allStrikeEvents) { allStrikeEvents.groupBy { it.individualId } }
+    val knowledgeGraphState by viewModel.knowledgeGraphState.collectAsStateWithLifecycle()
+    val topBackgroundByIndividual = remember(
+        allList,
+        eventsByIndividual,
+        knowledgeGraphState.doubleStrikes,
+        knowledgeGraphState.swapStrikes,
+        knowledgeGraphState.links
+    ) {
+        allList.associate { person ->
+            person.id to evaluateStrikerDossierBackgrounds(
+                individual = person,
+                strikeEvents = eventsByIndividual[person.id].orEmpty(),
+                doubleStrikes = knowledgeGraphState.doubleStrikes,
+                swapStrikes = knowledgeGraphState.swapStrikes,
+                graphLinks = knowledgeGraphState.links
+            ).firstOrNull()
+        }
+    }
     val isDataEntryOpen by viewModel.isDataEntryOpen.collectAsStateWithLifecycle()
     val isNetworkOnline by viewModel.isNetworkOnline.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -736,7 +755,9 @@ fun DashboardScreen(
                                     HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
                                     onOpenStrikerDetail(item.id)
                                 },
-                                modifier = Modifier.weight(1f)
+                                modifier = Modifier.weight(1f),
+                                topDynamicBackground = topBackgroundByIndividual[item.id],
+                                isFr = isFr
                             )
                         }
                         if (pair.size == 1) {
@@ -771,7 +792,9 @@ fun DashboardScreen(
                         },
                         onEdit = {
                             viewModel.openDataEntryForEdit(item)
-                        }
+                        },
+                        topDynamicBackground = topBackgroundByIndividual[item.id],
+                        isFr = isFr
                     )
                 }
             }
