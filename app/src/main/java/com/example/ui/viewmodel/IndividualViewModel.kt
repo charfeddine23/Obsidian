@@ -2,6 +2,7 @@ package com.example.ui.viewmodel
 
 import android.app.Application
 import android.content.Context
+import android.content.SharedPreferences
 import android.net.ConnectivityManager
 import android.net.Uri
 import android.util.Log
@@ -151,6 +152,10 @@ class IndividualViewModel(
     internal var detachRealtimeListeners: (() -> Unit)? = null
     internal var registeredConnectivityManager: ConnectivityManager? = null
     internal var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private val observedSubsystemPrefs = mutableListOf<SharedPreferences>()
+    private val subsystemPrefsChangeListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        scheduleSubsystemsCloudSync()
+    }
 
     internal val retryLock = Any()
     internal val pendingUpsertIndividualIds = LinkedHashSet<Long>()
@@ -654,25 +659,52 @@ class IndividualViewModel(
                 ProfileManager.userName.drop(1),
                 ProfileManager.equippedAvatar.drop(1),
                 ProfileManager.useGoogleAccountPhoto.drop(1),
+                ProfileManager.googlePhotoUrl.drop(1),
                 ProfileManager.equippedTitle.drop(1),
                 ProfileManager.equippedFrameTitle.drop(1),
                 ProfileManager.unlockedAvatarIds.drop(1),
                 ProfileManager.unlockedTitleIds.drop(1),
-                ProfileManager.pulseElixirUsesLeft.drop(1),
-                ProfileManager.shadowSerumExpiresAt.drop(1),
+                ProfileManager.titleRegrindTargets.drop(1),
+                ProfileManager.specialTitleStrikerNames.drop(1),
+                ProfileManager.pulseElixirCount.drop(1),
+                ProfileManager.shadowSerumCount.drop(1),
                 ProfileManager.gabrielDropletCount.drop(1),
                 ProfileManager.cryoInfusionCount.drop(1),
-                ProfileManager.hasCryoBuffArmed.drop(1),
                 ProfileManager.eternalRebirthCount.drop(1),
-                ProfileManager.hasRebirthImmunity.drop(1)
+                ProfileManager.pulseElixirUsesLeft.drop(1),
+                ProfileManager.shadowSerumExpiresAt.drop(1),
+                ProfileManager.gabrielDropletExpiresAt.drop(1),
+                ProfileManager.hasCryoBuffArmed.drop(1),
+                ProfileManager.hasRebirthImmunity.drop(1),
+                ProfileManager.woodenKeysCount.drop(1),
+                ProfileManager.bronzeKeysCount.drop(1),
+                ProfileManager.silverKeysCount.drop(1)
             ).collect {
                 scheduleSubsystemsCloudSync()
+            }
+        }
+        val subsystemPrefsNames = listOf(
+            "strikepulse_profile_prefs",
+            "strikepulse_flame_prefs",
+            "strikepulse_roadmap_prefs",
+            "strikepulse_xp_engine_prefs",
+            "strikepulse_knowledge_graph_prefs"
+        )
+        subsystemPrefsNames.forEach { prefsName ->
+            runCatching {
+                val prefs = application.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
+                prefs.registerOnSharedPreferenceChangeListener(subsystemPrefsChangeListener)
+                observedSubsystemPrefs.add(prefs)
             }
         }
     }
 
     override fun onCleared() {
         super.onCleared()
+        observedSubsystemPrefs.forEach { prefs ->
+            runCatching { prefs.unregisterOnSharedPreferenceChangeListener(subsystemPrefsChangeListener) }
+        }
+        observedSubsystemPrefs.clear()
         detachRealtimeListeners?.invoke()
         detachRealtimeListeners = null
         val cm = registeredConnectivityManager

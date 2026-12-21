@@ -97,11 +97,14 @@ class GoogleAuthAndCloudSyncTest {
         assertEquals(original.firstStrikeLng!!, restored.firstStrikeLng!!, 0.0001)
         assertEquals(original.firstStrikePlaceName, restored.firstStrikePlaceName)
 
-        // Out-of-bounds coordinates should be stripped
+        // Out-of-bounds coordinates should be deleted on update and stripped on create
         val badCoords = original.copy(firstStrikeLat = 120.0, firstStrikeLng = Double.NaN, firstStrikePlaceName = "Nowhere")
+        val badCreateMap = CloudModelMapper.individualToMap(badCoords, includeCreatedAt = true)
+        assertFalse(badCreateMap.containsKey("firstStrikeLat"))
+        assertFalse(badCreateMap.containsKey("firstStrikeLng"))
         val badMap = CloudModelMapper.individualToMap(badCoords, includeCreatedAt = false)
-        assertFalse(badMap.containsKey("firstStrikeLat"))
-        assertFalse(badMap.containsKey("firstStrikeLng"))
+        assertEquals(FieldValue.delete(), badMap["firstStrikeLat"])
+        assertEquals(FieldValue.delete(), badMap["firstStrikeLng"])
         assertEquals("", badMap["firstStrikePlaceName"])
         val restoredBad = CloudModelMapper.mapToIndividual(badMap)!!
         assertNull(restoredBad.firstStrikeLat)
@@ -168,6 +171,79 @@ class GoogleAuthAndCloudSyncTest {
         assertEquals(420.5, backToJson.getDouble("score"), 0.0001)
         assertEquals("S", backToJson.getJSONObject("meta").getString("tier"))
         assertEquals(1200, backToJson.getJSONArray("logs").length())
+    }
+
+    @Test
+    fun cloudModelMapper_keepsNewestEntriesForDescendingTimestampArrays() {
+        val newestFirst = JSONObject().apply {
+            val arr = JSONArray()
+            for (i in 1350 downTo 1) {
+                arr.put(JSONObject().apply {
+                    put("id", i.toLong())
+                    put("timestamp", 1_765_000_000_000L + i * 1_000L)
+                })
+            }
+            put("logs", arr)
+        }
+
+        val nativeMap = CloudModelMapper.jsonObjectToFirestoreMap(newestFirst)
+        val logsList = nativeMap["logs"] as List<*>
+        assertEquals(1200, logsList.size)
+        // Must retain the newest entries (1350 down to 151), never drop the newest head
+        assertEquals(1350L, (logsList.first() as Map<*, *>)["id"])
+        assertEquals(151L, (logsList.last() as Map<*, *>)["id"])
+    }
+
+    @Test
+    fun xpCalculationEngine_preservesBaselineResetKeysAcrossSnapshotRestore() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val prefs = ctx.getSharedPreferences("strikepulse_xp_engine_prefs", Context.MODE_PRIVATE)
+        prefs.edit()
+            .putLong("key_baseline_reset_at_millis", 1_765_555_000_000L)
+            .putStringSet("key_baseline_excluded_person_ids", setOf("7", "12"))
+            .commit()
+
+        val exported = com.example.data.roadmap.XpCalculationEngine.exportSnapshot(ctx)
+        assertEquals(1_765_555_000_000L, exported.getLong("baselineResetAtMillis"))
+        assertEquals(2, exported.getJSONArray("baselineExcludedPersonIds").length())
+
+        // Restoring an older cloud snapshot without baseline keys during merge must NOT wipe local baseline keys
+        val legacyCloud = JSONObject().apply {
+            put("creditedTelemetryXp", 500L)
+            put("lastSyncedStartDate", "2026-01-01")
+        }
+        com.example.data.roadmap.XpCalculationEngine.restoreSnapshot(ctx, legacyCloud, replaceExisting = false)
+        assertEquals(1_765_555_000_000L, prefs.getLong("key_baseline_reset_at_millis", 0L))
+        assertEquals(setOf("7", "12"), prefs.getStringSet("key_baseline_excluded_person_ids", emptySet()))
+
+        // Full replace with exported snapshot restores both baseline keys intact
+        prefs.edit().clear().commit()
+        com.example.data.roadmap.XpCalculationEngine.restoreSnapshot(ctx, exported, replaceExisting = true)
+        assertEquals(1_765_555_000_000L, prefs.getLong("key_baseline_reset_at_millis", 0L))
+        assertEquals(setOf("12", "7"), prefs.getStringSet("key_baseline_excluded_person_ids", emptySet()))
+    }
+
+    @Test
+    fun flameManager_roundTrips24hActionTimestampsAcrossSnapshotRestore() {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val now = System.currentTimeMillis()
+        val recentTs = now - 60_000L
+        val prefs = ctx.getSharedPreferences("strikepulse_flame_prefs", Context.MODE_PRIVATE)
+        prefs.edit()
+            .putString("key_deflame_24h_timestamps_json", JSONArray().put(recentTs).toString())
+            .putString("key_girl_24h_timestamps_json", JSONArray().put(recentTs + 1_000L).toString())
+            .commit()
+
+        val exported = com.example.data.flame.FlameManager.exportSnapshot(ctx)
+        assertEquals(1, exported.getJSONArray("deflame24hTimestamps").length())
+        assertEquals(1, exported.getJSONArray("girl24hTimestamps").length())
+
+        prefs.edit().clear().commit()
+        com.example.data.flame.FlameManager.restoreSnapshot(ctx, exported, replaceExisting = true)
+        val restoredDeflame = JSONArray(prefs.getString("key_deflame_24h_timestamps_json", "[]"))
+        val restoredGirl = JSONArray(prefs.getString("key_girl_24h_timestamps_json", "[]"))
+        assertEquals(recentTs, restoredDeflame.getLong(0))
+        assertEquals(recentTs + 1_000L, restoredGirl.getLong(0))
     }
 
     @Test

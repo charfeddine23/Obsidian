@@ -2027,6 +2027,51 @@ object FlameManager {
             put("deflamePerMonth", prefs.safeGetInt(KEY_DEFLAME_PER_MONTH, 0))
             put("girlDeductionPoints", _girlDeductionPoints.value)
             put("logs", logsToJsonArray(_flameLogs.value))
+            put("deflame24hTimestamps", read24hTimestampsArray(prefs, KEY_DEFLAME_24H_TIMESTAMPS))
+            put("girl24hTimestamps", read24hTimestampsArray(prefs, KEY_GIRL_24H_TIMESTAMPS))
+        }
+    }
+
+    private fun read24hTimestampsArray(prefs: SharedPreferences, key: String, now: Long = System.currentTimeMillis()): JSONArray {
+        val cutoff = now - CHALLENGE_24H_WINDOW_MILLIS
+        val out = JSONArray()
+        val raw = prefs.safeGetString(key, null) ?: return out
+        try {
+            val arr = JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val ts = arr.optLong(i, -1L)
+                if (ts >= cutoff) out.put(ts)
+            }
+        } catch (_: Exception) {
+        }
+        return out
+    }
+
+    private fun merge24hTimestamps(
+        prefs: SharedPreferences,
+        key: String,
+        importedArr: JSONArray?,
+        replaceExisting: Boolean,
+        now: Long
+    ): JSONArray? {
+        if (importedArr == null && !replaceExisting) return null
+        val cutoff = now - CHALLENGE_24H_WINDOW_MILLIS
+        val combined = mutableSetOf<Long>()
+        if (!replaceExisting) {
+            val localArr = read24hTimestampsArray(prefs, key, now)
+            for (i in 0 until localArr.length()) {
+                val ts = localArr.optLong(i, -1L)
+                if (ts >= cutoff) combined.add(ts)
+            }
+        }
+        importedArr?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val ts = arr.optLong(i, -1L)
+                if (ts >= cutoff) combined.add(ts)
+            }
+        }
+        return JSONArray().apply {
+            combined.sorted().forEach { put(it) }
         }
     }
 
@@ -2160,6 +2205,28 @@ object FlameManager {
             if (lastStrike.isNotEmpty()) putString(KEY_LAST_STRIKE_DATE, lastStrike) else if (replaceExisting) remove(KEY_LAST_STRIKE_DATE)
             if (replaceExisting || importedGirlPerMonth > 0) putInt(KEY_GIRL_PER_MONTH, importedGirlPerMonth)
             if (replaceExisting || importedDeflamePerMonth > 0) putInt(KEY_DEFLAME_PER_MONTH, importedDeflamePerMonth)
+            val mergedDeflame24h = merge24hTimestamps(
+                prefs = prefs,
+                key = KEY_DEFLAME_24H_TIMESTAMPS,
+                importedArr = json.optJSONArray("deflame24hTimestamps"),
+                replaceExisting = replaceExisting,
+                now = now
+            )
+            if (mergedDeflame24h != null) {
+                if (mergedDeflame24h.length() > 0) putString(KEY_DEFLAME_24H_TIMESTAMPS, mergedDeflame24h.toString())
+                else remove(KEY_DEFLAME_24H_TIMESTAMPS)
+            }
+            val mergedGirl24h = merge24hTimestamps(
+                prefs = prefs,
+                key = KEY_GIRL_24H_TIMESTAMPS,
+                importedArr = json.optJSONArray("girl24hTimestamps"),
+                replaceExisting = replaceExisting,
+                now = now
+            )
+            if (mergedGirl24h != null) {
+                if (mergedGirl24h.length() > 0) putString(KEY_GIRL_24H_TIMESTAMPS, mergedGirl24h.toString())
+                else remove(KEY_GIRL_24H_TIMESTAMPS)
+            }
             apply()
         }
         isInitialized = true

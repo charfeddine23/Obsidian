@@ -12,6 +12,7 @@ import com.example.data.model.StrikeEvent
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -754,14 +755,18 @@ object XpCalculationEngine {
     fun exportSnapshot(context: Context): JSONObject = withStateLock {
         init(context)
         val prefs = getPrefs(context)
+        val excludedSet = prefs.getStringSet(KEY_BASELINE_EXCLUDED_PERSON_IDS, emptySet()).orEmpty()
         JSONObject().apply {
             put("creditedTelemetryXp", _creditedTelemetryXp.value)
             put("lastSyncedStartDate", prefs.safeGetString(KEY_LAST_SYNCED_START_DATE, "") ?: "")
+            put("baselineResetAtMillis", prefs.safeGetLong(KEY_BASELINE_RESET_AT_MILLIS, 0L))
+            put("baselineExcludedPersonIds", JSONArray(excludedSet.sorted()))
         }
     }
 
     fun restoreSnapshot(context: Context, json: JSONObject, replaceExisting: Boolean) = withStateLock {
         init(context)
+        val prefs = getPrefs(context)
         val importedCredited = json.optLong("creditedTelemetryXp", 0L).coerceAtLeast(0L)
         val finalCredited = if (replaceExisting) {
             importedCredited
@@ -770,16 +775,66 @@ object XpCalculationEngine {
         }
         val importedDate = json.optString("lastSyncedStartDate", "").trim()
 
+        val hasBaselineResetField = json.has("baselineResetAtMillis")
+        val importedResetAt = json.optLong("baselineResetAtMillis", 0L).coerceAtLeast(0L)
+        val localResetAt = prefs.safeGetLong(KEY_BASELINE_RESET_AT_MILLIS, 0L).coerceAtLeast(0L)
+
+        val importedExcluded = mutableSetOf<String>()
+        json.optJSONArray("baselineExcludedPersonIds")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                arr.optString(i).takeIf { it.isNotBlank() }?.let { importedExcluded.add(it) }
+            }
+        }
+        val localExcluded = prefs.getStringSet(KEY_BASELINE_EXCLUDED_PERSON_IDS, emptySet()).orEmpty().toSet()
+
+        val finalResetAt: Long
+        val finalExcluded: Set<String>
+        when {
+            replaceExisting && hasBaselineResetField -> {
+                finalResetAt = importedResetAt
+                finalExcluded = importedExcluded
+            }
+            !replaceExisting && hasBaselineResetField -> {
+                when {
+                    importedResetAt > localResetAt -> {
+                        finalResetAt = importedResetAt
+                        finalExcluded = importedExcluded
+                    }
+                    importedResetAt == localResetAt -> {
+                        finalResetAt = localResetAt
+                        finalExcluded = localExcluded + importedExcluded
+                    }
+                    else -> {
+                        finalResetAt = localResetAt
+                        finalExcluded = localExcluded
+                    }
+                }
+            }
+            else -> {
+                finalResetAt = localResetAt
+                finalExcluded = localExcluded
+            }
+        }
+
         _creditedTelemetryXp.value = finalCredited
-        getPrefs(context).edit().apply {
+        prefs.edit().apply {
             putLong(KEY_CREDITED_TELEMETRY_XP, finalCredited)
             if (importedDate.isNotEmpty()) {
                 putString(KEY_LAST_SYNCED_START_DATE, importedDate)
             } else if (replaceExisting) {
                 remove(KEY_LAST_SYNCED_START_DATE)
             }
-            remove(KEY_BASELINE_RESET_AT_MILLIS)
-            remove(KEY_BASELINE_EXCLUDED_PERSON_IDS)
+            if (finalResetAt > 0L) {
+                putLong(KEY_BASELINE_RESET_AT_MILLIS, finalResetAt)
+                if (finalExcluded.isNotEmpty()) {
+                    putStringSet(KEY_BASELINE_EXCLUDED_PERSON_IDS, finalExcluded)
+                } else {
+                    remove(KEY_BASELINE_EXCLUDED_PERSON_IDS)
+                }
+            } else if (replaceExisting && hasBaselineResetField) {
+                remove(KEY_BASELINE_RESET_AT_MILLIS)
+                remove(KEY_BASELINE_EXCLUDED_PERSON_IDS)
+            }
             apply()
         }
         if (importedDate.isNotEmpty()) {

@@ -30,9 +30,7 @@ internal fun applyCloudStatesToLocalManagers(
     statesMap[FirestoreCloudRepository.STATE_ROADMAP]?.let { RoadmapManager.restoreSnapshot(appContext, it, replaceExisting) }
     statesMap[FirestoreCloudRepository.STATE_XP_ENGINE]?.let { XpCalculationEngine.restoreSnapshot(appContext, it, replaceExisting) }
     statesMap[FirestoreCloudRepository.STATE_KNOWLEDGE_GRAPH]?.let { KnowledgeGraphManager.restoreSnapshot(appContext, it, replaceExisting) }
-    if (replaceExisting) {
-        statesMap[FirestoreCloudRepository.STATE_PREFS]?.let { SecurityPreferences(appContext).restoreSnapshot(it) }
-    }
+    statesMap[FirestoreCloudRepository.STATE_PREFS]?.let { SecurityPreferences(appContext).restoreSnapshot(it) }
 }
 
 internal suspend fun FirestoreCloudRepository.performPushFullBackupToCloud(
@@ -42,19 +40,21 @@ internal suspend fun FirestoreCloudRepository.performPushFullBackupToCloud(
     batchChunkLimit: Int,
     localRepo: IndividualRepository,
     lang: String = "ar",
-    pruneDeleted: Boolean = true
+    pruneDeleted: Boolean = false
 ): CloudSyncResult = withContext(Dispatchers.IO) {
     val prefs = SecurityPreferences(appContext)
     try {
         val uid = currentUidOrNull() ?: throw IllegalStateException("Authenticated user required")
         val user = Firebase.auth.currentUser
-        if (user != null) {
+        val userDocReady = if (user != null) {
             ensureUserAccountDocument(
                 user = user,
                 selectedLanguage = prefs.selectedLanguage,
                 themeModePref = prefs.themeMode.prefValue,
                 autoCloudSyncEnabled = prefs.isAutoCloudSyncEnabled
             )
+        } else {
+            false
         }
 
         val individuals = localRepo.getAllIndividualsList()
@@ -107,6 +107,61 @@ internal suspend fun FirestoreCloudRepository.performPushFullBackupToCloud(
             }
         }
 
+        // Commit individuals & strike_events batches safely (never mix userDocRef update here)
+        var effectiveIndIds = existingIndIds
+        var effectiveEvtIds = existingEvtIds
+        for (chunk in ops.chunked(batchChunkLimit)) {
+            try {
+                val batch = db.batch()
+                chunk.forEach { applyOp -> applyOp(batch) }
+                awaitFirestoreTask(batch.commit())
+            } catch (fe: com.google.firebase.firestore.FirebaseFirestoreException) {
+                if (fe.code == com.google.firebase.firestore.FirebaseFirestoreException.Code.NOT_FOUND) {
+                    val freshIndIds = awaitFirestoreTask(db.individualsCol(uid).get(Source.SERVER)).documents.map { it.id }.toSet()
+                    val freshEvtIds = awaitFirestoreTask(db.strikeEventsCol(uid).get(Source.SERVER)).documents.map { it.id }.toSet()
+                    effectiveIndIds = freshIndIds
+                    effectiveEvtIds = freshEvtIds
+                    val retryOps = mutableListOf<(WriteBatch) -> Unit>()
+                    for (ind in individuals) {
+                        if (ind.id <= 0L) continue
+                        val docId = CloudModelMapper.individualDocId(ind.id)
+                        val ref = db.individualsCol(uid).document(docId)
+                        val exists = docId in freshIndIds
+                        val map = CloudModelMapper.individualToMap(ind, includeCreatedAt = !exists)
+                        retryOps.add { b -> if (exists) b.update(ref, map) else b.set(ref, map) }
+                    }
+                    if (pruneDeleted) {
+                        for (staleId in freshIndIds - localIndIds) {
+                            val ref = db.individualsCol(uid).document(staleId)
+                            retryOps.add { b -> b.delete(ref) }
+                        }
+                    }
+                    for (ev in strikeEvents) {
+                        if (ev.id <= 0L) continue
+                        val docId = CloudModelMapper.strikeEventDocId(ev.id)
+                        val ref = db.strikeEventsCol(uid).document(docId)
+                        val exists = docId in freshEvtIds
+                        val map = CloudModelMapper.strikeEventToMap(ev, includeCreatedAt = !exists)
+                        retryOps.add { b -> if (exists) b.update(ref, map) else b.set(ref, map) }
+                    }
+                    if (pruneDeleted) {
+                        for (staleId in freshEvtIds - localEvtIds) {
+                            val ref = db.strikeEventsCol(uid).document(staleId)
+                            retryOps.add { b -> b.delete(ref) }
+                        }
+                    }
+                    for (rc in retryOps.chunked(batchChunkLimit)) {
+                        val b = db.batch()
+                        rc.forEach { it(b) }
+                        awaitFirestoreTask(b.commit())
+                    }
+                    break
+                } else {
+                    throw fe
+                }
+            }
+        }
+
         val states = listOf(
             FirestoreCloudRepository.STATE_FLAME to FlameManager.exportSnapshot(appContext),
             FirestoreCloudRepository.STATE_PROFILE to ProfileManager.exportSnapshot(appContext),
@@ -115,37 +170,54 @@ internal suspend fun FirestoreCloudRepository.performPushFullBackupToCloud(
             FirestoreCloudRepository.STATE_PREFS to prefs.exportSnapshot(),
             FirestoreCloudRepository.STATE_KNOWLEDGE_GRAPH to KnowledgeGraphManager.exportSnapshot(appContext)
         )
-        for ((stateKey, payload) in states) {
-            val ref = db.cloudStatesCol(uid).document(stateKey)
-            val exists = stateKey in existingStateIds
-            val map = CloudModelMapper.cloudStateToMap(
-                stateType = stateKey,
-                payloadJson = payload,
-                includeCreatedAt = !exists
-            )
-            ops.add { batch ->
-                if (exists) batch.update(ref, map) else batch.set(ref, map)
+
+        // Upload all 6 cloud_states in their own batch (with per-document fallback)
+        val failedStateKeys = mutableListOf<String>()
+        try {
+            val stateBatch = db.batch()
+            for ((stateKey, payload) in states) {
+                val ref = db.cloudStatesCol(uid).document(stateKey)
+                val exists = stateKey in existingStateIds
+                val map = CloudModelMapper.cloudStateToMap(
+                    stateType = stateKey,
+                    payloadJson = payload,
+                    includeCreatedAt = !exists
+                )
+                if (exists) stateBatch.update(ref, map) else stateBatch.set(ref, map)
+            }
+            awaitFirestoreTask(stateBatch.commit())
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (stateErr: Exception) {
+            FirestoreErrorHandler.logFirestoreError(stateErr, OperationType.WRITE, "users/$uid/cloud_states")
+            for ((stateKey, payload) in states) {
+                if (!upsertCloudState(stateKey, payload)) {
+                    failedStateKeys.add(stateKey)
+                }
+            }
+        }
+        if (failedStateKeys.isNotEmpty()) {
+            throw IllegalStateException("Failed to upload cloud state(s): ${failedStateKeys.joinToString(", ")}")
+        }
+
+        // Update account lastSyncAt independently so it can never abort or corrupt data batches
+        if (userDocReady) {
+            runCatching {
+                awaitFirestoreTask(
+                    db.userDocRef(uid).update(
+                        mapOf(
+                            "lastSyncAt" to FieldValue.serverTimestamp(),
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
+                    )
+                )
+            }.onFailure {
+                FirestoreErrorHandler.logFirestoreError(it, OperationType.WRITE, "users/$uid")
             }
         }
 
-        ops.add { batch ->
-            batch.update(
-                db.userDocRef(uid),
-                mapOf(
-                    "lastSyncAt" to FieldValue.serverTimestamp(),
-                    "updatedAt" to FieldValue.serverTimestamp()
-                )
-            )
-        }
-
-        ops.chunked(batchChunkLimit).forEach { chunk ->
-            val batch = db.batch()
-            chunk.forEach { applyOp -> applyOp(batch) }
-            awaitFirestoreTask(batch.commit())
-        }
-
-        knownCache.replaceKnown(uid, knownCache.individuals, if (pruneDeleted) localIndIds else (existingIndIds + localIndIds))
-        knownCache.replaceKnown(uid, knownCache.events, if (pruneDeleted) localEvtIds else (existingEvtIds + localEvtIds))
+        knownCache.replaceKnown(uid, knownCache.individuals, if (pruneDeleted) localIndIds else (effectiveIndIds + localIndIds))
+        knownCache.replaceKnown(uid, knownCache.events, if (pruneDeleted) localEvtIds else (effectiveEvtIds + localEvtIds))
         knownCache.replaceKnown(uid, knownCache.states, states.map { it.first })
 
         prefs.lastCloudSyncAtMillis = System.currentTimeMillis()
@@ -287,7 +359,7 @@ internal suspend fun FirestoreCloudRepository.performPullCollectionsFromCloud(
             localRepo = localRepo,
             replaceExisting = true,
             lang = lang,
-            clearLocalIfCloudEmpty = true
+            clearLocalIfCloudEmpty = false
         )
     }
     try {

@@ -22,6 +22,7 @@ sealed interface CloudSyncStatus {
 object CloudModelMapper {
 
     private const val MAX_CLOUD_ARRAY_ITEMS = 1200
+    private const val MAX_CLOUD_STATE_BYTES = 850_000
 
     private fun safeDouble(value: Double, fallback: Double = 0.0): Double =
         if (value.isFinite() && value >= 0.0) value else fallback
@@ -61,6 +62,9 @@ object CloudModelMapper {
         if (hasCoords) {
             map["firstStrikeLat"] = validLat!!
             map["firstStrikeLng"] = validLng!!
+        } else if (!includeCreatedAt) {
+            map["firstStrikeLat"] = FieldValue.delete()
+            map["firstStrikeLng"] = FieldValue.delete()
         }
         if (includeCreatedAt) {
             map["createdAt"] = FieldValue.serverTimestamp()
@@ -139,6 +143,9 @@ object CloudModelMapper {
         if (hasCoords) {
             map["lat"] = validLat!!
             map["lng"] = validLng!!
+        } else if (!includeCreatedAt) {
+            map["lat"] = FieldValue.delete()
+            map["lng"] = FieldValue.delete()
         }
         if (includeCreatedAt) {
             map["createdAt"] = FieldValue.serverTimestamp()
@@ -179,17 +186,68 @@ object CloudModelMapper {
         includeCreatedAt: Boolean,
         schemaVersion: Int = 1
     ): Map<String, Any> {
+        val safePayload = enforceCloudStateSizeBudget(stateType, payloadJson)
         val map = linkedMapOf<String, Any>(
             "stateType" to stateType,
             "schemaVersion" to schemaVersion.coerceIn(1, 100),
             "clientUpdatedAt" to System.currentTimeMillis(),
-            "payload" to jsonObjectToFirestoreMap(payloadJson),
+            "payload" to jsonObjectToFirestoreMap(safePayload),
             "updatedAt" to FieldValue.serverTimestamp()
         )
         if (includeCreatedAt) {
             map["createdAt"] = FieldValue.serverTimestamp()
         }
         return map
+    }
+
+    private fun enforceCloudStateSizeBudget(stateType: String, original: JSONObject): JSONObject {
+        val copy = try {
+            JSONObject(original.toString())
+        } catch (_: Exception) {
+            return original
+        }
+        val trimKey = when (stateType) {
+            FirestoreCloudRepository.STATE_FLAME -> "logs"
+            FirestoreCloudRepository.STATE_ROADMAP -> "xpHistory"
+            else -> return copy
+        }
+        val arr = copy.optJSONArray(trimKey) ?: return copy
+        if (arr.length() == 0) return copy
+
+        var encodedBytes = copy.toString().toByteArray(Charsets.UTF_8).size
+        if (encodedBytes <= MAX_CLOUD_STATE_BYTES) return copy
+
+        val descending = isArrayNewestFirst(arr)
+        var working = arr
+        while (encodedBytes > MAX_CLOUD_STATE_BYTES && working.length() > 0) {
+            val targetLen = (working.length() * 3) / 4
+            if (targetLen <= 0) {
+                working = JSONArray()
+            } else {
+                val trimmed = JSONArray()
+                val startIdx = if (descending) 0 else (working.length() - targetLen)
+                val endIdx = if (descending) targetLen else working.length()
+                for (i in startIdx until endIdx) {
+                    val elem = working.opt(i) ?: continue
+                    trimmed.put(elem)
+                }
+                working = trimmed
+            }
+            copy.put(trimKey, working)
+            encodedBytes = copy.toString().toByteArray(Charsets.UTF_8).size
+        }
+        return copy
+    }
+
+    private fun isArrayNewestFirst(raw: JSONArray): Boolean {
+        if (raw.length() < 2) return true
+        val firstObj = raw.optJSONObject(0) ?: return false
+        val lastObj = raw.optJSONObject(raw.length() - 1) ?: return false
+        if (!firstObj.has("timestamp") || !lastObj.has("timestamp")) return false
+        val firstTs = firstObj.optLong("timestamp", Long.MIN_VALUE)
+        val lastTs = lastObj.optLong("timestamp", Long.MIN_VALUE)
+        if (firstTs == Long.MIN_VALUE || lastTs == Long.MIN_VALUE) return false
+        return firstTs >= lastTs
     }
 
     fun jsonObjectToFirestoreMap(json: JSONObject): Map<String, Any> {
@@ -211,9 +269,12 @@ object CloudModelMapper {
             JSONObject.NULL -> null
             is JSONObject -> jsonObjectToFirestoreMap(raw)
             is JSONArray -> {
-                val list = ArrayList<Any>(minOf(raw.length(), MAX_CLOUD_ARRAY_ITEMS))
-                val startIdx = (raw.length() - MAX_CLOUD_ARRAY_ITEMS).coerceAtLeast(0)
-                for (i in startIdx until raw.length()) {
+                val count = minOf(raw.length(), MAX_CLOUD_ARRAY_ITEMS)
+                val list = ArrayList<Any>(count)
+                val keepHead = raw.length() > MAX_CLOUD_ARRAY_ITEMS && isArrayNewestFirst(raw)
+                val startIdx = if (keepHead) 0 else (raw.length() - MAX_CLOUD_ARRAY_ITEMS).coerceAtLeast(0)
+                val endIdx = if (keepHead) count else raw.length()
+                for (i in startIdx until endIdx) {
                     val elem = raw.opt(i) ?: continue
                     if (elem === JSONObject.NULL) continue
                     convertJsonValue(elem)?.let { list.add(it) }

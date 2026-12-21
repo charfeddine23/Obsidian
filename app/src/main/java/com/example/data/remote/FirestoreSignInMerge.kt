@@ -180,11 +180,12 @@ internal suspend fun FirestoreCloudRepository.performInitialSyncOnSignIn(
                                 mergedEvts.add(loc)
                                 evtsToUpload.add(loc)
                             } else {
-                                if (cld != loc && (cld.hasLocation && !loc.hasLocation || cld.regionName != loc.regionName)) {
+                                if (cld != loc && (cld.hasLocation && !loc.hasLocation || (cld.regionName.isNotBlank() && loc.regionName.isBlank()))) {
                                     mergedEvts.add(cld)
                                     localChangedFromCloud = true
                                 } else {
                                     mergedEvts.add(loc)
+                                    if (loc != cld) evtsToUpload.add(loc)
                                 }
                             }
                         }

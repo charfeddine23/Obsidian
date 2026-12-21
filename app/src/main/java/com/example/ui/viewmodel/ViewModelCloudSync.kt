@@ -189,7 +189,7 @@ internal suspend fun IndividualViewModel.syncAllBeforeSignOutImpl(): IndividualV
         val result = repo.pushFullBackupToCloud(
             localRepo = repository,
             lang = lang,
-            pruneDeleted = true
+            pruneDeleted = false
         )
         if (result.success && _isNetworkOnline.value && repo.currentUidOrNull() == uid) {
             lastLocalCloudWriteCompletedAtMillis = System.currentTimeMillis()
@@ -309,6 +309,25 @@ internal fun IndividualViewModel.syncAllToCloudImpl(silent: Boolean = false) {
         }
         return
     }
+    if (isApplyingCloudSnapshot) {
+        if (!silent) {
+            viewModelScope.launch {
+                val msg = when (currentLanguage.value) {
+                    "ar" -> "يرجى الانتظار حتى تكتمل استعادة البيانات من السحابة."
+                    "fr" -> "Veuillez patienter pendant la restauration cloud."
+                    else -> "Please wait until the cloud restore finishes."
+                }
+                emitMessage(msg)
+            }
+        }
+        return
+    }
+    cloudSubsystemsDebounceJob?.cancel()
+    cloudSubsystemsDebounceJob = null
+    realtimePullDebounceJob?.cancel()
+    realtimePullDebounceJob = null
+    cloudRetryJob?.cancel()
+    cloudRetryJob = null
     manualCloudSyncJob?.cancel()
     manualCloudSyncJob = viewModelScope.launch {
         try {
@@ -319,7 +338,11 @@ internal fun IndividualViewModel.syncAllToCloudImpl(silent: Boolean = false) {
                     else -> "Uploading to Firebase Cloud…"
                 }
             )
-            val result = repo.pushFullBackupToCloud(repository, currentLanguage.value)
+            val result = repo.pushFullBackupToCloud(
+                localRepo = repository,
+                lang = currentLanguage.value,
+                pruneDeleted = false
+            )
             if (result.success) {
                 lastLocalCloudWriteCompletedAtMillis = System.currentTimeMillis()
                 clearPendingCloudRetries()

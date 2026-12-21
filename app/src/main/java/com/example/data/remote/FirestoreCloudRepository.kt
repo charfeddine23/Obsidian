@@ -491,14 +491,19 @@ class FirestoreCloudRepository(private val appContext: Context) {
             throw e
         } catch (e: Exception) {
             FirestoreErrorHandler.logFirestoreError(e, OperationType.WRITE, "users/$uid/cloud_states")
-            false
+            var allSucceeded = true
+            for ((stateType, payload) in snapshots) {
+                val ok = upsertCloudState(stateType, payload)
+                if (!ok) allSucceeded = false
+            }
+            allSucceeded
         }
     }
 
     suspend fun pushFullBackupToCloud(
         localRepo: IndividualRepository,
         lang: String = "ar",
-        pruneDeleted: Boolean = true
+        pruneDeleted: Boolean = false
     ): CloudSyncResult = performPushFullBackupToCloud(
         appContext = appContext,
         db = db,

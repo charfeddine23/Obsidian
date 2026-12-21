@@ -282,6 +282,16 @@ internal fun IndividualViewModel.startCloudRealtimeSync(uid: String) {
             delay(650L)
             if (!_isNetworkOnline.value || isOfflineBlanked || isSigningOutSession) return@launch
             if (System.currentTimeMillis() - lastLocalCloudWriteCompletedAtMillis < 2_500L) return@launch
+            val hasPendingLocalSync = synchronized(retryLock) {
+                pendingUpsertIndividualIds.isNotEmpty() ||
+                    pendingUpsertEventIds.isNotEmpty() ||
+                    pendingDeleteEventIds.isNotEmpty() ||
+                    pendingDeleteIndividualEvents.isNotEmpty() ||
+                    pendingSubsystemsDirty
+            }
+            if (hasPendingLocalSync || manualCloudSyncJob?.isActive == true || cloudSubsystemsDebounceJob?.isActive == true) {
+                return@launch
+            }
             val changedCollections = synchronized(retryLock) {
                 dirtyRealtimeCollections.toSet().also { dirtyRealtimeCollections.clear() }
             }

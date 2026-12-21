@@ -1169,7 +1169,12 @@ object ProfileManager {
         val shadowExp = if (replaceExisting) rawShadowExp else maxOf(_shadowSerumExpiresAt.value ?: 0L, rawShadowExp)
         val rawGabrielExp = json.optLong("gabrielDropletExpiresAt", 0L)
         val gabrielExp = if (replaceExisting) rawGabrielExp else maxOf(_gabrielDropletExpiresAt.value ?: 0L, rawGabrielExp)
-        val cryoAutoExp = json.optLong("cryoInfusionAutoExpiresAt", 0L)
+        val rawCryoAutoExp = json.optLong("cryoInfusionAutoExpiresAt", 0L)
+        val cryoAutoExp = if (replaceExisting) {
+            rawCryoAutoExp
+        } else {
+            maxOf(prefs.safeGetLong(KEY_CRYO_INFUSION_AUTO_EXPIRES_AT, 0L), rawCryoAutoExp)
+        }
 
         val cryoArmed = if (replaceExisting) json.optBoolean("hasCryoBuffArmed", false) else (_hasCryoBuffArmed.value || json.optBoolean("hasCryoBuffArmed", false))
         val rebirthImmune = if (replaceExisting) json.optBoolean("hasRebirthImmunity", false) else (_hasRebirthImmunity.value || json.optBoolean("hasRebirthImmunity", false))
@@ -1189,7 +1194,13 @@ object ProfileManager {
             _useGoogleAccountPhoto.value
         }
         val importedPhotoUrl = normalizeGooglePhotoUrl(json.optString("googlePhotoUrl", ""))
-        val resolvedGooglePhotoUrl = _googlePhotoUrl.value ?: importedPhotoUrl
+        val resolvedGooglePhotoUrl = if (json.has("googlePhotoUrl") && importedPhotoUrl != null) {
+            importedPhotoUrl
+        } else if (replaceExisting && json.has("googlePhotoUrl")) {
+            null
+        } else {
+            _googlePhotoUrl.value ?: importedPhotoUrl
+        }
 
         _userName.value = importedName
         _unlockedAvatarIds.value = finalAvatars
