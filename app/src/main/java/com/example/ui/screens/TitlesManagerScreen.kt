@@ -177,10 +177,7 @@ fun TitlesManagerScreen(
         modifier = modifier
             .fillMaxSize()
             .background(palette.pageBackground)
-            .padding(
-                top = scaffoldPadding.calculateTopPadding() + 4.dp,
-                bottom = scaffoldPadding.calculateBottomPadding()
-            )
+            .padding(top = scaffoldPadding.calculateTopPadding() + 4.dp)
             .testTag("titles_manager_screen"),
         contentAlignment = Alignment.TopCenter
     ) {
@@ -193,7 +190,7 @@ fun TitlesManagerScreen(
                 start = 16.dp,
                 end = 16.dp,
                 top = 4.dp,
-                bottom = 32.dp
+                bottom = scaffoldPadding.calculateBottomPadding() + 32.dp
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {

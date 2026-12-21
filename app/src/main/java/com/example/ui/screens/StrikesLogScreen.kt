@@ -249,10 +249,7 @@ fun StrikesLogScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .padding(
-                top = scaffoldPadding.calculateTopPadding() + 4.dp,
-                bottom = scaffoldPadding.calculateBottomPadding()
-            )
+            .padding(top = scaffoldPadding.calculateTopPadding() + 4.dp)
             .testTag("strikes_log_screen"),
         contentAlignment = Alignment.TopCenter
     ) {
@@ -264,7 +261,7 @@ fun StrikesLogScreen(
                 start = 16.dp,
                 end = 16.dp,
                 top = 4.dp,
-                bottom = 28.dp
+                bottom = scaffoldPadding.calculateBottomPadding() + 28.dp
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {

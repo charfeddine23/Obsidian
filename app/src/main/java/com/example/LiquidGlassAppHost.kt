@@ -239,9 +239,7 @@ fun LiquidGlassApp(
     LaunchedEffect(Unit) {
         viewModel.uiEvents.collectLatest { event ->
             when (event) {
-                is UiEvent.ShowMessage -> {
-                    snackbarHostState.showSnackbar(event.message)
-                }
+                is UiEvent.ShowMessage -> Unit
                 is UiEvent.ShowUndoSnackbar -> {
                     val result = snackbarHostState.showSnackbar(
                         message = event.message,
@@ -484,16 +482,8 @@ fun LiquidGlassApp(
                     }
                 ) { innerPadding ->
                     CompositionLocalProvider(LocalScaffoldContentPadding provides innerPadding) {
-                        val topBlurHeight = if (currentScreen == AppScreen.KNOWLEDGE_GRAPH) {
-                            0.dp
-                        } else {
-                            innerPadding.calculateTopPadding() + 20.dp
-                        }
-                        val bottomBlurHeight = if (currentScreen == AppScreen.KNOWLEDGE_GRAPH) {
-                            0.dp
-                        } else {
-                            innerPadding.calculateBottomPadding().coerceAtLeast(32.dp) + 22.dp
-                        }
+                        val topBlurHeight = 0.dp
+                        val bottomBlurHeight = 0.dp
                         val captureBackdropForBottomBar = LocalLiquidGlassConfig.current.customGlassEnabled &&
                             Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
                             !isRobolectricRuntime()
@@ -597,12 +587,6 @@ fun LiquidGlassApp(
                                         onSignOut = onSignOut
                                     )
                                 }
-
-                                TopBottomEdgeFadeBlurOverlay(
-                                    topHeight = topBlurHeight,
-                                    bottomHeight = bottomBlurHeight,
-                                    isDarkTheme = isDarkTheme
-                                )
                             }
 
                             // Downward-expanding Dashboard Panel opened from the Dashboard button next to Filter/Sort

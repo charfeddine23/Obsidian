@@ -277,10 +277,7 @@ fun StrikerEditLocationsScreen(
         modifier = modifier
             .fillMaxSize()
             .background(palette.pageBackground)
-            .padding(
-                top = scaffoldPadding.calculateTopPadding() + 4.dp,
-                bottom = scaffoldPadding.calculateBottomPadding()
-            )
+            .padding(top = scaffoldPadding.calculateTopPadding() + 4.dp)
             .testTag("edit_locations_screen"),
         contentAlignment = Alignment.TopCenter
     ) {
@@ -293,7 +290,7 @@ fun StrikerEditLocationsScreen(
                 start = 16.dp,
                 end = 16.dp,
                 top = 4.dp,
-                bottom = 28.dp
+                bottom = scaffoldPadding.calculateBottomPadding() + 28.dp
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {

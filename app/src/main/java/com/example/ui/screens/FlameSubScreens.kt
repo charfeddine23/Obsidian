@@ -226,10 +226,7 @@ fun FlameRulesScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .padding(
-                top = scaffoldPadding.calculateTopPadding() + 4.dp,
-                bottom = scaffoldPadding.calculateBottomPadding()
-            )
+            .padding(top = scaffoldPadding.calculateTopPadding() + 4.dp)
             .testTag("flame_rules_screen"),
         contentAlignment = Alignment.TopCenter
     ) {
@@ -241,7 +238,7 @@ fun FlameRulesScreen(
                 start = 16.dp,
                 end = 16.dp,
                 top = 8.dp,
-                bottom = 28.dp
+                bottom = scaffoldPadding.calculateBottomPadding() + 28.dp
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -453,10 +450,7 @@ fun FlameActivityLogScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .padding(
-                top = scaffoldPadding.calculateTopPadding() + 4.dp,
-                bottom = scaffoldPadding.calculateBottomPadding()
-            )
+            .padding(top = scaffoldPadding.calculateTopPadding() + 4.dp)
             .testTag("flame_activity_log_screen"),
         contentAlignment = Alignment.TopCenter
     ) {
@@ -469,7 +463,7 @@ fun FlameActivityLogScreen(
                 start = 16.dp,
                 end = 16.dp,
                 top = 8.dp,
-                bottom = 28.dp
+                bottom = scaffoldPadding.calculateBottomPadding() + 28.dp
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {

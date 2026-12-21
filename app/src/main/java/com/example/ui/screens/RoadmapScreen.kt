@@ -307,11 +307,6 @@ fun RoadmapScreen(
                                 }
                             )
                         }
-                        TopFrostedLiquidGlassVeil(
-                            height = roadmapTopFadeHeightDp,
-                            isDarkTheme = isDarkTheme,
-                            testTag = "roadmap_expanded_fade_veil"
-                        )
                     }
                 }
 

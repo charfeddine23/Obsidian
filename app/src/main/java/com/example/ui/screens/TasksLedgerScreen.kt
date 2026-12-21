@@ -269,13 +269,6 @@ fun TasksLedgerContent(
             }
         }
 
-        // Expanded frosted liquid-glass fade veil beneath Switch View & Daily/Weekly/Monthly/Eternal filters
-        TopFrostedLiquidGlassVeil(
-            height = ledgerTopFadeHeightDp,
-            isDarkTheme = isDarkTheme,
-            testTag = "ledger_expanded_fade_veil"
-        )
-
         Column(
             modifier = Modifier
                 .align(Alignment.TopCenter)

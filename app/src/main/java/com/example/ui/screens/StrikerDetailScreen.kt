@@ -325,10 +325,7 @@ fun StrikerDetailScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(
-                    top = scaffoldPadding.calculateTopPadding() + 4.dp,
-                    bottom = scaffoldPadding.calculateBottomPadding().coerceAtLeast(76.dp)
-                ),
+                .padding(top = scaffoldPadding.calculateTopPadding() + 4.dp),
             contentAlignment = Alignment.TopCenter
         ) {
             Column(
@@ -340,7 +337,8 @@ fun StrikerDetailScreen(
                         start = 16.dp,
                         end = 16.dp,
                         top = 4.dp,
-                        bottom = if (selectedSection == StrikerDetailTab.LOCATIONS) 10.dp else 24.dp
+                        bottom = scaffoldPadding.calculateBottomPadding() +
+                            if (selectedSection == StrikerDetailTab.LOCATIONS) 10.dp else 24.dp
                     ),
                 verticalArrangement = Arrangement.spacedBy(if (selectedSection == StrikerDetailTab.LOCATIONS) 10.dp else 14.dp)
             ) {
