@@ -30,7 +30,7 @@ internal fun applyCloudStatesToLocalManagers(
     statesMap[FirestoreCloudRepository.STATE_ROADMAP]?.let { RoadmapManager.restoreSnapshot(appContext, it, replaceExisting) }
     statesMap[FirestoreCloudRepository.STATE_XP_ENGINE]?.let { XpCalculationEngine.restoreSnapshot(appContext, it, replaceExisting) }
     statesMap[FirestoreCloudRepository.STATE_KNOWLEDGE_GRAPH]?.let { KnowledgeGraphManager.restoreSnapshot(appContext, it, replaceExisting) }
-    statesMap[FirestoreCloudRepository.STATE_PREFS]?.let { SecurityPreferences(appContext).restoreSnapshot(it) }
+    statesMap[FirestoreCloudRepository.STATE_PREFS]?.let { SecurityPreferences(appContext).restoreSnapshot(it, replaceExisting) }
 }
 
 internal suspend fun FirestoreCloudRepository.performPushFullBackupToCloud(

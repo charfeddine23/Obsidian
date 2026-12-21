@@ -688,7 +688,8 @@ class IndividualViewModel(
             "strikepulse_flame_prefs",
             "strikepulse_roadmap_prefs",
             "strikepulse_xp_engine_prefs",
-            "strikepulse_knowledge_graph_prefs"
+            "strikepulse_knowledge_graph_prefs",
+            "strikepulse_dossier_bg_prefs"
         )
         subsystemPrefsNames.forEach { prefsName ->
             runCatching {

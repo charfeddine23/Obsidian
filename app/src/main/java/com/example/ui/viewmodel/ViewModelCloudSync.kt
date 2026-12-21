@@ -233,12 +233,14 @@ internal suspend fun IndividualViewModel.wipeAllLocalDataAfterSignOutImpl() {
             RoadmapManager.clearForOfflineState(appCtx)
             XpCalculationEngine.clearForOfflineState(appCtx)
             KnowledgeGraphManager.clearForOfflineState(appCtx)
+            com.example.data.profile.StrikerDossierBackgroundPrefs.clearForOfflineState(appCtx)
             listOf(
                 "strikepulse_profile_prefs",
                 "strikepulse_flame_prefs",
                 "strikepulse_roadmap_prefs",
                 "strikepulse_xp_engine_prefs",
-                "strikepulse_knowledge_graph_prefs"
+                "strikepulse_knowledge_graph_prefs",
+                "strikepulse_dossier_bg_prefs"
             ).forEach { prefsName ->
                 runCatching {
                     appCtx.getSharedPreferences(prefsName, Context.MODE_PRIVATE)

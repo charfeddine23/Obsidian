@@ -515,33 +515,42 @@ class TitleFrameSystemTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("account_info_screen").assertIsDisplayed()
 
-        // Scroll to Title Selector card and disable frame to test activating a title without any frame
+        // Tap the Choose & Activate Title button to open the dedicated full-screen Titles Manager page
         composeRule.onNodeWithTag("account_info_lazy_list")
-            .performScrollToNode(hasTestTag("account_info_title_selector_card"))
+            .performScrollToNode(hasTestTag("account_info_open_titles_btn"))
+        composeRule.onNodeWithTag("account_info_open_titles_btn").performScrollTo().performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("account_info_disable_frame_btn").performScrollTo().performClick()
+        composeRule.onNodeWithTag("titles_manager_screen").assertIsDisplayed()
+
+        // Disable frame to test activating a title without any frame
+        composeRule.onNodeWithTag("titles_manager_disable_frame_btn").performScrollTo().performClick()
         composeRule.waitForIdle()
         assertEquals(0, ProfileManager.equippedFrameTitle.value.id)
-        composeRule.onNodeWithTag("account_info_no_frame_badge").assertIsDisplayed()
+        composeRule.onNodeWithTag("titles_manager_no_frame_badge").assertIsDisplayed()
 
         // Activate unlocked Title #1 (even though #103 is stronger) without activating any frame
-        composeRule.onNodeWithTag("account_info_lazy_list")
-            .performScrollToNode(hasTestTag("account_info_title_card_1"))
-        composeRule.onNodeWithTag("account_info_activate_title_1").performScrollTo().performClick()
+        composeRule.onNodeWithTag("titles_manager_lazy_list")
+            .performScrollToNode(hasTestTag("titles_manager_card_1"))
+        composeRule.onNodeWithTag("titles_manager_activate_title_1").performScrollTo().performClick()
         composeRule.waitForIdle()
         assertEquals(1, ProfileManager.equippedTitle.value.id)
         assertEquals(0, ProfileManager.equippedFrameTitle.value.id)
 
-        // Now activate Maidens' Tormentor (#103) from Account Info while keeping Frame disabled
-        composeRule.onNodeWithTag("account_info_lazy_list")
-            .performScrollToNode(hasTestTag("account_info_title_card_${ProfileMasterInventory.TITLE_ID_MAIDENS_TORMENTOR}"))
-        composeRule.onNodeWithTag("account_info_activate_title_${ProfileMasterInventory.TITLE_ID_MAIDENS_TORMENTOR}")
+        // Now activate Maidens' Tormentor (#103) from the dedicated Titles page while keeping Frame disabled
+        composeRule.onNodeWithTag("titles_manager_lazy_list")
+            .performScrollToNode(hasTestTag("titles_manager_card_${ProfileMasterInventory.TITLE_ID_MAIDENS_TORMENTOR}"))
+        composeRule.onNodeWithTag("titles_manager_activate_title_${ProfileMasterInventory.TITLE_ID_MAIDENS_TORMENTOR}")
             .performScrollTo().performClick()
         composeRule.waitForIdle()
         assertEquals(ProfileMasterInventory.TITLE_ID_MAIDENS_TORMENTOR, ProfileManager.equippedTitle.value.id)
         assertEquals(0, ProfileManager.equippedFrameTitle.value.id)
 
-        // Navigate back to Profile -> Home and verify Home displays only the title without Active User and with no frame
+        // Navigate back to Account Info -> Profile -> Home and verify Home displays only the title without Active User and with no frame
+        composeRule.onNodeWithTag("titles_manager_lazy_list")
+            .performScrollToNode(hasTestTag("titles_manager_back_btn"))
+        composeRule.onNodeWithTag("titles_manager_back_btn").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("account_info_screen").assertIsDisplayed()
         composeRule.onNodeWithTag("account_info_lazy_list")
             .performScrollToNode(hasTestTag("account_info_back_btn"))
         composeRule.onNodeWithTag("account_info_back_btn").performClick()

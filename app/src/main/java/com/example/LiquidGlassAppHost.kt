@@ -280,6 +280,9 @@ fun LiquidGlassApp(
     BackHandler(enabled = !showHeatmapEntry && currentScreen == AppScreen.STRIKER_DETAIL) {
         currentScreen = strikerDetailReturnScreen
     }
+    BackHandler(enabled = !showHeatmapEntry && currentScreen == AppScreen.TITLES_MANAGER) {
+        currentScreen = AppScreen.ACCOUNT_INFO
+    }
     BackHandler(enabled = !showHeatmapEntry && currentScreen == AppScreen.ACCOUNT_INFO) {
         currentScreen = AppScreen.PROFILE
     }
@@ -293,6 +296,7 @@ fun LiquidGlassApp(
             currentScreen != AppScreen.STRIKES_LOG &&
             currentScreen != AppScreen.STRIKER_EDIT_LOCATIONS &&
             currentScreen != AppScreen.ACCOUNT_INFO &&
+            currentScreen != AppScreen.TITLES_MANAGER &&
             currentScreen != AppScreen.FLAME_RULES &&
             currentScreen != AppScreen.FLAME_ACTIVITY_LOG
     ) {
@@ -438,6 +442,7 @@ fun LiquidGlassApp(
                             currentScreen != AppScreen.STRIKES_LOG &&
                             currentScreen != AppScreen.STRIKER_EDIT_LOCATIONS &&
                             currentScreen != AppScreen.ACCOUNT_INFO &&
+                            currentScreen != AppScreen.TITLES_MANAGER &&
                             currentScreen != AppScreen.FLAME_RULES &&
                             currentScreen != AppScreen.FLAME_ACTIVITY_LOG &&
                             currentScreen != AppScreen.KNOWLEDGE_GRAPH

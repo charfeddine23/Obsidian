@@ -1,5 +1,11 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -42,6 +48,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,6 +73,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.data.profile.StrikerDossierBackgroundPrefs
 import com.example.ui.components.DirectoryListShimmerSkeleton
 import com.example.ui.components.StrikerStatus
 import com.example.ui.components.evaluateStrikerDossierBackgrounds
@@ -102,27 +110,53 @@ fun DashboardScreen(
     val lastStrikeMap by viewModel.individualLastStrikeMap.collectAsStateWithLifecycle()
     val allStrikeEvents by viewModel.allStrikeEvents.collectAsStateWithLifecycle()
     val eventsByIndividual = remember(allStrikeEvents) { allStrikeEvents.groupBy { it.individualId } }
+    val context = LocalContext.current
+    LaunchedEffect(context) {
+        StrikerDossierBackgroundPrefs.ensureLoaded(context)
+    }
+    val savedBgSelections by StrikerDossierBackgroundPrefs.selections.collectAsStateWithLifecycle()
     val knowledgeGraphState by viewModel.knowledgeGraphState.collectAsStateWithLifecycle()
     val topBackgroundByIndividual = remember(
         allList,
         eventsByIndividual,
         knowledgeGraphState.doubleStrikes,
         knowledgeGraphState.swapStrikes,
-        knowledgeGraphState.links
+        knowledgeGraphState.links,
+        savedBgSelections
     ) {
         allList.associate { person ->
-            person.id to evaluateStrikerDossierBackgrounds(
+            val unlocked = evaluateStrikerDossierBackgrounds(
                 individual = person,
                 strikeEvents = eventsByIndividual[person.id].orEmpty(),
                 doubleStrikes = knowledgeGraphState.doubleStrikes,
                 swapStrikes = knowledgeGraphState.swapStrikes,
                 graphLinks = knowledgeGraphState.links
-            ).firstOrNull()
+            )
+            person.id to StrikerDossierBackgroundPrefs.resolveActive(
+                unlockedBackgrounds = unlocked,
+                manualSelection = savedBgSelections[person.id]
+            )
         }
+    }
+    val hasAnyLuxuryBg = remember(topBackgroundByIndividual) {
+        topBackgroundByIndividual.values.any { it != null }
+    }
+    val luxuryPhaseState = if (hasAnyLuxuryBg) {
+        val luxuryTransition = rememberInfiniteTransition(label = "records_luxury_cards")
+        luxuryTransition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 8400, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "records_luxury_phase"
+        )
+    } else {
+        null
     }
     val isDataEntryOpen by viewModel.isDataEntryOpen.collectAsStateWithLifecycle()
     val isNetworkOnline by viewModel.isNetworkOnline.collectAsStateWithLifecycle()
-    val context = LocalContext.current
     val isHapticFeedbackEnabled by viewModel.isHapticFeedbackEnabled
     val currentLang by viewModel.currentLanguage.collectAsStateWithLifecycle()
     val isAr = currentLang == "ar"
@@ -757,7 +791,8 @@ fun DashboardScreen(
                                 },
                                 modifier = Modifier.weight(1f),
                                 topDynamicBackground = topBackgroundByIndividual[item.id],
-                                isFr = isFr
+                                isFr = isFr,
+                                luxuryPhaseState = luxuryPhaseState
                             )
                         }
                         if (pair.size == 1) {
@@ -794,7 +829,8 @@ fun DashboardScreen(
                             viewModel.openDataEntryForEdit(item)
                         },
                         topDynamicBackground = topBackgroundByIndividual[item.id],
-                        isFr = isFr
+                        isFr = isFr,
+                        luxuryPhaseState = luxuryPhaseState
                     )
                 }
             }

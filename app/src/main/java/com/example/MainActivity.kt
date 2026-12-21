@@ -84,7 +84,8 @@ enum class AppScreen {
     ROADMAP,
     KNOWLEDGE_GRAPH,
     PROFILE,
-    ACCOUNT_INFO
+    ACCOUNT_INFO,
+    TITLES_MANAGER
 }
 
 class MainActivity : FragmentActivity() {

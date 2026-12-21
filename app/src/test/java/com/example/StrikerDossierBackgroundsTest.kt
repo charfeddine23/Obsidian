@@ -244,4 +244,34 @@ class StrikerDossierBackgroundsTest {
         assertEquals(3, fItem.current)
         assertEquals(Individual.F_SCORE_BUTTONS.size, fItem.target)
     }
+
+    @Test
+    fun resolveActive_honorsUnlockedManualSelection_andFallsBackWhenLocked() {
+        val unlocked = listOf(
+            StrikerDossierBackground.ANACONDA,
+            StrikerDossierBackground.COBRA,
+            StrikerDossierBackground.COLLABORATOR
+        )
+        assertEquals(
+            StrikerDossierBackground.COBRA,
+            com.example.data.profile.StrikerDossierBackgroundPrefs.resolveActive(
+                unlockedBackgrounds = unlocked,
+                manualSelection = StrikerDossierBackground.COBRA
+            )
+        )
+        assertEquals(
+            StrikerDossierBackground.ANACONDA,
+            com.example.data.profile.StrikerDossierBackgroundPrefs.resolveActive(
+                unlockedBackgrounds = unlocked,
+                manualSelection = StrikerDossierBackground.COMPLETE_LEGEND
+            )
+        )
+        assertEquals(
+            null,
+            com.example.data.profile.StrikerDossierBackgroundPrefs.resolveActive(
+                unlockedBackgrounds = emptyList(),
+                manualSelection = StrikerDossierBackground.COBRA
+            )
+        )
+    }
 }

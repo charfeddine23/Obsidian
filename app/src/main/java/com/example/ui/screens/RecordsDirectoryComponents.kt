@@ -30,6 +30,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -64,6 +65,8 @@ import com.example.R
 import com.example.data.model.Individual
 import com.example.ui.components.StrikerDossierBackground
 import com.example.ui.components.StrikerStatus
+import com.example.ui.components.drawStrikerRecordLuxuryCardBackdrop
+import com.example.ui.components.luxuryRecordCardRimBrush
 import com.example.ui.theme.PlayfairDisplay
 import com.example.ui.theme.PlusJakartaSans
 import com.example.ui.theme.rememberEditorialProfilePalette
@@ -133,7 +136,8 @@ internal fun EditorialContactRowCard(
     onEdit: () -> Unit,
     modifier: Modifier = Modifier,
     topDynamicBackground: StrikerDossierBackground? = null,
-    isFr: Boolean = false
+    isFr: Boolean = false,
+    luxuryPhaseState: State<Float>? = null
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -141,7 +145,12 @@ internal fun EditorialContactRowCard(
     val cardShape = RoundedCornerShape(22.dp)
     val dossierPalette = rememberEditorialProfilePalette(isDarkTheme)
     val glassSurfaceBrush = rememberObsidianGlassSurfaceBrush(isDarkTheme)
-    val rimBrush = rememberObsidianGlassRimBrush(dossierPalette, isDarkTheme)
+    val baseRimBrush = rememberObsidianGlassRimBrush(dossierPalette, isDarkTheme)
+    val luxuryRimBrush = remember(topDynamicBackground) {
+        topDynamicBackground?.let { luxuryRecordCardRimBrush(it) }
+    }
+    val hasLuxuryBg = topDynamicBackground != null
+    val cardSeed = remember(individual.id) { (individual.id and 0x7FFF).toInt() }
     val statusGlow = when (status) {
         StrikerStatus.ACTIVE -> if (isDarkTheme) Color(0xFF14B88A) else dossierPalette.verifiedEmerald
         StrikerStatus.STAND_BY -> dossierPalette.amberAccent
@@ -194,28 +203,45 @@ internal fun EditorialContactRowCard(
                 }
             }
             .shadow(
-                elevation = if (isDarkTheme) 6.dp else 7.dp,
+                elevation = if (hasLuxuryBg) 10.dp else if (isDarkTheme) 6.dp else 7.dp,
                 shape = cardShape,
-                ambientColor = Color(if (isDarkTheme) 0x30000000 else 0x0E181D1A),
-                spotColor = Color(if (isDarkTheme) 0x38000000 else 0x12181D1A)
+                ambientColor = topDynamicBackground?.palette?.highlight?.copy(alpha = 0.36f)
+                    ?: Color(if (isDarkTheme) 0x30000000 else 0x0E181D1A),
+                spotColor = topDynamicBackground?.palette?.accentGlow?.copy(alpha = 0.42f)
+                    ?: Color(if (isDarkTheme) 0x38000000 else 0x12181D1A)
             )
             .clip(cardShape)
-            .background(glassSurfaceBrush)
-            .drawBehind {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            statusGlow.copy(alpha = if (isDarkTheme) 0.08f else 0.04f),
-                            Color.Transparent
-                        ),
-                        center = Offset(size.width * 0.08f, size.height * 0.5f),
-                        radius = size.maxDimension * 0.45f
-                    ),
-                    radius = size.maxDimension * 0.45f,
-                    center = Offset(size.width * 0.08f, size.height * 0.5f)
-                )
+            .let { mod ->
+                if (hasLuxuryBg) mod else mod.background(glassSurfaceBrush)
             }
-            .border(1.dp, rimBrush, cardShape)
+            .drawBehind {
+                if (topDynamicBackground != null) {
+                    drawStrikerRecordLuxuryCardBackdrop(
+                        background = topDynamicBackground,
+                        phase = luxuryPhaseState?.value ?: 0.22f,
+                        seedIndex = cardSeed,
+                        isGridCard = false
+                    )
+                } else {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                statusGlow.copy(alpha = if (isDarkTheme) 0.08f else 0.04f),
+                                Color.Transparent
+                            ),
+                            center = Offset(size.width * 0.08f, size.height * 0.5f),
+                            radius = size.maxDimension * 0.45f
+                        ),
+                        radius = size.maxDimension * 0.45f,
+                        center = Offset(size.width * 0.08f, size.height * 0.5f)
+                    )
+                }
+            }
+            .border(
+                width = if (hasLuxuryBg) 1.25.dp else 1.dp,
+                brush = luxuryRimBrush ?: baseRimBrush,
+                shape = cardShape
+            )
             .testTag("record_card_${individual.id}")
             .pointerInput(individual.id) {
                 val touchSlop = viewConfiguration.touchSlop
@@ -267,9 +293,10 @@ internal fun EditorialContactRowCard(
         EditorialContactAvatar(
             fullName = individual.fullName,
             status = status,
-            cardBackground = palette.cardBackground,
+            cardBackground = topDynamicBackground?.palette?.deepBase ?: palette.cardBackground,
             isDarkTheme = isDarkTheme,
-            size = 44.dp
+            size = 44.dp,
+            luxuryBackground = topDynamicBackground
         )
 
         Spacer(modifier = Modifier.width(12.dp))
@@ -286,9 +313,9 @@ internal fun EditorialContactRowCard(
                 Text(
                     text = individual.fullName,
                     fontSize = 14.5.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = if (hasLuxuryBg) FontWeight.Bold else FontWeight.SemiBold,
                     fontFamily = PlusJakartaSans,
-                    color = palette.inkPrimary,
+                    color = if (hasLuxuryBg) Color.White else palette.inkPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false)
@@ -296,39 +323,56 @@ internal fun EditorialContactRowCard(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
-                        .background(palette.pillBackground)
-                        .border(0.8.dp, palette.cardBorder, RoundedCornerShape(50))
+                        .background(
+                            topDynamicBackground?.palette?.deepBase?.copy(alpha = 0.62f)
+                                ?: palette.pillBackground
+                        )
+                        .border(
+                            width = 0.85.dp,
+                            color = topDynamicBackground?.palette?.borderColor?.copy(alpha = 0.55f)
+                                ?: palette.cardBorder,
+                            shape = RoundedCornerShape(50)
+                        )
                         .padding(horizontal = 9.dp, vertical = 3.dp)
                 ) {
                     Text(
                         text = pillLabel,
                         fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = if (hasLuxuryBg) FontWeight.SemiBold else FontWeight.Medium,
                         fontFamily = PlusJakartaSans,
-                        color = palette.pillText,
+                        color = if (hasLuxuryBg) Color.White.copy(alpha = 0.92f) else palette.pillText,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
                 if (topDynamicBackground != null) {
-                    Box(
+                    Row(
                         modifier = Modifier
-                            .size(20.dp)
-                            .clip(CircleShape)
-                            .background(topDynamicBackground.palette.deepBase.copy(alpha = 0.92f))
+                            .clip(RoundedCornerShape(50))
+                            .background(topDynamicBackground.palette.deepBase.copy(alpha = 0.86f))
                             .border(
                                 width = 1.dp,
-                                color = topDynamicBackground.palette.borderColor,
-                                shape = CircleShape
+                                color = topDynamicBackground.palette.accentGlow.copy(alpha = 0.72f),
+                                shape = RoundedCornerShape(50)
                             )
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
                             .testTag("record_bg_badge_${individual.id}"),
-                        contentAlignment = Alignment.Center
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         Icon(
                             imageVector = topDynamicBackground.icon,
                             contentDescription = topDynamicBackground.localizedTitle(isAr, isFr),
                             tint = topDynamicBackground.palette.accentGlow,
-                            modifier = Modifier.size(12.dp)
+                            modifier = Modifier.size(11.dp)
+                        )
+                        Text(
+                            text = topDynamicBackground.shortBadgeText(isAr, isFr),
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = PlusJakartaSans,
+                            color = topDynamicBackground.palette.accentGlow,
+                            maxLines = 1
                         )
                     }
                 }
@@ -337,9 +381,9 @@ internal fun EditorialContactRowCard(
             Text(
                 text = subtitleText,
                 fontSize = 12.sp,
-                fontWeight = FontWeight.Normal,
+                fontWeight = if (hasLuxuryBg) FontWeight.Medium else FontWeight.Normal,
                 fontFamily = PlusJakartaSans,
-                color = palette.inkSecondary,
+                color = if (hasLuxuryBg) Color.White.copy(alpha = 0.82f) else palette.inkSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -358,7 +402,7 @@ internal fun EditorialContactRowCard(
             Icon(
                 imageVector = Icons.Default.MoreHoriz,
                 contentDescription = stringResource(R.string.open_profile),
-                tint = palette.inkMuted,
+                tint = topDynamicBackground?.palette?.accentGlow ?: palette.inkMuted,
                 modifier = Modifier.size(20.dp)
             )
         }
@@ -378,12 +422,18 @@ internal fun EditorialContactGridCard(
     onOpenProfile: () -> Unit,
     modifier: Modifier = Modifier,
     topDynamicBackground: StrikerDossierBackground? = null,
-    isFr: Boolean = false
+    isFr: Boolean = false,
+    luxuryPhaseState: State<Float>? = null
 ) {
     val cardShape = RoundedCornerShape(22.dp)
     val dossierPalette = rememberEditorialProfilePalette(isDarkTheme)
     val glassSurfaceBrush = rememberObsidianGlassSurfaceBrush(isDarkTheme)
-    val rimBrush = rememberObsidianGlassRimBrush(dossierPalette, isDarkTheme)
+    val baseRimBrush = rememberObsidianGlassRimBrush(dossierPalette, isDarkTheme)
+    val luxuryRimBrush = remember(topDynamicBackground) {
+        topDynamicBackground?.let { luxuryRecordCardRimBrush(it) }
+    }
+    val hasLuxuryBg = topDynamicBackground != null
+    val cardSeed = remember(individual.id) { (individual.id and 0x7FFF).toInt() }
     val statusGlow = when (status) {
         StrikerStatus.ACTIVE -> if (isDarkTheme) Color(0xFF14B88A) else dossierPalette.verifiedEmerald
         StrikerStatus.STAND_BY -> dossierPalette.amberAccent
@@ -409,28 +459,45 @@ internal fun EditorialContactGridCard(
                 }
             }
             .shadow(
-                elevation = if (isDarkTheme) 6.dp else 7.dp,
+                elevation = if (hasLuxuryBg) 10.dp else if (isDarkTheme) 6.dp else 7.dp,
                 shape = cardShape,
-                ambientColor = Color(if (isDarkTheme) 0x30000000 else 0x0E181D1A),
-                spotColor = Color(if (isDarkTheme) 0x38000000 else 0x12181D1A)
+                ambientColor = topDynamicBackground?.palette?.highlight?.copy(alpha = 0.36f)
+                    ?: Color(if (isDarkTheme) 0x30000000 else 0x0E181D1A),
+                spotColor = topDynamicBackground?.palette?.accentGlow?.copy(alpha = 0.42f)
+                    ?: Color(if (isDarkTheme) 0x38000000 else 0x12181D1A)
             )
             .clip(cardShape)
-            .background(glassSurfaceBrush)
-            .drawBehind {
-                drawCircle(
-                    brush = Brush.radialGradient(
-                        colors = listOf(
-                            statusGlow.copy(alpha = if (isDarkTheme) 0.08f else 0.04f),
-                            Color.Transparent
-                        ),
-                        center = Offset(size.width * 0.5f, size.height * 0.18f),
-                        radius = size.maxDimension * 0.52f
-                    ),
-                    radius = size.maxDimension * 0.52f,
-                    center = Offset(size.width * 0.5f, size.height * 0.18f)
-                )
+            .let { mod ->
+                if (hasLuxuryBg) mod else mod.background(glassSurfaceBrush)
             }
-            .border(1.dp, rimBrush, cardShape)
+            .drawBehind {
+                if (topDynamicBackground != null) {
+                    drawStrikerRecordLuxuryCardBackdrop(
+                        background = topDynamicBackground,
+                        phase = luxuryPhaseState?.value ?: 0.22f,
+                        seedIndex = cardSeed,
+                        isGridCard = true
+                    )
+                } else {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                statusGlow.copy(alpha = if (isDarkTheme) 0.08f else 0.04f),
+                                Color.Transparent
+                            ),
+                            center = Offset(size.width * 0.5f, size.height * 0.18f),
+                            radius = size.maxDimension * 0.52f
+                        ),
+                        radius = size.maxDimension * 0.52f,
+                        center = Offset(size.width * 0.5f, size.height * 0.18f)
+                    )
+                }
+            }
+            .border(
+                width = if (hasLuxuryBg) 1.25.dp else 1.dp,
+                brush = luxuryRimBrush ?: baseRimBrush,
+                shape = cardShape
+            )
             .testTag("record_card_${individual.id}")
             .clickable(
                 interactionSource = interactionSource,
@@ -469,10 +536,11 @@ internal fun EditorialContactGridCard(
             EditorialContactAvatar(
                 fullName = individual.fullName,
                 status = status,
-                cardBackground = palette.cardBackground,
+                cardBackground = topDynamicBackground?.palette?.deepBase ?: palette.cardBackground,
                 isDarkTheme = isDarkTheme,
                 size = 50.dp,
-                modifier = Modifier.align(Alignment.Center)
+                modifier = Modifier.align(Alignment.Center),
+                luxuryBackground = topDynamicBackground
             )
             Box(
                 modifier = Modifier
@@ -487,7 +555,7 @@ internal fun EditorialContactGridCard(
                 Icon(
                     imageVector = Icons.Default.MoreHoriz,
                     contentDescription = stringResource(R.string.open_profile),
-                    tint = palette.inkMuted,
+                    tint = topDynamicBackground?.palette?.accentGlow ?: palette.inkMuted,
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -496,9 +564,9 @@ internal fun EditorialContactGridCard(
         Text(
             text = individual.fullName,
             fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = if (hasLuxuryBg) FontWeight.Bold else FontWeight.SemiBold,
             fontFamily = PlusJakartaSans,
-            color = palette.inkPrimary,
+            color = if (hasLuxuryBg) Color.White else palette.inkPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center
@@ -507,16 +575,28 @@ internal fun EditorialContactGridCard(
         Box(
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
-                .background(palette.pillBackground)
-                .border(0.8.dp, palette.cardBorder, RoundedCornerShape(50))
+                .background(
+                    topDynamicBackground?.palette?.deepBase?.copy(alpha = 0.62f)
+                        ?: palette.pillBackground
+                )
+                .border(
+                    width = 0.85.dp,
+                    color = topDynamicBackground?.palette?.borderColor?.copy(alpha = 0.55f)
+                        ?: palette.cardBorder,
+                    shape = RoundedCornerShape(50)
+                )
                 .padding(horizontal = 9.dp, vertical = 3.dp)
         ) {
             Text(
-                text = pillLabel,
-                fontSize = 10.5.sp,
-                fontWeight = FontWeight.Medium,
+                text = if (topDynamicBackground != null) {
+                    "$pillLabel • ${topDynamicBackground.shortBadgeText(isAr, isFr)}"
+                } else {
+                    pillLabel
+                },
+                fontSize = 10.sp,
+                fontWeight = if (hasLuxuryBg) FontWeight.SemiBold else FontWeight.Medium,
                 fontFamily = PlusJakartaSans,
-                color = palette.pillText,
+                color = if (hasLuxuryBg) topDynamicBackground!!.palette.accentGlow else palette.pillText,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -529,8 +609,9 @@ internal fun EditorialContactGridCard(
                 "${individual.strikeCount} strikes • ${Individual.formatNumber(individual.totalScore)}"
             },
             fontSize = 11.5.sp,
+            fontWeight = if (hasLuxuryBg) FontWeight.Medium else FontWeight.Normal,
             fontFamily = PlusJakartaSans,
-            color = palette.inkSecondary,
+            color = if (hasLuxuryBg) Color.White.copy(alpha = 0.82f) else palette.inkSecondary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -544,7 +625,8 @@ internal fun EditorialContactAvatar(
     cardBackground: Color,
     isDarkTheme: Boolean,
     size: Dp = 44.dp,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    luxuryBackground: StrikerDossierBackground? = null
 ) {
     val dossier = rememberEditorialProfilePalette(isDarkTheme)
     val initial = remember(fullName) {
@@ -560,14 +642,29 @@ internal fun EditorialContactAvatar(
         StrikerStatus.STAND_BY -> dossier.amberAccent
         StrikerStatus.RETIRED -> dossier.crimsonAccent
     }
+    val pal = luxuryBackground?.palette
 
     Box(modifier = modifier.size(size)) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .clip(CircleShape)
-                .background(dossier.sageHeroTop)
-                .border(1.dp, dossier.cardBorder, CircleShape),
+                .background(
+                    if (pal != null) {
+                        Brush.radialGradient(listOf(pal.midTone, pal.deepBase))
+                    } else {
+                        Brush.radialGradient(listOf(dossier.sageHeroTop, dossier.sageHeroTop))
+                    }
+                )
+                .border(
+                    width = if (pal != null) 1.6.dp else 1.dp,
+                    brush = if (pal != null) {
+                        Brush.linearGradient(listOf(pal.accentGlow, pal.borderColor, pal.highlight))
+                    } else {
+                        Brush.linearGradient(listOf(dossier.cardBorder, dossier.cardBorder))
+                    },
+                    shape = CircleShape
+                ),
             contentAlignment = Alignment.Center
         ) {
             Text(
@@ -575,7 +672,7 @@ internal fun EditorialContactAvatar(
                 fontSize = (size.value * 0.35f).sp,
                 fontWeight = FontWeight.Bold,
                 fontFamily = PlayfairDisplay,
-                color = dossier.sagePillText
+                color = pal?.accentGlow ?: dossier.sagePillText
             )
         }
         Box(

@@ -190,6 +190,11 @@ fun LiquidGlassTopBar(
             "fr" -> "Infos du compte"
             else -> "Account Info"
         }
+        AppScreen.TITLES_MANAGER -> when (currentLang) {
+            "ar" -> "اختيار وتفعيل اللقب"
+            "fr" -> "Choix et activation du titre"
+            else -> "Choose & Activate Title"
+        }
     }
 
     val palette = rememberEditorialProfilePalette(isDarkTheme)

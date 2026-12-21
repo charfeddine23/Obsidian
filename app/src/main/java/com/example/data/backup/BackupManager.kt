@@ -341,7 +341,15 @@ class BackupManager(private val repository: IndividualRepository) {
             xpEngineState?.let { XpCalculationEngine.restoreSnapshot(context, it, replaceExisting) }
             knowledgeGraphState?.let { KnowledgeGraphManager.restoreSnapshot(context, it, replaceExisting) }
             if (replaceExisting && prefsState != null) {
-                SecurityPreferences(context).restoreSnapshot(prefsState)
+                SecurityPreferences(context).restoreSnapshot(prefsState, replaceExisting = true)
+            } else if (prefsState != null) {
+                prefsState.optJSONObject("dossierBackgrounds")?.let { bgSnapshot ->
+                    com.example.data.profile.StrikerDossierBackgroundPrefs.restoreSnapshot(
+                        context = context,
+                        json = bgSnapshot,
+                        replaceExisting = false
+                    )
+                }
             }
 
             val msg = if (lang == "ar") {

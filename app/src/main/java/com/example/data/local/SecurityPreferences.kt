@@ -2,14 +2,16 @@ package com.example.data.local
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.example.data.profile.StrikerDossierBackgroundPrefs
 import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.LiquidGlassConfig
 import com.example.ui.theme.LiquidGlassConfigDefaults
 import org.json.JSONObject
 
 class SecurityPreferences(context: Context) {
+    private val appContext: Context = context.applicationContext ?: context
     private val prefs: SharedPreferences =
-        context.getSharedPreferences("strikepulse_security_prefs", Context.MODE_PRIVATE)
+        appContext.getSharedPreferences("strikepulse_security_prefs", Context.MODE_PRIVATE)
 
     companion object {
         private const val KEY_FINGERPRINT_LOCK_ENABLED = "fingerprint_lock_enabled"
@@ -145,10 +147,11 @@ class SecurityPreferences(context: Context) {
             put("isScreenshotBlockingEnabled", isScreenshotBlockingEnabled)
             put("isAutoCloudSyncEnabled", isAutoCloudSyncEnabled)
             put("recordsSortOrder", recordsSortOrderName)
+            put("dossierBackgrounds", StrikerDossierBackgroundPrefs.exportSnapshot(appContext))
         }
     }
 
-    fun restoreSnapshot(json: JSONObject) {
+    fun restoreSnapshot(json: JSONObject, replaceExisting: Boolean = true) {
         val fingerprintEnabled = json.optBoolean("isFingerprintLockEnabled", isFingerprintLockEnabled)
         val haptic = json.optBoolean("isHapticFeedbackEnabled", isHapticFeedbackEnabled)
         val autoUpdate = json.optBoolean("isAutoUpdateEnabled", isAutoUpdateEnabled)
@@ -168,6 +171,9 @@ class SecurityPreferences(context: Context) {
             putBoolean(KEY_AUTO_CLOUD_SYNC_ENABLED, autoCloudSync)
             putString(KEY_RECORDS_SORT_ORDER, restoredSortOrder)
             commit()
+        }
+        json.optJSONObject("dossierBackgrounds")?.let { bgSnapshot ->
+            StrikerDossierBackgroundPrefs.restoreSnapshot(appContext, bgSnapshot, replaceExisting)
         }
     }
 

@@ -36,6 +36,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,6 +55,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.model.StrikeEvent
+import com.example.data.profile.StrikerDossierBackgroundPrefs
 import com.example.data.repository.IndividualRepository
 import com.example.ui.components.GlassTypeBadge
 import com.example.ui.components.StrikerDossierAmbientPageWash
@@ -294,11 +296,15 @@ fun StrikerDetailScreen(
     val unlockedBackgrounds = remember(backgroundProgressList) {
         backgroundProgressList.filter { it.unlocked }.map { it.background }
     }
-    var selectedDynamicBg by remember(individual.id) {
-        mutableStateOf<StrikerDossierBackground?>(null)
+    LaunchedEffect(context) {
+        StrikerDossierBackgroundPrefs.ensureLoaded(context)
     }
-    val activeDynamicBg = remember(unlockedBackgrounds, selectedDynamicBg) {
-        selectedDynamicBg?.takeIf { it in unlockedBackgrounds } ?: unlockedBackgrounds.firstOrNull()
+    val savedBgSelections by StrikerDossierBackgroundPrefs.selections.collectAsStateWithLifecycle()
+    val activeDynamicBg = remember(unlockedBackgrounds, savedBgSelections, individual.id) {
+        StrikerDossierBackgroundPrefs.resolveActive(
+            unlockedBackgrounds = unlockedBackgrounds,
+            manualSelection = savedBgSelections[individual.id]
+        )
     }
 
     BoxWithConstraints(
@@ -553,7 +559,7 @@ fun StrikerDetailScreen(
                                 )
                                 .clickable {
                                     HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
-                                    selectedDynamicBg = bg
+                                    StrikerDossierBackgroundPrefs.setSelection(context, individual.id, bg)
                                 }
                                 .padding(horizontal = 12.dp, vertical = 8.dp)
                                 .testTag("dossier_bg_chip_${bg.name.lowercase()}"),
@@ -766,7 +772,7 @@ fun StrikerDetailScreen(
             isFr = isFr,
             onSelectBackground = { bg ->
                 HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
-                selectedDynamicBg = bg
+                StrikerDossierBackgroundPrefs.setSelection(context, individual.id, bg)
             },
             onDismiss = { showBackgroundsGalleryDialog = false }
         )

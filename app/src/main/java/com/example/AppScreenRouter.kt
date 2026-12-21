@@ -17,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import com.example.ui.components.OfflineAppScreenShimmerSkeleton
 import com.example.ui.screens.AccountInfoScreen
+import com.example.ui.screens.TitlesManagerScreen
 import com.example.ui.screens.ComparisonScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.DeviationsScreen
@@ -321,6 +322,19 @@ internal fun AppScreenRouter(
             } else AccountInfoScreen(
                 viewModel = viewModel,
                 onNavigateBack = { onNavigateToScreen(AppScreen.PROFILE) },
+                onOpenTitlesManager = { onNavigateToScreen(AppScreen.TITLES_MANAGER) },
+                isDarkTheme = isDarkTheme
+            )
+
+            AppScreen.TITLES_MANAGER -> if (!isNetworkOnline) {
+                OfflineAppScreenShimmerSkeleton(
+                    screen = screen,
+                    isDarkTheme = isDarkTheme,
+                    onNavigateBack = { onNavigateToScreen(AppScreen.ACCOUNT_INFO) }
+                )
+            } else TitlesManagerScreen(
+                viewModel = viewModel,
+                onNavigateBack = { onNavigateToScreen(AppScreen.ACCOUNT_INFO) },
                 isDarkTheme = isDarkTheme
             )
         }
