@@ -1,5 +1,6 @@
 package com.example.data.remote
 
+import com.example.data.workflow.WorkflowSessionManager
 import com.google.android.gms.tasks.Task
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -24,23 +25,27 @@ internal suspend fun <T> awaitFirestoreTask(task: Task<T>): T =
 
 internal class FirestoreKnownIdsCache {
     private val lock = Any()
-    private var cachedUid: String? = null
+    private var cachedScope: String? = null
     val individuals = HashSet<String>()
     val events = HashSet<String>()
     val states = HashSet<String>()
 
+    private fun scopeKey(uid: String): String =
+        "$uid|${WorkflowSessionManager.activeWorkflowIdOrNull().orEmpty()}"
+
     fun clear() {
         synchronized(lock) {
-            cachedUid = null
+            cachedScope = null
             individuals.clear()
             events.clear()
             states.clear()
         }
     }
 
-    private fun ensureUidLocked(uid: String) {
-        if (cachedUid != uid) {
-            cachedUid = uid
+    private fun ensureScopeLocked(uid: String) {
+        val key = scopeKey(uid)
+        if (cachedScope != key) {
+            cachedScope = key
             individuals.clear()
             events.clear()
             states.clear()
@@ -49,21 +54,21 @@ internal class FirestoreKnownIdsCache {
 
     fun isKnown(uid: String, target: MutableSet<String>, docId: String): Boolean {
         synchronized(lock) {
-            ensureUidLocked(uid)
+            ensureScopeLocked(uid)
             return docId in target
         }
     }
 
     fun markKnown(uid: String, target: MutableSet<String>, docId: String) {
         synchronized(lock) {
-            ensureUidLocked(uid)
+            ensureScopeLocked(uid)
             target.add(docId)
         }
     }
 
     fun markUnknown(uid: String, target: MutableSet<String>, docId: String) {
         synchronized(lock) {
-            if (cachedUid == uid) {
+            if (cachedScope == scopeKey(uid)) {
                 target.remove(docId)
             }
         }
@@ -71,7 +76,7 @@ internal class FirestoreKnownIdsCache {
 
     fun replaceKnown(uid: String, target: MutableSet<String>, ids: Collection<String>) {
         synchronized(lock) {
-            ensureUidLocked(uid)
+            ensureScopeLocked(uid)
             target.clear()
             target.addAll(ids)
         }
@@ -81,11 +86,16 @@ internal class FirestoreKnownIdsCache {
 internal fun FirebaseFirestore.userDocRef(uid: String) =
     collection("users").document(uid)
 
+private fun FirebaseFirestore.activeDataRoot(uid: String) =
+    WorkflowSessionManager.activeWorkflowIdOrNull()
+        ?.let { wfId -> collection("workflows").document(wfId) }
+        ?: userDocRef(uid)
+
 internal fun FirebaseFirestore.individualsCol(uid: String) =
-    userDocRef(uid).collection("individuals")
+    activeDataRoot(uid).collection("individuals")
 
 internal fun FirebaseFirestore.strikeEventsCol(uid: String) =
-    userDocRef(uid).collection("strike_events")
+    activeDataRoot(uid).collection("strike_events")
 
 internal fun FirebaseFirestore.cloudStatesCol(uid: String) =
-    userDocRef(uid).collection("cloud_states")
+    activeDataRoot(uid).collection("cloud_states")

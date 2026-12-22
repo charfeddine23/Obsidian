@@ -65,6 +65,7 @@ fun ObsidianAuthScreen(
     allowAutoSignIn: Boolean = true,
     onSelectLanguage: (String) -> Unit,
     onToggleTheme: () -> Unit = {},
+    onBackToQrGate: (() -> Unit)? = null,
     onAuthenticated: (FirebaseUser) -> Unit
 ) {
     val context = LocalContext.current
@@ -128,13 +129,15 @@ fun ObsidianAuthScreen(
         }
     }
 
-    // Intercept system back button inside auth sub-pages / modal sheet
-    BackHandler(enabled = showResetPasswordSheet || currentPage != AuthPage.WELCOME) {
+    // Intercept system back button inside auth sub-pages / modal sheet / return to QR gate
+    BackHandler(enabled = showResetPasswordSheet || currentPage != AuthPage.WELCOME || onBackToQrGate != null) {
         if (showResetPasswordSheet) {
             showResetPasswordSheet = false
             resetNoticeMessage = null
-        } else {
+        } else if (currentPage != AuthPage.WELCOME) {
             navigateBack()
+        } else {
+            onBackToQrGate?.invoke()
         }
     }
 
@@ -214,11 +217,17 @@ fun ObsidianAuthScreen(
         ) {
             // Top bar: Back (when on sub-page), Theme Toggle, Language Pill
             AuthTopBar(
-                showBackButton = currentPage != AuthPage.WELCOME,
+                showBackButton = currentPage != AuthPage.WELCOME || onBackToQrGate != null,
                 currentLang = currentLang,
                 isDarkTheme = isDarkTheme,
                 palette = palette,
-                onBack = ::navigateBack,
+                onBack = {
+                    if (currentPage != AuthPage.WELCOME) {
+                        navigateBack()
+                    } else {
+                        onBackToQrGate?.invoke()
+                    }
+                },
                 onToggleTheme = onToggleTheme,
                 onSelectLanguage = onSelectLanguage
             )

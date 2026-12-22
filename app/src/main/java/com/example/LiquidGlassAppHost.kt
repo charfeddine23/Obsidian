@@ -101,6 +101,7 @@ fun LiquidGlassApp(
     onSelectLanguage: (String) -> Unit,
     pendingNotificationIndividualId: Long? = null,
     onConsumeNotificationIndividualId: () -> Unit = {},
+    onSwitchWorkflow: (workflowId: String, workflowName: String) -> Unit = { _, _ -> },
     onSignOut: () -> Unit = {}
 ) {
     val composeContext = LocalContext.current
@@ -278,6 +279,9 @@ fun LiquidGlassApp(
     BackHandler(enabled = !showHeatmapEntry && currentScreen == AppScreen.STRIKER_DETAIL) {
         currentScreen = strikerDetailReturnScreen
     }
+    BackHandler(enabled = !showHeatmapEntry && currentScreen == AppScreen.GRAND_G_CONSOLE) {
+        currentScreen = AppScreen.PROFILE
+    }
     BackHandler(enabled = !showHeatmapEntry && currentScreen == AppScreen.TITLES_MANAGER) {
         currentScreen = AppScreen.ACCOUNT_INFO
     }
@@ -295,6 +299,7 @@ fun LiquidGlassApp(
             currentScreen != AppScreen.STRIKER_EDIT_LOCATIONS &&
             currentScreen != AppScreen.ACCOUNT_INFO &&
             currentScreen != AppScreen.TITLES_MANAGER &&
+            currentScreen != AppScreen.GRAND_G_CONSOLE &&
             currentScreen != AppScreen.FLAME_RULES &&
             currentScreen != AppScreen.FLAME_ACTIVITY_LOG
     ) {
@@ -441,6 +446,7 @@ fun LiquidGlassApp(
                             currentScreen != AppScreen.STRIKER_EDIT_LOCATIONS &&
                             currentScreen != AppScreen.ACCOUNT_INFO &&
                             currentScreen != AppScreen.TITLES_MANAGER &&
+                            currentScreen != AppScreen.GRAND_G_CONSOLE &&
                             currentScreen != AppScreen.FLAME_RULES &&
                             currentScreen != AppScreen.FLAME_ACTIVITY_LOG &&
                             currentScreen != AppScreen.KNOWLEDGE_GRAPH
@@ -482,8 +488,16 @@ fun LiquidGlassApp(
                     }
                 ) { innerPadding ->
                     CompositionLocalProvider(LocalScaffoldContentPadding provides innerPadding) {
-                        val topBlurHeight = 0.dp
-                        val bottomBlurHeight = 0.dp
+                        val topBlurHeight = if (currentScreen == AppScreen.KNOWLEDGE_GRAPH) {
+                            0.dp
+                        } else {
+                            innerPadding.calculateTopPadding() + 20.dp
+                        }
+                        val bottomBlurHeight = if (currentScreen == AppScreen.KNOWLEDGE_GRAPH) {
+                            0.dp
+                        } else {
+                            innerPadding.calculateBottomPadding().coerceAtLeast(32.dp) + 22.dp
+                        }
                         val captureBackdropForBottomBar = LocalLiquidGlassConfig.current.customGlassEnabled &&
                             Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
                             !isRobolectricRuntime()
@@ -584,9 +598,16 @@ fun LiquidGlassApp(
                                         },
                                         onRoadmapTabChanged = { roadmapMainTab = it },
                                         onTasksTabChanged = { tasksHubTab = it },
+                                        onSwitchWorkflow = onSwitchWorkflow,
                                         onSignOut = onSignOut
                                     )
                                 }
+
+                                TopBottomEdgeFadeBlurOverlay(
+                                    topHeight = topBlurHeight,
+                                    bottomHeight = bottomBlurHeight,
+                                    isDarkTheme = isDarkTheme
+                                )
                             }
 
                             // Downward-expanding Dashboard Panel opened from the Dashboard button next to Filter/Sort

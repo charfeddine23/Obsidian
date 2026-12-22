@@ -308,24 +308,103 @@
         }
       },
       "required": ["stateType", "schemaVersion", "clientUpdatedAt", "payload", "createdAt", "updatedAt"]
+    },
+    "Workflow": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Workflow",
+      "description": "Isolated Grand G workspace container with immutable ID and invite code metadata",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "workflowId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 500 },
+        "accessCode": { "type": "string", "maxLength": 32 },
+        "codeHash": { "type": "string", "maxLength": 64 },
+        "isActive": { "type": "boolean" },
+        "isMaster": { "type": "boolean" },
+        "createdByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "memberCount": { "type": "integer", "minimum": 0 },
+        "lastSyncAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["workflowId", "name", "description", "accessCode", "codeHash", "isActive", "isMaster", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "WorkflowCode": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "WorkflowCode",
+      "description": "SHA-256 lookup index mapping access codes to workflows without allowing enumeration",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "codeHash": { "type": "string", "minLength": 64, "maxLength": 64 },
+        "workflowId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "isActive": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["codeHash", "workflowId", "isActive", "createdAt", "updatedAt"]
+    },
+    "WorkflowMember": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "WorkflowMember",
+      "description": "Authorized member belonging to a specific workflow",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 200 },
+        "email": { "type": "string", "maxLength": 320 },
+        "photoUrl": { "type": "string", "maxLength": 500 },
+        "role": { "type": "string", "enum": ["grand_g", "member"] },
+        "joinedViaCodeHash": { "type": "string", "maxLength": 64 },
+        "joinedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "displayName", "role", "joinedViaCodeHash", "joinedAt", "updatedAt"]
     }
   },
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserAccount" },
-      "description": "Authenticated user account and sync preferences"
+      "description": "Legacy authenticated user account and sync preferences (preserved as backup)"
     },
     "/users/{userId}/individuals/{individualDocId}": {
       "schema": { "$ref": "#/entities/CloudIndividual" },
-      "description": "Per-user tracked individuals"
+      "description": "Legacy per-user tracked individuals"
     },
     "/users/{userId}/strike_events/{eventDocId}": {
       "schema": { "$ref": "#/entities/CloudStrikeEvent" },
-      "description": "Per-user strike event records"
+      "description": "Legacy per-user strike event records"
     },
     "/users/{userId}/cloud_states/{stateDocId}": {
       "schema": { "$ref": "#/entities/CloudStateDoc" },
-      "description": "Per-user structured state documents (flame, profile, roadmap, xp_engine, preferences, knowledge_graph)"
+      "description": "Legacy per-user structured state documents"
+    },
+    "/workflow_codes/{codeHash}": {
+      "schema": { "$ref": "#/entities/WorkflowCode" },
+      "description": "Non-enumerable SHA-256 invite code lookup table"
+    },
+    "/workflows/{workflowId}": {
+      "schema": { "$ref": "#/entities/Workflow" },
+      "description": "Grand G isolated workflows (master and child)"
+    },
+    "/workflows/{workflowId}/members/{memberUid}": {
+      "schema": { "$ref": "#/entities/WorkflowMember" },
+      "description": "Authorized workflow members"
+    },
+    "/workflows/{workflowId}/individuals/{individualDocId}": {
+      "schema": { "$ref": "#/entities/CloudIndividual" },
+      "description": "Workflow-isolated tracked individuals"
+    },
+    "/workflows/{workflowId}/strike_events/{eventDocId}": {
+      "schema": { "$ref": "#/entities/CloudStrikeEvent" },
+      "description": "Workflow-isolated strike event records"
+    },
+    "/workflows/{workflowId}/cloud_states/{stateDocId}": {
+      "schema": { "$ref": "#/entities/CloudStateDoc" },
+      "description": "Workflow-isolated structured state documents"
     }
   }
 }

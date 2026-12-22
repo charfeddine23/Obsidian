@@ -899,7 +899,8 @@ fun OfflineAppScreenShimmerSkeleton(
                 }
 
                 AppScreen.ACCOUNT_INFO,
-                AppScreen.TITLES_MANAGER -> {
+                AppScreen.TITLES_MANAGER,
+                AppScreen.GRAND_G_CONSOLE -> {
                     item(key = "acct_avatar") {
                         Column(
                             modifier = Modifier.fillMaxWidth(),

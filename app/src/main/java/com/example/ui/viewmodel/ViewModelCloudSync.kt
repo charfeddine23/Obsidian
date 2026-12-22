@@ -25,8 +25,10 @@ internal fun IndividualViewModel.onUserAuthenticatedImpl(uid: String) {
         return
     }
     isSigningOutSession = false
-    if (syncedSessionUid == uid) return
-    syncedSessionUid = uid
+    val activeWfId = com.example.data.workflow.WorkflowSessionManager.activeWorkflowIdOrNull(getApplication()).orEmpty()
+    val sessionKey = "$uid|$activeWfId"
+    if (syncedSessionUid == sessionKey) return
+    syncedSessionUid = sessionKey
     authSyncJob?.cancel()
     authSyncJob = viewModelScope.launch {
         _cloudSyncStatus.value = CloudSyncStatus.Syncing(

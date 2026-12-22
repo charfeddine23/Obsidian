@@ -24,6 +24,7 @@ import com.example.ui.screens.DeviationsScreen
 import com.example.ui.screens.FlameActivityLogScreen
 import com.example.ui.screens.FlameRulesScreen
 import com.example.ui.screens.FlameScreen
+import com.example.ui.screens.GrandGConsoleScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.InventoryScreen
 import com.example.ui.screens.KnowledgeGraphScreen
@@ -60,6 +61,7 @@ internal fun AppScreenRouter(
     onToggleRecordsDashboard: () -> Unit,
     onRoadmapTabChanged: (Int) -> Unit,
     onTasksTabChanged: (Int) -> Unit,
+    onSwitchWorkflow: (workflowId: String, workflowName: String) -> Unit = { _, _ -> },
     onSignOut: () -> Unit
 ) {
     AnimatedContent(
@@ -309,6 +311,13 @@ internal fun AppScreenRouter(
                 onNavigateBack = { onNavigateToScreen(AppScreen.HOME) },
                 onOpenInventory = { onNavigateToScreen(AppScreen.INVENTORY) },
                 onOpenAccountInfo = { onNavigateToScreen(AppScreen.ACCOUNT_INFO) },
+                onOpenGrandGConsole = { onNavigateToScreen(AppScreen.GRAND_G_CONSOLE) },
+                onReturnToMasterWorkflow = {
+                    onSwitchWorkflow(
+                        com.example.data.workflow.GrandGConstants.MASTER_WORKFLOW_ID,
+                        com.example.data.workflow.GrandGConstants.MASTER_WORKFLOW_NAME
+                    )
+                },
                 isDarkTheme = isDarkTheme,
                 onSignOut = onSignOut
             )
@@ -335,6 +344,22 @@ internal fun AppScreenRouter(
             } else TitlesManagerScreen(
                 viewModel = viewModel,
                 onNavigateBack = { onNavigateToScreen(AppScreen.ACCOUNT_INFO) },
+                isDarkTheme = isDarkTheme
+            )
+
+            AppScreen.GRAND_G_CONSOLE -> if (!isNetworkOnline) {
+                OfflineAppScreenShimmerSkeleton(
+                    screen = screen,
+                    isDarkTheme = isDarkTheme,
+                    onNavigateBack = { onNavigateToScreen(AppScreen.PROFILE) }
+                )
+            } else GrandGConsoleScreen(
+                viewModel = viewModel,
+                onNavigateBack = { onNavigateToScreen(AppScreen.PROFILE) },
+                onEnterWorkflow = { wfId, wfName ->
+                    onSwitchWorkflow(wfId, wfName)
+                    onNavigateToScreen(AppScreen.HOME)
+                },
                 isDarkTheme = isDarkTheme
             )
         }

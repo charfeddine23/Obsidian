@@ -29,12 +29,12 @@ import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudDone
-import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Timeline
+import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -71,6 +71,8 @@ import com.example.data.profile.ProfileMasterInventory
 import com.example.data.remote.CloudSyncStatus
 import com.example.data.roadmap.RoadmapManager
 import com.example.data.roadmap.TaskPools
+import com.example.data.workflow.GrandGConstants
+import com.example.data.workflow.WorkflowSessionManager
 import com.example.ui.components.LuxuryGlassConfirmDialog
 import com.example.ui.components.ProfileAvatarHeaderIcon
 import com.example.ui.components.ProfileTelemetryShimmerSkeleton
@@ -106,6 +108,8 @@ fun ProfileScreen(
     onNavigateBack: () -> Unit = {},
     onOpenInventory: () -> Unit = {},
     onOpenAccountInfo: () -> Unit = {},
+    onOpenGrandGConsole: () -> Unit = {},
+    onReturnToMasterWorkflow: () -> Unit = {},
     isDarkTheme: Boolean = LocalAppDarkTheme.current,
     onSignOut: () -> Unit = {}
 ) {
@@ -119,7 +123,6 @@ fun ProfileScreen(
     val allTimeStrikesCount by viewModel.allTimeStrikesCount.collectAsStateWithLifecycle()
     val lastCloudSyncAtMillis by viewModel.lastCloudSyncAtMillis
     var showProfileSignOutConfirm by remember { mutableStateOf(false) }
-    var showProfileRestoreConfirm by remember { mutableStateOf(false) }
     var firebaseUser by remember {
         mutableStateOf(
             if (isRobolectricRuntime()) null else runCatching { Firebase.auth.currentUser }.getOrNull()
@@ -142,6 +145,8 @@ fun ProfileScreen(
         }
     }
     val isAr = currentLang == "ar"
+    val workflowState by WorkflowSessionManager.state.collectAsStateWithLifecycle()
+    val isGrandGUser = GrandGConstants.isGrandGEmail(firebaseUser?.email) || workflowState.isGrandG
     val palette = rememberEditorialProfilePalette(isDarkTheme)
     val accentAmber = palette.amberAccent
 
@@ -359,6 +364,99 @@ fun ProfileScreen(
                 }
             }
 
+            // 2.5. GRAND G SUPER ADMIN CONSOLE CARD (exclusively for Grand G)
+            if (isGrandGUser || workflowState.activeWorkflowName.isNotBlank()) {
+                item(key = "profile_workflow_badge_section") {
+                    val goldPrimary = if (isDarkTheme) Color(0xFFF59E0B) else Color(0xFFB45309)
+                    val goldSoft = Color(0xFFF59E0B)
+                    EditorialSectionCard(
+                        palette = palette,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(
+                                width = 1.dp,
+                                color = if (isGrandGUser) goldSoft.copy(alpha = 0.55f) else palette.cardBorder,
+                                shape = RoundedCornerShape(22.dp)
+                            )
+                            .testTag("profile_workflow_section_card"),
+                        cornerRadius = 22.dp,
+                        contentPadding = 16.dp
+                    ) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .clip(CircleShape)
+                                        .background(goldSoft.copy(alpha = if (isDarkTheme) 0.18f else 0.12f))
+                                        .border(1.dp, goldSoft.copy(alpha = 0.45f), CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.WorkspacePremium,
+                                        contentDescription = "Grand G",
+                                        tint = goldPrimary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = workflowState.activeWorkflowName.ifBlank {
+                                            if (isGrandGUser) GrandGConstants.MASTER_WORKFLOW_NAME else ""
+                                        },
+                                        fontSize = 14.sp,
+                                        fontFamily = PlayfairDisplay,
+                                        fontWeight = FontWeight.Bold,
+                                        color = palette.inkPrimary
+                                    )
+                                    Text(
+                                        text = when {
+                                            workflowState.isInspectingChildWorkflow && isAr -> "أنت تتصفح مساحة فرعية كـ Grand G"
+                                            workflowState.isInspectingChildWorkflow -> "Inspecting child workflow as Grand G"
+                                            isGrandGUser && isAr -> "مساحة الإدارة العليا المعزولة"
+                                            isGrandGUser -> "Super Admin Master Workspace"
+                                            isAr -> "مساحة عمل معزولة نشطة"
+                                            else -> "Active Isolated Workflow"
+                                        },
+                                        fontSize = 11.sp,
+                                        fontFamily = PlusJakartaSans,
+                                        color = palette.inkSecondary
+                                    )
+                                }
+                            }
+
+                            if (workflowState.isInspectingChildWorkflow) {
+                                EditorialOutlinedCapsuleButton(
+                                    text = if (isAr) "العودة لمساحة Grand G الرئيسية" else "Return to Grand G Master",
+                                    icon = Icons.Default.WorkspacePremium,
+                                    onClick = onReturnToMasterWorkflow,
+                                    palette = palette,
+                                    testTag = "profile_return_master_btn",
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+
+                            if (isGrandGUser) {
+                                EditorialCapsuleButton(
+                                    text = if (isAr) "لوحة قيادة Grand G" else "Grand G Console",
+                                    icon = Icons.Default.WorkspacePremium,
+                                    onClick = onOpenGrandGConsole,
+                                    palette = palette,
+                                    containerColor = goldSoft,
+                                    contentColor = Color(0xFF1A1204),
+                                    testTag = "profile_grand_g_btn",
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             // 3. GOOGLE CLOUD ACCOUNT & SYNC CARD
             item(key = "profile_cloud_sync_section") {
                 val isSyncingNow = cloudSyncStatus is CloudSyncStatus.Syncing
@@ -479,30 +577,15 @@ fun ProfileScreen(
                             )
                         }
 
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            EditorialOutlinedCapsuleButton(
-                                text = stringResource(R.string.cloud_sync_upload_now),
-                                icon = Icons.Default.CloudUpload,
-                                onClick = { viewModel.syncAllToCloud(silent = false) },
-                                enabled = !isSyncingNow && isNetworkOnline,
-                                palette = palette,
-                                testTag = "profile_sync_now_btn",
-                                modifier = Modifier.weight(1f)
-                            )
-
-                            EditorialOutlinedCapsuleButton(
-                                text = stringResource(R.string.cloud_sync_restore_now),
-                                icon = Icons.Default.CloudDownload,
-                                onClick = { showProfileRestoreConfirm = true },
-                                enabled = !isSyncingNow && isNetworkOnline,
-                                palette = palette,
-                                testTag = "profile_restore_cloud_btn",
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
+                        EditorialOutlinedCapsuleButton(
+                            text = stringResource(R.string.cloud_sync_upload_now),
+                            icon = Icons.Default.CloudUpload,
+                            onClick = { viewModel.syncAllToCloud(silent = false) },
+                            enabled = !isSyncingNow && isNetworkOnline,
+                            palette = palette,
+                            testTag = "profile_sync_now_btn",
+                            modifier = Modifier.fillMaxWidth()
+                        )
 
                         EditorialCapsuleButton(
                             text = stringResource(R.string.sign_out_btn),
@@ -518,33 +601,6 @@ fun ProfileScreen(
                 }
             }
         }
-    }
-
-    if (showProfileRestoreConfirm) {
-        LuxuryGlassConfirmDialog(
-            title = stringResource(R.string.restore_dialog_title),
-            message = stringResource(R.string.restore_dialog_msg),
-            confirmLabel = stringResource(R.string.restore_merge),
-            cancelLabel = stringResource(R.string.cancel),
-            secondaryActionLabel = stringResource(R.string.restore_replace),
-            icon = Icons.Default.CloudDownload,
-            accentColor = accentAmber,
-            isDarkTheme = isDarkTheme,
-            useDialogWindow = true,
-            dialogTestTag = "profile_cloud_restore_dialog",
-            confirmTestTag = "profile_restore_merge_btn",
-            secondaryActionTestTag = "profile_restore_replace_btn",
-            cancelTestTag = "profile_restore_cancel_btn",
-            onSecondaryAction = {
-                showProfileRestoreConfirm = false
-                viewModel.restoreFromCloud(replaceExisting = true)
-            },
-            onConfirm = {
-                showProfileRestoreConfirm = false
-                viewModel.restoreFromCloud(replaceExisting = false)
-            },
-            onDismiss = { showProfileRestoreConfirm = false }
-        )
     }
 
     if (showProfileSignOutConfirm) {

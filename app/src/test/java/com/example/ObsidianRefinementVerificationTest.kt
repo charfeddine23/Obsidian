@@ -297,8 +297,8 @@ class ObsidianRefinementVerificationTest {
         composeRule.waitForIdle()
         val dashTopBarBounds = composeRule.onNodeWithTag("top_bar_outer_container").assertIsDisplayed().getBoundsInRoot()
         val dashBottomBarBounds = composeRule.onNodeWithTag("bottom_bar_outer_container").assertIsDisplayed().getBoundsInRoot()
-        assertEquals(0, composeRule.onAllNodesWithTag("edge_fade_blur_top").fetchSemanticsNodes().size)
-        assertEquals(0, composeRule.onAllNodesWithTag("edge_fade_blur_bottom").fetchSemanticsNodes().size)
+        composeRule.onNodeWithTag("edge_fade_blur_top").assertIsDisplayed()
+        composeRule.onNodeWithTag("edge_fade_blur_bottom").assertIsDisplayed()
         val searchBounds = composeRule.onNodeWithTag("search_input").assertIsDisplayed().getBoundsInRoot()
         val fabBounds = composeRule.onNodeWithTag("add_record_fab").assertIsDisplayed().getBoundsInRoot()
         assertTrue("Dashboard top controls must start clear of TopBar", searchBounds.top >= dashTopBarBounds.bottom)
@@ -309,8 +309,8 @@ class ObsidianRefinementVerificationTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("top_bar_outer_container").assertIsDisplayed()
         composeRule.onNodeWithTag("bottom_bar_outer_container").assertIsDisplayed()
-        assertEquals(0, composeRule.onAllNodesWithTag("edge_fade_blur_top").fetchSemanticsNodes().size)
-        assertEquals(0, composeRule.onAllNodesWithTag("edge_fade_blur_bottom").fetchSemanticsNodes().size)
+        composeRule.onNodeWithTag("edge_fade_blur_top").assertIsDisplayed()
+        composeRule.onNodeWithTag("edge_fade_blur_bottom").assertIsDisplayed()
         composeRule.onNodeWithTag("inventory_screen").assertIsDisplayed()
 
         // Home -> Add Strike
@@ -320,8 +320,8 @@ class ObsidianRefinementVerificationTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("top_bar_outer_container").assertIsDisplayed()
         composeRule.onNodeWithTag("bottom_bar_outer_container").assertIsDisplayed()
-        assertEquals(0, composeRule.onAllNodesWithTag("edge_fade_blur_top").fetchSemanticsNodes().size)
-        assertEquals(0, composeRule.onAllNodesWithTag("edge_fade_blur_bottom").fetchSemanticsNodes().size)
+        composeRule.onNodeWithTag("edge_fade_blur_top").assertIsDisplayed()
+        composeRule.onNodeWithTag("edge_fade_blur_bottom").assertIsDisplayed()
 
         // Comparison (launched from Home -> below Roadmap Level)
         composeRule.onNodeWithTag("strike_back_to_home_btn").performClick()
@@ -330,8 +330,8 @@ class ObsidianRefinementVerificationTest {
         composeRule.waitForIdle()
         val cmpTopBarBounds = composeRule.onNodeWithTag("top_bar_outer_container").assertIsDisplayed().getBoundsInRoot()
         composeRule.onNodeWithTag("bottom_bar_outer_container").assertIsDisplayed()
-        assertEquals(0, composeRule.onAllNodesWithTag("edge_fade_blur_top").fetchSemanticsNodes().size)
-        assertEquals(0, composeRule.onAllNodesWithTag("edge_fade_blur_bottom").fetchSemanticsNodes().size)
+        composeRule.onNodeWithTag("edge_fade_blur_top").assertIsDisplayed()
+        composeRule.onNodeWithTag("edge_fade_blur_bottom").assertIsDisplayed()
         val selectorABounds = composeRule.onNodeWithTag("selector_person_a").assertIsDisplayed().getBoundsInRoot()
         assertTrue("Comparison top selectors must start clear of TopBar", selectorABounds.top >= cmpTopBarBounds.bottom)
 
@@ -340,33 +340,42 @@ class ObsidianRefinementVerificationTest {
         assertEquals(0, composeRule.onAllNodesWithTag("dna_header_icon").fetchSemanticsNodes().size)
         assertEquals(0, composeRule.onAllNodesWithTag("header_flame_btn").fetchSemanticsNodes().size)
 
-        // Tasks Hub & full-bleed Tasks viewport (expanded frosted veil removed)
+        // Tasks Hub & full-bleed Tasks viewport with expanded Fade-to-Liquid-Glass covering period chips (Daily/Weekly/Monthly/Eternal)
         composeRule.onNodeWithTag("nav_tab_tasks").performClick()
         composeRule.waitForIdle()
         val tasksTopBarBounds = composeRule.onNodeWithTag("top_bar_outer_container").assertIsDisplayed().getBoundsInRoot()
         val tasksBottomBarBounds = composeRule.onNodeWithTag("bottom_bar_outer_container").assertIsDisplayed().getBoundsInRoot()
-        assertEquals(0, composeRule.onAllNodesWithTag("edge_fade_blur_top").fetchSemanticsNodes().size)
-        assertEquals(0, composeRule.onAllNodesWithTag("edge_fade_blur_bottom").fetchSemanticsNodes().size)
+        composeRule.onNodeWithTag("edge_fade_blur_top").assertIsDisplayed()
+        composeRule.onNodeWithTag("edge_fade_blur_bottom").assertIsDisplayed()
         val tasksTabBarBounds = composeRule.onNodeWithTag("tasks_hub_tab_tasks").assertIsDisplayed().getBoundsInRoot()
         assertTrue("Tasks tabs must start clear of TopBar", tasksTabBarBounds.top >= tasksTopBarBounds.bottom)
 
         val tasksBounds = composeRule.onNodeWithTag("tasks_lazy_list").assertIsDisplayed().getBoundsInRoot()
         assertTrue("Tasks list must extend behind TopBar (${tasksBounds.top} vs ${tasksTopBarBounds.bottom})", tasksBounds.top < tasksTopBarBounds.bottom)
         assertTrue("Tasks list must extend behind BottomBar (${tasksBounds.bottom} vs ${tasksBottomBarBounds.top})", tasksBounds.bottom > tasksBottomBarBounds.top)
-        composeRule.onNodeWithTag("period_chip_eternal").performScrollTo().assertIsDisplayed()
-        assertEquals(0, composeRule.onAllNodesWithTag("roadmap_expanded_fade_veil").fetchSemanticsNodes().size)
+        val eternalChipBounds = composeRule.onNodeWithTag("period_chip_eternal").performScrollTo().assertIsDisplayed().getBoundsInRoot()
+        val roadmapFadeVeilBounds = composeRule.onNodeWithTag("roadmap_expanded_fade_veil").assertIsDisplayed().getBoundsInRoot()
+        assertTrue(
+            "Tasks expanded fade-to-liquid-glass (${roadmapFadeVeilBounds.bottom}) must extend below Daily/Weekly/Monthly/Eternal chips (${eternalChipBounds.bottom})",
+            roadmapFadeVeilBounds.bottom >= eternalChipBounds.bottom + 30.dp
+        )
 
-        // Tasks -> Tasks Ledger: verify Completed/Uncompleted/All segments & expanded fade veil are removed
+        // Tasks -> Tasks Ledger: verify Completed/Uncompleted/All segments are removed & expanded fade veil covers period chips cleanly
         composeRule.onNodeWithTag("tasks_hub_tab_ledger").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("tasks_ledger_screen").assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodesWithTag("ledger_filter_completed").fetchSemanticsNodes().size)
         assertEquals(0, composeRule.onAllNodesWithTag("ledger_filter_uncompleted").fetchSemanticsNodes().size)
         assertEquals(0, composeRule.onAllNodesWithTag("ledger_filter_all").fetchSemanticsNodes().size)
-        assertEquals(0, composeRule.onAllNodesWithTag("edge_fade_blur_top").fetchSemanticsNodes().size)
-        assertEquals(0, composeRule.onAllNodesWithTag("edge_fade_blur_bottom").fetchSemanticsNodes().size)
-        assertEquals(0, composeRule.onAllNodesWithTag("ledger_expanded_fade_veil").fetchSemanticsNodes().size)
-        composeRule.onNodeWithTag("ledger_period_eternal").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithTag("edge_fade_blur_top").assertIsDisplayed()
+        composeRule.onNodeWithTag("edge_fade_blur_bottom").assertIsDisplayed()
+        composeRule.onNodeWithTag("ledger_expanded_fade_veil").assertIsDisplayed()
+        val ledgerEternalBounds = composeRule.onNodeWithTag("ledger_period_eternal").performScrollTo().assertIsDisplayed().getBoundsInRoot()
+        val ledgerFadeVeilBounds = composeRule.onNodeWithTag("ledger_expanded_fade_veil").getBoundsInRoot()
+        assertTrue(
+            "Ledger expanded fade-to-liquid-glass (${ledgerFadeVeilBounds.bottom}) must extend below Daily/Weekly/Monthly/Eternal chips (${ledgerEternalBounds.bottom})",
+            ledgerFadeVeilBounds.bottom >= ledgerEternalBounds.bottom + 30.dp
+        )
         assertEquals(0, composeRule.onAllNodesWithTag("ledger_back_btn").fetchSemanticsNodes().size)
         assertEquals(0, composeRule.onAllNodesWithTag("ledger_screen_title").fetchSemanticsNodes().size)
 
@@ -374,18 +383,18 @@ class ObsidianRefinementVerificationTest {
         composeRule.onNodeWithTag("tasks_hub_tab_xp_logs").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("xp_logs_screen").assertIsDisplayed()
-        assertEquals(0, composeRule.onAllNodesWithTag("edge_fade_blur_top").fetchSemanticsNodes().size)
-        assertEquals(0, composeRule.onAllNodesWithTag("edge_fade_blur_bottom").fetchSemanticsNodes().size)
+        composeRule.onNodeWithTag("edge_fade_blur_top").assertIsDisplayed()
+        composeRule.onNodeWithTag("edge_fade_blur_bottom").assertIsDisplayed()
         assertEquals(0, composeRule.onAllNodesWithTag("xp_logs_back_btn").fetchSemanticsNodes().size)
         assertEquals(0, composeRule.onAllNodesWithTag("xp_logs_title").fetchSemanticsNodes().size)
 
-        // Roadmap screen starts cleanly clear of TopBar with no edge blur veils
+        // Roadmap screen starts cleanly clear of TopBar & keeps blur veils active
         composeRule.onNodeWithTag("nav_tab_roadmap").performClick()
         composeRule.waitForIdle()
         val rmTopBarBounds = composeRule.onNodeWithTag("top_bar_outer_container").assertIsDisplayed().getBoundsInRoot()
         composeRule.onNodeWithTag("bottom_bar_outer_container").assertIsDisplayed()
-        assertEquals(0, composeRule.onAllNodesWithTag("edge_fade_blur_top").fetchSemanticsNodes().size)
-        assertEquals(0, composeRule.onAllNodesWithTag("edge_fade_blur_bottom").fetchSemanticsNodes().size)
+        composeRule.onNodeWithTag("edge_fade_blur_top").assertIsDisplayed()
+        composeRule.onNodeWithTag("edge_fade_blur_bottom").assertIsDisplayed()
         val rmStationsTabBounds = composeRule.onNodeWithTag("roadmap_tab_stations").assertIsDisplayed().getBoundsInRoot()
         assertTrue("Roadmap tabs must start clear of TopBar", rmStationsTabBounds.top >= rmTopBarBounds.bottom)
     }

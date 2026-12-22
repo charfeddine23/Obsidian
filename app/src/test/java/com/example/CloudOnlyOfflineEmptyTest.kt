@@ -245,7 +245,7 @@ class CloudOnlyOfflineEmptyTest {
         composeRule.onNodeWithTag("profile_lazy_list").performTouchInput { swipeUp() }
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("profile_sync_now_btn").assertIsNotEnabled()
-        composeRule.onNodeWithTag("profile_restore_cloud_btn").assertIsNotEnabled()
+        composeRule.onNodeWithTag("profile_restore_cloud_btn").assertDoesNotExist()
         composeRule.onNodeWithText(localizedCtx.getString(R.string.offline_cloud_mode_title)).assertIsDisplayed()
 
         // Recovering online clears offline error and flips isNetworkOnline back on

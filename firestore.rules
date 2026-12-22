@@ -334,6 +334,284 @@ service cloud.firestore {
       }
     }
 
+    function isGrandG() {
+      return isSignedIn() &&
+        'email' in request.auth.token &&
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() == 'charfeddine23aa@gmail.com' &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isWorkflowMember(workflowId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/workflows/$(workflowId)/members/$(request.auth.uid));
+    }
+
+    function isWorkflowActive(workflowId) {
+      return exists(/databases/$(database)/documents/workflows/$(workflowId)) &&
+        get(/databases/$(database)/documents/workflows/$(workflowId)).data.isActive == true;
+    }
+
+    function isValidInviteCodeForWorkflow(codeHash, workflowId) {
+      return codeHash is string &&
+        codeHash.size() == 64 &&
+        exists(/databases/$(database)/documents/workflow_codes/$(codeHash)) &&
+        get(/databases/$(database)/documents/workflow_codes/$(codeHash)).data.workflowId == workflowId &&
+        get(/databases/$(database)/documents/workflow_codes/$(codeHash)).data.isActive == true;
+    }
+
+    function canAccessWorkflowData(workflowId) {
+      return isGrandG() || (isWorkflowMember(workflowId) && isWorkflowActive(workflowId));
+    }
+
+    function isValidWorkflowDoc(data, workflowId) {
+      return data.keys().hasAll([
+          'workflowId',
+          'name',
+          'description',
+          'accessCode',
+          'codeHash',
+          'isActive',
+          'isMaster',
+          'createdByUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'workflowId',
+          'name',
+          'description',
+          'accessCode',
+          'codeHash',
+          'isActive',
+          'isMaster',
+          'createdByUid',
+          'createdAt',
+          'updatedAt',
+          'memberCount',
+          'lastSyncAt'
+        ]) &&
+        data.workflowId is string &&
+        data.workflowId == workflowId &&
+        data.name is string &&
+        data.name.size() >= 1 &&
+        data.name.size() <= 120 &&
+        data.description is string &&
+        data.description.size() <= 500 &&
+        data.accessCode is string &&
+        data.accessCode.size() <= 32 &&
+        data.codeHash is string &&
+        data.codeHash.size() <= 64 &&
+        data.isActive is bool &&
+        data.isMaster is bool &&
+        data.createdByUid is string &&
+        data.createdByUid.size() > 0 &&
+        data.createdByUid.size() <= 128 &&
+        (!('memberCount' in data) || (data.memberCount is int && data.memberCount >= 0)) &&
+        (!('lastSyncAt' in data) || data.lastSyncAt == null || (data.lastSyncAt is timestamp && data.lastSyncAt <= request.time)) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWorkflowCodeDoc(data, codeHash) {
+      return data.keys().hasAll([
+          'codeHash',
+          'workflowId',
+          'isActive',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'codeHash',
+          'workflowId',
+          'isActive',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.codeHash is string &&
+        data.codeHash == codeHash &&
+        codeHash.size() == 64 &&
+        data.workflowId is string &&
+        isValidId(data.workflowId) &&
+        data.isActive is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWorkflowMemberDoc(data, memberUid) {
+      return data.keys().hasAll([
+          'userId',
+          'displayName',
+          'role',
+          'joinedViaCodeHash',
+          'joinedAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId',
+          'displayName',
+          'email',
+          'photoUrl',
+          'role',
+          'joinedViaCodeHash',
+          'joinedAt',
+          'updatedAt'
+        ]) &&
+        data.userId is string &&
+        data.userId == memberUid &&
+        data.displayName is string &&
+        data.displayName.size() <= 200 &&
+        (!('email' in data) || data.email == null || (data.email is string && data.email.size() <= 320)) &&
+        (!('photoUrl' in data) || data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+        data.role is string &&
+        data.role in ['grand_g', 'member'] &&
+        data.joinedViaCodeHash is string &&
+        data.joinedViaCodeHash.size() <= 64 &&
+        data.joinedAt is timestamp && data.joinedAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /workflow_codes/{codeHash} {
+      allow get: if isSignedIn();
+      allow list: if false;
+      allow create: if isGrandG() &&
+        isValidId(codeHash) &&
+        isValidWorkflowCodeDoc(incoming(), codeHash);
+      allow update: if isGrandG() &&
+        isValidWorkflowCodeDoc(incoming(), codeHash) &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isGrandG();
+    }
+
+    match /workflows/{workflowId} {
+      allow get: if isGrandG() || isWorkflowMember(workflowId);
+      allow list: if isGrandG();
+      allow create: if isGrandG() &&
+        isValidId(workflowId) &&
+        isValidWorkflowDoc(incoming(), workflowId);
+      allow update: if isGrandG() &&
+        isValidWorkflowDoc(incoming(), workflowId) &&
+        incoming().workflowId == existing().workflowId &&
+        incoming().isMaster == existing().isMaster &&
+        incoming().createdByUid == existing().createdByUid &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isGrandG() && workflowId != 'grand_g_master';
+
+      match /members/{memberUid} {
+        allow get: if isGrandG() || isOwner(memberUid) || isWorkflowMember(workflowId);
+        allow list: if isGrandG() || isWorkflowMember(workflowId);
+        allow create: if isValidId(memberUid) &&
+          isValidWorkflowMemberDoc(incoming(), memberUid) &&
+          (
+            isGrandG() ||
+            (
+              isOwner(memberUid) &&
+              workflowId != 'grand_g_master' &&
+              incoming().role == 'member' &&
+              isWorkflowActive(workflowId) &&
+              isValidInviteCodeForWorkflow(incoming().joinedViaCodeHash, workflowId)
+            )
+          );
+        allow update: if isValidWorkflowMemberDoc(incoming(), memberUid) &&
+          incoming().userId == existing().userId &&
+          incoming().joinedAt == existing().joinedAt &&
+          (
+            isGrandG() ||
+            (
+              isOwner(memberUid) &&
+              incoming().role == existing().role &&
+              incoming().joinedViaCodeHash == existing().joinedViaCodeHash
+            )
+          );
+        allow delete: if isGrandG();
+      }
+
+      match /individuals/{individualDocId} {
+        allow get: if canAccessWorkflowData(workflowId);
+        allow list: if canAccessWorkflowData(workflowId);
+        allow create: if canAccessWorkflowData(workflowId) &&
+          isValidId(individualDocId) &&
+          isValidCloudIndividual(incoming());
+        allow update: if canAccessWorkflowData(workflowId) &&
+          isValidCloudIndividual(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'localId',
+            'fullName',
+            'type',
+            'length',
+            'width',
+            'size',
+            'sScore',
+            'fScore',
+            'cScore',
+            'boost',
+            'strikeCount',
+            'phoneNumber',
+            'clientUpdatedAt',
+            'firstStrikeLat',
+            'firstStrikeLng',
+            'firstStrikePlaceName',
+            'sTags',
+            'cTags',
+            'fTags',
+            'dType',
+            'updatedAt'
+          ]);
+        allow delete: if canAccessWorkflowData(workflowId);
+      }
+
+      match /strike_events/{eventDocId} {
+        allow get: if canAccessWorkflowData(workflowId);
+        allow list: if canAccessWorkflowData(workflowId);
+        allow create: if canAccessWorkflowData(workflowId) &&
+          isValidId(eventDocId) &&
+          isValidCloudStrikeEvent(incoming());
+        allow update: if canAccessWorkflowData(workflowId) &&
+          isValidCloudStrikeEvent(incoming()) &&
+          incoming().createdAt == existing().createdAt &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'localId',
+            'individualLocalId',
+            'individualName',
+            'year',
+            'date',
+            'time',
+            'count',
+            'strikeType',
+            'performanceValue',
+            'notes',
+            'clientTimestamp',
+            'lat',
+            'lng',
+            'placeName',
+            'regionName',
+            'firstStrike',
+            'updatedAt'
+          ]);
+        allow delete: if canAccessWorkflowData(workflowId);
+      }
+
+      match /cloud_states/{stateDocId} {
+        allow get: if canAccessWorkflowData(workflowId);
+        allow list: if canAccessWorkflowData(workflowId);
+        allow create: if canAccessWorkflowData(workflowId) &&
+          isValidId(stateDocId) &&
+          isValidCloudStateDoc(incoming(), stateDocId);
+        allow update: if canAccessWorkflowData(workflowId) &&
+          isValidCloudStateDoc(incoming(), stateDocId) &&
+          incoming().createdAt == existing().createdAt &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+            'stateType',
+            'schemaVersion',
+            'clientUpdatedAt',
+            'payload',
+            'updatedAt'
+          ]);
+        allow delete: if canAccessWorkflowData(workflowId);
+      }
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

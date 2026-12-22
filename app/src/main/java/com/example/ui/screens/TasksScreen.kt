@@ -437,6 +437,12 @@ fun TasksScreen(
                             }
                         }
 
+                        TopFrostedLiquidGlassVeil(
+                            height = tasksTopFadeHeightDp,
+                            isDarkTheme = isDarkTheme,
+                            testTag = "roadmap_expanded_fade_veil"
+                        )
+
                         Column(
                             modifier = Modifier
                                 .align(Alignment.TopCenter)

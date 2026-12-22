@@ -46,10 +46,15 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.profile.ProfileManager
 import com.example.data.remote.GoogleAuthManager
+import com.example.data.workflow.GrandGConstants
+import com.example.data.workflow.WorkflowCloudService
+import com.example.data.workflow.WorkflowJoinResult
+import com.example.data.workflow.WorkflowSessionManager
 import com.example.ui.components.FullscreenFingerprintUnlockScreen
 import com.example.ui.components.LiquidGlassBackground
 import com.example.ui.map.isRobolectricRuntime
 import com.example.ui.screens.ObsidianAuthScreen
+import com.example.ui.screens.WorkflowQrGateScreen
 import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.CosmicDarkBg
 import com.example.ui.theme.DayGlassBg
@@ -85,7 +90,8 @@ enum class AppScreen {
     KNOWLEDGE_GRAPH,
     PROFILE,
     ACCOUNT_INFO,
-    TITLES_MANAGER
+    TITLES_MANAGER,
+    GRAND_G_CONSOLE
 }
 
 class MainActivity : FragmentActivity() {
@@ -163,6 +169,14 @@ class MainActivity : FragmentActivity() {
             val isAppUnlocked by viewModel.isAppUnlocked.collectAsStateWithLifecycle()
             val isScreenshotBlockingEnabled = viewModel.isScreenshotBlockingEnabled.value
             val isRobolectric = remember { isRobolectricRuntime() }
+            if (!isRobolectric) {
+                remember {
+                    WorkflowSessionManager.ensureLoaded(applicationContext)
+                    true
+                }
+            }
+            val workflowState by WorkflowSessionManager.state.collectAsStateWithLifecycle()
+            val workflowCloudService = remember { WorkflowCloudService(applicationContext) }
             var currentUser by remember {
                 mutableStateOf<FirebaseUser?>(
                     if (isRobolectric) null else runCatching { Firebase.auth.currentUser }.getOrNull()
@@ -170,6 +184,10 @@ class MainActivity : FragmentActivity() {
             }
             var suppressAutoSignIn by remember { mutableStateOf(false) }
             var isSigningOut by remember { mutableStateOf(false) }
+            var isSwitchingWorkflow by remember { mutableStateOf(false) }
+            var isVerifyingWorkflowAccess by remember { mutableStateOf(false) }
+            var gateErrorBanner by remember { mutableStateOf<String?>(null) }
+            var notAdminDialogMessage by remember { mutableStateOf<String?>(null) }
             val authScope = rememberCoroutineScope()
             if (!isRobolectric) {
                 DisposableEffect(Unit) {
@@ -187,10 +205,33 @@ class MainActivity : FragmentActivity() {
                         }
                     }
                 }
+                // Cold-start guard: recover Grand G master session or sign out unverified legacy sessions
+                LaunchedEffect(Unit) {
+                    val existing = runCatching { Firebase.auth.currentUser }.getOrNull()
+                    if (existing != null && !WorkflowSessionManager.state.value.isVerifiedForSession) {
+                        if (GrandGConstants.isGrandGEmail(existing.email)) {
+                            runCatching { workflowCloudService.ensureGrandGMasterWorkflow(existing) }
+                            runCatching { workflowCloudService.migrateLegacyUserDataToGrandG(existing.uid, force = false) }
+                            WorkflowSessionManager.activateSession(
+                                context = applicationContext,
+                                workflowId = GrandGConstants.MASTER_WORKFLOW_ID,
+                                workflowName = GrandGConstants.MASTER_WORKFLOW_NAME,
+                                isGrandG = true
+                            )
+                        } else {
+                            GoogleAuthManager.signOut(applicationContext) {
+                                ProfileManager.updateGooglePhotoUrl(applicationContext, null)
+                            }
+                            WorkflowSessionManager.clearSessionOnSignOut(applicationContext)
+                            currentUser = null
+                        }
+                    }
+                }
             }
-            val isAuthSatisfied = currentUser != null || isRobolectric
-            LaunchedEffect(currentUser?.uid, currentUser?.photoUrl) {
-                currentUser?.let { user ->
+            val isAuthSatisfied = (currentUser != null && workflowState.isVerifiedForSession) || isRobolectric
+            LaunchedEffect(currentUser?.uid, currentUser?.photoUrl, workflowState.activeWorkflowId, workflowState.isVerifiedForSession) {
+                val user = currentUser
+                if (user != null && workflowState.isVerifiedForSession) {
                     ProfileManager.updateGooglePhotoUrl(applicationContext, user.photoUrl?.toString())
                     viewModel.onUserAuthenticated(user.uid)
                 }
@@ -253,22 +294,140 @@ class MainActivity : FragmentActivity() {
                     liquidGlassConfig = liquidGlassConfig
                 ) {
                     if (!isAuthSatisfied) {
-                        ObsidianAuthScreen(
-                            currentLang = currentLang,
-                            isDarkTheme = isDarkTheme,
-                            allowAutoSignIn = !suppressAutoSignIn,
-                            onSelectLanguage = { viewModel.setLanguage(it) },
-                            onToggleTheme = {
-                                viewModel.setThemeMode(
-                                    if (isDarkTheme) AppThemeMode.LIGHT else AppThemeMode.DARK
-                                )
-                            },
-                            onAuthenticated = { signedInUser ->
-                                suppressAutoSignIn = false
-                                currentUser = signedInUser
-                                viewModel.onUserAuthenticated(signedInUser.uid)
-                            }
-                        )
+                        if (workflowState.pendingInviteCode.isBlank()) {
+                            WorkflowQrGateScreen(
+                                currentLang = currentLang,
+                                isDarkTheme = isDarkTheme,
+                                errorBanner = gateErrorBanner,
+                                notAdminDialogMessage = notAdminDialogMessage,
+                                onDismissNotAdminDialog = { notAdminDialogMessage = null },
+                                onClearError = { gateErrorBanner = null },
+                                onCodeAccepted = { normalizedCode ->
+                                    gateErrorBanner = null
+                                    suppressAutoSignIn = false
+                                    WorkflowSessionManager.setPendingInviteCode(applicationContext, normalizedCode)
+                                },
+                                onAdminAuthenticated = { signedInUser ->
+                                    if (!isVerifyingWorkflowAccess) {
+                                        isVerifyingWorkflowAccess = true
+                                        authScope.launch {
+                                            try {
+                                                if (GrandGConstants.isGrandGEmail(signedInUser.email)) {
+                                                    runCatching {
+                                                        workflowCloudService.ensureGrandGMasterWorkflow(signedInUser)
+                                                    }
+                                                    runCatching {
+                                                        workflowCloudService.migrateLegacyUserDataToGrandG(
+                                                            uid = signedInUser.uid,
+                                                            force = false
+                                                        )
+                                                    }
+                                                    gateErrorBanner = null
+                                                    notAdminDialogMessage = null
+                                                    suppressAutoSignIn = false
+                                                    WorkflowSessionManager.activateSession(
+                                                        context = applicationContext,
+                                                        workflowId = GrandGConstants.MASTER_WORKFLOW_ID,
+                                                        workflowName = GrandGConstants.MASTER_WORKFLOW_NAME,
+                                                        isGrandG = true
+                                                    )
+                                                    currentUser = signedInUser
+                                                    viewModel.onUserAuthenticated(signedInUser.uid)
+                                                } else {
+                                                    GoogleAuthManager.signOut(applicationContext) {
+                                                        ProfileManager.updateGooglePhotoUrl(applicationContext, null)
+                                                    }
+                                                    WorkflowSessionManager.clearSessionOnSignOut(applicationContext)
+                                                    currentUser = null
+                                                    notAdminDialogMessage = when (currentLang) {
+                                                        "ar" -> "أنت لست Admin — هذا الحساب غير مخوّل للدخول إلى لوحة الإدارة العليا."
+                                                        "fr" -> "Vous n'êtes pas Admin — ce compte n'est pas autorisé."
+                                                        else -> "You are not an Admin — this account is not authorized for Grand G access."
+                                                    }
+                                                }
+                                            } finally {
+                                                isVerifyingWorkflowAccess = false
+                                            }
+                                        }
+                                    }
+                                }
+                            )
+                        } else {
+                            ObsidianAuthScreen(
+                                currentLang = currentLang,
+                                isDarkTheme = isDarkTheme,
+                                allowAutoSignIn = !suppressAutoSignIn,
+                                onSelectLanguage = { viewModel.setLanguage(it) },
+                                onToggleTheme = {
+                                    viewModel.setThemeMode(
+                                        if (isDarkTheme) AppThemeMode.LIGHT else AppThemeMode.DARK
+                                    )
+                                },
+                                onBackToQrGate = {
+                                    WorkflowSessionManager.clearPendingInviteCode(applicationContext)
+                                },
+                                onAuthenticated = { signedInUser ->
+                                    if (!isVerifyingWorkflowAccess) {
+                                        isVerifyingWorkflowAccess = true
+                                        authScope.launch {
+                                            try {
+                                                if (GrandGConstants.isGrandGEmail(signedInUser.email)) {
+                                                    runCatching {
+                                                        workflowCloudService.ensureGrandGMasterWorkflow(signedInUser)
+                                                    }
+                                                    runCatching {
+                                                        workflowCloudService.migrateLegacyUserDataToGrandG(
+                                                            uid = signedInUser.uid,
+                                                            force = false
+                                                        )
+                                                    }
+                                                    gateErrorBanner = null
+                                                    suppressAutoSignIn = false
+                                                    WorkflowSessionManager.activateSession(
+                                                        context = applicationContext,
+                                                        workflowId = GrandGConstants.MASTER_WORKFLOW_ID,
+                                                        workflowName = GrandGConstants.MASTER_WORKFLOW_NAME,
+                                                        isGrandG = true
+                                                    )
+                                                    currentUser = signedInUser
+                                                    viewModel.onUserAuthenticated(signedInUser.uid)
+                                                } else {
+                                                    when (val join = workflowCloudService.verifyAndJoinWorkflowWithCode(
+                                                        user = signedInUser,
+                                                        rawCode = workflowState.pendingInviteCode,
+                                                        lang = currentLang
+                                                    )) {
+                                                        is WorkflowJoinResult.Success -> {
+                                                            gateErrorBanner = null
+                                                            suppressAutoSignIn = false
+                                                            WorkflowSessionManager.activateSession(
+                                                                context = applicationContext,
+                                                                workflowId = join.workflowId,
+                                                                workflowName = join.workflowName,
+                                                                isGrandG = join.isGrandG
+                                                            )
+                                                            currentUser = signedInUser
+                                                            viewModel.onUserAuthenticated(signedInUser.uid)
+                                                        }
+                                                        is WorkflowJoinResult.Denied -> {
+                                                            GoogleAuthManager.signOut(applicationContext) {
+                                                                ProfileManager.updateGooglePhotoUrl(applicationContext, null)
+                                                            }
+                                                            WorkflowSessionManager.clearPendingInviteCode(applicationContext)
+                                                            WorkflowSessionManager.recordFailedGateAttempt(applicationContext)
+                                                            currentUser = null
+                                                            gateErrorBanner = join.reason
+                                                        }
+                                                    }
+                                                }
+                                            } finally {
+                                                isVerifyingWorkflowAccess = false
+                                            }
+                                        }
+                                    }
+                                }
+                            )
+                        }
                     } else if (!isAppUnlocked) {
                         LiquidGlassBackground(darkTheme = isDarkTheme) {
                             val isHapticEnabled by viewModel.isHapticFeedbackEnabled
@@ -278,7 +437,7 @@ class MainActivity : FragmentActivity() {
                             )
                         }
                     } else {
-                        key(currentUser?.uid ?: "local") {
+                        key("${currentUser?.uid ?: "local"}|${workflowState.activeWorkflowId}") {
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
@@ -293,6 +452,39 @@ class MainActivity : FragmentActivity() {
                                     pendingNotificationIndividualId = notifIndividualId,
                                     onConsumeNotificationIndividualId = {
                                         pendingNotificationIndividualId.value = null
+                                    },
+                                    onSwitchWorkflow = { targetWfId, targetWfName ->
+                                        val activeUser = currentUser
+                                        if (activeUser != null &&
+                                            GrandGConstants.isGrandGEmail(activeUser.email) &&
+                                            !isSwitchingWorkflow &&
+                                            targetWfId != workflowState.activeWorkflowId
+                                        ) {
+                                            isSwitchingWorkflow = true
+                                            authScope.launch {
+                                                try {
+                                                    when (val gate = viewModel.syncAllBeforeSignOut()) {
+                                                        is IndividualViewModel.SignOutSyncResult.Blocked -> {
+                                                            viewModel.notifyMessage(gate.reason)
+                                                        }
+                                                        is IndividualViewModel.SignOutSyncResult.Allowed -> {
+                                                            yield()
+                                                            withFrameNanos { }
+                                                            viewModel.wipeAllLocalDataAfterSignOut()
+                                                            WorkflowSessionManager.activateSession(
+                                                                context = applicationContext,
+                                                                workflowId = targetWfId,
+                                                                workflowName = targetWfName,
+                                                                isGrandG = true
+                                                            )
+                                                            viewModel.onUserAuthenticated(activeUser.uid)
+                                                        }
+                                                    }
+                                                } finally {
+                                                    isSwitchingWorkflow = false
+                                                }
+                                            }
+                                        }
                                     },
                                     onSignOut = {
                                         if (!isSigningOut) {
@@ -309,6 +501,7 @@ class MainActivity : FragmentActivity() {
                                                             yield()
                                                             withFrameNanos { }
                                                             viewModel.wipeAllLocalDataAfterSignOut()
+                                                            WorkflowSessionManager.clearSessionOnSignOut(applicationContext)
                                                             GoogleAuthManager.signOut(applicationContext) {
                                                                 ProfileManager.updateGooglePhotoUrl(applicationContext, null)
                                                             }
