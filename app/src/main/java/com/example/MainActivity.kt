@@ -32,6 +32,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -52,6 +53,7 @@ import com.example.data.workflow.WorkflowJoinResult
 import com.example.data.workflow.WorkflowSessionManager
 import com.example.ui.components.FullscreenFingerprintUnlockScreen
 import com.example.ui.components.LiquidGlassBackground
+import com.example.ui.components.ObsidianPortalIntroOverlay
 import com.example.ui.map.isRobolectricRuntime
 import com.example.ui.screens.ObsidianAuthScreen
 import com.example.ui.screens.WorkflowQrGateScreen
@@ -169,6 +171,7 @@ class MainActivity : FragmentActivity() {
             val isAppUnlocked by viewModel.isAppUnlocked.collectAsStateWithLifecycle()
             val isScreenshotBlockingEnabled = viewModel.isScreenshotBlockingEnabled.value
             val isRobolectric = remember { isRobolectricRuntime() }
+            var showPortalIntro by rememberSaveable { mutableStateOf(!isRobolectric) }
             if (!isRobolectric) {
                 remember {
                     WorkflowSessionManager.ensureLoaded(applicationContext)
@@ -293,6 +296,7 @@ class MainActivity : FragmentActivity() {
                     darkTheme = isDarkTheme,
                     liquidGlassConfig = liquidGlassConfig
                 ) {
+                    Box(modifier = Modifier.fillMaxSize()) {
                     if (!isAuthSatisfied) {
                         if (workflowState.pendingInviteCode.isBlank()) {
                             WorkflowQrGateScreen(
@@ -559,6 +563,14 @@ class MainActivity : FragmentActivity() {
                                 }
                             }
                         )
+                    }
+                    if (showPortalIntro) {
+                        ObsidianPortalIntroOverlay(
+                            isDarkTheme = isDarkTheme,
+                            isHapticEnabled = isHapticEnabledState,
+                            onFinished = { showPortalIntro = false }
+                        )
+                    }
                     }
                 }
             }

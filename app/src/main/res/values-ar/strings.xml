@@ -311,4 +311,6 @@
     <string name="sign_out_blocked_offline">لا يمكن تسجيل الخروج بدون اتصال بالإنترنت. يرجى الاتصال بالإنترنت لمزامنة ورفع جميع البيانات والإعدادات إلى السحابة أولاً.</string>
     <string name="sign_out_blocked_sync_failed">تم منع تسجيل الخروج لعدم اكتمال المزامنة مع السحابة. تحقق من الاتصال وأعد المحاولة قبل الخروج.</string>
     <string name="sign_out_retry_sync_btn">مزامنة ثم خروج</string>
+    <string name="intro_portal_skip_cd">اضغط في أي مكان للدخول</string>
+    <string name="intro_portal_tagline">دقة • تحكم • تركيز</string>
 </resources>

@@ -311,4 +311,6 @@
     <string name="sign_out_blocked_offline">Impossible de se déconnecter sans Internet. Connectez-vous pour synchroniser toutes vos données vers le cloud d\'abord.</string>
     <string name="sign_out_blocked_sync_failed">Déconnexion bloquée : la synchronisation cloud a échoué. Réessayez avant de vous déconnecter.</string>
     <string name="sign_out_retry_sync_btn">Synchroniser &amp; Quitter</string>
+    <string name="intro_portal_skip_cd">Touchez n\'importe où pour entrer</string>
+    <string name="intro_portal_tagline">PRÉCISION • CONTRÔLE • FOCUS</string>
 </resources>

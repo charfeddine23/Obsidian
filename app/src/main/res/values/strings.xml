@@ -311,4 +311,6 @@
     <string name="sign_out_blocked_offline">Cannot sign out without an internet connection. Connect to the internet so all data and settings can be synced to the cloud first.</string>
     <string name="sign_out_blocked_sync_failed">Sign-out blocked: failed to sync everything to Firebase Cloud. Fix the connection and retry before signing out.</string>
     <string name="sign_out_retry_sync_btn">Sync &amp; Sign Out</string>
+    <string name="intro_portal_skip_cd">Tap anywhere to enter</string>
+    <string name="intro_portal_tagline">PRECISION • CONTROL • FOCUS</string>
 </resources>
