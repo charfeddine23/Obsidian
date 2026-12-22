@@ -78,6 +78,7 @@ fun HomeScreen(
     onOpenRoadmap: () -> Unit,
     onOpenKnowledgeGraph: () -> Unit = {},
     onOpenProfile: () -> Unit = {},
+    onReturnToWorkflows: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     isDarkTheme: Boolean = LocalAppDarkTheme.current
 ) {
@@ -227,7 +228,8 @@ fun HomeScreen(
                     onProgressBarClick = {
                         HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                         onOpenRoadmap()
-                    }
+                    },
+                    onReturnToWorkflows = onReturnToWorkflows
                 )
             }
 

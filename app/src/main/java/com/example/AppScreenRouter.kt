@@ -62,6 +62,7 @@ internal fun AppScreenRouter(
     onRoadmapTabChanged: (Int) -> Unit,
     onTasksTabChanged: (Int) -> Unit,
     onSwitchWorkflow: (workflowId: String, workflowName: String) -> Unit = { _, _ -> },
+    onReturnToWorkflows: (() -> Unit)? = null,
     onSignOut: () -> Unit
 ) {
     AnimatedContent(
@@ -102,6 +103,7 @@ internal fun AppScreenRouter(
                 onOpenRoadmap = { onNavigateToScreen(AppScreen.ROADMAP) },
                 onOpenKnowledgeGraph = { onNavigateToScreen(AppScreen.KNOWLEDGE_GRAPH) },
                 onOpenProfile = { onNavigateToScreen(AppScreen.PROFILE) },
+                onReturnToWorkflows = onReturnToWorkflows,
                 isDarkTheme = isDarkTheme
             )
 

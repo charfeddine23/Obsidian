@@ -31,10 +31,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MeetingRoom
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
@@ -44,6 +46,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -169,7 +172,8 @@ internal fun HomeProfileHeader(
     useGoogleAccountPhoto: Boolean = true,
     equippedTitleStrikerName: String? = null,
     equippedFrameTitle: TitleItem = equippedTitle,
-    flameScore: Double = 0.0
+    flameScore: Double = 0.0,
+    onReturnToWorkflows: (() -> Unit)? = null
 ) {
     val tealGlow = if (isDarkTheme) Color(0xFF2DD4BF) else Color(0xFF0D9488)
     val emeraldGlow = if (isDarkTheme) Color(0xFF14B88A) else Color(0xFF0E9B75)
@@ -241,22 +245,63 @@ internal fun HomeProfileHeader(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         // 1. Centered Large Circular Avatar (108.dp preserved) wrapped in active Title Avatar Frame
+        //    with optional small door icon at physical top-left to return to Workflows
         Box(
-            modifier = Modifier
-                .size(108.dp)
-                .graphicsLayer {
-                    scaleX = avatarScale
-                    scaleY = avatarScale
-                }
-                .clickable(
-                    interactionSource = avatarInteraction,
-                    indication = null,
-                    role = Role.Button,
-                    onClick = onAvatarOrNameClick
-                )
-                .testTag("home_profile_avatar"),
-            contentAlignment = Alignment.Center
+            modifier = Modifier.fillMaxWidth()
         ) {
+            if (onReturnToWorkflows != null) {
+                IconButton(
+                    onClick = onReturnToWorkflows,
+                    modifier = Modifier
+                        .align(AbsoluteAlignment.TopLeft)
+                        .padding(start = 2.dp, top = 2.dp)
+                        .testTag("home_return_to_workflows_door_btn")
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (isDarkTheme) Color(0xCC141B22) else Color(0xE6FFFFFF)
+                            )
+                            .border(
+                                width = 1.dp,
+                                color = if (isDarkTheme) Color(0xFFF59E0B).copy(alpha = 0.35f) else palette.cardBorder,
+                                shape = CircleShape
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.MeetingRoom,
+                            contentDescription = when {
+                                isAr -> "العودة إلى مساحات العمل"
+                                isFr -> "Retour aux workflows"
+                                else -> "Return to Workflows"
+                            },
+                            tint = if (isDarkTheme) Color(0xFFF59E0B) else Color(0xFFB45309),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .size(108.dp)
+                    .graphicsLayer {
+                        scaleX = avatarScale
+                        scaleY = avatarScale
+                    }
+                    .clickable(
+                        interactionSource = avatarInteraction,
+                        indication = null,
+                        role = Role.Button,
+                        onClick = onAvatarOrNameClick
+                    )
+                    .testTag("home_profile_avatar"),
+                contentAlignment = Alignment.Center
+            ) {
             com.example.ui.components.TitleAvatarFrame(
                 title = equippedFrameTitle,
                 size = 108.dp,
@@ -300,6 +345,7 @@ internal fun HomeProfileHeader(
                     )
                 }
             }
+        }
         }
 
         Spacer(modifier = Modifier.height(12.dp))

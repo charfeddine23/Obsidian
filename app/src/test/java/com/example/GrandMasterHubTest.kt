@@ -75,12 +75,15 @@ class GrandMasterHubTest {
             }
         }
 
+        composeTestRule.onNodeWithTag("grand_master_top_bar").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("grand_master_bottom_bar").assertIsDisplayed()
         composeTestRule.onNodeWithTag("grand_master_title").assertIsDisplayed()
         composeTestRule.onNodeWithText("Grand Master").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("grand_g_create_workflow_btn").assertIsDisplayed()
-        composeTestRule.onNodeWithText("Create New Workflow").assertIsDisplayed()
         composeTestRule.onNodeWithTag("grand_g_back_btn").assertDoesNotExist()
         composeTestRule.onNodeWithTag("grand_master_sign_out_btn").assertIsDisplayed()
+
+        // Workflows tab is now the default / primary home page
+        composeTestRule.onNodeWithTag("grand_master_workflows_tab").assertIsDisplayed()
 
         // Grand G Master card is immediately visible and clickable
         composeTestRule.onNodeWithTag("grand_g_workflow_card_${GrandGConstants.MASTER_WORKFLOW_ID}")
@@ -89,6 +92,12 @@ class GrandMasterHubTest {
 
         assertEquals(GrandGConstants.MASTER_WORKFLOW_ID, enteredId)
         assertEquals(GrandGConstants.MASTER_WORKFLOW_NAME, enteredName)
+
+        // Switch to Console tab via bottom dock to access admin tools & Create New Workflow
+        composeTestRule.onNodeWithTag("grand_master_tab_console").performClick()
+        composeTestRule.onNodeWithTag("grand_master_console_tab").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("grand_g_create_workflow_btn").assertIsDisplayed()
+        composeTestRule.onNodeWithText("Create New Workflow").assertIsDisplayed()
 
         // Create New Workflow opens the creation dialog
         composeTestRule.onNodeWithTag("grand_g_create_workflow_btn").performClick()

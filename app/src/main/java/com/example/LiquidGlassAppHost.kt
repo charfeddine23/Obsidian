@@ -102,6 +102,7 @@ fun LiquidGlassApp(
     pendingNotificationIndividualId: Long? = null,
     onConsumeNotificationIndividualId: () -> Unit = {},
     onSwitchWorkflow: (workflowId: String, workflowName: String) -> Unit = { _, _ -> },
+    onReturnToWorkflows: (() -> Unit)? = null,
     onSignOut: () -> Unit = {}
 ) {
     val composeContext = LocalContext.current
@@ -407,7 +408,9 @@ fun LiquidGlassApp(
                 Scaffold(
                     containerColor = Color.Transparent,
                     topBar = {
-                        if (currentScreen != AppScreen.KNOWLEDGE_GRAPH) {
+                        if (currentScreen != AppScreen.KNOWLEDGE_GRAPH &&
+                            currentScreen != AppScreen.GRAND_G_CONSOLE
+                        ) {
                             LiquidGlassTopBar(
                                 currentScreen = currentScreen,
                                 isStreakShieldActive = shieldActuallyActive,
@@ -488,12 +491,14 @@ fun LiquidGlassApp(
                     }
                 ) { innerPadding ->
                     CompositionLocalProvider(LocalScaffoldContentPadding provides innerPadding) {
-                        val topBlurHeight = if (currentScreen == AppScreen.KNOWLEDGE_GRAPH) {
+                        val hideOuterChromeBlur = currentScreen == AppScreen.KNOWLEDGE_GRAPH ||
+                            currentScreen == AppScreen.GRAND_G_CONSOLE
+                        val topBlurHeight = if (hideOuterChromeBlur) {
                             0.dp
                         } else {
                             innerPadding.calculateTopPadding() + 20.dp
                         }
-                        val bottomBlurHeight = if (currentScreen == AppScreen.KNOWLEDGE_GRAPH) {
+                        val bottomBlurHeight = if (hideOuterChromeBlur) {
                             0.dp
                         } else {
                             innerPadding.calculateBottomPadding().coerceAtLeast(32.dp) + 22.dp
@@ -599,6 +604,7 @@ fun LiquidGlassApp(
                                         onRoadmapTabChanged = { roadmapMainTab = it },
                                         onTasksTabChanged = { tasksHubTab = it },
                                         onSwitchWorkflow = onSwitchWorkflow,
+                                        onReturnToWorkflows = onReturnToWorkflows,
                                         onSignOut = onSignOut
                                     )
                                 }

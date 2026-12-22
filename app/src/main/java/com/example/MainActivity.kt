@@ -538,6 +538,9 @@ class MainActivity : FragmentActivity() {
                                             pendingNotificationIndividualId.value = null
                                         },
                                         onSwitchWorkflow = handleSwitchWorkflow,
+                                        onReturnToWorkflows = if (isGrandGAccount) {
+                                            { hasEnteredWorkflowThisLaunch = false }
+                                        } else null,
                                         onSignOut = handleSignOut
                                     )
                                 }
