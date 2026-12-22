@@ -195,11 +195,7 @@ fun LiquidGlassTopBar(
             "fr" -> "Choix et activation du titre"
             else -> "Choose & Activate Title"
         }
-        AppScreen.GRAND_G_CONSOLE -> when (currentLang) {
-            "ar" -> "لوحة Grand G"
-            "fr" -> "Console Grand G"
-            else -> "Grand G Console"
-        }
+        AppScreen.GRAND_G_CONSOLE -> "Grand Master"
     }
 
     val palette = rememberEditorialProfilePalette(isDarkTheme)

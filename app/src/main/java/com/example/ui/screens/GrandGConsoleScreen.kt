@@ -14,14 +14,18 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -29,6 +33,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Login
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.Block
@@ -104,6 +109,8 @@ fun GrandGConsoleScreen(
     viewModel: IndividualViewModel,
     onNavigateBack: () -> Unit,
     onEnterWorkflow: (workflowId: String, workflowName: String) -> Unit,
+    isLauncherMode: Boolean = false,
+    onSignOut: (() -> Unit)? = null,
     isDarkTheme: Boolean = LocalAppDarkTheme.current
 ) {
     val context = LocalContext.current
@@ -181,15 +188,43 @@ fun GrandGConsoleScreen(
         }
     }
 
-    val totalCount = workflows.size
-    val activeCount = workflows.count { it.isActive }
-    val frozenCount = workflows.count { !it.isActive }
+    val displayedWorkflows = remember(workflows, isAr) {
+        if (workflows.any { it.isMaster || it.workflowId == GrandGConstants.MASTER_WORKFLOW_ID }) {
+            workflows
+        } else {
+            listOf(
+                WorkflowSummary(
+                    workflowId = GrandGConstants.MASTER_WORKFLOW_ID,
+                    name = GrandGConstants.MASTER_WORKFLOW_NAME,
+                    description = when {
+                        isAr -> "المساحة الرئيسية للمشرف الأعلى"
+                        isFr -> "Espace principal Super Admin"
+                        else -> "Super Admin Master Workspace"
+                    },
+                    isActive = true,
+                    isMaster = true
+                )
+            ) + workflows
+        }
+    }
+
+    val totalCount = displayedWorkflows.size
+    val activeCount = displayedWorkflows.count { it.isActive }
+    val frozenCount = displayedWorkflows.count { !it.isActive }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(palette.pageBackground)
-            .padding(top = scaffoldPadding.calculateTopPadding())
+            .then(
+                if (isLauncherMode) {
+                    Modifier
+                        .windowInsetsPadding(WindowInsets.statusBars)
+                        .windowInsetsPadding(WindowInsets.navigationBars)
+                } else {
+                    Modifier.padding(top = scaffoldPadding.calculateTopPadding())
+                }
+            )
             .testTag("grand_g_console_screen")
     ) {
         if (!isAuthorizedGrandG) {
@@ -264,15 +299,17 @@ fun GrandGConsoleScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    IconButton(
-                                        onClick = onNavigateBack,
-                                        modifier = Modifier.testTag("grand_g_back_btn")
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                            contentDescription = if (isAr) "رجوع" else "Back",
-                                            tint = palette.inkPrimary
-                                        )
+                                    if (!isLauncherMode) {
+                                        IconButton(
+                                            onClick = onNavigateBack,
+                                            modifier = Modifier.testTag("grand_g_back_btn")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                                contentDescription = if (isAr) "رجوع" else "Back",
+                                                tint = palette.inkPrimary
+                                            )
+                                        }
                                     }
                                     Box(
                                         modifier = Modifier
@@ -298,17 +335,18 @@ fun GrandGConsoleScreen(
                                     Spacer(modifier = Modifier.width(10.dp))
                                     Column {
                                         Text(
-                                            text = "Grand G",
+                                            text = "Grand Master",
                                             fontFamily = PlayfairDisplay,
                                             fontWeight = FontWeight.Bold,
-                                            fontSize = 20.sp,
-                                            color = goldPrimary
+                                            fontSize = 22.sp,
+                                            color = goldPrimary,
+                                            modifier = Modifier.testTag("grand_master_title")
                                         )
                                         Text(
                                             text = when {
-                                                isAr -> "لوحة قيادة مساحات العمل المعزولة"
-                                                isFr -> "Console des workflows isolés"
-                                                else -> "Isolated Workflows Command Center"
+                                                isAr -> "اختر مساحة عمل أو أنشئ مساحة جديدة"
+                                                isFr -> "Sélectionnez ou créez un workflow"
+                                                else -> "Select or create a workflow"
                                             },
                                             fontFamily = PlusJakartaSans,
                                             fontSize = 11.5.sp,
@@ -316,16 +354,31 @@ fun GrandGConsoleScreen(
                                         )
                                     }
                                 }
-                                IconButton(
-                                    onClick = { loadWorkflows() },
-                                    enabled = !isLoading && !isBusyAction,
-                                    modifier = Modifier.testTag("grand_g_refresh_btn")
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Refresh,
-                                        contentDescription = if (isAr) "تحديث" else "Refresh",
-                                        tint = goldPrimary
-                                    )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    IconButton(
+                                        onClick = { loadWorkflows() },
+                                        enabled = !isLoading && !isBusyAction,
+                                        modifier = Modifier.testTag("grand_g_refresh_btn")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Refresh,
+                                            contentDescription = if (isAr) "تحديث" else "Refresh",
+                                            tint = goldPrimary
+                                        )
+                                    }
+                                    if (isLauncherMode && onSignOut != null) {
+                                        IconButton(
+                                            onClick = onSignOut,
+                                            enabled = !isBusyAction,
+                                            modifier = Modifier.testTag("grand_master_sign_out_btn")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Filled.Logout,
+                                                contentDescription = if (isAr) "تسجيل الخروج" else "Sign Out",
+                                                tint = palette.crimsonAccent
+                                            )
+                                        }
+                                    }
                                 }
                             }
 
@@ -376,14 +429,10 @@ fun GrandGConsoleScreen(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = when {
-                                        isAr -> "إنشاء مساحة عمل جديدة + رمز استجابة"
-                                        isFr -> "Créer un workflow + code QR"
-                                        else -> "Create New Workflow + QR Code"
-                                    },
+                                    text = "Create New Workflow",
                                     fontFamily = PlusJakartaSans,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 13.sp
+                                    fontSize = 13.5.sp
                                 )
                             }
                         }
@@ -432,7 +481,84 @@ fun GrandGConsoleScreen(
                     }
                 }
 
-                // Legacy Migration Card (copy-only backup safe)
+                // Section title above available workflows
+                item(key = "grand_master_list_label") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = when {
+                                isAr -> "مساحات العمل المتوفرة"
+                                isFr -> "Workflows disponibles"
+                                else -> "Available Workflows"
+                            },
+                            fontFamily = PlusJakartaSans,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            color = palette.inkSecondary
+                        )
+                        if (isLoading) {
+                            CircularProgressIndicator(
+                                color = goldPrimary,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                }
+
+                // Workflow Cards (Grand G Master pinned first)
+                items(items = displayedWorkflows, key = { it.workflowId }) { wf ->
+                    WorkflowConsoleCard(
+                        workflow = wf,
+                        isCurrentlyActiveSession = sessionState.activeWorkflowId == wf.workflowId,
+                        isLauncherMode = isLauncherMode,
+                        isAr = isAr,
+                        isFr = isFr,
+                        isDarkTheme = isDarkTheme,
+                        palette = palette,
+                        goldPrimary = goldPrimary,
+                        goldSoft = goldSoft,
+                        isBusy = isBusyAction,
+                        onCopyCode = {
+                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                            cm?.setPrimaryClip(ClipData.newPlainText("Workflow Code", wf.accessCode))
+                            Toast.makeText(
+                                context,
+                                if (isAr) "تم نسخ الكود" else "Code copied",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        },
+                        onShowQr = { qrPreviewWorkflow = wf },
+                        onEnterWorkflow = { onEnterWorkflow(wf.workflowId, wf.name) },
+                        onViewMembers = { openMembers(wf) },
+                        onToggleFreeze = {
+                            scope.launch {
+                                isBusyAction = true
+                                errorBanner = null
+                                cloudService.setWorkflowActive(wf, !wf.isActive)
+                                    .onSuccess {
+                                        infoBanner = if (!wf.isActive) {
+                                            if (isAr) "تم إعادة تفعيل مساحة العمل" else "Workflow resumed"
+                                        } else {
+                                            if (isAr) "تم تجميد مساحة العمل بنجاح" else "Workflow frozen"
+                                        }
+                                        loadWorkflows()
+                                    }
+                                    .onFailure { errorBanner = it.localizedMessage }
+                                isBusyAction = false
+                            }
+                        },
+                        onRegenerateCode = { pendingRegenWorkflow = wf },
+                        onDelete = { pendingDeleteWorkflow = wf }
+                    )
+                }
+
+                // Legacy Migration Card (copy-only backup safe, placed below workflow list)
                 item(key = "grand_g_migration_card") {
                     EditorialSectionCard(
                         palette = palette,
@@ -536,66 +662,6 @@ fun GrandGConsoleScreen(
                             }
                         }
                     }
-                }
-
-                // Loading indicator
-                if (isLoading && workflows.isEmpty()) {
-                    item(key = "grand_g_loading") {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 32.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            CircularProgressIndicator(color = goldPrimary)
-                        }
-                    }
-                }
-
-                // Workflow Cards
-                items(items = workflows, key = { it.workflowId }) { wf ->
-                    WorkflowConsoleCard(
-                        workflow = wf,
-                        isCurrentlyActiveSession = sessionState.activeWorkflowId == wf.workflowId,
-                        isAr = isAr,
-                        isFr = isFr,
-                        isDarkTheme = isDarkTheme,
-                        palette = palette,
-                        goldPrimary = goldPrimary,
-                        goldSoft = goldSoft,
-                        isBusy = isBusyAction,
-                        onCopyCode = {
-                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                            cm?.setPrimaryClip(ClipData.newPlainText("Workflow Code", wf.accessCode))
-                            Toast.makeText(
-                                context,
-                                if (isAr) "تم نسخ الكود" else "Code copied",
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        },
-                        onShowQr = { qrPreviewWorkflow = wf },
-                        onEnterWorkflow = { onEnterWorkflow(wf.workflowId, wf.name) },
-                        onViewMembers = { openMembers(wf) },
-                        onToggleFreeze = {
-                            scope.launch {
-                                isBusyAction = true
-                                errorBanner = null
-                                cloudService.setWorkflowActive(wf, !wf.isActive)
-                                    .onSuccess {
-                                        infoBanner = if (!wf.isActive) {
-                                            if (isAr) "تم إعادة تفعيل مساحة العمل" else "Workflow resumed"
-                                        } else {
-                                            if (isAr) "تم تجميد مساحة العمل بنجاح" else "Workflow frozen"
-                                        }
-                                        loadWorkflows()
-                                    }
-                                    .onFailure { errorBanner = it.localizedMessage }
-                                isBusyAction = false
-                            }
-                        },
-                        onRegenerateCode = { pendingRegenWorkflow = wf },
-                        onDelete = { pendingDeleteWorkflow = wf }
-                    )
                 }
             }
         }
@@ -909,6 +975,7 @@ private fun ConsoleStatPill(
 private fun WorkflowConsoleCard(
     workflow: WorkflowSummary,
     isCurrentlyActiveSession: Boolean,
+    isLauncherMode: Boolean,
     isAr: Boolean,
     isFr: Boolean,
     isDarkTheme: Boolean,
@@ -935,6 +1002,8 @@ private fun WorkflowConsoleCard(
         modifier = Modifier
             .fillMaxWidth()
             .border(1.2.dp, cardBorderColor, RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(22.dp))
+            .clickable(enabled = !isBusy, onClick = onEnterWorkflow)
             .testTag("grand_g_workflow_card_${workflow.workflowId}"),
         shape = RoundedCornerShape(22.dp),
         color = palette.cardBackground
@@ -1053,10 +1122,10 @@ private fun WorkflowConsoleCard(
             ) {
                 Button(
                     onClick = onEnterWorkflow,
-                    enabled = !isBusy && !isCurrentlyActiveSession,
+                    enabled = !isBusy && (isLauncherMode || !isCurrentlyActiveSession),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isCurrentlyActiveSession) palette.softSurface else palette.inkPrimary,
-                        contentColor = if (isCurrentlyActiveSession) palette.inkSecondary else palette.cardBackground
+                        containerColor = if (!isLauncherMode && isCurrentlyActiveSession) palette.softSurface else if (workflow.isMaster) goldSoft else palette.inkPrimary,
+                        contentColor = if (!isLauncherMode && isCurrentlyActiveSession) palette.inkSecondary else if (workflow.isMaster) Color(0xFF1A1204) else palette.cardBackground
                     ),
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
@@ -1072,11 +1141,11 @@ private fun WorkflowConsoleCard(
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
                         text = when {
-                            isCurrentlyActiveSession && isAr -> "مفتوحة الآن"
-                            isCurrentlyActiveSession -> "Open Now"
-                            isAr -> "دخول للمساحة"
-                            isFr -> "Entrer"
-                            else -> "Enter"
+                            !isLauncherMode && isCurrentlyActiveSession && isAr -> "مفتوحة الآن"
+                            !isLauncherMode && isCurrentlyActiveSession -> "Open Now"
+                            isAr -> "فتح المساحة"
+                            isFr -> "Ouvrir"
+                            else -> "Open Workflow"
                         },
                         fontFamily = PlusJakartaSans,
                         fontWeight = FontWeight.Bold,

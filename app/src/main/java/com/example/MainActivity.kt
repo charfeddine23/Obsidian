@@ -55,6 +55,7 @@ import com.example.ui.components.FullscreenFingerprintUnlockScreen
 import com.example.ui.components.LiquidGlassBackground
 import com.example.ui.components.ObsidianPortalIntroOverlay
 import com.example.ui.map.isRobolectricRuntime
+import com.example.ui.screens.GrandGConsoleScreen
 import com.example.ui.screens.ObsidianAuthScreen
 import com.example.ui.screens.WorkflowQrGateScreen
 import com.example.ui.theme.AppThemeMode
@@ -172,6 +173,7 @@ class MainActivity : FragmentActivity() {
             val isScreenshotBlockingEnabled = viewModel.isScreenshotBlockingEnabled.value
             val isRobolectric = remember { isRobolectricRuntime() }
             var showPortalIntro by rememberSaveable { mutableStateOf(!isRobolectric) }
+            var hasEnteredWorkflowThisLaunch by rememberSaveable { mutableStateOf(isRobolectric) }
             if (!isRobolectric) {
                 remember {
                     WorkflowSessionManager.ensureLoaded(applicationContext)
@@ -441,84 +443,104 @@ class MainActivity : FragmentActivity() {
                             )
                         }
                     } else {
-                        key("${currentUser?.uid ?: "local"}|${workflowState.activeWorkflowId}") {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxSize()
-                                    .background(if (isDarkTheme) CosmicDarkBg else DayGlassBg)
-                            ) {
-                                val notifIndividualId by pendingNotificationIndividualId
-                                LiquidGlassApp(
-                                    viewModel = viewModel,
-                                    isDarkTheme = isDarkTheme,
-                                    currentLang = currentLang,
-                                    onSelectLanguage = { viewModel.setLanguage(it) },
-                                    pendingNotificationIndividualId = notifIndividualId,
-                                    onConsumeNotificationIndividualId = {
-                                        pendingNotificationIndividualId.value = null
-                                    },
-                                    onSwitchWorkflow = { targetWfId, targetWfName ->
-                                        val activeUser = currentUser
-                                        if (activeUser != null &&
-                                            GrandGConstants.isGrandGEmail(activeUser.email) &&
-                                            !isSwitchingWorkflow &&
-                                            targetWfId != workflowState.activeWorkflowId
-                                        ) {
-                                            isSwitchingWorkflow = true
-                                            authScope.launch {
-                                                try {
-                                                    when (val gate = viewModel.syncAllBeforeSignOut()) {
-                                                        is IndividualViewModel.SignOutSyncResult.Blocked -> {
-                                                            viewModel.notifyMessage(gate.reason)
-                                                        }
-                                                        is IndividualViewModel.SignOutSyncResult.Allowed -> {
-                                                            yield()
-                                                            withFrameNanos { }
-                                                            viewModel.wipeAllLocalDataAfterSignOut()
-                                                            WorkflowSessionManager.activateSession(
-                                                                context = applicationContext,
-                                                                workflowId = targetWfId,
-                                                                workflowName = targetWfName,
-                                                                isGrandG = true
-                                                            )
-                                                            viewModel.onUserAuthenticated(activeUser.uid)
-                                                        }
-                                                    }
-                                                } finally {
-                                                    isSwitchingWorkflow = false
+                        val isGrandGAccount = !isRobolectric &&
+                            (GrandGConstants.isGrandGEmail(currentUser?.email) || workflowState.isGrandG)
+                        val handleSignOut: () -> Unit = {
+                            if (!isSigningOut) {
+                                isSigningOut = true
+                                authScope.launch {
+                                    try {
+                                        when (val gate = viewModel.syncAllBeforeSignOut()) {
+                                            is IndividualViewModel.SignOutSyncResult.Blocked -> {
+                                                viewModel.notifyMessage(gate.reason)
+                                            }
+                                            is IndividualViewModel.SignOutSyncResult.Allowed -> {
+                                                suppressAutoSignIn = true
+                                                hasEnteredWorkflowThisLaunch = false
+                                                // Wait deterministically for drawer/dialog windows to detach across two frames before unmounting
+                                                yield()
+                                                withFrameNanos { }
+                                                viewModel.wipeAllLocalDataAfterSignOut()
+                                                WorkflowSessionManager.clearSessionOnSignOut(applicationContext)
+                                                GoogleAuthManager.signOut(applicationContext) {
+                                                    ProfileManager.updateGooglePhotoUrl(applicationContext, null)
                                                 }
+                                                currentUser = null
                                             }
                                         }
-                                    },
-                                    onSignOut = {
-                                        if (!isSigningOut) {
-                                            isSigningOut = true
-                                            authScope.launch {
-                                                try {
-                                                    when (val gate = viewModel.syncAllBeforeSignOut()) {
-                                                        is IndividualViewModel.SignOutSyncResult.Blocked -> {
-                                                            viewModel.notifyMessage(gate.reason)
-                                                        }
-                                                        is IndividualViewModel.SignOutSyncResult.Allowed -> {
-                                                            suppressAutoSignIn = true
-                                                            // Wait deterministically for drawer/dialog windows to detach across two frames before unmounting
-                                                            yield()
-                                                            withFrameNanos { }
-                                                            viewModel.wipeAllLocalDataAfterSignOut()
-                                                            WorkflowSessionManager.clearSessionOnSignOut(applicationContext)
-                                                            GoogleAuthManager.signOut(applicationContext) {
-                                                                ProfileManager.updateGooglePhotoUrl(applicationContext, null)
-                                                            }
-                                                            currentUser = null
-                                                        }
-                                                    }
-                                                } finally {
-                                                    isSigningOut = false
+                                    } finally {
+                                        isSigningOut = false
+                                    }
+                                }
+                            }
+                        }
+                        val handleSwitchWorkflow: (String, String) -> Unit = { targetWfId, targetWfName ->
+                            val activeUser = currentUser
+                            if (activeUser != null && GrandGConstants.isGrandGEmail(activeUser.email)) {
+                                if (targetWfId == workflowState.activeWorkflowId) {
+                                    hasEnteredWorkflowThisLaunch = true
+                                } else if (!isSwitchingWorkflow) {
+                                    isSwitchingWorkflow = true
+                                    authScope.launch {
+                                        try {
+                                            when (val gate = viewModel.syncAllBeforeSignOut()) {
+                                                is IndividualViewModel.SignOutSyncResult.Blocked -> {
+                                                    viewModel.notifyMessage(gate.reason)
+                                                }
+                                                is IndividualViewModel.SignOutSyncResult.Allowed -> {
+                                                    yield()
+                                                    withFrameNanos { }
+                                                    viewModel.wipeAllLocalDataAfterSignOut()
+                                                    WorkflowSessionManager.activateSession(
+                                                        context = applicationContext,
+                                                        workflowId = targetWfId,
+                                                        workflowName = targetWfName,
+                                                        isGrandG = true
+                                                    )
+                                                    viewModel.onUserAuthenticated(activeUser.uid)
+                                                    hasEnteredWorkflowThisLaunch = true
                                                 }
                                             }
+                                        } finally {
+                                            isSwitchingWorkflow = false
                                         }
                                     }
-                                )
+                                }
+                            } else {
+                                hasEnteredWorkflowThisLaunch = true
+                            }
+                        }
+
+                        if (isGrandGAccount && !hasEnteredWorkflowThisLaunch) {
+                            GrandGConsoleScreen(
+                                viewModel = viewModel,
+                                onNavigateBack = { hasEnteredWorkflowThisLaunch = true },
+                                onEnterWorkflow = handleSwitchWorkflow,
+                                isLauncherMode = true,
+                                onSignOut = handleSignOut,
+                                isDarkTheme = isDarkTheme
+                            )
+                        } else {
+                            key("${currentUser?.uid ?: "local"}|${workflowState.activeWorkflowId}") {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(if (isDarkTheme) CosmicDarkBg else DayGlassBg)
+                                ) {
+                                    val notifIndividualId by pendingNotificationIndividualId
+                                    LiquidGlassApp(
+                                        viewModel = viewModel,
+                                        isDarkTheme = isDarkTheme,
+                                        currentLang = currentLang,
+                                        onSelectLanguage = { viewModel.setLanguage(it) },
+                                        pendingNotificationIndividualId = notifIndividualId,
+                                        onConsumeNotificationIndividualId = {
+                                            pendingNotificationIndividualId.value = null
+                                        },
+                                        onSwitchWorkflow = handleSwitchWorkflow,
+                                        onSignOut = handleSignOut
+                                    )
+                                }
                             }
                         }
                     }

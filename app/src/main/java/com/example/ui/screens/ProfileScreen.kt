@@ -442,7 +442,7 @@ fun ProfileScreen(
 
                             if (isGrandGUser) {
                                 EditorialCapsuleButton(
-                                    text = if (isAr) "لوحة قيادة Grand G" else "Grand G Console",
+                                    text = "Grand Master",
                                     icon = Icons.Default.WorkspacePremium,
                                     onClick = onOpenGrandGConsole,
                                     palette = palette,
