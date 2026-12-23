@@ -3,10 +3,12 @@ package com.example
 import android.app.Application
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.local.AppDatabase
 import com.example.data.repository.IndividualRepository
@@ -82,10 +84,26 @@ class GrandMasterHubTest {
         composeTestRule.onNodeWithTag("grand_g_back_btn").assertDoesNotExist()
         composeTestRule.onNodeWithTag("grand_master_sign_out_btn").assertIsDisplayed()
 
-        // Workflows tab is now the default / primary home page
+        // Workflows tab is now the default / primary home page with redesigned editorial layout
         composeTestRule.onNodeWithTag("grand_master_workflows_tab").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("workflows_search_toggle_btn").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("workflows_filter_all").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("workflows_filter_active").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("workflows_filter_frozen").assertIsDisplayed()
 
-        // Grand G Master card is immediately visible and clickable
+        // Search toggles input smoothly
+        composeTestRule.onNodeWithTag("workflows_search_toggle_btn").performClick()
+        composeTestRule.onNodeWithTag("workflows_search_input").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("workflows_search_toggle_btn").performClick()
+
+        // Recent Workflows View All action is accessible via scrolling
+        composeTestRule.onNodeWithTag("workflows_lazy_list")
+            .performScrollToNode(hasTestTag("workflows_view_all_btn"))
+        composeTestRule.onNodeWithTag("workflows_view_all_btn").assertIsDisplayed()
+
+        // Scroll back to featured carousel and open Grand G Master
+        composeTestRule.onNodeWithTag("workflows_lazy_list")
+            .performScrollToNode(hasTestTag("grand_g_workflow_card_${GrandGConstants.MASTER_WORKFLOW_ID}"))
         composeTestRule.onNodeWithTag("grand_g_workflow_card_${GrandGConstants.MASTER_WORKFLOW_ID}")
             .assertIsDisplayed()
             .performClick()
