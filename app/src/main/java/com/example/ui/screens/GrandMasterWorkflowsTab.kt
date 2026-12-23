@@ -1,12 +1,7 @@
 package com.example.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -53,7 +48,6 @@ import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -98,7 +92,6 @@ internal fun GrandMasterWorkflowsTabContent(
     displayedWorkflows: List<WorkflowSummary>,
     activeWorkflowId: String?,
     isLauncherMode: Boolean,
-    isLoading: Boolean,
     isBusy: Boolean,
     isAr: Boolean,
     isFr: Boolean,
@@ -118,7 +111,6 @@ internal fun GrandMasterWorkflowsTabContent(
     onDelete: (WorkflowSummary) -> Unit
 ) {
     var selectedFilter by rememberSaveable { mutableStateOf(WorkflowFilterPill.ALL) }
-    var searchExpanded by rememberSaveable { mutableStateOf(false) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var showAllRecent by rememberSaveable { mutableStateOf(false) }
     var actionMenuWorkflow by remember { mutableStateOf<WorkflowSummary?>(null) }
@@ -174,128 +166,84 @@ internal fun GrandMasterWorkflowsTabContent(
             contentPadding = contentPadding,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // 1. Greeting Hero + Search Icon Button (matching reference layout)
+            // 1. Greeting Hero + Always-Visible Search Input
             item(key = "wf_greeting_header") {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Text(
-                                text = when {
-                                    isAr -> "مرحباً، Grand G!"
-                                    isFr -> "Salut Grand G !"
-                                    else -> "Hi Grand G!"
-                                },
-                                fontFamily = PlayfairDisplay,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 27.sp,
-                                lineHeight = 32.sp,
-                                color = palette.inkPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = timeGreeting,
-                                fontFamily = PlusJakartaSans,
-                                fontWeight = FontWeight.Normal,
-                                fontSize = 22.sp,
-                                lineHeight = 26.sp,
-                                color = palette.inkPrimary.copy(alpha = 0.80f),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-
-                        // Rounded square Search toggle button
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(
-                                    if (searchExpanded) palette.ctaBackground else palette.sagePillBg
-                                )
-                                .border(
-                                    width = 1.dp,
-                                    color = if (searchExpanded) {
-                                        palette.ctaBackground
-                                    } else {
-                                        palette.sagePillText.copy(alpha = if (isDarkTheme) 0.28f else 0.18f)
-                                    },
-                                    shape = RoundedCornerShape(16.dp)
-                                )
-                                .clickable {
-                                    searchExpanded = !searchExpanded
-                                    if (!searchExpanded) searchQuery = ""
-                                }
-                                .testTag("workflows_search_toggle_btn"),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = if (searchExpanded) Icons.Default.Close else Icons.Default.Search,
-                                contentDescription = if (isAr) "بحث" else "Search",
-                                tint = if (searchExpanded) palette.ctaContent else palette.inkPrimary,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                    }
-
-                    AnimatedVisibility(
-                        visible = searchExpanded,
-                        enter = expandVertically(tween(180)) + fadeIn(tween(180)),
-                        exit = shrinkVertically(tween(140)) + fadeOut(tween(120))
-                    ) {
-                        OutlinedTextField(
-                            value = searchQuery,
-                            onValueChange = { searchQuery = it },
-                            singleLine = true,
-                            placeholder = {
-                                Text(
-                                    text = if (isAr) "ابحث عن مساحة عمل..." else "Search workflows...",
-                                    fontFamily = PlusJakartaSans,
-                                    fontSize = 13.5.sp,
-                                    color = palette.inkMuted
-                                )
+                        Text(
+                            text = when {
+                                isAr -> "مرحباً، Grand G!"
+                                isFr -> "Salut Grand G !"
+                                else -> "Hi Grand G!"
                             },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Default.Search,
-                                    contentDescription = null,
-                                    tint = palette.sagePillText
-                                )
-                            },
-                            trailingIcon = if (searchQuery.isNotEmpty()) {
-                                {
-                                    IconButton(onClick = { searchQuery = "" }) {
-                                        Icon(
-                                            imageVector = Icons.Default.Close,
-                                            contentDescription = if (isAr) "مسح" else "Clear",
-                                            tint = palette.inkSecondary
-                                        )
-                                    }
-                                }
-                            } else null,
-                            shape = RoundedCornerShape(18.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = palette.cardBackground,
-                                unfocusedContainerColor = palette.cardBackground,
-                                focusedBorderColor = palette.sagePillText,
-                                unfocusedBorderColor = palette.cardBorder,
-                                focusedTextColor = palette.inkPrimary,
-                                unfocusedTextColor = palette.inkPrimary
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("workflows_search_input")
+                            fontFamily = PlayfairDisplay,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 27.sp,
+                            lineHeight = 32.sp,
+                            color = palette.inkPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = timeGreeting,
+                            fontFamily = PlusJakartaSans,
+                            fontWeight = FontWeight.Normal,
+                            fontSize = 22.sp,
+                            lineHeight = 26.sp,
+                            color = palette.inkPrimary.copy(alpha = 0.80f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
+
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        singleLine = true,
+                        placeholder = {
+                            Text(
+                                text = if (isAr) "ابحث عن مساحة عمل..." else "Search workflows...",
+                                fontFamily = PlusJakartaSans,
+                                fontSize = 13.5.sp,
+                                color = palette.inkMuted
+                            )
+                        },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = Icons.Default.Search,
+                                contentDescription = null,
+                                tint = palette.sagePillText
+                            )
+                        },
+                        trailingIcon = if (searchQuery.isNotEmpty()) {
+                            {
+                                IconButton(onClick = { searchQuery = "" }) {
+                                    Icon(
+                                        imageVector = Icons.Default.Close,
+                                        contentDescription = if (isAr) "مسح" else "Clear",
+                                        tint = palette.inkSecondary
+                                    )
+                                }
+                            }
+                        } else null,
+                        shape = RoundedCornerShape(18.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = palette.cardBackground,
+                            unfocusedContainerColor = palette.cardBackground,
+                            focusedBorderColor = palette.sagePillText,
+                            unfocusedBorderColor = palette.cardBorder,
+                            focusedTextColor = palette.inkPrimary,
+                            unfocusedTextColor = palette.inkPrimary
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("workflows_search_input")
+                    )
                 }
             }
 
@@ -397,18 +345,6 @@ internal fun GrandMasterWorkflowsTabContent(
                             }
                         }
                     }
-                }
-            }
-
-            if (isLoading) {
-                item(key = "gm_workflows_loading") {
-                    LinearProgressIndicator(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(6.dp)),
-                        color = palette.sagePillText,
-                        trackColor = palette.cardBorder
-                    )
                 }
             }
 

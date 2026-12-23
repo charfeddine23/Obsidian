@@ -1,9 +1,5 @@
 package com.example.ui.screens
 
-import android.content.Context
-import android.net.ConnectivityManager
-import android.net.Network
-import android.net.NetworkCapabilities
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -41,9 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
@@ -53,7 +47,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -71,7 +64,6 @@ import com.example.data.profile.AvatarItem
 import com.example.data.profile.TitleItem
 import com.example.data.remote.CloudSyncStatus
 import com.example.ui.components.ObsidianAvatarMedia
-import com.example.ui.map.isRobolectricRuntime
 import com.example.ui.theme.EditorialProfilePalette
 import com.example.ui.theme.PlusJakartaSans
 
@@ -93,59 +85,6 @@ internal fun resolveHomeCloudSyncVisualState(
         HomeCloudSyncVisualState.OFFLINE
     }
     is CloudSyncStatus.Idle -> HomeCloudSyncVisualState.OFFLINE
-}
-
-@Composable
-internal fun rememberIsNetworkOnline(): Boolean {
-    val context = LocalContext.current
-    if (isRobolectricRuntime()) return true
-
-    fun checkCurrentlyOnline(cm: ConnectivityManager?): Boolean {
-        if (cm == null) return false
-        return runCatching {
-            val active = cm.activeNetwork ?: return false
-            val caps = cm.getNetworkCapabilities(active) ?: return false
-            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-        }.getOrDefault(false)
-    }
-
-    val cm = remember(context) {
-        context.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-    }
-    var isOnline by remember(cm) { mutableStateOf(checkCurrentlyOnline(cm)) }
-
-    DisposableEffect(cm) {
-        if (cm == null) {
-            onDispose { }
-        } else {
-            val callback = object : ConnectivityManager.NetworkCallback() {
-                override fun onAvailable(network: Network) {
-                    isOnline = true
-                }
-
-                override fun onLost(network: Network) {
-                    isOnline = checkCurrentlyOnline(cm)
-                }
-
-                override fun onCapabilitiesChanged(
-                    network: Network,
-                    networkCapabilities: NetworkCapabilities
-                ) {
-                    isOnline = networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                }
-            }
-            val registered = runCatching {
-                cm.registerDefaultNetworkCallback(callback)
-                true
-            }.getOrDefault(false)
-            onDispose {
-                if (registered) {
-                    runCatching { cm.unregisterNetworkCallback(callback) }
-                }
-            }
-        }
-    }
-    return isOnline
 }
 
 @Composable

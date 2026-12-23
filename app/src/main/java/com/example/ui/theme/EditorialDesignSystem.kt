@@ -13,16 +13,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -42,7 +38,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -555,103 +550,4 @@ fun EditorialPillBadge(
             overflow = TextOverflow.Ellipsis
         )
     }
-}
-
-@Composable
-fun EditorialScreenHeader(
-    title: String,
-    palette: EditorialProfilePalette,
-    modifier: Modifier = Modifier,
-    subtitle: String? = null,
-    backContentDescription: String? = null,
-    backTestTag: String? = null,
-    onBackClick: (() -> Unit)? = null,
-    trailing: (@Composable () -> Unit)? = null
-) {
-    val isDarkTheme = LocalAppDarkTheme.current
-    val rimBrush = rememberEditorialSpecularRimBrush(palette, isDarkTheme)
-
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Row(
-            modifier = Modifier.weight(1f),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            if (onBackClick != null) {
-                Box(
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .size(48.dp)
-                        .shadow(
-                            elevation = if (isDarkTheme) 3.dp else 6.dp,
-                            shape = CircleShape,
-                            ambientColor = Color(0x10000000),
-                            spotColor = Color(0x14000000)
-                        )
-                        .clip(CircleShape)
-                        .background(palette.cardBackground)
-                        .border(1.dp, rimBrush, CircleShape)
-                        .clickable(onClick = onBackClick)
-                        .then(if (backTestTag != null) Modifier.testTag(backTestTag) else Modifier),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = backContentDescription ?: "Back",
-                        tint = palette.inkPrimary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = title,
-                    fontSize = 25.sp,
-                    lineHeight = 29.sp,
-                    fontFamily = PlayfairDisplay,
-                    fontWeight = FontWeight.Bold,
-                    color = palette.inkPrimary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (!subtitle.isNullOrBlank()) {
-                    Text(
-                        text = subtitle,
-                        fontSize = 10.5.sp,
-                        letterSpacing = 1.5.sp,
-                        fontFamily = PlusJakartaSans,
-                        fontWeight = FontWeight.SemiBold,
-                        color = palette.inkMuted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-        }
-        if (trailing != null) {
-            Spacer(modifier = Modifier.width(8.dp))
-            trailing()
-        }
-    }
-}
-
-@Composable
-fun EditorialItalicMicroTag(
-    text: String,
-    palette: EditorialProfilePalette,
-    modifier: Modifier = Modifier
-) {
-    Text(
-        text = text,
-        fontSize = 11.5.sp,
-        fontFamily = PlayfairDisplay,
-        fontStyle = FontStyle.Italic,
-        fontWeight = FontWeight.Medium,
-        color = palette.inkSecondary,
-        modifier = modifier
-    )
 }

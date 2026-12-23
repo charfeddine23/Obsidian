@@ -13,7 +13,6 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,34 +31,22 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Login
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Autorenew
-import androidx.compose.material.icons.filled.Block
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.PersonRemove
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.QrCode2
 import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -76,9 +63,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -138,7 +123,6 @@ fun GrandGConsoleScreen(
 
     var activeTab by rememberSaveable { mutableStateOf(GrandMasterTab.WORKFLOWS) }
     var workflows by remember { mutableStateOf<List<WorkflowSummary>>(emptyList()) }
-    var isLoading by remember { mutableStateOf(false) }
     var isBusyAction by remember { mutableStateOf(false) }
     var errorBanner by remember { mutableStateOf<String?>(null) }
     var infoBanner by remember { mutableStateOf<String?>(null) }
@@ -160,7 +144,6 @@ fun GrandGConsoleScreen(
     fun loadWorkflows() {
         if (isRobolectricRuntime() || !isAuthorizedGrandG) return
         scope.launch {
-            isLoading = true
             errorBanner = null
             cloudService.listWorkflows()
                 .onSuccess { list -> workflows = list }
@@ -171,7 +154,6 @@ fun GrandGConsoleScreen(
                         else -> "Failed to load workflows"
                     }
                 }
-            isLoading = false
         }
     }
 
@@ -367,7 +349,6 @@ fun GrandGConsoleScreen(
                                         displayedWorkflows = displayedWorkflows,
                                         activeWorkflowId = sessionState.activeWorkflowId,
                                         isLauncherMode = isLauncherMode,
-                                        isLoading = isLoading,
                                         isBusy = isBusyAction,
                                         isAr = isAr,
                                         isFr = isFr,

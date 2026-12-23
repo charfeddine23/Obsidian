@@ -88,15 +88,11 @@ class GrandMasterHubTest {
 
         // Workflows tab is now the default / primary home page with redesigned editorial layout
         composeTestRule.onNodeWithTag("grand_master_workflows_tab").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("workflows_search_toggle_btn").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("workflows_search_toggle_btn").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("workflows_search_input").assertIsDisplayed()
         composeTestRule.onNodeWithTag("workflows_filter_all").assertIsDisplayed()
         composeTestRule.onNodeWithTag("workflows_filter_active").assertIsDisplayed()
         composeTestRule.onNodeWithTag("workflows_filter_frozen").assertIsDisplayed()
-
-        // Search toggles input smoothly
-        composeTestRule.onNodeWithTag("workflows_search_toggle_btn").performClick()
-        composeTestRule.onNodeWithTag("workflows_search_input").assertIsDisplayed()
-        composeTestRule.onNodeWithTag("workflows_search_toggle_btn").performClick()
 
         // Recent Workflows View All action is accessible via scrolling
         composeTestRule.onNodeWithTag("workflows_lazy_list")

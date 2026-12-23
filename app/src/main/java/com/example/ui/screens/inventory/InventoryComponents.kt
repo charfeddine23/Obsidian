@@ -87,18 +87,6 @@ import kotlin.math.ceil
 const val INVENTORY_LONG_PRESS_MS = 1000L
 private const val INVENTORY_CLAIM_HOLD_MS = 10_000L
 
-@Composable
-fun cardGlassBackground(isDarkTheme: Boolean): Color =
-    if (isDarkTheme) Color(0xFF0F151B) else Color(0xFFFFFFFF)
-
-@Composable
-fun cardPrimaryTextColor(isDarkTheme: Boolean): Color =
-    if (isDarkTheme) Color(0xFFF8FAFC) else Color(0xFF0F172A)
-
-@Composable
-fun cardSecondaryTextColor(isDarkTheme: Boolean): Color =
-    if (isDarkTheme) Color(0xFF94A3B8) else Color(0xFF475569)
-
 fun readableInventoryAccent(color: Color, isDarkTheme: Boolean): Color {
     if (isDarkTheme) return color
     val lum = 0.2126f * color.red + 0.7152f * color.green + 0.0722f * color.blue
