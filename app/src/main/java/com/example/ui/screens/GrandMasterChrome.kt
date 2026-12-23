@@ -38,13 +38,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Login
-import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.MoveToInbox
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.Button
@@ -73,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.workflow.GrandGConstants
 import com.example.data.workflow.LegacyMigrationReport
+import com.example.ui.components.LuxurySettingsMenuButton
 import com.example.ui.theme.EditorialProfilePalette
 import com.example.ui.theme.EditorialSectionCard
 import com.example.ui.theme.PlayfairDisplay
@@ -88,14 +87,12 @@ enum class GrandMasterTab(val label: String) {
 internal fun GrandMasterTopBar(
     activeTab: GrandMasterTab,
     isLauncherMode: Boolean,
-    isBusy: Boolean,
     isAr: Boolean,
     isDarkTheme: Boolean,
+    isHapticEnabled: Boolean,
     palette: EditorialProfilePalette,
-    goldPrimary: Color,
-    onRefresh: () -> Unit,
     onBack: () -> Unit,
-    onSignOut: (() -> Unit)?
+    onOpenSettings: () -> Unit
 ) {
     val topBarShape = RoundedCornerShape(26.dp)
     val topBarRimBrush = rememberEditorialSpecularRimBrush(palette, isDarkTheme)
@@ -211,20 +208,8 @@ internal fun GrandMasterTopBar(
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    IconButton(
-                        onClick = onRefresh,
-                        enabled = !isBusy,
-                        modifier = Modifier.testTag("grand_g_refresh_btn")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Refresh,
-                            contentDescription = if (isAr) "تحديث" else "Refresh",
-                            tint = goldPrimary,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
                     if (!isLauncherMode) {
                         IconButton(
                             onClick = onBack,
@@ -237,20 +222,13 @@ internal fun GrandMasterTopBar(
                                 modifier = Modifier.size(20.dp)
                             )
                         }
-                    } else if (onSignOut != null) {
-                        IconButton(
-                            onClick = onSignOut,
-                            enabled = !isBusy,
-                            modifier = Modifier.testTag("grand_master_sign_out_btn")
-                        ) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.Logout,
-                                contentDescription = if (isAr) "تسجيل الخروج" else "Sign Out",
-                                tint = palette.crimsonAccent,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
                     }
+                    LuxurySettingsMenuButton(
+                        onClick = onOpenSettings,
+                        modifier = Modifier.testTag("grand_master_settings_btn"),
+                        isDarkTheme = isDarkTheme,
+                        isHapticEnabled = isHapticEnabled
+                    )
                 }
             }
         }

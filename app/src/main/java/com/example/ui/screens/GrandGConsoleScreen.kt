@@ -91,7 +91,10 @@ import com.example.data.workflow.WorkflowCloudService
 import com.example.data.workflow.WorkflowMemberSummary
 import com.example.data.workflow.WorkflowSessionManager
 import com.example.data.workflow.WorkflowSummary
+import com.example.ui.components.AppearanceSettingsSheet
 import com.example.ui.components.LiquidGlassBackground
+import com.example.ui.components.LiquidGlassLabSheet
+import com.example.ui.components.SettingsSideDrawer
 import com.example.ui.components.TopBottomEdgeFadeBlurOverlay
 import com.example.ui.components.WorkflowQrDialog
 import com.example.ui.components.edgeFadeInBlur
@@ -139,6 +142,11 @@ fun GrandGConsoleScreen(
     var isBusyAction by remember { mutableStateOf(false) }
     var errorBanner by remember { mutableStateOf<String?>(null) }
     var infoBanner by remember { mutableStateOf<String?>(null) }
+
+    val isHapticEnabled by viewModel.isHapticFeedbackEnabled
+    var showSettingsDrawer by remember { mutableStateOf(false) }
+    var showAppearanceSheet by remember { mutableStateOf(false) }
+    var showLiquidGlassLab by remember { mutableStateOf(false) }
 
     var showCreateDialog by remember { mutableStateOf(false) }
     var qrPreviewWorkflow by remember { mutableStateOf<WorkflowSummary?>(null) }
@@ -264,14 +272,12 @@ fun GrandGConsoleScreen(
                 GrandMasterTopBar(
                     activeTab = activeTab,
                     isLauncherMode = isLauncherMode,
-                    isBusy = isBusyAction || isLoading,
                     isAr = isAr,
                     isDarkTheme = isDarkTheme,
+                    isHapticEnabled = isHapticEnabled,
                     palette = palette,
-                    goldPrimary = goldPrimary,
-                    onRefresh = { loadWorkflows() },
                     onBack = onNavigateBack,
-                    onSignOut = onSignOut
+                    onOpenSettings = { showSettingsDrawer = true }
                 )
             },
             bottomBar = {
@@ -392,6 +398,40 @@ fun GrandGConsoleScreen(
                     isDarkTheme = isDarkTheme
                 )
             }
+        }
+
+        // Slide-out App Settings Drawer (reused from Home/main app)
+        SettingsSideDrawer(
+            visible = showSettingsDrawer,
+            viewModel = viewModel,
+            onDismiss = { showSettingsDrawer = false },
+            onLockAppNow = { viewModel.lockApp() },
+            onOpenHeatmap = null,
+            onOpenAppearance = {
+                showSettingsDrawer = false
+                showAppearanceSheet = true
+            },
+            onSignOut = {
+                showSettingsDrawer = false
+                onSignOut?.invoke()
+            }
+        )
+
+        if (showAppearanceSheet) {
+            AppearanceSettingsSheet(
+                viewModel = viewModel,
+                onDismiss = { showAppearanceSheet = false },
+                onOpenLiquidGlassLab = { showLiquidGlassLab = true },
+                isDarkTheme = isDarkTheme
+            )
+        }
+
+        if (showLiquidGlassLab) {
+            LiquidGlassLabSheet(
+                viewModel = viewModel,
+                onDismiss = { showLiquidGlassLab = false },
+                isDarkTheme = isDarkTheme
+            )
         }
     }
 

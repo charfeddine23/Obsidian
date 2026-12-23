@@ -82,7 +82,9 @@ class GrandMasterHubTest {
         composeTestRule.onNodeWithTag("grand_master_title").assertIsDisplayed()
         composeTestRule.onNodeWithText("Grand Master").assertIsDisplayed()
         composeTestRule.onNodeWithTag("grand_g_back_btn").assertDoesNotExist()
-        composeTestRule.onNodeWithTag("grand_master_sign_out_btn").assertIsDisplayed()
+        composeTestRule.onNodeWithTag("grand_master_sign_out_btn").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("grand_g_refresh_btn").assertDoesNotExist()
+        composeTestRule.onNodeWithTag("grand_master_settings_btn").assertIsDisplayed()
 
         // Workflows tab is now the default / primary home page with redesigned editorial layout
         composeTestRule.onNodeWithTag("grand_master_workflows_tab").assertIsDisplayed()
