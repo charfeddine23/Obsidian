@@ -117,6 +117,33 @@ class GrandGWorkflowSystemTest {
     }
 
     @Test
+    fun workflowSessionManager_detectsStaleChildWorkflowForAdmin() {
+        // Simulate a verified pre-lockdown Admin session stuck on a child workflow ID
+        WorkflowSessionManager.activateSession(
+            context = context,
+            workflowId = "wf_legacy_child_1234",
+            workflowName = "Child Workspace",
+            isGrandG = true
+        )
+        val staleState = WorkflowSessionManager.state.value
+        assertTrue(staleState.isAdminBlockedOnNonMasterWorkflow(GrandGConstants.SUPER_ADMIN_EMAIL))
+        assertTrue(staleState.needsAdminMasterRecovery(GrandGConstants.SUPER_ADMIN_EMAIL))
+        assertFalse(staleState.isAdminBlockedOnNonMasterWorkflow("member@gmail.com"))
+        assertFalse(staleState.needsAdminMasterRecovery("member@gmail.com"))
+
+        // Once recovered to grand_g_master, Admin session is healthy
+        WorkflowSessionManager.activateSession(
+            context = context,
+            workflowId = GrandGConstants.MASTER_WORKFLOW_ID,
+            workflowName = GrandGConstants.MASTER_WORKFLOW_NAME,
+            isGrandG = true
+        )
+        val recoveredState = WorkflowSessionManager.state.value
+        assertFalse(recoveredState.isAdminBlockedOnNonMasterWorkflow(GrandGConstants.SUPER_ADMIN_EMAIL))
+        assertFalse(recoveredState.needsAdminMasterRecovery(GrandGConstants.SUPER_ADMIN_EMAIL))
+    }
+
+    @Test
     fun qrGateScreen_manualCodeAndAdminFlowWork() {
         var acceptedCode: String? = null
         var dismissedNotAdmin = false

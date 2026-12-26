@@ -86,6 +86,11 @@ internal class FirestoreKnownIdsCache {
 internal fun FirebaseFirestore.userDocRef(uid: String) =
     collection("users").document(uid)
 
+internal fun activeDataPath(uid: String): String =
+    WorkflowSessionManager.activeWorkflowIdOrNull()
+        ?.let { wfId -> "workflows/$wfId" }
+        ?: "users/$uid"
+
 private fun FirebaseFirestore.activeDataRoot(uid: String) =
     WorkflowSessionManager.activeWorkflowIdOrNull()
         ?.let { wfId -> collection("workflows").document(wfId) }

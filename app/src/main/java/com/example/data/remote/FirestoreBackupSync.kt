@@ -189,7 +189,7 @@ internal suspend fun FirestoreCloudRepository.performPushFullBackupToCloud(
         } catch (ce: CancellationException) {
             throw ce
         } catch (stateErr: Exception) {
-            FirestoreErrorHandler.logFirestoreError(stateErr, OperationType.WRITE, "users/$uid/cloud_states")
+            FirestoreErrorHandler.logFirestoreError(stateErr, OperationType.WRITE, "${activeDataPath(uid)}/cloud_states")
             for ((stateKey, payload) in states) {
                 if (!upsertCloudState(stateKey, payload)) {
                     failedStateKeys.add(stateKey)
@@ -241,7 +241,7 @@ internal suspend fun FirestoreCloudRepository.performPushFullBackupToCloud(
         throw e
     } catch (e: Exception) {
         val uidForLog = currentUidOrNull() ?: "anonymous"
-        FirestoreErrorHandler.logFirestoreError(e, OperationType.WRITE, "users/$uidForLog")
+        FirestoreErrorHandler.logFirestoreError(e, OperationType.WRITE, activeDataPath(uidForLog))
         val errMsg = when (lang) {
             "ar" -> "تعذّرت المزامنة مع السحابة: ${e.localizedMessage ?: "خطأ في الاتصال"}"
             "fr" -> "Échec de synchronisation cloud : ${e.localizedMessage ?: "Erreur réseau"}"
@@ -335,7 +335,7 @@ internal suspend fun FirestoreCloudRepository.performPullFullBackupFromCloud(
         throw e
     } catch (e: Exception) {
         val uidForLog = currentUidOrNull() ?: "anonymous"
-        FirestoreErrorHandler.logFirestoreError(e, OperationType.GET, "users/$uidForLog")
+        FirestoreErrorHandler.logFirestoreError(e, OperationType.GET, activeDataPath(uidForLog))
         val errMsg = when (lang) {
             "ar" -> "فشل استيراد البيانات من السحابة: ${e.localizedMessage ?: "خطأ في الاتصال"}"
             "fr" -> "Échec de restauration cloud : ${e.localizedMessage ?: "Erreur réseau"}"
@@ -420,7 +420,7 @@ internal suspend fun FirestoreCloudRepository.performPullCollectionsFromCloud(
         throw e
     } catch (e: Exception) {
         val uidForLog = currentUidOrNull() ?: "anonymous"
-        FirestoreErrorHandler.logFirestoreError(e, OperationType.GET, "users/$uidForLog")
+        FirestoreErrorHandler.logFirestoreError(e, OperationType.GET, activeDataPath(uidForLog))
         val errMsg = when (lang) {
             "ar" -> "فشل التحديث اللحظي من السحابة: ${e.localizedMessage ?: "خطأ في الاتصال"}"
             "fr" -> "Échec de la mise à jour cloud : ${e.localizedMessage ?: "Erreur réseau"}"

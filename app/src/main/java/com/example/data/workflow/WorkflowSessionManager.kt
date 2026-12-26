@@ -17,6 +17,14 @@ data class WorkflowSessionState(
     val isMasterWorkflow: Boolean
         get() = activeWorkflowId == GrandGConstants.MASTER_WORKFLOW_ID
 
+    fun isAdminBlockedOnNonMasterWorkflow(email: String?): Boolean =
+        GrandGConstants.isGrandGEmail(email) &&
+            activeWorkflowId != GrandGConstants.MASTER_WORKFLOW_ID
+
+    fun needsAdminMasterRecovery(email: String?): Boolean =
+        GrandGConstants.isGrandGEmail(email) &&
+            (!isVerifiedForSession || activeWorkflowId != GrandGConstants.MASTER_WORKFLOW_ID)
+
     val isGateLockedOut: Boolean
         get() = lockedUntilMillis > System.currentTimeMillis()
 

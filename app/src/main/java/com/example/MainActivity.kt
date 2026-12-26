@@ -227,11 +227,18 @@ class MainActivity : FragmentActivity() {
                         }
                     }
                 }
-                // Cold-start guard: recover Grand G master session or sign out unverified legacy sessions
+                // Cold-start guard: recover Grand G master session (including stale pre-lockdown child workflow IDs)
+                // or sign out unverified legacy non-admin sessions
                 LaunchedEffect(Unit) {
                     val existing = runCatching { Firebase.auth.currentUser }.getOrNull()
-                    if (existing != null && !WorkflowSessionManager.state.value.isVerifiedForSession) {
-                        if (GrandGConstants.isGrandGEmail(existing.email)) {
+                    if (existing != null) {
+                        val session = WorkflowSessionManager.state.value
+                        if (session.needsAdminMasterRecovery(existing.email)) {
+                            if (session.activeWorkflowId.isNotBlank() &&
+                                session.activeWorkflowId != GrandGConstants.MASTER_WORKFLOW_ID
+                            ) {
+                                viewModel.wipeAllLocalDataAfterSignOut()
+                            }
                             val masterName = bootstrapGrandGMaster(workflowCloudService, existing)
                             WorkflowSessionManager.activateSession(
                                 context = applicationContext,
@@ -239,7 +246,7 @@ class MainActivity : FragmentActivity() {
                                 workflowName = masterName,
                                 isGrandG = true
                             )
-                        } else {
+                        } else if (!GrandGConstants.isGrandGEmail(existing.email) && !session.isVerifiedForSession) {
                             GoogleAuthManager.signOut(applicationContext) {
                                 ProfileManager.updateGooglePhotoUrl(applicationContext, null)
                             }
@@ -252,7 +259,10 @@ class MainActivity : FragmentActivity() {
             val isAuthSatisfied = (currentUser != null && workflowState.isVerifiedForSession) || isRobolectric
             LaunchedEffect(currentUser?.uid, currentUser?.displayName, currentUser?.email, currentUser?.photoUrl, workflowState.activeWorkflowId, workflowState.isVerifiedForSession) {
                 val user = currentUser
-                if (user != null && workflowState.isVerifiedForSession) {
+                if (user != null &&
+                    workflowState.isVerifiedForSession &&
+                    !workflowState.isAdminBlockedOnNonMasterWorkflow(user.email)
+                ) {
                     ProfileManager.updateGooglePhotoUrl(applicationContext, user.photoUrl?.toString())
                     ProfileManager.syncGoogleAccountNameIfDefault(
                         applicationContext,
@@ -340,6 +350,10 @@ class MainActivity : FragmentActivity() {
                                         authScope.launch {
                                             try {
                                                 if (GrandGConstants.isGrandGEmail(signedInUser.email)) {
+                                                    val prevWfId = WorkflowSessionManager.state.value.activeWorkflowId
+                                                    if (prevWfId.isNotBlank() && prevWfId != GrandGConstants.MASTER_WORKFLOW_ID) {
+                                                        viewModel.wipeAllLocalDataAfterSignOut()
+                                                    }
                                                     val masterName = bootstrapGrandGMaster(workflowCloudService, signedInUser)
                                                     gateErrorBanner = null
                                                     notAdminDialogMessage = null
@@ -392,6 +406,10 @@ class MainActivity : FragmentActivity() {
                                         authScope.launch {
                                             try {
                                                 if (GrandGConstants.isGrandGEmail(signedInUser.email)) {
+                                                    val prevWfId = WorkflowSessionManager.state.value.activeWorkflowId
+                                                    if (prevWfId.isNotBlank() && prevWfId != GrandGConstants.MASTER_WORKFLOW_ID) {
+                                                        viewModel.wipeAllLocalDataAfterSignOut()
+                                                    }
                                                     val masterName = bootstrapGrandGMaster(workflowCloudService, signedInUser)
                                                     gateErrorBanner = null
                                                     suppressAutoSignIn = false
@@ -458,7 +476,15 @@ class MainActivity : FragmentActivity() {
                                 isSigningOut = true
                                 authScope.launch {
                                     try {
-                                        when (val gate = viewModel.syncAllBeforeSignOut()) {
+                                        val isStuckNonMasterAdmin = currentUser?.let {
+                                            WorkflowSessionManager.state.value.isAdminBlockedOnNonMasterWorkflow(it.email)
+                                        } == true
+                                        val gate = if (isStuckNonMasterAdmin) {
+                                            IndividualViewModel.SignOutSyncResult.Allowed
+                                        } else {
+                                            viewModel.syncAllBeforeSignOut()
+                                        }
+                                        when (gate) {
                                             is IndividualViewModel.SignOutSyncResult.Blocked -> {
                                                 viewModel.notifyMessage(gate.reason)
                                             }
@@ -493,24 +519,19 @@ class MainActivity : FragmentActivity() {
                                     isSwitchingWorkflow = true
                                     authScope.launch {
                                         try {
-                                            when (val gate = viewModel.syncAllBeforeSignOut()) {
-                                                is IndividualViewModel.SignOutSyncResult.Blocked -> {
-                                                    viewModel.notifyMessage(gate.reason)
-                                                }
-                                                is IndividualViewModel.SignOutSyncResult.Allowed -> {
-                                                    yield()
-                                                    withFrameNanos { }
-                                                    viewModel.wipeAllLocalDataAfterSignOut()
-                                                    WorkflowSessionManager.activateSession(
-                                                        context = applicationContext,
-                                                        workflowId = targetWfId,
-                                                        workflowName = targetWfName,
-                                                        isGrandG = true
-                                                    )
-                                                    viewModel.onUserAuthenticated(activeUser.uid)
-                                                    hasEnteredWorkflowThisLaunch = true
-                                                }
-                                            }
+                                            // Never push stale local data into a non-master/child workflow Admin cannot access
+                                            yield()
+                                            withFrameNanos { }
+                                            viewModel.wipeAllLocalDataAfterSignOut()
+                                            val masterName = bootstrapGrandGMaster(workflowCloudService, activeUser)
+                                            WorkflowSessionManager.activateSession(
+                                                context = applicationContext,
+                                                workflowId = GrandGConstants.MASTER_WORKFLOW_ID,
+                                                workflowName = targetWfName.ifBlank { masterName },
+                                                isGrandG = true
+                                            )
+                                            viewModel.onUserAuthenticated(activeUser.uid)
+                                            hasEnteredWorkflowThisLaunch = true
                                         } finally {
                                             isSwitchingWorkflow = false
                                         }
