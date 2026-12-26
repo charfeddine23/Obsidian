@@ -27,7 +27,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Login
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowOutward
@@ -36,8 +35,10 @@ import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Hub
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
@@ -101,10 +102,13 @@ internal fun GrandMasterWorkflowsTabContent(
     goldSoft: Color,
     errorBanner: String?,
     infoBanner: String?,
+    greetingName: String = "Grand G",
     onCreateWorkflowClick: () -> Unit,
     onCopyCode: (WorkflowSummary) -> Unit,
     onShowQr: (WorkflowSummary) -> Unit,
     onEnterWorkflow: (WorkflowSummary) -> Unit,
+    onOpenWorkflowDetails: (WorkflowSummary) -> Unit,
+    onRenameWorkflow: (WorkflowSummary) -> Unit,
     onViewMembers: (WorkflowSummary) -> Unit,
     onToggleFreeze: (WorkflowSummary) -> Unit,
     onRegenerateCode: (WorkflowSummary) -> Unit,
@@ -177,9 +181,9 @@ internal fun GrandMasterWorkflowsTabContent(
                     ) {
                         Text(
                             text = when {
-                                isAr -> "مرحباً، Grand G!"
-                                isFr -> "Salut Grand G !"
-                                else -> "Hi Grand G!"
+                                isAr -> "مرحباً، $greetingName!"
+                                isFr -> "Salut $greetingName !"
+                                else -> "Hi $greetingName!"
                             },
                             fontFamily = PlayfairDisplay,
                             fontWeight = FontWeight.Bold,
@@ -187,7 +191,8 @@ internal fun GrandMasterWorkflowsTabContent(
                             lineHeight = 32.sp,
                             color = palette.inkPrimary,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.testTag("workflows_greeting_title")
                         )
                         Text(
                             text = timeGreeting,
@@ -367,7 +372,9 @@ internal fun GrandMasterWorkflowsTabContent(
                             isDarkTheme = isDarkTheme,
                             palette = palette,
                             isBusy = isBusy,
-                            onClick = { onEnterWorkflow(wf) },
+                            onClick = {
+                                if (wf.isMaster) onEnterWorkflow(wf) else onOpenWorkflowDetails(wf)
+                            },
                             onOpenActions = { actionMenuWorkflow = wf }
                         )
                     }
@@ -486,7 +493,9 @@ internal fun GrandMasterWorkflowsTabContent(
                         palette = palette,
                         goldPrimary = goldPrimary,
                         isBusy = isBusy,
-                        onOpen = { onEnterWorkflow(wf) },
+                        onOpen = {
+                            if (wf.isMaster) onEnterWorkflow(wf) else onOpenWorkflowDetails(wf)
+                        },
                         onOpenActions = { actionMenuWorkflow = wf }
                     )
                 }
@@ -506,7 +515,11 @@ internal fun GrandMasterWorkflowsTabContent(
             onDismiss = { actionMenuWorkflow = null },
             onEnter = {
                 actionMenuWorkflow = null
-                onEnterWorkflow(wf)
+                if (wf.isMaster) onEnterWorkflow(wf) else onOpenWorkflowDetails(wf)
+            },
+            onRename = {
+                actionMenuWorkflow = null
+                onRenameWorkflow(wf)
             },
             onCopyCode = {
                 actionMenuWorkflow = null
@@ -706,8 +719,12 @@ private fun FeaturedWorkflowHeroCard(
                 }
 
                 Icon(
-                    imageVector = Icons.Default.ArrowOutward,
-                    contentDescription = if (isAr) "فتح المساحة" else "Open Workflow",
+                    imageVector = if (workflow.isMaster) Icons.Default.ArrowOutward else Icons.Default.Lock,
+                    contentDescription = if (workflow.isMaster) {
+                        if (isAr) "فتح المساحة" else "Open Workflow"
+                    } else {
+                        if (isAr) "تفاصيل الكود والحساب" else "View Details & Code"
+                    },
                     tint = Color.White.copy(alpha = 0.90f),
                     modifier = Modifier.size(20.dp)
                 )
@@ -896,7 +913,8 @@ private fun RecentWorkflowRowCard(
     val statusText = when {
         !isLauncherMode && isCurrentlyActiveSession -> if (isAr) "مفتوحة الآن" else "Open Now"
         workflow.isMaster -> if (isAr) "المساحة الرئيسية" else "Master Workspace"
-        workflow.isActive -> if (isAr) "نشطة" else "Active"
+        workflow.linkedEmail.isNotBlank() -> workflow.linkedEmail
+        workflow.isActive -> if (isAr) "نشطة • غير مرتبطة" else "Active • Unclaimed"
         else -> if (isAr) "مجمّدة" else "Frozen"
     }
 
@@ -956,25 +974,16 @@ private fun RecentWorkflowRowCard(
                 )
             }
 
-            if (!workflow.isMaster) {
-                IconButton(
-                    onClick = onOpenActions,
-                    enabled = !isBusy,
-                    modifier = Modifier.testTag("grand_g_actions_${workflow.workflowId}")
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.MoreVert,
-                        contentDescription = if (isAr) "خيارات المساحة" else "Workflow Options",
-                        tint = palette.inkSecondary,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            } else {
+            IconButton(
+                onClick = onOpenActions,
+                enabled = !isBusy,
+                modifier = Modifier.testTag("grand_g_actions_${workflow.workflowId}")
+            ) {
                 Icon(
-                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null,
-                    tint = palette.inkMuted,
-                    modifier = Modifier.padding(end = 6.dp).size(22.dp)
+                    imageVector = Icons.Default.MoreVert,
+                    contentDescription = if (isAr) "خيارات المساحة" else "Workflow Options",
+                    tint = palette.inkSecondary,
+                    modifier = Modifier.size(20.dp)
                 )
             }
         }
@@ -991,6 +1000,7 @@ private fun WorkflowActionsDialog(
     goldSoft: Color,
     onDismiss: () -> Unit,
     onEnter: () -> Unit,
+    onRename: () -> Unit,
     onCopyCode: () -> Unit,
     onShowQr: () -> Unit,
     onViewMembers: () -> Unit,
@@ -1052,11 +1062,24 @@ private fun WorkflowActionsDialog(
                 HorizontalDivider(color = palette.dividerColor)
 
                 ActionMenuItemRow(
-                    icon = Icons.AutoMirrored.Filled.Login,
-                    label = if (isAr) "فتح المساحة" else "Open Workflow",
+                    icon = if (workflow.isMaster) Icons.AutoMirrored.Filled.Login else Icons.Default.QrCode2,
+                    label = if (workflow.isMaster) {
+                        if (isAr) "فتح المساحة" else "Open Workflow"
+                    } else {
+                        if (isAr) "عرض الكود وحساب Gmail" else "View Code & Gmail"
+                    },
                     tint = palette.sagePillText,
                     textColor = palette.inkPrimary,
+                    testTag = if (workflow.isMaster) "grand_g_open_master_action" else "grand_g_view_details_action",
                     onClick = onEnter
+                )
+                ActionMenuItemRow(
+                    icon = Icons.Default.Edit,
+                    label = if (isAr) "تغيير الاسم" else "Rename Workflow",
+                    tint = goldPrimary,
+                    textColor = palette.inkPrimary,
+                    testTag = "grand_g_rename_workflow_action",
+                    onClick = onRename
                 )
                 if (!workflow.isMaster && workflow.accessCode.isNotBlank()) {
                     ActionMenuItemRow(
@@ -1074,13 +1097,15 @@ private fun WorkflowActionsDialog(
                         onClick = onShowQr
                     )
                 }
-                ActionMenuItemRow(
-                    icon = Icons.Default.Group,
-                    label = if (isAr) "إدارة الأعضاء" else "Manage Members",
-                    tint = palette.inkPrimary,
-                    textColor = palette.inkPrimary,
-                    onClick = onViewMembers
-                )
+                if (workflow.isMaster) {
+                    ActionMenuItemRow(
+                        icon = Icons.Default.Group,
+                        label = if (isAr) "إدارة الأعضاء" else "Manage Members",
+                        tint = palette.inkPrimary,
+                        textColor = palette.inkPrimary,
+                        onClick = onViewMembers
+                    )
+                }
                 if (!workflow.isMaster) {
                     ActionMenuItemRow(
                         icon = Icons.Default.Autorenew,
@@ -1119,6 +1144,7 @@ private fun ActionMenuItemRow(
     label: String,
     tint: Color,
     textColor: Color,
+    testTag: String? = null,
     onClick: () -> Unit
 ) {
     Row(
@@ -1127,7 +1153,8 @@ private fun ActionMenuItemRow(
             .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .let { base -> if (testTag != null) base.testTag(testTag) else base },
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {

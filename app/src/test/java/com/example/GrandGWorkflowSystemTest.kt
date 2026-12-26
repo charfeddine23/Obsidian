@@ -96,16 +96,7 @@ class GrandGWorkflowSystemTest {
             isGrandG = true
         )
         assertTrue(WorkflowSessionManager.state.value.isMasterWorkflow)
-        assertFalse(WorkflowSessionManager.state.value.isInspectingChildWorkflow)
         assertEquals("", WorkflowSessionManager.state.value.pendingInviteCode)
-
-        WorkflowSessionManager.activateSession(
-            context = context,
-            workflowId = "wf_1234567890abcdef",
-            workflowName = "Branch Alpha",
-            isGrandG = true
-        )
-        assertTrue(WorkflowSessionManager.state.value.isInspectingChildWorkflow)
 
         WorkflowSessionManager.clearSessionOnSignOut(context)
         assertEquals("", WorkflowSessionManager.state.value.activeWorkflowId)
@@ -117,6 +108,12 @@ class GrandGWorkflowSystemTest {
         }
         val lockedState = WorkflowSessionManager.recordFailedGateAttempt(context)
         assertTrue(lockedState.isGateLockedOut)
+
+        // Entering a new code or signing out must NOT bypass an active lockout
+        WorkflowSessionManager.setPendingInviteCode(context, "AAAA-BBBB-CCCC-DDDD-EEEE")
+        assertTrue(WorkflowSessionManager.state.value.isGateLockedOut)
+        WorkflowSessionManager.clearSessionOnSignOut(context)
+        assertTrue(WorkflowSessionManager.state.value.isGateLockedOut)
     }
 
     @Test

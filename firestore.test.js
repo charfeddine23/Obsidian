@@ -391,3 +391,248 @@ test("cross-user access is strictly denied across all user subcollections", asyn
     deleteDoc(doc(bobDb, "users", "user_alice", "individuals", "ind_1"))
   );
 });
+
+function grandGDb() {
+  return testEnv
+    .authenticatedContext("grand_g_uid", {
+      email: "charfeddine23aa@gmail.com",
+      email_verified: true,
+    })
+    .firestore();
+}
+
+test("child workflow content is strictly private from Grand G admin and code binds 1-to-1 to first Gmail account", async () => {
+  const adminDb = grandGDb();
+  const aliceDb = testEnv
+    .authenticatedContext("user_alice", { email: "alice@gmail.com", email_verified: true })
+    .firestore();
+  const bobDb = testEnv
+    .authenticatedContext("user_bob", { email: "bob@gmail.com", email_verified: true })
+    .firestore();
+
+  const codeHash1 = "a".repeat(64);
+  const codeHash2 = "b".repeat(64);
+
+  // Admin creates master workflow and a child workflow + unclaimed code
+  await assertSucceeds(
+    setDoc(doc(adminDb, "workflows", "grand_g_master"), {
+      workflowId: "grand_g_master",
+      name: "Master",
+      description: "Master",
+      accessCode: "",
+      codeHash: "",
+      isActive: true,
+      isMaster: true,
+      createdByUid: "grand_g_uid",
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    })
+  );
+  await assertSucceeds(
+    setDoc(doc(adminDb, "workflows", "wf_child"), {
+      workflowId: "wf_child",
+      name: "Team Alpha",
+      description: "Private team",
+      accessCode: "AAAA-BBBB-CCCC-DDDD-EEEE",
+      codeHash: codeHash1,
+      isActive: true,
+      isMaster: false,
+      createdByUid: "grand_g_uid",
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    })
+  );
+  await assertSucceeds(
+    setDoc(doc(adminDb, "workflow_codes", codeHash1), {
+      codeHash: codeHash1,
+      workflowId: "wf_child",
+      isActive: true,
+      claimedByUid: "",
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    })
+  );
+
+  // Admin CAN access master workflow data
+  await assertSucceeds(
+    setDoc(doc(adminDb, "workflows", "grand_g_master", "individuals", "ind_m1"), {
+      localId: 1,
+      fullName: "Master Target",
+      type: "M",
+      length: 10,
+      width: 10,
+      size: 100,
+      sScore: 0,
+      fScore: 0,
+      cScore: 0,
+      boost: 1,
+      strikeCount: 0,
+      phoneNumber: "",
+      clientUpdatedAt: 100,
+      firstStrikePlaceName: "",
+      sTags: "",
+      cTags: "",
+      fTags: "",
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    })
+  );
+
+  // Admin CANNOT add itself as a member of a child workflow
+  await assertFails(
+    setDoc(doc(adminDb, "workflows", "wf_child", "members", "grand_g_uid"), {
+      userId: "grand_g_uid",
+      displayName: "Admin",
+      email: "charfeddine23aa@gmail.com",
+      role: "grand_g",
+      joinedViaCodeHash: "",
+      joinedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    })
+  );
+
+  // Writing email PII onto workflow_codes is rejected
+  const alicePiiBatch = writeBatch(aliceDb);
+  alicePiiBatch.update(doc(aliceDb, "workflow_codes", codeHash1), {
+    claimedByUid: "user_alice",
+    claimedByEmail: "alice@gmail.com",
+    claimedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  alicePiiBatch.set(doc(aliceDb, "workflows", "wf_child", "members", "user_alice"), {
+    userId: "user_alice",
+    displayName: "Alice",
+    email: "alice@gmail.com",
+    role: "member",
+    joinedViaCodeHash: codeHash1,
+    joinedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  await assertFails(alicePiiBatch.commit());
+
+  // Alice atomically claims the unclaimed code (UID only, no email PII) and creates her member record
+  const aliceBatch = writeBatch(aliceDb);
+  aliceBatch.update(doc(aliceDb, "workflow_codes", codeHash1), {
+    claimedByUid: "user_alice",
+    claimedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  aliceBatch.set(doc(aliceDb, "workflows", "wf_child", "members", "user_alice"), {
+    userId: "user_alice",
+    displayName: "Alice",
+    email: "alice@gmail.com",
+    role: "member",
+    joinedViaCodeHash: codeHash1,
+    joinedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  await assertSucceeds(aliceBatch.commit());
+
+  // Alice CAN read and write content inside her child workflow
+  const childIndRef = doc(aliceDb, "workflows", "wf_child", "individuals", "ind_c1");
+  await assertSucceeds(
+    setDoc(childIndRef, {
+      localId: 1,
+      fullName: "Secret Record",
+      type: "M",
+      length: 10,
+      width: 10,
+      size: 100,
+      sScore: 0,
+      fScore: 0,
+      cScore: 0,
+      boost: 1,
+      strikeCount: 0,
+      phoneNumber: "",
+      clientUpdatedAt: 100,
+      firstStrikePlaceName: "",
+      sTags: "",
+      cTags: "",
+      fTags: "",
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    })
+  );
+
+  // Grand G CANNOT read, list, update, or delete child workflow content!
+  await assertFails(getDoc(doc(adminDb, "workflows", "wf_child", "individuals", "ind_c1")));
+  await assertFails(getDocs(collection(adminDb, "workflows", "wf_child", "individuals")));
+  await assertFails(deleteDoc(doc(adminDb, "workflows", "wf_child", "individuals", "ind_c1")));
+  await assertFails(getDocs(collection(adminDb, "workflows", "wf_child", "strike_events")));
+  await assertFails(getDocs(collection(adminDb, "workflows", "wf_child", "cloud_states")));
+
+  // Grand G CAN still read linked member metadata (to view Gmail)
+  const membersSnap = await assertSucceeds(
+    getDocs(collection(adminDb, "workflows", "wf_child", "members"))
+  );
+  assert.equal(membersSnap.size, 1);
+  assert.equal(membersSnap.docs[0].data().email, "alice@gmail.com");
+
+  // Bob CANNOT reuse the already-claimed code
+  const bobBatch = writeBatch(bobDb);
+  bobBatch.update(doc(bobDb, "workflow_codes", codeHash1), {
+    claimedByUid: "user_bob",
+    claimedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  bobBatch.set(doc(bobDb, "workflows", "wf_child", "members", "user_bob"), {
+    userId: "user_bob",
+    displayName: "Bob",
+    email: "bob@gmail.com",
+    role: "member",
+    joinedViaCodeHash: codeHash1,
+    joinedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  await assertFails(bobBatch.commit());
+
+  // Returning owner Alice CAN update her own member doc
+  await assertSucceeds(
+    updateDoc(doc(aliceDb, "workflows", "wf_child", "members", "user_alice"), {
+      displayName: "Alice Returning",
+      updatedAt: serverTimestamp(),
+    })
+  );
+
+  // Admin unlinks Alice & rotates to a fresh unclaimed code
+  const resetBatch = writeBatch(adminDb);
+  resetBatch.delete(doc(adminDb, "workflows", "wf_child", "members", "user_alice"));
+  resetBatch.update(doc(adminDb, "workflow_codes", codeHash1), {
+    isActive: false,
+    updatedAt: serverTimestamp(),
+  });
+  resetBatch.set(doc(adminDb, "workflow_codes", codeHash2), {
+    codeHash: codeHash2,
+    workflowId: "wf_child",
+    isActive: true,
+    claimedByUid: "",
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  resetBatch.update(doc(adminDb, "workflows", "wf_child"), {
+    accessCode: "ZZZZ-YYYY-XXXX-WWWW-VVVV",
+    codeHash: codeHash2,
+    updatedAt: serverTimestamp(),
+  });
+  await assertSucceeds(resetBatch.commit());
+
+  // Alice immediately loses access; Bob can claim the fresh code
+  await assertFails(getDoc(doc(aliceDb, "workflows", "wf_child", "individuals", "ind_c1")));
+  const bobNewBatch = writeBatch(bobDb);
+  bobNewBatch.update(doc(bobDb, "workflow_codes", codeHash2), {
+    claimedByUid: "user_bob",
+    claimedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  bobNewBatch.set(doc(bobDb, "workflows", "wf_child", "members", "user_bob"), {
+    userId: "user_bob",
+    displayName: "Bob",
+    email: "bob@gmail.com",
+    role: "member",
+    joinedViaCodeHash: codeHash2,
+    joinedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  await assertSucceeds(bobNewBatch.commit());
+});
+

@@ -683,15 +683,7 @@ class IndividualViewModel(
                 scheduleSubsystemsCloudSync()
             }
         }
-        val subsystemPrefsNames = listOf(
-            "strikepulse_profile_prefs",
-            "strikepulse_flame_prefs",
-            "strikepulse_roadmap_prefs",
-            "strikepulse_xp_engine_prefs",
-            "strikepulse_knowledge_graph_prefs",
-            "strikepulse_dossier_bg_prefs"
-        )
-        subsystemPrefsNames.forEach { prefsName ->
+        SUBSYSTEM_PREFS_NAMES.forEach { prefsName ->
             runCatching {
                 val prefs = application.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
                 prefs.registerOnSharedPreferenceChangeListener(subsystemPrefsChangeListener)
@@ -1031,6 +1023,15 @@ class IndividualViewModel(
     fun saveCurrentForm(onSuccess: () -> Unit) = saveCurrentFormImpl(onSuccess)
 
     companion object {
+        val SUBSYSTEM_PREFS_NAMES: List<String> = listOf(
+            "strikepulse_profile_prefs",
+            "strikepulse_flame_prefs",
+            "strikepulse_roadmap_prefs",
+            "strikepulse_xp_engine_prefs",
+            "strikepulse_knowledge_graph_prefs",
+            "strikepulse_dossier_bg_prefs"
+        )
+
         fun normalizeNumericInput(raw: String): String {
             if (raw.isEmpty()) return ""
             val sb = StringBuilder(raw.length)

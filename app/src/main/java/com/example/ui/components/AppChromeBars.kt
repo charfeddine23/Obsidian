@@ -195,7 +195,7 @@ fun LiquidGlassTopBar(
             "fr" -> "Choix et activation du titre"
             else -> "Choose & Activate Title"
         }
-        AppScreen.GRAND_G_CONSOLE -> "Grand Master"
+        AppScreen.GRAND_G_CONSOLE -> "Workflows"
     }
 
     val palette = rememberEditorialProfilePalette(isDarkTheme)

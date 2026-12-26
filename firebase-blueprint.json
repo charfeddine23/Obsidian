@@ -341,6 +341,9 @@
         "codeHash": { "type": "string", "minLength": 64, "maxLength": 64 },
         "workflowId": { "type": "string", "minLength": 1, "maxLength": 128 },
         "isActive": { "type": "boolean" },
+        "claimedByUid": { "type": "string", "maxLength": 128 },
+        "claimedByEmail": { "type": "string", "maxLength": 320, "description": "Legacy-only optional field; new claims store email solely inside private workflow members documents." },
+        "claimedAt": { "type": "string", "format": "date-time" },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },

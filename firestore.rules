@@ -352,16 +352,26 @@ service cloud.firestore {
         get(/databases/$(database)/documents/workflows/$(workflowId)).data.isActive == true;
     }
 
-    function isValidInviteCodeForWorkflow(codeHash, workflowId) {
+    function isWorkflowCodeUnclaimed(codeData) {
+      return !('claimedByUid' in codeData) ||
+        codeData.claimedByUid == null ||
+        codeData.claimedByUid == '';
+    }
+
+    function isValidClaimableInviteCode(codeHash, workflowId) {
+      let codePath = /databases/$(database)/documents/workflow_codes/$(codeHash);
       return codeHash is string &&
         codeHash.size() == 64 &&
-        exists(/databases/$(database)/documents/workflow_codes/$(codeHash)) &&
-        get(/databases/$(database)/documents/workflow_codes/$(codeHash)).data.workflowId == workflowId &&
-        get(/databases/$(database)/documents/workflow_codes/$(codeHash)).data.isActive == true;
+        exists(codePath) &&
+        get(codePath).data.workflowId == workflowId &&
+        get(codePath).data.isActive == true &&
+        (isWorkflowCodeUnclaimed(get(codePath).data) || get(codePath).data.claimedByUid == request.auth.uid) &&
+        getAfter(codePath).data.claimedByUid == request.auth.uid;
     }
 
     function canAccessWorkflowData(workflowId) {
-      return isGrandG() || (isWorkflowMember(workflowId) && isWorkflowActive(workflowId));
+      return (workflowId == 'grand_g_master' && isGrandG()) ||
+        (isWorkflowMember(workflowId) && isWorkflowActive(workflowId));
     }
 
     function isValidWorkflowDoc(data, workflowId) {
@@ -425,6 +435,9 @@ service cloud.firestore {
           'codeHash',
           'workflowId',
           'isActive',
+          'claimedByUid',
+          'claimedByEmail',
+          'claimedAt',
           'createdAt',
           'updatedAt'
         ]) &&
@@ -434,6 +447,9 @@ service cloud.firestore {
         data.workflowId is string &&
         isValidId(data.workflowId) &&
         data.isActive is bool &&
+        (!('claimedByUid' in data) || data.claimedByUid == null || (data.claimedByUid is string && data.claimedByUid.size() <= 128)) &&
+        (!('claimedByEmail' in data) || data.claimedByEmail == null || (data.claimedByEmail is string && data.claimedByEmail.size() <= 320)) &&
+        (!('claimedAt' in data) || data.claimedAt == null || (data.claimedAt is timestamp && data.claimedAt <= request.time)) &&
         data.createdAt is timestamp && data.createdAt <= request.time &&
         data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
@@ -477,9 +493,25 @@ service cloud.firestore {
       allow create: if isGrandG() &&
         isValidId(codeHash) &&
         isValidWorkflowCodeDoc(incoming(), codeHash);
-      allow update: if isGrandG() &&
-        isValidWorkflowCodeDoc(incoming(), codeHash) &&
-        incoming().createdAt == existing().createdAt;
+      allow update: if isValidWorkflowCodeDoc(incoming(), codeHash) &&
+        incoming().codeHash == existing().codeHash &&
+        incoming().workflowId == existing().workflowId &&
+        incoming().createdAt == existing().createdAt &&
+        (
+          isGrandG() ||
+          (
+            isSignedIn() &&
+            existing().isActive == true &&
+            incoming().isActive == true &&
+            isWorkflowCodeUnclaimed(existing()) &&
+            incoming().claimedByUid == request.auth.uid &&
+            request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+              'claimedByUid',
+              'claimedAt',
+              'updatedAt'
+            ])
+          )
+        );
       allow delete: if isGrandG();
     }
 
@@ -503,20 +535,20 @@ service cloud.firestore {
         allow create: if isValidId(memberUid) &&
           isValidWorkflowMemberDoc(incoming(), memberUid) &&
           (
-            isGrandG() ||
+            (workflowId == 'grand_g_master' && isGrandG()) ||
             (
               isOwner(memberUid) &&
               workflowId != 'grand_g_master' &&
               incoming().role == 'member' &&
               isWorkflowActive(workflowId) &&
-              isValidInviteCodeForWorkflow(incoming().joinedViaCodeHash, workflowId)
+              isValidClaimableInviteCode(incoming().joinedViaCodeHash, workflowId)
             )
           );
         allow update: if isValidWorkflowMemberDoc(incoming(), memberUid) &&
           incoming().userId == existing().userId &&
           incoming().joinedAt == existing().joinedAt &&
           (
-            isGrandG() ||
+            (workflowId == 'grand_g_master' && isGrandG()) ||
             (
               isOwner(memberUid) &&
               incoming().role == existing().role &&

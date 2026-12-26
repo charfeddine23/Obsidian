@@ -314,12 +314,6 @@ internal fun AppScreenRouter(
                 onOpenInventory = { onNavigateToScreen(AppScreen.INVENTORY) },
                 onOpenAccountInfo = { onNavigateToScreen(AppScreen.ACCOUNT_INFO) },
                 onOpenGrandGConsole = { onNavigateToScreen(AppScreen.GRAND_G_CONSOLE) },
-                onReturnToMasterWorkflow = {
-                    onSwitchWorkflow(
-                        com.example.data.workflow.GrandGConstants.MASTER_WORKFLOW_ID,
-                        com.example.data.workflow.GrandGConstants.MASTER_WORKFLOW_NAME
-                    )
-                },
                 isDarkTheme = isDarkTheme,
                 onSignOut = onSignOut
             )

@@ -32,7 +32,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PersonRemove
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.AlertDialog
@@ -48,6 +47,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,9 +70,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.profile.ProfileManager
 import com.example.data.workflow.GrandGConstants
 import com.example.data.workflow.LegacyMigrationReport
 import com.example.data.workflow.WorkflowCloudService
+import com.example.data.workflow.WorkflowLinkInfo
 import com.example.data.workflow.WorkflowMemberSummary
 import com.example.data.workflow.WorkflowSessionManager
 import com.example.data.workflow.WorkflowSummary
@@ -91,6 +93,8 @@ import com.example.ui.theme.PlusJakartaSans
 import com.example.ui.theme.rememberEditorialProfilePalette
 import com.example.ui.viewmodel.IndividualViewModel
 import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
 import kotlinx.coroutines.launch
 
@@ -116,10 +120,38 @@ fun GrandGConsoleScreen(
     val goldPrimary = if (isDarkTheme) Color(0xFFF59E0B) else Color(0xFFB45309)
     val goldSoft = Color(0xFFF59E0B)
     val cloudService = remember(context) { WorkflowCloudService(context.applicationContext) }
-    val currentUser = remember {
-        if (isRobolectricRuntime()) null else runCatching { Firebase.auth.currentUser }.getOrNull()
+    var currentUser by remember {
+        mutableStateOf<FirebaseUser?>(
+            if (isRobolectricRuntime()) null else runCatching { Firebase.auth.currentUser }.getOrNull()
+        )
     }
-    val isAuthorizedGrandG = GrandGConstants.isGrandGEmail(currentUser?.email) || sessionState.isGrandG
+    if (!isRobolectricRuntime()) {
+        DisposableEffect(Unit) {
+            val authInstance = runCatching { Firebase.auth }.getOrNull()
+            if (authInstance == null) {
+                onDispose { }
+            } else {
+                val listener = FirebaseAuth.AuthStateListener { fa ->
+                    currentUser = fa.currentUser
+                }
+                runCatching { authInstance.addAuthStateListener(listener) }
+                onDispose {
+                    runCatching { authInstance.removeAuthStateListener(listener) }
+                }
+            }
+        }
+    }
+    val isAuthorizedGrandG = GrandGConstants.isGrandGEmail(currentUser?.email) ||
+        (isRobolectricRuntime() && sessionState.isGrandG)
+    val rawProfileName by ProfileManager.userName.collectAsStateWithLifecycle()
+    val greetingName = remember(rawProfileName, currentUser) {
+        ProfileManager.resolveDisplayName(
+            rawProfileName = rawProfileName,
+            googleDisplayName = currentUser?.displayName,
+            googleEmail = currentUser?.email,
+            fallback = "Grand G"
+        )
+    }
 
     var activeTab by rememberSaveable { mutableStateOf(GrandMasterTab.WORKFLOWS) }
     var workflows by remember { mutableStateOf<List<WorkflowSummary>>(emptyList()) }
@@ -137,9 +169,43 @@ fun GrandGConsoleScreen(
     var membersDialogWorkflow by remember { mutableStateOf<WorkflowSummary?>(null) }
     var membersList by remember { mutableStateOf<List<WorkflowMemberSummary>>(emptyList()) }
     var isLoadingMembers by remember { mutableStateOf(false) }
+    var pendingRenameWorkflow by remember { mutableStateOf<WorkflowSummary?>(null) }
     var pendingDeleteWorkflow by remember { mutableStateOf<WorkflowSummary?>(null) }
     var pendingRegenWorkflow by remember { mutableStateOf<WorkflowSummary?>(null) }
+    var pendingRegenUnlink by remember { mutableStateOf(true) }
+    var selectedDetailsWorkflowId by rememberSaveable { mutableStateOf<String?>(null) }
+    var detailsLinkInfo by remember { mutableStateOf<WorkflowLinkInfo?>(null) }
+    var isLoadingDetailsLinkInfo by remember { mutableStateOf(false) }
     var migrationReport by remember { mutableStateOf<LegacyMigrationReport?>(null) }
+
+    fun openWorkflowDetails(wf: WorkflowSummary) {
+        if (wf.isMaster) {
+            onEnterWorkflow(wf.workflowId, wf.name)
+            return
+        }
+        selectedDetailsWorkflowId = wf.workflowId
+        errorBanner = null
+        infoBanner = null
+        detailsLinkInfo = null
+        if (!isRobolectricRuntime() && isAuthorizedGrandG) {
+            isLoadingDetailsLinkInfo = true
+            scope.launch {
+                cloudService.getWorkflowLinkInfo(wf)
+                    .onSuccess { info ->
+                        detailsLinkInfo = info
+                        if (info.claimedByEmail.isNotBlank() || info.claimedByUid.isNotBlank()) {
+                            workflows = workflows.map {
+                                if (it.workflowId == wf.workflowId) {
+                                    it.copy(linkedUid = info.claimedByUid, linkedEmail = info.claimedByEmail)
+                                } else it
+                            }
+                        }
+                    }
+                    .onFailure { err -> errorBanner = err.localizedMessage }
+                isLoadingDetailsLinkInfo = false
+            }
+        }
+    }
 
     fun loadWorkflows() {
         if (isRobolectricRuntime() || !isAuthorizedGrandG) return
@@ -220,14 +286,19 @@ fun GrandGConsoleScreen(
         }
     }
 
-    val displayedWorkflows = remember(workflows, isAr, isFr) {
+    val fallbackMasterName = if (sessionState.isMasterWorkflow && sessionState.activeWorkflowName.isNotBlank()) {
+        sessionState.activeWorkflowName
+    } else {
+        GrandGConstants.MASTER_WORKFLOW_NAME
+    }
+    val displayedWorkflows = remember(workflows, fallbackMasterName, isAr, isFr) {
         if (workflows.any { it.isMaster || it.workflowId == GrandGConstants.MASTER_WORKFLOW_ID }) {
             workflows
         } else {
             listOf(
                 WorkflowSummary(
                     workflowId = GrandGConstants.MASTER_WORKFLOW_ID,
-                    name = GrandGConstants.MASTER_WORKFLOW_NAME,
+                    name = fallbackMasterName,
                     description = when {
                         isAr -> "المساحة الرئيسية للمشرف الأعلى"
                         isFr -> "Espace principal Super Admin"
@@ -238,6 +309,14 @@ fun GrandGConsoleScreen(
                 )
             ) + workflows
         }
+    }
+    val masterWorkflowName = displayedWorkflows
+        .firstOrNull { it.isMaster || it.workflowId == GrandGConstants.MASTER_WORKFLOW_ID }
+        ?.name
+        ?.takeIf { it.isNotBlank() }
+        ?: GrandGConstants.MASTER_WORKFLOW_NAME
+    val selectedDetailsWorkflow = selectedDetailsWorkflowId?.let { id ->
+        displayedWorkflows.firstOrNull { it.workflowId == id && !it.isMaster }
     }
 
     val totalCount = displayedWorkflows.size
@@ -263,7 +342,7 @@ fun GrandGConsoleScreen(
                 )
             },
             bottomBar = {
-                if (isAuthorizedGrandG) {
+                if (isAuthorizedGrandG && selectedDetailsWorkflow == null) {
                     GrandMasterBottomBar(
                         activeTab = activeTab,
                         isDarkTheme = isDarkTheme,
@@ -274,7 +353,7 @@ fun GrandGConsoleScreen(
             }
         ) { innerPadding ->
             val topBlurHeight = innerPadding.calculateTopPadding() + 20.dp
-            val bottomBlurHeight = if (isAuthorizedGrandG) {
+            val bottomBlurHeight = if (isAuthorizedGrandG && selectedDetailsWorkflow == null) {
                 innerPadding.calculateBottomPadding().coerceAtLeast(32.dp) + 22.dp
             } else {
                 0.dp
@@ -299,6 +378,35 @@ fun GrandGConsoleScreen(
                             isFr = isFr,
                             palette = palette,
                             onNavigateBack = onNavigateBack
+                        )
+                    } else if (selectedDetailsWorkflow != null) {
+                        WorkflowDetailsView(
+                            contentPadding = listContentPadding,
+                            workflow = selectedDetailsWorkflow,
+                            linkInfo = detailsLinkInfo,
+                            isLoadingLinkInfo = isLoadingDetailsLinkInfo,
+                            isBusy = isBusyAction,
+                            isAr = isAr,
+                            isFr = isFr,
+                            isDarkTheme = isDarkTheme,
+                            palette = palette,
+                            goldPrimary = goldPrimary,
+                            goldSoft = goldSoft,
+                            errorBanner = errorBanner,
+                            infoBanner = infoBanner,
+                            onBack = {
+                                selectedDetailsWorkflowId = null
+                                detailsLinkInfo = null
+                                errorBanner = null
+                                infoBanner = null
+                            },
+                            onRename = { pendingRenameWorkflow = selectedDetailsWorkflow },
+                            onToggleFreeze = { toggleFreeze(selectedDetailsWorkflow) },
+                            onRegenerateOrUnlink = { shouldUnlink ->
+                                pendingRegenUnlink = shouldUnlink
+                                pendingRegenWorkflow = selectedDetailsWorkflow
+                            },
+                            onDelete = { pendingDeleteWorkflow = selectedDetailsWorkflow }
                         )
                     } else {
                         AnimatedContent(
@@ -336,10 +444,11 @@ fun GrandGConsoleScreen(
                                         onEnterMasterWorkflow = {
                                             onEnterWorkflow(
                                                 GrandGConstants.MASTER_WORKFLOW_ID,
-                                                GrandGConstants.MASTER_WORKFLOW_NAME
+                                                masterWorkflowName
                                             )
                                         },
-                                        onRunMigration = { runMigration() }
+                                        onRunMigration = { runMigration() },
+                                        masterWorkflowName = masterWorkflowName
                                     )
                                 }
 
@@ -358,13 +467,19 @@ fun GrandGConsoleScreen(
                                         goldSoft = goldSoft,
                                         errorBanner = errorBanner,
                                         infoBanner = infoBanner,
+                                        greetingName = greetingName,
                                         onCreateWorkflowClick = { showCreateDialog = true },
                                         onCopyCode = ::copyWorkflowCode,
                                         onShowQr = { qrPreviewWorkflow = it },
                                         onEnterWorkflow = { wf -> onEnterWorkflow(wf.workflowId, wf.name) },
+                                        onOpenWorkflowDetails = ::openWorkflowDetails,
+                                        onRenameWorkflow = { pendingRenameWorkflow = it },
                                         onViewMembers = ::openMembers,
                                         onToggleFreeze = ::toggleFreeze,
-                                        onRegenerateCode = { pendingRegenWorkflow = it },
+                                        onRegenerateCode = { wf ->
+                                            pendingRegenUnlink = wf.linkedUid.isNotBlank() || wf.linkedEmail.isNotBlank()
+                                            pendingRegenWorkflow = wf
+                                        },
                                         onDelete = { pendingDeleteWorkflow = it }
                                     )
                                 }
@@ -485,23 +600,33 @@ fun GrandGConsoleScreen(
         )
     }
 
-    // Regenerate Code Confirm Dialog
+    // Regenerate Code / Unlink Account Confirm Dialog
     pendingRegenWorkflow?.let { wf ->
         AlertDialog(
             onDismissRequest = { pendingRegenWorkflow = null },
             title = {
                 Text(
-                    text = if (isAr) "إعادة توليد الكود؟" else "Regenerate Access Code?",
+                    text = if (pendingRegenUnlink) {
+                        if (isAr) "فك ربط الحساب وتوليد كود جديد؟" else "Unlink Account & Regenerate Code?"
+                    } else {
+                        if (isAr) "إعادة توليد الكود؟" else "Regenerate Access Code?"
+                    },
                     fontFamily = PlayfairDisplay,
                     fontWeight = FontWeight.Bold
                 )
             },
             text = {
                 Text(
-                    text = if (isAr) {
-                        "سيتم إبطال الكود القديم نهائياً وإصدار كود ورمز QR جديد مع الحفاظ على بيانات \"${wf.name}\"."
+                    text = if (pendingRegenUnlink) {
+                        if (isAr) {
+                            "سيتم فك ربط حساب Google الحالي وإبطال الكود القديم نهائياً وتوليد كود ورمز QR جديد غير مرتبط لأي حساب لمساحة \"${wf.name}\"."
+                        } else {
+                            "The current Google account will be unlinked, the old code revoked, and a fresh unclaimed code generated for \"${wf.name}\"."
+                        }
+                    } else if (isAr) {
+                        "سيتم إبطال الكود القديم نهائياً وإصدار كود ورمز QR جديد لمساحة \"${wf.name}\"."
                     } else {
-                        "The old code will be permanently revoked and replaced while keeping all data in \"${wf.name}\"."
+                        "The old code will be permanently revoked and replaced with a new QR code for \"${wf.name}\"."
                     },
                     fontFamily = PlusJakartaSans
                 )
@@ -510,15 +635,26 @@ fun GrandGConsoleScreen(
                 Button(
                     onClick = {
                         pendingRegenWorkflow = null
+                        val shouldUnlink = pendingRegenUnlink
                         scope.launch {
                             isBusyAction = true
-                            cloudService.regenerateWorkflowCode(wf)
+                            cloudService.regenerateWorkflowCode(wf, unlinkExistingMembers = shouldUnlink)
                                 .onSuccess { updated ->
                                     workflows = workflows.map {
                                         if (it.workflowId == updated.workflowId) updated else it
                                     }
-                                    qrPreviewWorkflow = updated
-                                    infoBanner = if (isAr) "تم توليد كود جديد وإبطال الكود القديم." else "Code regenerated."
+                                    if (selectedDetailsWorkflowId == updated.workflowId && shouldUnlink) {
+                                        detailsLinkInfo = WorkflowLinkInfo()
+                                    } else {
+                                        qrPreviewWorkflow = updated
+                                    }
+                                    infoBanner = if (shouldUnlink) {
+                                        if (isAr) "تم فك الربط وتوليد كود جديد غير مستخدم." else "Account unlinked and new code generated."
+                                    } else if (isAr) {
+                                        "تم توليد كود جديد وإبطال الكود القديم."
+                                    } else {
+                                        "Code regenerated."
+                                    }
                                 }
                                 .onFailure { errorBanner = it.localizedMessage }
                             isBusyAction = false
@@ -529,7 +665,11 @@ fun GrandGConsoleScreen(
                         contentColor = Color(0xFF1A1204)
                     )
                 ) {
-                    Text(if (isAr) "توليد جديد" else "Regenerate")
+                    Text(if (pendingRegenUnlink) {
+                        if (isAr) "فك الربط وتوليد" else "Unlink & Generate"
+                    } else {
+                        if (isAr) "توليد جديد" else "Regenerate"
+                    })
                 }
             },
             dismissButton = {
@@ -555,9 +695,9 @@ fun GrandGConsoleScreen(
             text = {
                 Text(
                     text = if (isAr) {
-                        "سيتم حذف مساحة العمل \"${wf.name}\" وجميع بياناتها وأعضائها وكودها بشكل لا يمكن التراجع عنه."
+                        "سيتم حذف مساحة العمل \"${wf.name}\" وكود الدخول وحساب الارتباط وإيقاف الوصول فوراً. (لا يطلع الأدمن على السجلات الداخلية الخاصة بها ولا يحذفها مباشرة)."
                     } else {
-                        "This permanently deletes \"${wf.name}\", all its records, members, and invite code."
+                        "This deletes \"${wf.name}\", revokes its access code, and removes its linked account record immediately. (Its private internal records are never read or directly deleted by Admin)."
                     },
                     fontFamily = PlusJakartaSans
                 )
@@ -571,10 +711,14 @@ fun GrandGConsoleScreen(
                             cloudService.deleteWorkflow(wf)
                                 .onSuccess {
                                     workflows = workflows.filterNot { it.workflowId == wf.workflowId }
+                                    if (selectedDetailsWorkflowId == wf.workflowId) {
+                                        selectedDetailsWorkflowId = null
+                                        detailsLinkInfo = null
+                                    }
                                     if (sessionState.activeWorkflowId == wf.workflowId) {
                                         onEnterWorkflow(
                                             GrandGConstants.MASTER_WORKFLOW_ID,
-                                            GrandGConstants.MASTER_WORKFLOW_NAME
+                                            masterWorkflowName
                                         )
                                     }
                                     infoBanner = if (isAr) "تم حذف مساحة العمل." else "Workflow deleted."
@@ -594,6 +738,52 @@ fun GrandGConsoleScreen(
             dismissButton = {
                 TextButton(onClick = { pendingDeleteWorkflow = null }) {
                     Text(if (isAr) "إلغاء" else "Cancel")
+                }
+            }
+        )
+    }
+
+    // Rename Workflow Dialog (supports Master and child workflows)
+    pendingRenameWorkflow?.let { wf ->
+        RenameWorkflowDialog(
+            workflow = wf,
+            isAr = isAr,
+            isFr = isFr,
+            isDarkTheme = isDarkTheme,
+            palette = palette,
+            goldSoft = goldSoft,
+            isBusy = isBusyAction,
+            onDismiss = { pendingRenameWorkflow = null },
+            onRename = { newName ->
+                scope.launch {
+                    isBusyAction = true
+                    errorBanner = null
+                    cloudService.renameWorkflow(wf, newName)
+                        .onSuccess { updated ->
+                            pendingRenameWorkflow = null
+                            workflows = if (workflows.any { it.workflowId == updated.workflowId }) {
+                                workflows.map {
+                                    if (it.workflowId == updated.workflowId) updated else it
+                                }
+                            } else {
+                                listOf(updated) + workflows
+                            }
+                            if (sessionState.activeWorkflowId == updated.workflowId) {
+                                WorkflowSessionManager.activateSession(
+                                    context = context.applicationContext,
+                                    workflowId = updated.workflowId,
+                                    workflowName = updated.name,
+                                    isGrandG = sessionState.isGrandG
+                                )
+                            }
+                            infoBanner = if (isAr) {
+                                "تم تغيير اسم مساحة العمل إلى \"${updated.name}\"."
+                            } else {
+                                "Renamed workflow to \"${updated.name}\"."
+                            }
+                        }
+                        .onFailure { err -> errorBanner = err.localizedMessage }
+                    isBusyAction = false
                 }
             }
         )
@@ -869,6 +1059,109 @@ private fun CreateWorkflowDialog(
                         } else {
                             Text(
                                 text = if (isAr) "إنشاء وتوليد الرمز" else "Create & Generate",
+                                fontFamily = PlusJakartaSans,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RenameWorkflowDialog(
+    workflow: WorkflowSummary,
+    isAr: Boolean,
+    isFr: Boolean,
+    isDarkTheme: Boolean,
+    palette: EditorialProfilePalette,
+    goldSoft: Color,
+    isBusy: Boolean,
+    onDismiss: () -> Unit,
+    onRename: (newName: String) -> Unit
+) {
+    var name by remember(workflow.workflowId, workflow.name) { mutableStateOf(workflow.name) }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .testTag("grand_g_rename_dialog"),
+            shape = RoundedCornerShape(24.dp),
+            color = if (isDarkTheme) Color(0xFF10151C) else Color.White
+        ) {
+            Column(
+                modifier = Modifier
+                    .border(1.dp, goldSoft.copy(alpha = 0.4f), RoundedCornerShape(24.dp))
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    text = when {
+                        isAr -> "تغيير اسم مساحة العمل"
+                        isFr -> "Renommer le workflow"
+                        else -> "Rename Workflow"
+                    },
+                    fontFamily = PlayfairDisplay,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 20.sp,
+                    color = palette.inkPrimary
+                )
+
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { if (it.length <= 120) name = it },
+                    singleLine = true,
+                    label = {
+                        Text(
+                            when {
+                                isAr -> "الاسم الجديد"
+                                isFr -> "Nouveau nom"
+                                else -> "New Name"
+                            }
+                        )
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = goldSoft,
+                        unfocusedBorderColor = palette.cardBorder,
+                        focusedTextColor = palette.inkPrimary,
+                        unfocusedTextColor = palette.inkPrimary
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("grand_g_rename_input")
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    TextButton(onClick = onDismiss, enabled = !isBusy) {
+                        Text(if (isAr) "إلغاء" else "Cancel")
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Button(
+                        onClick = { onRename(name.trim()) },
+                        enabled = !isBusy && name.trim().isNotEmpty(),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = goldSoft,
+                            contentColor = Color(0xFF1A1204)
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.testTag("grand_g_confirm_rename_btn")
+                    ) {
+                        if (isBusy) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = Color(0xFF1A1204)
+                            )
+                        } else {
+                            Text(
+                                text = if (isAr) "حفظ الاسم" else "Save Name",
                                 fontFamily = PlusJakartaSans,
                                 fontWeight = FontWeight.Bold
                             )

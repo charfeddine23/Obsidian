@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.res.Configuration
 import android.os.Bundle
 import android.util.Log
@@ -110,8 +111,24 @@ class MainActivity : FragmentActivity() {
         return id.takeIf { it > 0L }
     }
 
+    private val isDebuggableBuild: Boolean
+        get() = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+
+    private suspend fun bootstrapGrandGMaster(
+        workflowCloudService: WorkflowCloudService,
+        user: FirebaseUser
+    ): String {
+        val masterName = runCatching {
+            workflowCloudService.ensureGrandGMasterWorkflow(user).getOrNull()?.name
+        }.getOrNull()?.takeIf { it.isNotBlank() } ?: GrandGConstants.MASTER_WORKFLOW_NAME
+        runCatching {
+            workflowCloudService.migrateLegacyUserDataToGrandG(uid = user.uid, force = false)
+        }
+        return masterName
+    }
+
     private fun installCrashDiagnosticHandler() {
-        if (isRobolectricRuntime() || isCrashHandlerInstalled) return
+        if (!isDebuggableBuild || isRobolectricRuntime() || isCrashHandlerInstalled) return
         synchronized(crashHandlerLock) {
             if (isCrashHandlerInstalled) return
             val appCtx = applicationContext
@@ -145,7 +162,7 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         installCrashDiagnosticHandler()
-        if (!isRobolectricRuntime()) {
+        if (isDebuggableBuild && !isRobolectricRuntime()) {
             lastCrashTraceState.value = runCatching {
                 applicationContext.getSharedPreferences(CRASH_DIAG_PREFS, Context.MODE_PRIVATE)
                     .getString(KEY_LAST_CRASH_TRACE, null)
@@ -215,12 +232,11 @@ class MainActivity : FragmentActivity() {
                     val existing = runCatching { Firebase.auth.currentUser }.getOrNull()
                     if (existing != null && !WorkflowSessionManager.state.value.isVerifiedForSession) {
                         if (GrandGConstants.isGrandGEmail(existing.email)) {
-                            runCatching { workflowCloudService.ensureGrandGMasterWorkflow(existing) }
-                            runCatching { workflowCloudService.migrateLegacyUserDataToGrandG(existing.uid, force = false) }
+                            val masterName = bootstrapGrandGMaster(workflowCloudService, existing)
                             WorkflowSessionManager.activateSession(
                                 context = applicationContext,
                                 workflowId = GrandGConstants.MASTER_WORKFLOW_ID,
-                                workflowName = GrandGConstants.MASTER_WORKFLOW_NAME,
+                                workflowName = masterName,
                                 isGrandG = true
                             )
                         } else {
@@ -234,10 +250,15 @@ class MainActivity : FragmentActivity() {
                 }
             }
             val isAuthSatisfied = (currentUser != null && workflowState.isVerifiedForSession) || isRobolectric
-            LaunchedEffect(currentUser?.uid, currentUser?.photoUrl, workflowState.activeWorkflowId, workflowState.isVerifiedForSession) {
+            LaunchedEffect(currentUser?.uid, currentUser?.displayName, currentUser?.email, currentUser?.photoUrl, workflowState.activeWorkflowId, workflowState.isVerifiedForSession) {
                 val user = currentUser
                 if (user != null && workflowState.isVerifiedForSession) {
                     ProfileManager.updateGooglePhotoUrl(applicationContext, user.photoUrl?.toString())
+                    ProfileManager.syncGoogleAccountNameIfDefault(
+                        applicationContext,
+                        displayName = user.displayName,
+                        email = user.email
+                    )
                     viewModel.onUserAuthenticated(user.uid)
                 }
             }
@@ -269,9 +290,9 @@ class MainActivity : FragmentActivity() {
             }
 
             val locale = when (currentLang) {
-                "ar" -> Locale("ar")
-                "fr" -> Locale("fr")
-                else -> Locale("en")
+                "ar" -> Locale.forLanguageTag("ar")
+                "fr" -> Locale.forLanguageTag("fr")
+                else -> Locale.forLanguageTag("en")
             }
             // Mirror layout automatically: RTL for Arabic, LTR for English/French
             val layoutDirection = if (currentLang == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr
@@ -319,22 +340,15 @@ class MainActivity : FragmentActivity() {
                                         authScope.launch {
                                             try {
                                                 if (GrandGConstants.isGrandGEmail(signedInUser.email)) {
-                                                    runCatching {
-                                                        workflowCloudService.ensureGrandGMasterWorkflow(signedInUser)
-                                                    }
-                                                    runCatching {
-                                                        workflowCloudService.migrateLegacyUserDataToGrandG(
-                                                            uid = signedInUser.uid,
-                                                            force = false
-                                                        )
-                                                    }
+                                                    val masterName = bootstrapGrandGMaster(workflowCloudService, signedInUser)
                                                     gateErrorBanner = null
                                                     notAdminDialogMessage = null
                                                     suppressAutoSignIn = false
+                                                    hasEnteredWorkflowThisLaunch = false
                                                     WorkflowSessionManager.activateSession(
                                                         context = applicationContext,
                                                         workflowId = GrandGConstants.MASTER_WORKFLOW_ID,
-                                                        workflowName = GrandGConstants.MASTER_WORKFLOW_NAME,
+                                                        workflowName = masterName,
                                                         isGrandG = true
                                                     )
                                                     currentUser = signedInUser
@@ -378,21 +392,14 @@ class MainActivity : FragmentActivity() {
                                         authScope.launch {
                                             try {
                                                 if (GrandGConstants.isGrandGEmail(signedInUser.email)) {
-                                                    runCatching {
-                                                        workflowCloudService.ensureGrandGMasterWorkflow(signedInUser)
-                                                    }
-                                                    runCatching {
-                                                        workflowCloudService.migrateLegacyUserDataToGrandG(
-                                                            uid = signedInUser.uid,
-                                                            force = false
-                                                        )
-                                                    }
+                                                    val masterName = bootstrapGrandGMaster(workflowCloudService, signedInUser)
                                                     gateErrorBanner = null
                                                     suppressAutoSignIn = false
+                                                    hasEnteredWorkflowThisLaunch = false
                                                     WorkflowSessionManager.activateSession(
                                                         context = applicationContext,
                                                         workflowId = GrandGConstants.MASTER_WORKFLOW_ID,
-                                                        workflowName = GrandGConstants.MASTER_WORKFLOW_NAME,
+                                                        workflowName = masterName,
                                                         isGrandG = true
                                                     )
                                                     currentUser = signedInUser
@@ -444,7 +451,8 @@ class MainActivity : FragmentActivity() {
                         }
                     } else {
                         val isGrandGAccount = !isRobolectric &&
-                            (GrandGConstants.isGrandGEmail(currentUser?.email) || workflowState.isGrandG)
+                            currentUser != null &&
+                            GrandGConstants.isGrandGEmail(currentUser?.email)
                         val handleSignOut: () -> Unit = {
                             if (!isSigningOut) {
                                 isSigningOut = true
@@ -456,7 +464,6 @@ class MainActivity : FragmentActivity() {
                                             }
                                             is IndividualViewModel.SignOutSyncResult.Allowed -> {
                                                 suppressAutoSignIn = true
-                                                hasEnteredWorkflowThisLaunch = false
                                                 // Wait deterministically for drawer/dialog windows to detach across two frames before unmounting
                                                 yield()
                                                 withFrameNanos { }
@@ -466,6 +473,7 @@ class MainActivity : FragmentActivity() {
                                                     ProfileManager.updateGooglePhotoUrl(applicationContext, null)
                                                 }
                                                 currentUser = null
+                                                hasEnteredWorkflowThisLaunch = false
                                             }
                                         }
                                     } finally {
@@ -477,7 +485,9 @@ class MainActivity : FragmentActivity() {
                         val handleSwitchWorkflow: (String, String) -> Unit = { targetWfId, targetWfName ->
                             val activeUser = currentUser
                             if (activeUser != null && GrandGConstants.isGrandGEmail(activeUser.email)) {
-                                if (targetWfId == workflowState.activeWorkflowId) {
+                                if (targetWfId != GrandGConstants.MASTER_WORKFLOW_ID) {
+                                    // Admin cannot enter private content of child workflows
+                                } else if (targetWfId == workflowState.activeWorkflowId) {
                                     hasEnteredWorkflowThisLaunch = true
                                 } else if (!isSwitchingWorkflow) {
                                     isSwitchingWorkflow = true
@@ -511,7 +521,7 @@ class MainActivity : FragmentActivity() {
                             }
                         }
 
-                        if (isGrandGAccount && !hasEnteredWorkflowThisLaunch) {
+                        if (isGrandGAccount && !isSigningOut && !hasEnteredWorkflowThisLaunch) {
                             GrandGConsoleScreen(
                                 viewModel = viewModel,
                                 onNavigateBack = { hasEnteredWorkflowThisLaunch = true },

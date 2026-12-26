@@ -1,5 +1,6 @@
 package com.example.data.roadmap
 
+import android.util.Log
 import com.example.data.profile.SkipKeyType
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -1490,7 +1491,8 @@ object TaskPools {
             val start = sdf.parse(startDate.trim()) ?: return Int.MAX_VALUE
             val end = sdf.parse(endDate.trim()) ?: return Int.MAX_VALUE
             kotlin.math.round((end.time - start.time) / DAILY_FULFILLMENT_WINDOW_MILLIS.toDouble()).toInt()
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("TaskPools", "Failed to parse day strings", e)
             Int.MAX_VALUE
         }
     }
@@ -1516,7 +1518,8 @@ object TaskPools {
             val start = sdf.parse(startDate) ?: return Int.MAX_VALUE
             val end = sdf.parse(endDate) ?: return Int.MAX_VALUE
             kotlin.math.round((end.time - start.time) / WEEKLY_FULFILLMENT_WINDOW_MILLIS.toDouble()).toInt()
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("TaskPools", "Failed to parse week strings", e)
             Int.MAX_VALUE
         }
     }
@@ -1542,7 +1545,8 @@ object TaskPools {
             val eYear = eParts[0].toInt()
             val eM = eParts[1].toInt()
             ((eYear - sYear) * 12) + (eM - sM)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("TaskPools", "Failed to parse month strings", e)
             Int.MAX_VALUE
         }
     }

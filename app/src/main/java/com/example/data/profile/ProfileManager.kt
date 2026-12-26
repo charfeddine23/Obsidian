@@ -254,6 +254,43 @@ object ProfileManager {
         getPrefs(context).edit().putString(KEY_USER_NAME, trimmed).apply()
     }
 
+    fun isPlaceholderUserName(name: String?): Boolean {
+        val trimmed = name?.trim().orEmpty()
+        return trimmed.isEmpty() ||
+            trimmed.equals("Cyber Striker", ignoreCase = true) ||
+            trimmed.equals("Obsidian User", ignoreCase = true)
+    }
+
+    fun resolveDisplayName(
+        rawProfileName: String?,
+        googleDisplayName: String?,
+        googleEmail: String?,
+        fallback: String = "Obsidian User"
+    ): String {
+        val trimmedProfile = rawProfileName?.trim().orEmpty()
+        if (!isPlaceholderUserName(trimmedProfile)) return trimmedProfile
+        val googleName = googleDisplayName?.trim().orEmpty()
+        if (googleName.isNotEmpty()) return googleName
+        val emailPrefix = googleEmail?.substringBefore("@")?.trim().orEmpty()
+        if (emailPrefix.isNotEmpty()) return emailPrefix
+        return fallback
+    }
+
+    fun syncGoogleAccountNameIfDefault(
+        context: Context,
+        displayName: String?,
+        email: String?
+    ) = withStateLock {
+        init(context)
+        if (!isPlaceholderUserName(_userName.value)) return@withStateLock
+        val candidate = displayName?.trim()?.takeIf { it.isNotBlank() }
+            ?: email?.substringBefore("@")?.trim()?.takeIf { it.isNotBlank() }
+            ?: return@withStateLock
+        if (_userName.value == candidate) return@withStateLock
+        _userName.value = candidate
+        getPrefs(context).edit().putString(KEY_USER_NAME, candidate).apply()
+    }
+
     fun updateGooglePhotoUrl(context: Context, photoUrl: String?) = withStateLock {
         init(context)
         val normalized = normalizeGooglePhotoUrl(photoUrl)

@@ -1,5 +1,7 @@
 package com.example.data.map
 
+import android.util.Log
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -99,7 +101,10 @@ object NominatimGeocoder {
                     }
                     results
                 }
-            } catch (_: Exception) {
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("NominatimGeocoder", "Geocode search failed", e)
                 emptyList()
             }
         }
@@ -139,7 +144,10 @@ object NominatimGeocoder {
                     val shortLabel = buildShortLabel(obj.optJSONObject("address"), name, display, lat, lonFallback = lng)
                     shortLabel.ifBlank { display.ifBlank { fallback } }
                 }
-            } catch (_: Exception) {
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("NominatimGeocoder", "Reverse geocode failed", e)
                 fallback
             }
         }

@@ -5,6 +5,7 @@ import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.util.Log
 
 object HapticHelper {
     /**
@@ -29,8 +30,8 @@ object HapticHelper {
                     v?.vibrate(30)
                 }
             }
-        } catch (_: Exception) {
-            // Graceful fallback if device lacks hardware vibrator
+        } catch (e: Exception) {
+            Log.w("HapticHelper", "Strike haptic unavailable", e)
         }
     }
 
@@ -55,7 +56,8 @@ object HapticHelper {
                     v?.vibrate(20)
                 }
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("HapticHelper", "Action haptic unavailable", e)
         }
     }
 
@@ -82,7 +84,8 @@ object HapticHelper {
                     v?.vibrate(70)
                 }
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("HapticHelper", "Stage transition haptic unavailable", e)
         }
     }
 }

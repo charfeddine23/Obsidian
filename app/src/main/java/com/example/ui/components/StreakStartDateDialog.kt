@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import android.util.Log
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -1448,7 +1449,8 @@ private fun daysBetweenStrings(fromStr: String, toStr: String): Int {
         val from = sdf.parse(fromStr) ?: return 0
         val to = sdf.parse(toStr) ?: return 0
         kotlin.math.round((to.time - from.time) / (24.0 * 3600.0 * 1000.0)).toInt().coerceAtLeast(0)
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+        Log.w("StreakStartDateDialog", "Failed to compute days between dates", e)
         0
     }
 }
@@ -1460,7 +1462,8 @@ private fun dateStringToUtcMidnightMillis(dateStr: String): Long? {
             timeZone = TimeZone.getTimeZone("UTC")
         }
         sdf.parse(dateStr.trim())?.time
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+        Log.w("StreakStartDateDialog", "Failed to parse UTC date string", e)
         null
     }
 }

@@ -1,6 +1,8 @@
 package com.example.ui.components
 
+import android.util.Log
 import android.view.ViewGroup
+import kotlinx.coroutines.CancellationException
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -118,7 +120,10 @@ fun PersonHistoricalStrikesEditorDialog(
         if (onLoadHistoricalFromDb != null) {
             val dbEntries = try {
                 onLoadHistoricalFromDb()
-            } catch (_: Exception) {
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("StrikerDialogs", "Failed to load historical entries", e)
                 null
             }
             if (dbEntries != null) {

@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Color as AndroidColor
 import android.os.Build
 import android.util.DisplayMetrics
+import android.util.Log
 import com.example.data.model.Individual
 import com.example.data.model.StrikeEvent
 import org.json.JSONArray
@@ -232,8 +233,8 @@ object MapStyleHelper {
     fun forceMapRepaint(mapLibreMap: MapLibreMap?, mapView: MapView? = null) {
         try {
             mapLibreMap?.triggerRepaint()
-        } catch (_: Throwable) {
-            // Best-effort guard if native map is mid-lifecycle transition
+        } catch (e: Exception) {
+            Log.w("MapStyleHelper", "Best-effort map repaint skipped", e)
         }
         mapView?.postInvalidateOnAnimation()
     }
@@ -498,7 +499,8 @@ object MapStyleHelper {
         return try {
             MapLibre.getInstance(context.applicationContext)
             true
-        } catch (_: Throwable) {
+        } catch (e: Throwable) {
+            Log.w("MapStyleHelper", "MapLibre initialization unavailable", e)
             false
         }
     }
@@ -532,8 +534,8 @@ object MapStyleHelper {
                     override fun onSuccess() = Unit
                     override fun onError(message: String) = Unit
                 })
-        } catch (_: Throwable) {
-            // Best-effort ambient cache sizing
+        } catch (e: Exception) {
+            Log.w("MapStyleHelper", "Ambient map cache sizing skipped", e)
         }
     }
 
@@ -985,7 +987,8 @@ object MapStyleHelper {
                 durationMs,
                 flightCallback
             )
-        } catch (_: Throwable) {
+        } catch (e: Exception) {
+            Log.w("MapStyleHelper", "Falling back to midpoint camera animation", e)
             val midLat = (minLat + maxLat) * 0.5
             val midLng = (minLng + maxLng) * 0.5
             mapLibreMap.animateCamera(

@@ -109,7 +109,6 @@ fun ProfileScreen(
     onOpenInventory: () -> Unit = {},
     onOpenAccountInfo: () -> Unit = {},
     onOpenGrandGConsole: () -> Unit = {},
-    onReturnToMasterWorkflow: () -> Unit = {},
     isDarkTheme: Boolean = LocalAppDarkTheme.current,
     onSignOut: () -> Unit = {}
 ) {
@@ -146,14 +145,23 @@ fun ProfileScreen(
     }
     val isAr = currentLang == "ar"
     val workflowState by WorkflowSessionManager.state.collectAsStateWithLifecycle()
-    val isGrandGUser = GrandGConstants.isGrandGEmail(firebaseUser?.email) || workflowState.isGrandG
+    val isGrandGUser = firebaseUser != null && GrandGConstants.isGrandGEmail(firebaseUser?.email)
     val palette = rememberEditorialProfilePalette(isDarkTheme)
     val accentAmber = palette.amberAccent
 
     // Profile state flows
     val userName by ProfileManager.userName.collectAsStateWithLifecycle()
     val offlinePlaceholder = stringResource(R.string.offline_profile_placeholder)
-    val displayedName = if (!isNetworkOnline) offlinePlaceholder else userName.ifBlank { "Obsidian User" }
+    val displayedName = if (!isNetworkOnline) {
+        offlinePlaceholder
+    } else {
+        ProfileManager.resolveDisplayName(
+            rawProfileName = userName,
+            googleDisplayName = firebaseUser?.displayName,
+            googleEmail = firebaseUser?.email,
+            fallback = "Obsidian User"
+        )
+    }
     val equippedAvatar by ProfileManager.equippedAvatar.collectAsStateWithLifecycle()
     val googlePhotoUrl by ProfileManager.googlePhotoUrl.collectAsStateWithLifecycle()
     val useGoogleAccountPhoto by ProfileManager.useGoogleAccountPhoto.collectAsStateWithLifecycle()
@@ -236,7 +244,7 @@ fun ProfileScreen(
                                             HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                                             view.playSoundEffect(SoundEffectConstants.CLICK)
                                             if (viewModel.isCloudMutationAllowed()) {
-                                                tempName = userName
+                                                tempName = displayedName
                                                 showEditNameDialog = true
                                             }
                                         }
@@ -415,8 +423,6 @@ fun ProfileScreen(
                                     )
                                     Text(
                                         text = when {
-                                            workflowState.isInspectingChildWorkflow && isAr -> "أنت تتصفح مساحة فرعية كـ Grand G"
-                                            workflowState.isInspectingChildWorkflow -> "Inspecting child workflow as Grand G"
                                             isGrandGUser && isAr -> "مساحة الإدارة العليا المعزولة"
                                             isGrandGUser -> "Super Admin Master Workspace"
                                             isAr -> "مساحة عمل معزولة نشطة"
@@ -429,20 +435,9 @@ fun ProfileScreen(
                                 }
                             }
 
-                            if (workflowState.isInspectingChildWorkflow) {
-                                EditorialOutlinedCapsuleButton(
-                                    text = if (isAr) "العودة لمساحة Grand G الرئيسية" else "Return to Grand G Master",
-                                    icon = Icons.Default.WorkspacePremium,
-                                    onClick = onReturnToMasterWorkflow,
-                                    palette = palette,
-                                    testTag = "profile_return_master_btn",
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
-
                             if (isGrandGUser) {
                                 EditorialCapsuleButton(
-                                    text = "Grand Master",
+                                    text = "Workflows",
                                     icon = Icons.Default.WorkspacePremium,
                                     onClick = onOpenGrandGConsole,
                                     palette = palette,

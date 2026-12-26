@@ -94,7 +94,9 @@ data class WorkflowSummary(
     val memberCount: Int = 0,
     val createdAtMillis: Long = 0L,
     val updatedAtMillis: Long = 0L,
-    val lastSyncAtMillis: Long = 0L
+    val lastSyncAtMillis: Long = 0L,
+    val linkedUid: String = "",
+    val linkedEmail: String = ""
 )
 
 @Keep
@@ -106,6 +108,16 @@ data class WorkflowMemberSummary(
     val role: String = "member",
     val joinedAtMillis: Long = 0L
 )
+
+data class WorkflowLinkInfo(
+    val claimedByUid: String = "",
+    val claimedByEmail: String = "",
+    val claimedDisplayName: String = "",
+    val claimedAtMillis: Long = 0L
+) {
+    val isLinked: Boolean
+        get() = claimedByUid.isNotBlank() || claimedByEmail.isNotBlank()
+}
 
 data class LegacyMigrationReport(
     val individualsCopied: Int,

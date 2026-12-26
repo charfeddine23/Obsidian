@@ -16,6 +16,9 @@ import com.google.firebase.firestore.MemoryCacheSettings
 import com.google.firebase.firestore.Source
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 
 /**
@@ -212,13 +215,32 @@ class WorkflowCloudService(private val appContext: Context) {
     suspend fun listWorkflows(): Result<List<WorkflowSummary>> = withContext(Dispatchers.IO) {
         try {
             val snap = awaitFirestoreTask(db.collection(COL_WORKFLOWS).get(Source.SERVER))
-            val list = snap.documents
+            val rawList = snap.documents
                 .mapNotNull { it.toWorkflowSummary() }
                 .sortedWith(
                     compareByDescending<WorkflowSummary> { it.isMaster }
                         .thenByDescending { it.createdAtMillis }
                 )
-            Result.success(list)
+            val hydrated = coroutineScope {
+                rawList.map { wf ->
+                    async {
+                        if (wf.isMaster || wf.workflowId == GrandGConstants.MASTER_WORKFLOW_ID) {
+                            wf
+                        } else {
+                            val link = runCatching { fetchWorkflowLinkInfo(wf) }.getOrNull()
+                            if (link != null && (link.claimedByUid.isNotBlank() || link.claimedByEmail.isNotBlank())) {
+                                wf.copy(
+                                    linkedUid = link.claimedByUid,
+                                    linkedEmail = link.claimedByEmail
+                                )
+                            } else {
+                                wf
+                            }
+                        }
+                    }
+                }.awaitAll()
+            }
+            Result.success(hydrated)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -260,6 +282,7 @@ class WorkflowCloudService(private val appContext: Context) {
                 "codeHash" to codeHash,
                 "workflowId" to wfId,
                 "isActive" to true,
+                "claimedByUid" to "",
                 "createdAt" to FieldValue.serverTimestamp(),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
@@ -290,7 +313,10 @@ class WorkflowCloudService(private val appContext: Context) {
         }
     }
 
-    suspend fun regenerateWorkflowCode(workflow: WorkflowSummary): Result<WorkflowSummary> =
+    suspend fun regenerateWorkflowCode(
+        workflow: WorkflowSummary,
+        unlinkExistingMembers: Boolean = true
+    ): Result<WorkflowSummary> =
         withContext(Dispatchers.IO) {
             if (workflow.isMaster) {
                 return@withContext Result.failure(IllegalArgumentException("Master workflow has no invite code"))
@@ -300,11 +326,18 @@ class WorkflowCloudService(private val appContext: Context) {
             val path = "$COL_WORKFLOWS/${workflow.workflowId}"
             try {
                 val batch = db.batch()
+                if (unlinkExistingMembers) {
+                    val memberSnap = awaitFirestoreTask(
+                        workflowDoc(workflow.workflowId).collection(COL_MEMBERS).get(Source.SERVER)
+                    )
+                    memberSnap.documents.forEach { batch.delete(it.reference) }
+                }
                 if (workflow.codeHash.length == 64) {
                     batch.update(
                         codeDoc(workflow.codeHash),
                         mapOf(
                             "isActive" to false,
+                            "claimedByEmail" to "",
                             "updatedAt" to FieldValue.serverTimestamp()
                         )
                     )
@@ -315,6 +348,7 @@ class WorkflowCloudService(private val appContext: Context) {
                         "codeHash" to newHash,
                         "workflowId" to workflow.workflowId,
                         "isActive" to workflow.isActive,
+                        "claimedByUid" to "",
                         "createdAt" to FieldValue.serverTimestamp(),
                         "updatedAt" to FieldValue.serverTimestamp()
                     )
@@ -332,6 +366,8 @@ class WorkflowCloudService(private val appContext: Context) {
                     workflow.copy(
                         accessCode = newCode,
                         codeHash = newHash,
+                        linkedUid = if (unlinkExistingMembers) "" else workflow.linkedUid,
+                        linkedEmail = if (unlinkExistingMembers) "" else workflow.linkedEmail,
                         updatedAtMillis = System.currentTimeMillis()
                     )
                 )
@@ -342,6 +378,58 @@ class WorkflowCloudService(private val appContext: Context) {
                 Result.failure(e)
             }
         }
+
+    suspend fun getWorkflowLinkInfo(workflow: WorkflowSummary): Result<WorkflowLinkInfo> =
+        withContext(Dispatchers.IO) {
+            val path = "$COL_WORKFLOWS/${workflow.workflowId}/$COL_MEMBERS"
+            try {
+                Result.success(fetchWorkflowLinkInfo(workflow))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                FirestoreErrorHandler.logFirestoreError(e, OperationType.GET, path)
+                Result.failure(e)
+            }
+        }
+
+    private suspend fun fetchWorkflowLinkInfo(workflow: WorkflowSummary): WorkflowLinkInfo {
+        var claimedUid = ""
+        var legacyClaimedEmail = ""
+        var claimedAtMillis = 0L
+        if (workflow.codeHash.length == 64) {
+            val cSnap = runCatching {
+                awaitFirestoreTask(codeDoc(workflow.codeHash).get(Source.SERVER))
+            }.getOrNull()
+            if (cSnap != null && cSnap.exists()) {
+                claimedUid = cSnap.getString("claimedByUid").orEmpty()
+                legacyClaimedEmail = cSnap.getString("claimedByEmail").orEmpty()
+                claimedAtMillis = cSnap.getTimestamp("claimedAt")?.toDate()?.time ?: 0L
+            }
+        }
+        val memberSnap = awaitFirestoreTask(
+            workflowDoc(workflow.workflowId).collection(COL_MEMBERS).get(Source.SERVER)
+        )
+        val primaryMember = memberSnap.documents
+            .mapNotNull { doc ->
+                val d = doc.getData(DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) ?: return@mapNotNull null
+                WorkflowMemberSummary(
+                    userId = (d["userId"] as? String).orEmpty(),
+                    displayName = (d["displayName"] as? String).orEmpty(),
+                    email = (d["email"] as? String).orEmpty(),
+                    photoUrl = (d["photoUrl"] as? String).orEmpty(),
+                    role = (d["role"] as? String) ?: "member",
+                    joinedAtMillis = (d["joinedAt"] as? Timestamp)?.toDate()?.time ?: 0L
+                )
+            }
+            .firstOrNull { it.userId == claimedUid || claimedUid.isBlank() }
+
+        return WorkflowLinkInfo(
+            claimedByUid = primaryMember?.userId?.ifBlank { claimedUid } ?: claimedUid,
+            claimedByEmail = primaryMember?.email?.ifBlank { legacyClaimedEmail } ?: legacyClaimedEmail,
+            claimedDisplayName = primaryMember?.displayName.orEmpty(),
+            claimedAtMillis = primaryMember?.joinedAtMillis?.takeIf { it > 0L } ?: claimedAtMillis
+        )
+    }
 
     suspend fun setWorkflowActive(workflow: WorkflowSummary, isActive: Boolean): Result<Unit> =
         withContext(Dispatchers.IO) {
@@ -377,6 +465,36 @@ class WorkflowCloudService(private val appContext: Context) {
             }
         }
 
+    suspend fun renameWorkflow(workflow: WorkflowSummary, newName: String): Result<WorkflowSummary> =
+        withContext(Dispatchers.IO) {
+            val cleanName = newName.trim().take(120)
+            if (cleanName.isEmpty()) {
+                return@withContext Result.failure(IllegalArgumentException("Workflow name required"))
+            }
+            val path = "$COL_WORKFLOWS/${workflow.workflowId}"
+            try {
+                awaitFirestoreTask(
+                    workflowDoc(workflow.workflowId).update(
+                        mapOf(
+                            "name" to cleanName,
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
+                    )
+                )
+                Result.success(
+                    workflow.copy(
+                        name = cleanName,
+                        updatedAtMillis = System.currentTimeMillis()
+                    )
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                FirestoreErrorHandler.logFirestoreError(e, OperationType.WRITE, path)
+                Result.failure(e)
+            }
+        }
+
     suspend fun deleteWorkflow(workflow: WorkflowSummary): Result<Unit> = withContext(Dispatchers.IO) {
         if (workflow.isMaster || workflow.workflowId == GrandGConstants.MASTER_WORKFLOW_ID) {
             return@withContext Result.failure(IllegalArgumentException("Cannot delete Grand G master workflow"))
@@ -384,10 +502,8 @@ class WorkflowCloudService(private val appContext: Context) {
         val wfRef = workflowDoc(workflow.workflowId)
         try {
             val refsToDelete = ArrayList<com.google.firebase.firestore.DocumentReference>()
-            listOf(COL_INDIVIDUALS, COL_STRIKE_EVENTS, COL_CLOUD_STATES, COL_MEMBERS).forEach { sub ->
-                val snap = awaitFirestoreTask(wfRef.collection(sub).get(Source.SERVER))
-                snap.documents.forEach { refsToDelete.add(it.reference) }
-            }
+            val memberSnap = awaitFirestoreTask(wfRef.collection(COL_MEMBERS).get(Source.SERVER))
+            memberSnap.documents.forEach { refsToDelete.add(it.reference) }
             if (workflow.codeHash.length == 64) {
                 refsToDelete.add(codeDoc(workflow.codeHash))
             }
@@ -469,20 +585,33 @@ class WorkflowCloudService(private val appContext: Context) {
             if (!codeActive || workflowId.isBlank()) {
                 return@withContext WorkflowJoinResult.Denied(frozenOrRevokedMsg(lang))
             }
+            val claimedByUid = lookupSnap.getString("claimedByUid").orEmpty()
+            if (claimedByUid.isNotBlank() && claimedByUid != user.uid) {
+                return@withContext WorkflowJoinResult.Denied(alreadyClaimedMsg(lang))
+            }
 
             val mRef = memberDoc(workflowId, user.uid)
             val mSnap = awaitFirestoreTask(mRef.get(Source.SERVER))
             if (!mSnap.exists()) {
-                awaitFirestoreTask(
-                    mRef.set(
-                        buildMemberMap(
-                            user = user,
-                            role = if (GrandGConstants.isGrandGEmail(user.email)) "grand_g" else "member",
-                            joinedViaCodeHash = codeHash,
-                            includeJoinedAt = true
-                        )
+                val batch = db.batch()
+                if (claimedByUid.isBlank()) {
+                    val claimUpdate = linkedMapOf<String, Any>(
+                        "claimedByUid" to user.uid,
+                        "claimedAt" to FieldValue.serverTimestamp(),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                    batch.update(codeDoc(codeHash), claimUpdate)
+                }
+                batch.set(
+                    mRef,
+                    buildMemberMap(
+                        user = user,
+                        role = "member",
+                        joinedViaCodeHash = codeHash,
+                        includeJoinedAt = true
                     )
                 )
+                awaitFirestoreTask(batch.commit())
             } else {
                 awaitFirestoreTask(
                     mRef.update(
@@ -504,7 +633,7 @@ class WorkflowCloudService(private val appContext: Context) {
             WorkflowJoinResult.Success(
                 workflowId = workflowId,
                 workflowName = wfName,
-                isGrandG = GrandGConstants.isGrandGEmail(user.email)
+                isGrandG = false
             )
         } catch (e: CancellationException) {
             throw e
@@ -580,5 +709,11 @@ class WorkflowCloudService(private val appContext: Context) {
         "ar" -> "هذا الكود غير نشط أو تم تجميد مساحة العمل من قِبل الإدارة."
         "fr" -> "Ce code a été révoqué ou ce workflow est suspendu."
         else -> "This code has been revoked or the workflow is currently frozen."
+    }
+
+    private fun alreadyClaimedMsg(lang: String): String = when (lang) {
+        "ar" -> "هذا الكود مرتبط بالفعل بحساب Google آخر ولا يمكن استخدامه لإنشاء حساب جديد."
+        "fr" -> "Ce code est déjà lié à un autre compte Google."
+        else -> "This code is already linked to another Google account and cannot be reused."
     }
 }

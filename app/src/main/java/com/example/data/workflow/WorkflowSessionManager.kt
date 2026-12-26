@@ -17,9 +17,6 @@ data class WorkflowSessionState(
     val isMasterWorkflow: Boolean
         get() = activeWorkflowId == GrandGConstants.MASTER_WORKFLOW_ID
 
-    val isInspectingChildWorkflow: Boolean
-        get() = isGrandG && activeWorkflowId.isNotBlank() && !isMasterWorkflow
-
     val isGateLockedOut: Boolean
         get() = lockedUntilMillis > System.currentTimeMillis()
 
@@ -76,13 +73,9 @@ object WorkflowSessionManager {
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
             .putString(KEY_PENDING_INVITE_CODE, normalized)
-            .putInt(KEY_FAILED_ATTEMPTS, 0)
-            .putLong(KEY_LOCKED_UNTIL, 0L)
             .apply()
         _state.value = _state.value.copy(
-            pendingInviteCode = normalized,
-            failedAttempts = 0,
-            lockedUntilMillis = 0L
+            pendingInviteCode = normalized
         )
     }
 
@@ -147,12 +140,26 @@ object WorkflowSessionManager {
     }
 
     fun clearSessionOnSignOut(context: Context) {
+        ensureLoaded(context)
+        val now = System.currentTimeMillis()
+        val current = _state.value
+        val activeLockUntil = if (current.lockedUntilMillis > now) current.lockedUntilMillis else 0L
+        val preservedAttempts = if (current.lockedUntilMillis in 1..now) 0 else current.failedAttempts
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit()
-            .clear()
+            .remove(KEY_ACTIVE_WORKFLOW_ID)
+            .remove(KEY_ACTIVE_WORKFLOW_NAME)
+            .remove(KEY_IS_GRAND_G)
+            .remove(KEY_PENDING_INVITE_CODE)
+            .putBoolean(KEY_VERIFIED, false)
+            .putInt(KEY_FAILED_ATTEMPTS, preservedAttempts)
+            .putLong(KEY_LOCKED_UNTIL, activeLockUntil)
             .apply()
         initialized = true
-        _state.value = WorkflowSessionState()
+        _state.value = WorkflowSessionState(
+            failedAttempts = preservedAttempts,
+            lockedUntilMillis = activeLockUntil
+        )
     }
 
     fun resetForTesting(context: Context? = null) {

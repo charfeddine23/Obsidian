@@ -154,7 +154,7 @@ internal fun GrandMasterTopBar(
                     ) {
                         Icon(
                             imageVector = Icons.Default.WorkspacePremium,
-                            contentDescription = "Grand Master",
+                            contentDescription = "Workflows",
                             tint = Color(0xFF1A1204),
                             modifier = Modifier.size(22.dp)
                         )
@@ -162,7 +162,7 @@ internal fun GrandMasterTopBar(
                     Spacer(modifier = Modifier.width(8.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
-                            text = "Grand Master",
+                            text = "Workflows",
                             fontSize = 16.sp,
                             fontWeight = FontWeight.Bold,
                             fontFamily = PlayfairDisplay,
@@ -172,35 +172,37 @@ internal fun GrandMasterTopBar(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.testTag("grand_master_title")
                         )
-                        AnimatedContent(
-                            targetState = activeTab.label,
-                            transitionSpec = {
-                                fadeIn(tween(130, delayMillis = 40))
-                                    .togetherWith(fadeOut(tween(40)))
-                            },
-                            label = "gm_topbar_pill_transition"
-                        ) { animatedLabel ->
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(50))
-                                    .background(palette.sagePillBg)
-                                    .border(
-                                        0.8.dp,
-                                        palette.sagePillText.copy(alpha = if (isDarkTheme) 0.24f else 0.18f),
-                                        RoundedCornerShape(50)
+                        if (activeTab == GrandMasterTab.CONSOLE) {
+                            AnimatedContent(
+                                targetState = activeTab.label,
+                                transitionSpec = {
+                                    fadeIn(tween(130, delayMillis = 40))
+                                        .togetherWith(fadeOut(tween(40)))
+                                },
+                                label = "gm_topbar_pill_transition"
+                            ) { animatedLabel ->
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(palette.sagePillBg)
+                                        .border(
+                                            0.8.dp,
+                                            palette.sagePillText.copy(alpha = if (isDarkTheme) 0.24f else 0.18f),
+                                            RoundedCornerShape(50)
+                                        )
+                                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                                ) {
+                                    Text(
+                                        text = animatedLabel,
+                                        color = palette.sagePillText,
+                                        fontFamily = PlusJakartaSans,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 10.sp,
+                                        letterSpacing = 0.5.sp,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
-                                    .padding(horizontal = 8.dp, vertical = 2.dp)
-                            ) {
-                                Text(
-                                    text = animatedLabel,
-                                    color = palette.sagePillText,
-                                    fontFamily = PlusJakartaSans,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 10.sp,
-                                    letterSpacing = 0.5.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                                }
                             }
                         }
                     }
@@ -415,7 +417,8 @@ internal fun GrandMasterConsoleTabContent(
     onCreateWorkflowClick: () -> Unit,
     onOpenWorkflowsTab: () -> Unit,
     onEnterMasterWorkflow: () -> Unit,
-    onRunMigration: () -> Unit
+    onRunMigration: () -> Unit,
+    masterWorkflowName: String = GrandGConstants.MASTER_WORKFLOW_NAME
 ) {
     Box(
         modifier = Modifier
@@ -643,7 +646,7 @@ internal fun GrandMasterConsoleTabContent(
                                 )
                             }
                             Text(
-                                text = GrandGConstants.MASTER_WORKFLOW_NAME,
+                                text = masterWorkflowName,
                                 fontFamily = PlayfairDisplay,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp,

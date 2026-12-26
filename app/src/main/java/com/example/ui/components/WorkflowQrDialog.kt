@@ -46,6 +46,152 @@ import com.example.ui.theme.PlusJakartaSans
 import com.example.ui.theme.rememberEditorialProfilePalette
 import com.example.util.QrCodeHelper
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.unit.Dp
+
+@Composable
+fun WorkflowCodeAndQrContent(
+    workflowName: String,
+    accessCode: String,
+    isAr: Boolean,
+    isFr: Boolean,
+    isDarkTheme: Boolean,
+    goldAccent: Color,
+    qrContainerSize: Dp = 220.dp,
+    codeTestTag: String = "workflow_qr_code_text",
+    copyButtonTestTag: String = "workflow_qr_copy_btn",
+    shareButtonTestTag: String = "workflow_qr_share_btn"
+) {
+    val context = LocalContext.current
+    val qrBitmap = remember(accessCode) {
+        if (accessCode.isNotBlank()) {
+            QrCodeHelper.generateQrBitmap(accessCode, sizePx = 680)
+        } else {
+            null
+        }
+    }
+
+    if (qrBitmap != null) {
+        Box(
+            modifier = Modifier
+                .size(qrContainerSize)
+                .clip(RoundedCornerShape(20.dp))
+                .background(Color.White)
+                .border(2.dp, goldAccent.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
+                .padding(10.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                bitmap = qrBitmap.asImageBitmap(),
+                contentDescription = accessCode,
+                modifier = Modifier.size(qrContainerSize - 20.dp)
+            )
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(goldAccent.copy(alpha = if (isDarkTheme) 0.14f else 0.10f))
+            .border(1.dp, goldAccent.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = accessCode.ifBlank { "—" },
+            fontSize = 14.5.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = FontFamily.Monospace,
+            letterSpacing = 0.8.sp,
+            color = if (isDarkTheme) Color(0xFFFCD34D) else Color(0xFF92400E),
+            textAlign = TextAlign.Center,
+            modifier = Modifier.testTag(codeTestTag)
+        )
+    }
+
+    if (accessCode.isNotBlank()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            OutlinedButton(
+                onClick = {
+                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    cm?.setPrimaryClip(ClipData.newPlainText("Workflow Code", accessCode))
+                    val msg = when {
+                        isAr -> "تم نسخ الكود"
+                        isFr -> "Code copié"
+                        else -> "Code copied"
+                    }
+                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                },
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .testTag(copyButtonTestTag),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.ContentCopy,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = when {
+                        isAr -> "نسخ الكود"
+                        isFr -> "Copier"
+                        else -> "Copy"
+                    },
+                    fontFamily = PlusJakartaSans,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 13.sp
+                )
+            }
+
+            Button(
+                onClick = {
+                    QrCodeHelper.shareWorkflowQr(
+                        context = context,
+                        workflowName = workflowName,
+                        accessCode = accessCode,
+                        qrBitmap = qrBitmap
+                    )
+                },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = goldAccent,
+                    contentColor = Color(0xFF1A1204)
+                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .testTag(shareButtonTestTag),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Share,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = when {
+                        isAr -> "مشاركة QR"
+                        isFr -> "Partager"
+                        else -> "Share QR"
+                    },
+                    fontFamily = PlusJakartaSans,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp
+                )
+            }
+        }
+    }
+}
+
 @Composable
 fun WorkflowQrDialog(
     workflow: WorkflowSummary,
@@ -53,15 +199,10 @@ fun WorkflowQrDialog(
     isDarkTheme: Boolean,
     onDismiss: () -> Unit
 ) {
-    val context = LocalContext.current
     val palette = rememberEditorialProfilePalette(isDarkTheme)
     val isAr = currentLang == "ar"
     val isFr = currentLang == "fr"
     val goldAccent = Color(0xFFF59E0B)
-
-    val qrBitmap = remember(workflow.accessCode) {
-        QrCodeHelper.generateQrBitmap(workflow.accessCode, sizePx = 680)
-    }
 
     Dialog(onDismissRequest = onDismiss) {
         Surface(
@@ -116,117 +257,14 @@ fun WorkflowQrDialog(
                     }
                 }
 
-                Box(
-                    modifier = Modifier
-                        .size(220.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(Color.White)
-                        .border(2.dp, goldAccent.copy(alpha = 0.6f), RoundedCornerShape(20.dp))
-                        .padding(12.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (qrBitmap != null) {
-                        Image(
-                            bitmap = qrBitmap.asImageBitmap(),
-                            contentDescription = workflow.accessCode,
-                            modifier = Modifier.size(196.dp)
-                        )
-                    }
-                }
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(goldAccent.copy(alpha = if (isDarkTheme) 0.14f else 0.10f))
-                        .border(1.dp, goldAccent.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
-                        .padding(horizontal = 12.dp, vertical = 12.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = workflow.accessCode,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace,
-                        letterSpacing = 0.8.sp,
-                        color = if (isDarkTheme) Color(0xFFFCD34D) else Color(0xFF92400E),
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.testTag("workflow_qr_code_text")
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = {
-                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                            cm?.setPrimaryClip(ClipData.newPlainText("Workflow Code", workflow.accessCode))
-                            val msg = when {
-                                isAr -> "تم نسخ الكود"
-                                isFr -> "Code copié"
-                                else -> "Code copied"
-                            }
-                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
-                        },
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("workflow_qr_copy_btn"),
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.ContentCopy,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = when {
-                                isAr -> " نسخ"
-                                isFr -> " Copier"
-                                else -> " Copy"
-                            },
-                            fontFamily = PlusJakartaSans,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 13.sp
-                        )
-                    }
-
-                    Button(
-                        onClick = {
-                            QrCodeHelper.shareWorkflowQr(
-                                context = context,
-                                workflowName = workflow.name,
-                                accessCode = workflow.accessCode,
-                                qrBitmap = qrBitmap
-                            )
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = goldAccent,
-                            contentColor = Color(0xFF1A1204)
-                        ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("workflow_qr_share_btn"),
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Share,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = when {
-                                isAr -> " مشاركة"
-                                isFr -> " Partager"
-                                else -> " Share"
-                            },
-                            fontFamily = PlusJakartaSans,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 13.sp
-                        )
-                    }
-                }
+                WorkflowCodeAndQrContent(
+                    workflowName = workflow.name,
+                    accessCode = workflow.accessCode,
+                    isAr = isAr,
+                    isFr = isFr,
+                    isDarkTheme = isDarkTheme,
+                    goldAccent = goldAccent
+                )
             }
         }
     }

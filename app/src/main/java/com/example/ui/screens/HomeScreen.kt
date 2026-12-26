@@ -135,13 +135,12 @@ fun HomeScreen(
         if (!isNetworkOnline) {
             offlinePlaceholder
         } else {
-            val trimmed = rawProfileName.trim()
-            if (trimmed.isNotBlank() && trimmed != "Cyber Striker") {
-                trimmed
-            } else {
-                firebaseUser?.displayName?.trim()?.takeIf { it.isNotBlank() }
-                    ?: trimmed.ifBlank { "Obsidian User" }
-            }
+            ProfileManager.resolveDisplayName(
+                rawProfileName = rawProfileName,
+                googleDisplayName = firebaseUser?.displayName,
+                googleEmail = firebaseUser?.email,
+                fallback = "Obsidian User"
+            )
         }
     }
 

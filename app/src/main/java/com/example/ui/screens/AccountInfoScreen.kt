@@ -82,7 +82,7 @@ fun AccountInfoScreen(
 
     val initialProfile = remember(graphState.sourceG, userName) {
         val sg = graphState.sourceG
-        if (sg.name.isBlank() && userName.isNotBlank() && userName != "Cyber Striker") {
+        if (sg.name.isBlank() && !ProfileManager.isPlaceholderUserName(userName)) {
             sg.copy(name = userName)
         } else {
             sg
