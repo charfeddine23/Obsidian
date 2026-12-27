@@ -76,6 +76,7 @@ import com.example.R
 import com.example.data.profile.StrikerDossierBackgroundPrefs
 import com.example.ui.components.DirectoryListShimmerSkeleton
 import com.example.ui.components.StrikerStatus
+import com.example.ui.components.TopFrostedLiquidGlassVeil
 import com.example.ui.components.evaluateStrikerDossierBackgrounds
 import com.example.ui.map.MapStyleHelper
 import com.example.ui.theme.LocalAppDarkTheme
@@ -168,7 +169,7 @@ fun DashboardScreen(
     val glassRimBrush = rememberObsidianGlassRimBrush(dossierPalette, isDarkTheme)
     val tealAccent = if (isDarkTheme) Color(0xFF2DD4BF) else palette.emeraldAccent
 
-    var isGridView by rememberSaveable { mutableStateOf(false) }
+    val isGridView by viewModel.isRecordsGridView.collectAsStateWithLifecycle()
     var sortMenuExpanded by remember { mutableStateOf(false) }
     var showFiltersSheet by rememberSaveable { mutableStateOf(false) }
 
@@ -249,8 +250,7 @@ fun DashboardScreen(
 
     Box(
         modifier = modifier
-            .fillMaxSize()
-            .background(palette.pageBackground),
+            .fillMaxSize(),
         contentAlignment = Alignment.TopCenter
     ) {
         LazyColumn(
@@ -586,7 +586,7 @@ fun DashboardScreen(
                                     .background(if (!isGridView) activeToggleFill else Color.Transparent)
                                     .clickable {
                                         HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
-                                        isGridView = false
+                                        viewModel.setRecordsGridView(false)
                                     }
                                     .testTag("records_view_list_btn"),
                                 contentAlignment = Alignment.Center
@@ -611,7 +611,7 @@ fun DashboardScreen(
                                     .background(if (isGridView) activeToggleFill else Color.Transparent)
                                     .clickable {
                                         HapticHelper.triggerActionHaptic(context, isHapticFeedbackEnabled)
-                                        isGridView = true
+                                        viewModel.setRecordsGridView(true)
                                     }
                                     .testTag("records_view_grid_btn"),
                                 contentAlignment = Alignment.Center
@@ -857,6 +857,13 @@ fun DashboardScreen(
                 1.0f to fabGlow.copy(alpha = 0.24f)
             )
         }
+
+        // Top frosted fade-in liquid glass veil behind the floating top bar
+        TopFrostedLiquidGlassVeil(
+            height = scaffoldPadding.calculateTopPadding() + 30.dp,
+            isDarkTheme = isDarkTheme,
+            testTag = "records_top_frosted_veil"
+        )
 
         Box(
             modifier = Modifier

@@ -41,6 +41,7 @@ class SecurityPreferences(context: Context) {
         private const val KEY_DEFAULT_RECORDS_V3_APPLIED = "default_records_v3_applied"
         private const val KEY_DEFAULT_RECORDS_V4_APPLIED = "default_records_v4_applied"
         private const val KEY_RECORDS_SORT_ORDER = "records_sort_order"
+        private const val KEY_RECORDS_GRID_VIEW = "records_grid_view"
     }
 
     init {
@@ -108,6 +109,10 @@ class SecurityPreferences(context: Context) {
         get() = prefs.safeGetString(KEY_RECORDS_SORT_ORDER, "SCORE_DESC") ?: "SCORE_DESC"
         set(value) = prefs.edit().putString(KEY_RECORDS_SORT_ORDER, value).apply()
 
+    var recordsIsGridView: Boolean
+        get() = prefs.safeGetBoolean(KEY_RECORDS_GRID_VIEW, false)
+        set(value) = prefs.edit().putBoolean(KEY_RECORDS_GRID_VIEW, value).apply()
+
     var liquidGlassConfig: LiquidGlassConfig
         get() = LiquidGlassConfig(
             customGlassEnabled = prefs.safeGetBoolean(KEY_CUSTOM_GLASS_ENABLED, false),
@@ -147,6 +152,7 @@ class SecurityPreferences(context: Context) {
             put("isScreenshotBlockingEnabled", isScreenshotBlockingEnabled)
             put("isAutoCloudSyncEnabled", isAutoCloudSyncEnabled)
             put("recordsSortOrder", recordsSortOrderName)
+            put("recordsIsGridView", recordsIsGridView)
             put("dossierBackgrounds", StrikerDossierBackgroundPrefs.exportSnapshot(appContext))
         }
     }
@@ -158,6 +164,7 @@ class SecurityPreferences(context: Context) {
         val screenshotBlocking = json.optBoolean("isScreenshotBlockingEnabled", isScreenshotBlockingEnabled)
         val autoCloudSync = json.optBoolean("isAutoCloudSyncEnabled", isAutoCloudSyncEnabled)
         val restoredSortOrder = json.optString("recordsSortOrder", recordsSortOrderName)
+        val restoredGridView = json.optBoolean("recordsIsGridView", recordsIsGridView)
 
         // Language, theme mode, and Liquid Glass appearance are strictly device-local
         // and intentionally ignored during cloud/backup restore so switching accounts never interferes.
@@ -170,6 +177,7 @@ class SecurityPreferences(context: Context) {
             putBoolean(KEY_SCREENSHOT_BLOCKING_ENABLED, screenshotBlocking)
             putBoolean(KEY_AUTO_CLOUD_SYNC_ENABLED, autoCloudSync)
             putString(KEY_RECORDS_SORT_ORDER, restoredSortOrder)
+            putBoolean(KEY_RECORDS_GRID_VIEW, restoredGridView)
             commit()
         }
         json.optJSONObject("dossierBackgrounds")?.let { bgSnapshot ->

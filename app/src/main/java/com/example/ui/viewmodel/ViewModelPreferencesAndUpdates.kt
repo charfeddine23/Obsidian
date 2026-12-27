@@ -276,6 +276,7 @@ internal fun IndividualViewModel.importBackupImpl(
             _themeMode.value = securityPrefs.themeMode
             _sortOrder.value = runCatching { SortOrder.valueOf(securityPrefs.recordsSortOrderName) }
                 .getOrDefault(SortOrder.SCORE_DESC)
+            _isRecordsGridView.value = securityPrefs.recordsIsGridView
             _liquidGlassConfig.value = securityPrefs.liquidGlassConfig
             isFingerprintLockEnabled.value = securityPrefs.isFingerprintLockEnabled
             isScreenshotBlockingEnabled.value = securityPrefs.isScreenshotBlockingEnabled

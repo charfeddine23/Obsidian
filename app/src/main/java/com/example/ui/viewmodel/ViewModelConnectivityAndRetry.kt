@@ -347,4 +347,5 @@ internal fun IndividualViewModel.refreshLocalPreferencesIntoState() {
     isAutoUpdateEnabled.value = securityPrefs.isAutoUpdateEnabled
     isAutoCloudSyncEnabled.value = securityPrefs.isAutoCloudSyncEnabled
     lastCloudSyncAtMillis.value = securityPrefs.lastCloudSyncAtMillis
+    _isRecordsGridView.value = securityPrefs.recordsIsGridView
 }

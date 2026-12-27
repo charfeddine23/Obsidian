@@ -69,7 +69,6 @@ import com.example.ui.components.LiquidGlassBottomBar
 import com.example.ui.components.LiquidGlassLabSheet
 import com.example.ui.components.LiquidGlassTopBar
 import com.example.ui.components.LocalAppBackdropCapture
-import com.example.ui.components.RecordsDashboardExpandablePanel
 import com.example.ui.components.SettingsSideDrawer
 import com.example.ui.components.StreakStartDateDialog
 import com.example.ui.components.TopBottomEdgeFadeBlurOverlay
@@ -149,6 +148,7 @@ fun LiquidGlassApp(
     var selectedStrikerDetailId by remember { mutableStateOf<Long?>(null) }
     var strikerDetailReturnScreen by remember { mutableStateOf(AppScreen.DASHBOARD) }
     var strikerDetailInitialTab by remember { mutableStateOf(StrikerDetailTab.SPECS) }
+    var leaderboardReturnScreen by remember { mutableStateOf(AppScreen.HOME) }
     var roadmapMainTab by remember { mutableIntStateOf(0) }
     var tasksHubTab by remember { mutableIntStateOf(0) }
     var showSettingsDialog by remember { mutableStateOf(false) }
@@ -156,7 +156,6 @@ fun LiquidGlassApp(
     var showLiquidGlassLab by remember { mutableStateOf(false) }
     var showShieldDropdown by remember { mutableStateOf(false) }
     var showStartDateDialog by remember { mutableStateOf(false) }
-    var showRecordsDashboardDialog by remember { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val liquidGlassConfig by viewModel.liquidGlassConfig.collectAsStateWithLifecycle()
     val allIndividuals by viewModel.allIndividuals.collectAsStateWithLifecycle()
@@ -261,9 +260,6 @@ fun LiquidGlassApp(
 
     LaunchedEffect(currentScreen) {
         showShieldDropdown = false
-        if (currentScreen != AppScreen.DASHBOARD) {
-            showRecordsDashboardDialog = false
-        }
     }
 
     // Hardware/gesture BackHandler: HOME (1f) is the root/main screen; Back from Heatmap returns to HOME, and secondary screens navigate back cleanly
@@ -292,9 +288,17 @@ fun LiquidGlassApp(
     BackHandler(enabled = !showHeatmapEntry && (currentScreen == AppScreen.FLAME_RULES || currentScreen == AppScreen.FLAME_ACTIVITY_LOG)) {
         currentScreen = AppScreen.FLAME
     }
+    BackHandler(enabled = !showHeatmapEntry && currentScreen == AppScreen.RECORDS_DASHBOARD) {
+        currentScreen = AppScreen.DASHBOARD
+    }
+    BackHandler(enabled = !showHeatmapEntry && currentScreen == AppScreen.TOP_LEADERBOARD) {
+        currentScreen = leaderboardReturnScreen
+    }
     BackHandler(
         enabled = !showHeatmapEntry &&
             currentScreen != AppScreen.HOME &&
+            currentScreen != AppScreen.RECORDS_DASHBOARD &&
+            currentScreen != AppScreen.TOP_LEADERBOARD &&
             currentScreen != AppScreen.STRIKER_DETAIL &&
             currentScreen != AppScreen.STRIKES_LOG &&
             currentScreen != AppScreen.STRIKER_EDIT_LOCATIONS &&
@@ -425,7 +429,14 @@ fun LiquidGlassApp(
                                 onDismissShieldDropdown = { showShieldDropdown = false },
                                 onOpenProfile = { currentScreen = AppScreen.PROFILE },
                                 onOpenSettings = { showSettingsDialog = true },
-                                onLongPressProfile5s = { viewModel.hardResetAllTaskCompletionStates() },
+                                onOpenLeaderboard = {
+                                    if (currentScreen == AppScreen.TOP_LEADERBOARD) {
+                                        currentScreen = leaderboardReturnScreen
+                                    } else {
+                                        leaderboardReturnScreen = currentScreen
+                                        currentScreen = AppScreen.TOP_LEADERBOARD
+                                    }
+                                },
                                 onPullDownHeatmapDelta = { deltaRootY ->
                                     snapCurtainDelta(deltaRootY, dragSpanPx)
                                 },
@@ -444,7 +455,9 @@ fun LiquidGlassApp(
                         }
                     },
                     bottomBar = {
-                        if (currentScreen != AppScreen.STRIKER_DETAIL &&
+                        if (currentScreen != AppScreen.RECORDS_DASHBOARD &&
+                            currentScreen != AppScreen.TOP_LEADERBOARD &&
+                            currentScreen != AppScreen.STRIKER_DETAIL &&
                             currentScreen != AppScreen.STRIKES_LOG &&
                             currentScreen != AppScreen.STRIKER_EDIT_LOCATIONS &&
                             currentScreen != AppScreen.ACCOUNT_INFO &&
@@ -467,9 +480,6 @@ fun LiquidGlassApp(
                                     isDarkTheme = isDarkTheme,
                                     backdropRedrawTick = mainBackdropTick + (heatmapCurtainProgress.value * 1000f).toInt(),
                                     onScreenSelected = { screen ->
-                                        if (screen != AppScreen.DASHBOARD) {
-                                            showRecordsDashboardDialog = false
-                                        }
                                         currentScreen = screen
                                         mainBackdropTick++
                                     }
@@ -575,9 +585,10 @@ fun LiquidGlassApp(
                                         selectedStrikerDetailId = selectedStrikerDetailId,
                                         strikerDetailReturnScreen = strikerDetailReturnScreen,
                                         strikerDetailInitialTab = strikerDetailInitialTab,
+                                        leaderboardReturnScreen = leaderboardReturnScreen,
                                         roadmapMainTab = roadmapMainTab,
                                         tasksHubTab = tasksHubTab,
-                                        isRecordsDashboardOpen = showRecordsDashboardDialog,
+                                        isRecordsDashboardOpen = currentScreen == AppScreen.RECORDS_DASHBOARD,
                                         onNavigateToScreen = { currentScreen = it },
                                         onOpenHeatmap = { animateCurtainTo(0f) },
                                         onLongPressFlame = { showStartDateDialog = true },
@@ -599,7 +610,11 @@ fun LiquidGlassApp(
                                         },
                                         onStrikerDetailTabChanged = { strikerDetailInitialTab = it },
                                         onToggleRecordsDashboard = {
-                                            showRecordsDashboardDialog = !showRecordsDashboardDialog
+                                            currentScreen = if (currentScreen == AppScreen.RECORDS_DASHBOARD) {
+                                                AppScreen.DASHBOARD
+                                            } else {
+                                                AppScreen.RECORDS_DASHBOARD
+                                            }
                                         },
                                         onRoadmapTabChanged = { roadmapMainTab = it },
                                         onTasksTabChanged = { tasksHubTab = it },
@@ -615,16 +630,6 @@ fun LiquidGlassApp(
                                     isDarkTheme = isDarkTheme
                                 )
                             }
-
-                            // Downward-expanding Dashboard Panel opened from the Dashboard button next to Filter/Sort
-                            RecordsDashboardExpandablePanel(
-                                visible = currentScreen == AppScreen.DASHBOARD && showRecordsDashboardDialog,
-                                viewModel = viewModel,
-                                allList = allIndividuals,
-                                currentLang = currentLang,
-                                onDismiss = { showRecordsDashboardDialog = false },
-                                isDarkTheme = isDarkTheme
-                            )
                         }
                     }
                 }

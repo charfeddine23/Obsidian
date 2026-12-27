@@ -4,7 +4,6 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -12,7 +11,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -35,7 +33,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,7 +43,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
@@ -63,12 +59,7 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.example.data.profile.ProfileManager
 import com.example.ui.theme.LocalAppDarkTheme
-import com.example.ui.theme.LocalAppHapticEnabled
 import com.example.ui.theme.LocalLiquidGlassConfig
-import com.example.util.HapticHelper
-import com.example.ui.theme.NeonRose
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -76,7 +67,6 @@ import kotlin.math.sin
  * Dynamic Circular Profile Avatar Icon with fluid cyberpunk neon border/halo.
  * Intensity, brightness, and visual complexity dynamically scale up based on the
  * rarity tier of the user's currently equipped title (Common -> Uncommon -> Rare -> Legendary / Ultimate / Milestone Peak).
- * Supports optional 5-second (5000ms) long-press for hard resetting all task completion states.
  */
 @Composable
 fun ObsidianAvatarMedia(
@@ -148,25 +138,10 @@ fun ProfileAvatarHeaderIcon(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     size: Dp = 40.dp,
-    onLongClick5s: (() -> Unit)? = null,
     googlePhotoUrl: String? = ProfileManager.googlePhotoUrl.collectAsStateWithLifecycle().value,
     useGoogleAccountPhoto: Boolean = ProfileManager.useGoogleAccountPhoto.collectAsStateWithLifecycle().value
 ) {
     val rarity = title.rarity
-    val context = LocalContext.current
-    val isHapticEnabled = LocalAppHapticEnabled.current
-    val coroutineScope = rememberCoroutineScope()
-    var isHolding by remember { mutableStateOf(false) }
-
-    val holdProgress by animateFloatAsState(
-        targetValue = if (isHolding) 1f else 0f,
-        animationSpec = if (isHolding) {
-            tween(durationMillis = 5000, easing = LinearEasing)
-        } else {
-            tween(durationMillis = 150)
-        },
-        label = "profile_hold_5s_progress"
-    )
 
     // Infinite transition for fluid rotating neon halo
     val infiniteTransition = rememberInfiniteTransition(label = "halo_transition")
@@ -209,37 +184,12 @@ fun ProfileAvatarHeaderIcon(
 
     val isDarkTheme = LocalAppDarkTheme.current
 
-    val gestureModifier = if (onLongClick5s != null) {
-        Modifier.pointerInput(onLongClick5s, onClick) {
-            detectTapGestures(
-                onPress = {
-                    isHolding = true
-                    var triggered = false
-                    val job = coroutineScope.launch {
-                        delay(5000L)
-                        triggered = true
-                        HapticHelper.triggerStageTransitionHaptic(context, isHapticEnabled)
-                        onLongClick5s.invoke()
-                    }
-                    val released = tryAwaitRelease()
-                    isHolding = false
-                    job.cancel()
-                    if (released && !triggered) {
-                        onClick()
-                    }
-                }
-            )
-        }
-    } else {
-        Modifier.clickable(role = Role.Button, onClick = onClick)
-    }
-
     val palette = com.example.ui.theme.rememberEditorialProfilePalette(isDarkTheme)
 
     Box(
         modifier = modifier
             .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
-            .then(gestureModifier)
+            .clickable(role = Role.Button, onClick = onClick)
             .testTag("profile_avatar_header_btn"),
         contentAlignment = Alignment.Center
     ) {
@@ -248,8 +198,6 @@ fun ProfileAvatarHeaderIcon(
             size = size,
             isDarkTheme = isDarkTheme,
             wingSpreadFactor = if (size >= 60.dp) 0.56f else 0.38f,
-            holdProgress = holdProgress,
-            isHoldWarning = isHolding,
             tagPrefix = "header_icon_frame"
         ) { portraitSize ->
             Box(
@@ -257,15 +205,15 @@ fun ProfileAvatarHeaderIcon(
                     .size(portraitSize)
                     .clip(CircleShape)
                     .background(palette.sagePillBg)
-                    .border(1.dp, if (isHolding) palette.crimsonAccent else palette.cardBorder, CircleShape),
+                    .border(1.dp, palette.cardBorder, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 ObsidianAvatarMedia(
                     avatar = avatar,
                     googlePhotoUrl = googlePhotoUrl,
-                    useGoogleAccountPhoto = !isHolding && useGoogleAccountPhoto,
+                    useGoogleAccountPhoto = useGoogleAccountPhoto,
                     contentDescription = avatar.nameAr,
-                    iconTint = if (isHolding) NeonRose else palette.sagePillText,
+                    iconTint = palette.sagePillText,
                     iconSize = portraitSize * 0.54f,
                     modifier = Modifier.fillMaxSize(),
                     iconModifier = Modifier.scale(pulseScale)

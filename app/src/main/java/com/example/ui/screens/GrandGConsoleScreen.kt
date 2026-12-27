@@ -144,6 +144,11 @@ fun GrandGConsoleScreen(
     val isAuthorizedGrandG = GrandGConstants.isGrandGEmail(currentUser?.email) ||
         (isRobolectricRuntime() && sessionState.isGrandG)
     val rawProfileName by ProfileManager.userName.collectAsStateWithLifecycle()
+    val equippedAvatar by ProfileManager.equippedAvatar.collectAsStateWithLifecycle()
+    val storedGooglePhotoUrl by ProfileManager.googlePhotoUrl.collectAsStateWithLifecycle()
+    val useGoogleAccountPhoto by ProfileManager.useGoogleAccountPhoto.collectAsStateWithLifecycle()
+    val resolvedGooglePhotoUrl = storedGooglePhotoUrl?.takeIf { it.isNotBlank() }
+        ?: currentUser?.photoUrl?.toString()?.takeIf { it.isNotBlank() }
     val greetingName = remember(rawProfileName, currentUser) {
         ProfileManager.resolveDisplayName(
             rawProfileName = rawProfileName,
@@ -338,7 +343,10 @@ fun GrandGConsoleScreen(
                     isHapticEnabled = isHapticEnabled,
                     palette = palette,
                     onBack = onNavigateBack,
-                    onOpenSettings = { showSettingsDrawer = true }
+                    onOpenSettings = { showSettingsDrawer = true },
+                    equippedAvatar = equippedAvatar,
+                    googlePhotoUrl = resolvedGooglePhotoUrl,
+                    useGoogleAccountPhoto = useGoogleAccountPhoto
                 )
             },
             bottomBar = {

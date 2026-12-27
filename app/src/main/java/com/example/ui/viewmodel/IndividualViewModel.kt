@@ -383,6 +383,9 @@ class IndividualViewModel(
     )
     val sortOrder: StateFlow<SortOrder> = _sortOrder.asStateFlow()
 
+    internal val _isRecordsGridView = MutableStateFlow(securityPrefs.recordsIsGridView)
+    val isRecordsGridView: StateFlow<Boolean> = _isRecordsGridView.asStateFlow()
+
     val filteredIndividuals: StateFlow<List<Individual>> = combine(
         allIndividuals,
         _searchQuery,
@@ -955,6 +958,10 @@ class IndividualViewModel(
     fun setSortOrder(order: SortOrder) {
         _sortOrder.value = order
         securityPrefs.recordsSortOrderName = order.name
+    }
+    fun setRecordsGridView(isGrid: Boolean) {
+        _isRecordsGridView.value = isGrid
+        securityPrefs.recordsIsGridView = isGrid
     }
     fun selectStrikeIndividual(id: Long) { _selectedStrikeId.value = id }
     fun selectPersonA(id: Long) { _personAId.value = id }

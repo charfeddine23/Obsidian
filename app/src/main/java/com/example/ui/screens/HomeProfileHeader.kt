@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.MeetingRoom
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.CloudOff
@@ -59,6 +60,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.res.stringResource
+import com.example.R
 import com.example.data.deviations.DeviationsManager
 import com.example.data.profile.AvatarItem
 import com.example.data.profile.TitleItem
@@ -112,7 +115,8 @@ internal fun HomeProfileHeader(
     equippedTitleStrikerName: String? = null,
     equippedFrameTitle: TitleItem = equippedTitle,
     flameScore: Double = 0.0,
-    onReturnToWorkflows: (() -> Unit)? = null
+    onReturnToWorkflows: (() -> Unit)? = null,
+    onSignOut: (() -> Unit)? = null
 ) {
     val tealGlow = if (isDarkTheme) Color(0xFF2DD4BF) else Color(0xFF0D9488)
     val emeraldGlow = if (isDarkTheme) Color(0xFF14B88A) else Color(0xFF0E9B75)
@@ -184,42 +188,77 @@ internal fun HomeProfileHeader(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         // 1. Centered Large Circular Avatar (108.dp preserved) wrapped in active Title Avatar Frame
-        //    with optional small door icon at physical top-left to return to Workflows
+        //    with optional workflow door icon and red sign-out button stacked at physical top-left
         Box(
             modifier = Modifier.fillMaxWidth()
         ) {
-            if (onReturnToWorkflows != null) {
-                IconButton(
-                    onClick = onReturnToWorkflows,
+            if (onReturnToWorkflows != null || onSignOut != null) {
+                Column(
                     modifier = Modifier
                         .align(AbsoluteAlignment.TopLeft)
-                        .padding(start = 2.dp, top = 2.dp)
-                        .testTag("home_return_to_workflows_door_btn")
+                        .padding(start = 2.dp, top = 2.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (isDarkTheme) Color(0xCC141B22) else Color(0xE6FFFFFF)
-                            )
-                            .border(
-                                width = 1.dp,
-                                color = if (isDarkTheme) Color(0xFFF59E0B).copy(alpha = 0.35f) else palette.cardBorder,
-                                shape = CircleShape
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.MeetingRoom,
-                            contentDescription = when {
-                                isAr -> "العودة إلى مساحات العمل"
-                                isFr -> "Retour aux workflows"
-                                else -> "Return to Workflows"
-                            },
-                            tint = if (isDarkTheme) Color(0xFFF59E0B) else Color(0xFFB45309),
-                            modifier = Modifier.size(18.dp)
-                        )
+                    if (onReturnToWorkflows != null) {
+                        IconButton(
+                            onClick = onReturnToWorkflows,
+                            modifier = Modifier.testTag("home_return_to_workflows_door_btn")
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (isDarkTheme) Color(0xCC141B22) else Color(0xE6FFFFFF)
+                                    )
+                                    .border(
+                                        width = 1.dp,
+                                        color = if (isDarkTheme) Color(0xFFF59E0B).copy(alpha = 0.35f) else palette.cardBorder,
+                                        shape = CircleShape
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.MeetingRoom,
+                                    contentDescription = when {
+                                        isAr -> "العودة إلى مساحات العمل"
+                                        isFr -> "Retour aux workflows"
+                                        else -> "Return to Workflows"
+                                    },
+                                    tint = if (isDarkTheme) Color(0xFFF59E0B) else Color(0xFFB45309),
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    if (onSignOut != null) {
+                        IconButton(
+                            onClick = onSignOut,
+                            modifier = Modifier.testTag("home_sign_out_btn")
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        palette.crimsonAccent.copy(alpha = if (isDarkTheme) 0.18f else 0.10f)
+                                    )
+                                    .border(
+                                        width = 1.dp,
+                                        color = palette.crimsonAccent.copy(alpha = if (isDarkTheme) 0.55f else 0.42f),
+                                        shape = CircleShape
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.Logout,
+                                    contentDescription = stringResource(R.string.sign_out_btn),
+                                    tint = palette.crimsonAccent,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }

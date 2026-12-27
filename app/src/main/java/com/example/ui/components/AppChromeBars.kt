@@ -30,10 +30,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.Leaderboard
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material.icons.filled.Timeline
@@ -153,7 +155,7 @@ fun LiquidGlassTopBar(
     onDismissShieldDropdown: () -> Unit = {},
     onOpenProfile: () -> Unit,
     onOpenSettings: () -> Unit,
-    onLongPressProfile5s: () -> Unit = {},
+    onOpenLeaderboard: () -> Unit = {},
     onPullDownHeatmapDelta: ((Float) -> Unit)? = null,
     onPullDownHeatmapEnd: ((Float) -> Unit)? = null,
     currentLang: String = "ar",
@@ -163,6 +165,12 @@ fun LiquidGlassTopBar(
     val title = when (currentScreen) {
         AppScreen.HOME -> stringResource(R.string.nav_home)
         AppScreen.DASHBOARD -> stringResource(R.string.nav_dashboard)
+        AppScreen.RECORDS_DASHBOARD -> stringResource(R.string.records_dashboard_window_title)
+        AppScreen.TOP_LEADERBOARD -> when (currentLang) {
+            "ar" -> "أفضل 100 ضارب"
+            "fr" -> "Top 100"
+            else -> "Top 100"
+        }
         AppScreen.STRIKER_DETAIL -> stringResource(R.string.striker_profile_title)
         AppScreen.STRIKES_LOG -> when (currentLang) {
             "ar" -> "سجل السترايكات والتسجيلات"
@@ -300,7 +308,6 @@ fun LiquidGlassTopBar(
                         avatar = equippedAvatar,
                         title = com.example.data.profile.ProfileMasterInventory.NO_TITLE_PLACEHOLDER,
                         onClick = onOpenProfile,
-                        onLongClick5s = onLongPressProfile5s,
                         size = 40.dp
                     )
                     Spacer(modifier = Modifier.width(8.dp))
@@ -351,8 +358,57 @@ fun LiquidGlassTopBar(
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
+                    val isLeaderboardActive = currentScreen == AppScreen.TOP_LEADERBOARD
+                    val leaderboardGold = if (isDarkTheme) Color(0xFFFBBF24) else Color(0xFFB45309)
+                    Box(
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .clickable(
+                                role = androidx.compose.ui.semantics.Role.Button,
+                                onClick = onOpenLeaderboard
+                            )
+                            .testTag("top_bar_leaderboard_btn"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (isLeaderboardActive) {
+                                        leaderboardGold.copy(alpha = if (isDarkTheme) 0.24f else 0.16f)
+                                    } else {
+                                        if (isDarkTheme) Color(0xE8141B22) else palette.softSurface
+                                    }
+                                )
+                                .border(
+                                    width = if (isLeaderboardActive) 1.3.dp else 1.dp,
+                                    color = if (isLeaderboardActive) {
+                                        leaderboardGold.copy(alpha = 0.85f)
+                                    } else {
+                                        leaderboardGold.copy(alpha = if (isDarkTheme) 0.34f else 0.26f)
+                                    },
+                                    shape = CircleShape
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Leaderboard,
+                                contentDescription = when (currentLang) {
+                                    "ar" -> "لوحة أفضل 100 ضارب"
+                                    "fr" -> "Classement Top 100"
+                                    else -> "Top 100 Leaderboard"
+                                },
+                                tint = leaderboardGold,
+                                modifier = Modifier.size(19.dp)
+                            )
+                        }
+                    }
+
                     Box {
                         DynamicStreakShieldHeaderButton(
                             isShieldActive = isStreakShieldActive,

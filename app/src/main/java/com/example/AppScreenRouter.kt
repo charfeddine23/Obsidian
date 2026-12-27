@@ -29,6 +29,7 @@ import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.InventoryScreen
 import com.example.ui.screens.KnowledgeGraphScreen
 import com.example.ui.screens.ProfileScreen
+import com.example.ui.screens.RecordsDashboardScreen
 import com.example.ui.screens.RoadmapScreen
 import com.example.ui.screens.StrikeScreen
 import com.example.ui.screens.StrikerDetailScreen
@@ -36,6 +37,7 @@ import com.example.ui.screens.StrikerDetailTab
 import com.example.ui.screens.StrikerEditLocationsScreen
 import com.example.ui.screens.StrikesLogScreen
 import com.example.ui.screens.TasksScreen
+import com.example.ui.screens.TopLeaderboardScreen
 import com.example.ui.viewmodel.IndividualViewModel
 
 @Composable
@@ -48,6 +50,7 @@ internal fun AppScreenRouter(
     selectedStrikerDetailId: Long?,
     strikerDetailReturnScreen: AppScreen,
     strikerDetailInitialTab: StrikerDetailTab,
+    leaderboardReturnScreen: AppScreen = AppScreen.HOME,
     roadmapMainTab: Int,
     tasksHubTab: Int,
     isRecordsDashboardOpen: Boolean,
@@ -104,6 +107,7 @@ internal fun AppScreenRouter(
                 onOpenKnowledgeGraph = { onNavigateToScreen(AppScreen.KNOWLEDGE_GRAPH) },
                 onOpenProfile = { onNavigateToScreen(AppScreen.PROFILE) },
                 onReturnToWorkflows = onReturnToWorkflows,
+                onSignOut = onSignOut,
                 isDarkTheme = isDarkTheme
             )
 
@@ -125,6 +129,24 @@ internal fun AppScreenRouter(
                 isDashboardOpen = isRecordsDashboardOpen,
                 onOpenDashboard = onToggleRecordsDashboard,
                 onNavigateBack = { onNavigateToScreen(AppScreen.HOME) }
+            )
+
+            AppScreen.RECORDS_DASHBOARD -> RecordsDashboardScreen(
+                viewModel = viewModel,
+                onNavigateBack = { onNavigateToScreen(AppScreen.DASHBOARD) },
+                onOpenStrikerDetail = { personId ->
+                    onOpenStrikerDetail(personId, AppScreen.RECORDS_DASHBOARD, StrikerDetailTab.SPECS)
+                },
+                isDarkTheme = isDarkTheme
+            )
+
+            AppScreen.TOP_LEADERBOARD -> TopLeaderboardScreen(
+                viewModel = viewModel,
+                onNavigateBack = { onNavigateToScreen(leaderboardReturnScreen) },
+                onOpenStrikerDetail = { personId ->
+                    onOpenStrikerDetail(personId, AppScreen.TOP_LEADERBOARD, StrikerDetailTab.SPECS)
+                },
+                isDarkTheme = isDarkTheme
             )
 
             AppScreen.STRIKER_DETAIL -> if (!isNetworkOnline) {

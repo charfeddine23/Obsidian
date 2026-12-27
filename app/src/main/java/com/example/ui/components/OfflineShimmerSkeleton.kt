@@ -330,7 +330,7 @@ fun ProfileTelemetryShimmerSkeleton(
 }
 
 /**
- * Shimmer skeleton for the RecordsDashboardExpandablePanel when offline.
+ * Shimmer skeleton for the RecordsDashboardScreen when offline.
  */
 @Composable
 fun RecordsDashboardShimmerSkeleton(

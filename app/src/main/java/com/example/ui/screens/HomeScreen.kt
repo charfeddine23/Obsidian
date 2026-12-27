@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.CompareArrows
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.FormatListNumbered
@@ -48,6 +49,7 @@ import com.example.data.profile.ProfileManager
 import com.example.data.roadmap.RoadmapManager
 import com.example.data.roadmap.TaskPools
 import com.example.ui.components.HomeCardsShimmerSkeleton
+import com.example.ui.components.LuxuryGlassConfirmDialog
 import com.example.ui.map.MapStyleHelper
 import com.example.ui.map.isRobolectricRuntime
 import com.example.ui.theme.LocalAppDarkTheme
@@ -78,6 +80,7 @@ fun HomeScreen(
     onOpenKnowledgeGraph: () -> Unit = {},
     onOpenProfile: () -> Unit = {},
     onReturnToWorkflows: (() -> Unit)? = null,
+    onSignOut: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
     isDarkTheme: Boolean = LocalAppDarkTheme.current
 ) {
@@ -173,6 +176,7 @@ fun HomeScreen(
     val roseAccent = palette.crimsonAccent
 
     val scaffoldPadding = LocalScaffoldContentPadding.current
+    var showHomeSignOutConfirm by remember { mutableStateOf(false) }
 
     Box(
         modifier = modifier
@@ -227,7 +231,13 @@ fun HomeScreen(
                         HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                         onOpenRoadmap()
                     },
-                    onReturnToWorkflows = onReturnToWorkflows
+                    onReturnToWorkflows = onReturnToWorkflows,
+                    onSignOut = onSignOut?.let {
+                        {
+                            HapticHelper.triggerActionHaptic(context, isHapticEnabled)
+                            showHomeSignOutConfirm = true
+                        }
+                    }
                 )
             }
 
@@ -430,5 +440,39 @@ fun HomeScreen(
                 )
             }
         }
+    }
+
+    if (showHomeSignOutConfirm && onSignOut != null) {
+        val blockedOfflineMsg = stringResource(R.string.sign_out_blocked_offline)
+        LuxuryGlassConfirmDialog(
+            title = stringResource(R.string.sign_out_confirm_title),
+            message = if (isNetworkOnline) {
+                stringResource(R.string.sign_out_confirm_msg_wipe)
+            } else {
+                blockedOfflineMsg
+            },
+            confirmLabel = if (isNetworkOnline) {
+                stringResource(R.string.sign_out_retry_sync_btn)
+            } else {
+                stringResource(R.string.offline_profile_placeholder)
+            },
+            cancelLabel = stringResource(R.string.cancel),
+            icon = Icons.AutoMirrored.Filled.Logout,
+            isDestructive = true,
+            isDarkTheme = isDarkTheme,
+            useDialogWindow = true,
+            dialogTestTag = "home_sign_out_confirm_dialog",
+            confirmTestTag = "home_confirm_sign_out_btn",
+            cancelTestTag = "home_cancel_sign_out_btn",
+            onConfirm = {
+                if (!isNetworkOnline) {
+                    viewModel.notifyMessage(blockedOfflineMsg)
+                    return@LuxuryGlassConfirmDialog
+                }
+                showHomeSignOutConfirm = false
+                onSignOut()
+            },
+            onDismiss = { showHomeSignOutConfirm = false }
+        )
     }
 }

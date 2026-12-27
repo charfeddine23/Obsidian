@@ -44,7 +44,6 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.MoveToInbox
 import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -69,9 +68,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.profile.AvatarItem
+import com.example.data.profile.ProfileManager
 import com.example.data.workflow.GrandGConstants
 import com.example.data.workflow.LegacyMigrationReport
 import com.example.ui.components.LuxurySettingsMenuButton
+import com.example.ui.components.ObsidianAvatarMedia
 import com.example.ui.theme.EditorialProfilePalette
 import com.example.ui.theme.EditorialSectionCard
 import com.example.ui.theme.PlayfairDisplay
@@ -92,7 +95,10 @@ internal fun GrandMasterTopBar(
     isHapticEnabled: Boolean,
     palette: EditorialProfilePalette,
     onBack: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    equippedAvatar: AvatarItem = ProfileManager.equippedAvatar.collectAsStateWithLifecycle().value,
+    googlePhotoUrl: String? = ProfileManager.googlePhotoUrl.collectAsStateWithLifecycle().value,
+    useGoogleAccountPhoto: Boolean = ProfileManager.useGoogleAccountPhoto.collectAsStateWithLifecycle().value
 ) {
     val topBarShape = RoundedCornerShape(26.dp)
     val topBarRimBrush = rememberEditorialSpecularRimBrush(palette, isDarkTheme)
@@ -144,19 +150,20 @@ internal fun GrandMasterTopBar(
                         modifier = Modifier
                             .size(40.dp)
                             .clip(CircleShape)
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(Color(0xFFF59E0B), Color(0xFFB45309))
-                                )
-                            )
-                            .border(1.dp, Color(0xFFFDE68A).copy(alpha = 0.55f), CircleShape),
+                            .background(palette.sagePillBg)
+                            .border(1.dp, Color(0xFFFDE68A).copy(alpha = 0.55f), CircleShape)
+                            .testTag("grand_master_top_bar_avatar"),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.WorkspacePremium,
+                        ObsidianAvatarMedia(
+                            avatar = equippedAvatar,
+                            googlePhotoUrl = googlePhotoUrl,
+                            useGoogleAccountPhoto = useGoogleAccountPhoto,
                             contentDescription = "Workflows",
-                            tint = Color(0xFF1A1204),
-                            modifier = Modifier.size(22.dp)
+                            iconTint = if (isDarkTheme) Color(0xFFF59E0B) else Color(0xFFB45309),
+                            iconSize = 22.dp,
+                            modifier = Modifier.fillMaxSize(),
+                            photoTestTag = "grand_master_top_bar_google_photo"
                         )
                     }
                     Spacer(modifier = Modifier.width(8.dp))

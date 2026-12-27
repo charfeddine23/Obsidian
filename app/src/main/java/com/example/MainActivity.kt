@@ -79,6 +79,8 @@ import java.util.Locale
 enum class AppScreen {
     HOME,
     DASHBOARD,
+    RECORDS_DASHBOARD,
+    TOP_LEADERBOARD,
     STRIKER_DETAIL,
     STRIKES_LOG,
     STRIKER_EDIT_LOCATIONS,
