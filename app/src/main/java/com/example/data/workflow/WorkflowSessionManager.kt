@@ -75,6 +75,12 @@ object WorkflowSessionManager {
         return _state.value.activeWorkflowId.takeIf { it.isNotBlank() }
     }
 
+    fun hasVerifiedSession(context: Context): Boolean {
+        ensureLoaded(context)
+        val current = _state.value
+        return current.isVerifiedForSession && current.activeWorkflowId.isNotBlank()
+    }
+
     fun setPendingInviteCode(context: Context, code: String) {
         val normalized = GrandGConstants.normalizeAccessCode(code)
         ensureLoaded(context)

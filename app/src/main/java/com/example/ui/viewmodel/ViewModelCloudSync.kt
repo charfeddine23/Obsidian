@@ -245,6 +245,8 @@ internal suspend fun IndividualViewModel.wipeAllLocalDataAfterSignOutImpl() {
                 }
             }
             securityPrefs.clearAccountScopedPreferences()
+            runCatching { java.io.File(appCtx.cacheDir, "shared_qr").deleteRecursively() }
+            runCatching { java.io.File(appCtx.cacheDir, "updates").deleteRecursively() }
         }
         _selectedStrikeId.value = null
         _personAId.value = null

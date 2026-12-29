@@ -337,6 +337,7 @@ class WorkflowCloudService(private val appContext: Context) {
                         codeDoc(workflow.codeHash),
                         mapOf(
                             "isActive" to false,
+                            "claimedByUid" to "",
                             "claimedByEmail" to "",
                             "updatedAt" to FieldValue.serverTimestamp()
                         )
@@ -353,14 +354,15 @@ class WorkflowCloudService(private val appContext: Context) {
                         "updatedAt" to FieldValue.serverTimestamp()
                     )
                 )
-                batch.update(
-                    workflowDoc(workflow.workflowId),
-                    mapOf(
-                        "accessCode" to newCode,
-                        "codeHash" to newHash,
-                        "updatedAt" to FieldValue.serverTimestamp()
-                    )
+                val workflowUpdates = linkedMapOf<String, Any>(
+                    "accessCode" to newCode,
+                    "codeHash" to newHash,
+                    "updatedAt" to FieldValue.serverTimestamp()
                 )
+                if (unlinkExistingMembers) {
+                    workflowUpdates["memberCount"] = 0
+                }
+                batch.update(workflowDoc(workflow.workflowId), workflowUpdates)
                 awaitFirestoreTask(batch.commit())
                 Result.success(
                     workflow.copy(
@@ -502,8 +504,10 @@ class WorkflowCloudService(private val appContext: Context) {
         val wfRef = workflowDoc(workflow.workflowId)
         try {
             val refsToDelete = ArrayList<com.google.firebase.firestore.DocumentReference>()
-            val memberSnap = awaitFirestoreTask(wfRef.collection(COL_MEMBERS).get(Source.SERVER))
-            memberSnap.documents.forEach { refsToDelete.add(it.reference) }
+            listOf(COL_MEMBERS, COL_INDIVIDUALS, COL_STRIKE_EVENTS, COL_CLOUD_STATES).forEach { sub ->
+                val subSnap = awaitFirestoreTask(wfRef.collection(sub).get(Source.SERVER))
+                subSnap.documents.forEach { refsToDelete.add(it.reference) }
+            }
             if (workflow.codeHash.length == 64) {
                 refsToDelete.add(codeDoc(workflow.codeHash))
             }
@@ -576,7 +580,14 @@ class WorkflowCloudService(private val appContext: Context) {
         }
         val codeHash = GrandGConstants.hashAccessCode(normalized)
         try {
-            val lookupSnap = awaitFirestoreTask(codeDoc(codeHash).get(Source.SERVER))
+            val lookupSnap = try {
+                awaitFirestoreTask(codeDoc(codeHash).get(Source.SERVER))
+            } catch (e: com.google.firebase.firestore.FirebaseFirestoreException) {
+                if (e.code == com.google.firebase.firestore.FirebaseFirestoreException.Code.PERMISSION_DENIED) {
+                    return@withContext WorkflowJoinResult.Denied(alreadyClaimedMsg(lang))
+                }
+                throw e
+            }
             if (!lookupSnap.exists()) {
                 return@withContext WorkflowJoinResult.Denied(invalidCodeMsg(lang))
             }
@@ -592,7 +603,7 @@ class WorkflowCloudService(private val appContext: Context) {
 
             val mRef = memberDoc(workflowId, user.uid)
             val mSnap = awaitFirestoreTask(mRef.get(Source.SERVER))
-            if (!mSnap.exists()) {
+            val wfSnap = if (!mSnap.exists()) {
                 val batch = db.batch()
                 if (claimedByUid.isBlank()) {
                     val claimUpdate = linkedMapOf<String, Any>(
@@ -612,7 +623,12 @@ class WorkflowCloudService(private val appContext: Context) {
                     )
                 )
                 awaitFirestoreTask(batch.commit())
+                awaitFirestoreTask(workflowDoc(workflowId).get(Source.SERVER))
             } else {
+                val existingWfSnap = awaitFirestoreTask(workflowDoc(workflowId).get(Source.SERVER))
+                if (!existingWfSnap.exists() || existingWfSnap.getBoolean("isActive") != true) {
+                    return@withContext WorkflowJoinResult.Denied(frozenOrRevokedMsg(lang))
+                }
                 awaitFirestoreTask(
                     mRef.update(
                         buildMemberMap(
@@ -623,9 +639,9 @@ class WorkflowCloudService(private val appContext: Context) {
                         )
                     )
                 )
+                existingWfSnap
             }
 
-            val wfSnap = awaitFirestoreTask(workflowDoc(workflowId).get(Source.SERVER))
             if (!wfSnap.exists() || wfSnap.getBoolean("isActive") != true) {
                 return@withContext WorkflowJoinResult.Denied(frozenOrRevokedMsg(lang))
             }

@@ -503,7 +503,10 @@ fun LiquidGlassApp(
                     CompositionLocalProvider(LocalScaffoldContentPadding provides innerPadding) {
                         val hideOuterChromeBlur = currentScreen == AppScreen.KNOWLEDGE_GRAPH ||
                             currentScreen == AppScreen.GRAND_G_CONSOLE
-                        val topBlurHeight = if (hideOuterChromeBlur) {
+                        val hasDedicatedTopVeil = currentScreen == AppScreen.DASHBOARD ||
+                            currentScreen == AppScreen.RECORDS_DASHBOARD ||
+                            currentScreen == AppScreen.TOP_LEADERBOARD
+                        val topBlurHeight = if (hideOuterChromeBlur || hasDedicatedTopVeil) {
                             0.dp
                         } else {
                             innerPadding.calculateTopPadding() + 20.dp

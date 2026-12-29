@@ -296,6 +296,7 @@ object GoogleAuthManager {
 
     private fun enrichConfigMismatchDetail(context: Context, detail: String?): String {
         val base = detail?.trim().orEmpty()
+        if (!com.example.BuildConfig.DEBUG) return base
         val sha1 = readSigningSha1(context)
         val diag = if (!sha1.isNullOrBlank()) {
             "pkg=${context.packageName} | SHA-1=$sha1"
@@ -360,8 +361,13 @@ object GoogleAuthManager {
             "sha",
             "fingerprint",
             "28444",
-            "16:",
-            "10:",
+            "status code 10",
+            "status code 16",
+            "apiexception: 10",
+            "apiexception: 16",
+            "10: developer",
+            "16: developer",
+            "16: cannot",
             "reauth",
             "unable to get sync account",
             "cannot find",

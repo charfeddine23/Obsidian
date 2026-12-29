@@ -50,6 +50,11 @@ class IncomingCallReceiver : BroadcastReceiver() {
                 receiverScope.launch {
                     try {
                         val completed = withTimeoutOrNull(8_000L) {
+                            if (!com.example.data.workflow.WorkflowSessionManager.hasVerifiedSession(appContext)) {
+                                return@withTimeoutOrNull
+                            }
+                            val isLocked = com.example.data.local.SecurityPreferences(appContext)
+                                .isFingerprintLockEnabled
                             val db = AppDatabase.getDatabase(appContext)
                             val individualsWithPhone = db.individualDao().getIndividualsWithPhone()
 
@@ -58,8 +63,14 @@ class IncomingCallReceiver : BroadcastReceiver() {
                             }
 
                             if (matchedStriker != null) {
-                                com.example.data.flame.FlameManager.onContactCallDetected(appContext, matchedStriker.fullName)
-                                CallNotificationHelper.showStrikerCallNotification(appContext, matchedStriker)
+                                if (!isLocked) {
+                                    com.example.data.flame.FlameManager.onContactCallDetected(appContext, matchedStriker.fullName)
+                                }
+                                CallNotificationHelper.showStrikerCallNotification(
+                                    context = appContext,
+                                    individual = matchedStriker,
+                                    maskSensitiveDetails = isLocked
+                                )
                             }
                         }
                         if (completed == null) {

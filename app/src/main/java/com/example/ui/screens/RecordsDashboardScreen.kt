@@ -2,6 +2,11 @@ package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -141,6 +146,22 @@ fun RecordsDashboardScreen(
                 manualSelection = savedBgSelections[person.id]
             )
         }
+    }
+    val hasAnyTopThreeBg = remember(topThreeBackgrounds) {
+        topThreeBackgrounds.values.any { it != null }
+    }
+    val luxuryPhaseState = if (hasAnyTopThreeBg) {
+        rememberInfiniteTransition(label = "records_podium_bg_phase").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 12000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "records_podium_phase"
+        )
+    } else {
+        null
     }
 
     var showYearlyAnalytics by rememberSaveable { mutableStateOf(false) }
@@ -376,6 +397,7 @@ fun RecordsDashboardScreen(
                                 isDarkTheme = isDarkTheme,
                                 isAr = isAr,
                                 playerBackgrounds = topThreeBackgrounds,
+                                luxuryPhaseState = luxuryPhaseState,
                                 onLeaderClick = { personId ->
                                     HapticHelper.triggerActionHaptic(context, isHapticEnabled)
                                     onOpenStrikerDetail(personId)

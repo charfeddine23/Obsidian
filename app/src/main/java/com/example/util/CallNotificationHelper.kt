@@ -48,7 +48,11 @@ object CallNotificationHelper {
     /**
      * Displays a notification when an incoming call matches a registered individual.
      */
-    fun showStrikerCallNotification(context: Context, individual: Individual) {
+    fun showStrikerCallNotification(
+        context: Context,
+        individual: Individual,
+        maskSensitiveDetails: Boolean = false
+    ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS)
             != PackageManager.PERMISSION_GRANTED
@@ -65,7 +69,9 @@ object CallNotificationHelper {
 
         val launchIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            putExtra(EXTRA_NAV_INDIVIDUAL_ID, individual.id)
+            if (!maskSensitiveDetails) {
+                putExtra(EXTRA_NAV_INDIVIDUAL_ID, individual.id)
+            }
         }
 
         val pendingIntent = PendingIntent.getActivity(
@@ -75,13 +81,21 @@ object CallNotificationHelper {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val title = context.getString(R.string.striker_calling_title) + ": " + individual.fullName
-        val content = context.getString(
-            R.string.striker_calling_msg,
-            individual.fullName,
-            individual.boost.toString(),
-            individual.strikeCount
-        )
+        val title = if (maskSensitiveDetails) {
+            context.getString(R.string.striker_calling_title)
+        } else {
+            context.getString(R.string.striker_calling_title) + ": " + individual.fullName
+        }
+        val content = if (maskSensitiveDetails) {
+            context.getString(R.string.app_name)
+        } else {
+            context.getString(
+                R.string.striker_calling_msg,
+                individual.fullName,
+                individual.boost.toString(),
+                individual.strikeCount
+            )
+        }
 
         val publicNotification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_monochrome)
@@ -91,11 +105,15 @@ object CallNotificationHelper {
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .build()
 
-        val bigText = buildString {
-            append(content)
-            if (individual.phoneNumber.isNotBlank()) {
-                append("\nTel: ")
-                append(individual.phoneNumber)
+        val bigText = if (maskSensitiveDetails) {
+            content
+        } else {
+            buildString {
+                append(content)
+                if (individual.phoneNumber.isNotBlank()) {
+                    append("\nTel: ")
+                    append(individual.phoneNumber)
+                }
             }
         }
 

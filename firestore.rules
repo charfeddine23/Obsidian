@@ -488,7 +488,12 @@ service cloud.firestore {
     }
 
     match /workflow_codes/{codeHash} {
-      allow get: if isSignedIn();
+      allow get: if isGrandG() || (
+        isSignedIn() && (
+          isWorkflowCodeUnclaimed(resource.data) ||
+          resource.data.claimedByUid == request.auth.uid
+        )
+      );
       allow list: if false;
       allow create: if isGrandG() &&
         isValidId(codeHash) &&
@@ -530,8 +535,8 @@ service cloud.firestore {
       allow delete: if isGrandG() && workflowId != 'grand_g_master';
 
       match /members/{memberUid} {
-        allow get: if isGrandG() || isOwner(memberUid) || isWorkflowMember(workflowId);
-        allow list: if isGrandG() || isWorkflowMember(workflowId);
+        allow get: if isGrandG() || isOwner(memberUid);
+        allow list: if isGrandG();
         allow create: if isValidId(memberUid) &&
           isValidWorkflowMemberDoc(incoming(), memberUid) &&
           (

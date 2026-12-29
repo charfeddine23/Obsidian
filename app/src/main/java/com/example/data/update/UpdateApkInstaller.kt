@@ -16,7 +16,7 @@ import java.security.MessageDigest
 internal object UpdateApkInstaller {
 
     @Suppress("DEPRECATION")
-    private fun extractPackageCertSha1(info: PackageInfo?): String? {
+    private fun extractPackageCertSha256(info: PackageInfo?): String? {
         if (info == null) return null
         val certBytes = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             val signingInfo = info.signingInfo ?: return null
@@ -34,7 +34,7 @@ internal object UpdateApkInstaller {
             info.signatures?.firstOrNull()?.toByteArray()
         } ?: return null
         return runCatching {
-            MessageDigest.getInstance("SHA-1")
+            MessageDigest.getInstance("SHA-256")
                 .digest(certBytes)
                 .joinToString(":") { "%02X".format(it) }
         }.getOrNull()
@@ -61,7 +61,7 @@ internal object UpdateApkInstaller {
             val archiveInfo = pm.getPackageArchiveInfo(apkFile.absolutePath, flags)
                 ?: return@runCatching ApkCompatibility.InvalidPackage
             val apkPkg = archiveInfo.packageName.orEmpty()
-            if (apkPkg.isNotBlank() && apkPkg != context.packageName) {
+            if (apkPkg.isBlank() || apkPkg != context.packageName) {
                 return@runCatching ApkCompatibility.PackageMismatch(context.packageName, apkPkg)
             }
             val installedInfo = pm.getPackageInfo(context.packageName, flags)
@@ -70,10 +70,13 @@ internal object UpdateApkInstaller {
             if (apkCode in 1 until installedCode) {
                 return@runCatching ApkCompatibility.LowerVersionCode(installedCode, apkCode)
             }
-            val installedSha1 = extractPackageCertSha1(installedInfo)
-            val apkSha1 = extractPackageCertSha1(archiveInfo)
-            if (!installedSha1.isNullOrBlank() && !apkSha1.isNullOrBlank() && installedSha1 != apkSha1) {
-                return@runCatching ApkCompatibility.DifferentSignature(installedSha1, apkSha1)
+            val installedSha256 = extractPackageCertSha256(installedInfo)
+            val apkSha256 = extractPackageCertSha256(archiveInfo)
+            if (installedSha256.isNullOrBlank() || apkSha256.isNullOrBlank()) {
+                return@runCatching ApkCompatibility.InvalidPackage
+            }
+            if (installedSha256 != apkSha256) {
+                return@runCatching ApkCompatibility.DifferentSignature(installedSha256, apkSha256)
             }
             ApkCompatibility.Compatible
         }.getOrDefault(ApkCompatibility.InvalidPackage)

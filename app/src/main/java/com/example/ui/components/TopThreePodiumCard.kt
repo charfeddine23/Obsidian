@@ -427,9 +427,9 @@ private fun PodiumColumn(
                     .size(spec.avatarSize)
                     .clip(CircleShape)
                     .background(
-                        if (hasLuxuryBg) {
+                        if (playerBackground != null) {
                             Brush.verticalGradient(
-                                colors = listOf(playerBackground!!.palette.midTone, playerBackground.palette.deepBase)
+                                colors = listOf(playerBackground.palette.midTone, playerBackground.palette.deepBase)
                             )
                         } else {
                             Brush.verticalGradient(
@@ -453,7 +453,7 @@ private fun PodiumColumn(
                     fontSize = if (spec.rank == 1) 18.sp else 14.sp,
                     fontWeight = FontWeight.Bold,
                     fontFamily = PlayfairDisplay,
-                    color = if (hasLuxuryBg) playerBackground!!.palette.accentGlow else spec.primaryAccent
+                    color = playerBackground?.palette?.accentGlow ?: spec.primaryAccent
                 )
             }
 
@@ -527,7 +527,7 @@ private fun PodiumColumn(
                     brush = Brush.verticalGradient(
                         colors = listOf(
                             spec.rimColor.copy(alpha = if (hasLuxuryBg) 0.90f else 0.72f),
-                            if (hasLuxuryBg) playerBackground!!.palette.borderColor.copy(alpha = 0.45f) else Color.Transparent
+                            playerBackground?.palette?.borderColor?.copy(alpha = 0.45f) ?: Color.Transparent
                         )
                     ),
                     shape = pillarShape
@@ -571,7 +571,7 @@ private fun PodiumColumn(
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Text(
-                    text = "${person.totalScore.toInt()}",
+                    text = Individual.formatNumber(person.totalScore),
                     fontSize = if (spec.rank == 1) 18.sp else 14.sp,
                     fontWeight = FontWeight.Bold,
                     fontFamily = PlayfairDisplay,
@@ -592,11 +592,8 @@ private fun PodiumColumn(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
                         .background(
-                            if (hasLuxuryBg) {
-                                playerBackground!!.palette.deepBase.copy(alpha = 0.72f)
-                            } else {
-                                spec.primaryAccent.copy(alpha = if (isDarkTheme) 0.16f else 0.12f)
-                            }
+                            playerBackground?.palette?.deepBase?.copy(alpha = 0.72f)
+                                ?: spec.primaryAccent.copy(alpha = if (isDarkTheme) 0.16f else 0.12f)
                         )
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 ) {

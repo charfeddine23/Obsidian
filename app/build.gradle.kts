@@ -135,3 +135,48 @@ dependencies {
   "ksp"(libs.androidx.room.compiler)
   // "ksp"(libs.moshi.kotlin.codegen)
 }
+
+tasks.register("verifyMaxLineLimit") {
+  group = "verification"
+  description = "Fails if any Kotlin file exceeds 800 lines (or any legacy baseline file grows)."
+  val maxLines = 800
+  val rootDirFile = rootProject.projectDir
+  val srcDir = file("src")
+  val baselineFile = rootProject.file("config/max-line-limit-baseline.txt")
+  doLast {
+    val baseline = mutableMapOf<String, Int>()
+    if (baselineFile.exists()) {
+      baselineFile.readLines().forEach { raw ->
+        val line = raw.trim()
+        if (line.isNotEmpty() && !line.startsWith("#")) {
+          val parts = line.split("=")
+          if (parts.size == 2) {
+            parts[1].trim().toIntOrNull()?.let { limit -> baseline[parts[0].trim()] = limit }
+          }
+        }
+      }
+    }
+    val violations = mutableListOf<String>()
+    srcDir.walkTopDown()
+      .filter { it.isFile && it.extension == "kt" }
+      .sortedBy { it.path }
+      .forEach { ktFile ->
+        val relPath = ktFile.relativeTo(rootDirFile).invariantSeparatorsPath
+        val lineCount = ktFile.useLines { it.count() }
+        val allowed = baseline[relPath] ?: maxLines
+        if (lineCount > allowed) {
+          violations += if (baseline.containsKey(relPath)) {
+            "$relPath has $lineCount lines (baseline limit: $allowed, target: <= $maxLines)"
+          } else {
+            "$relPath has $lineCount lines (max allowed: $maxLines)"
+          }
+        }
+      }
+    if (violations.isNotEmpty()) {
+      throw GradleException(
+        "Max line limit ($maxLines lines) violated:\n" + violations.joinToString("\n") { " - $it" }
+      )
+    }
+    logger.lifecycle("verifyMaxLineLimit passed (max=$maxLines lines, baseline entries=${baseline.size}).")
+  }
+}

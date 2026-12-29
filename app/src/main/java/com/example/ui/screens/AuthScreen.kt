@@ -107,6 +107,12 @@ fun ObsidianAuthScreen(
     val msgPasswordsMismatch = stringResource(R.string.auth_passwords_mismatch)
     val msgEnterUsername = stringResource(R.string.auth_enter_username)
 
+    fun clearPasswords() {
+        loginPassword = ""
+        regPassword = ""
+        regConfirmPassword = ""
+    }
+
     fun clearBanner() {
         bannerMessage = null
     }
@@ -116,11 +122,13 @@ fun ObsidianAuthScreen(
         if (target == AuthPage.GUEST_MODE) {
             previousPageName = currentPage.name
         }
+        clearPasswords()
         clearBanner()
         currentPageName = target.name
     }
 
     fun navigateBack() {
+        clearPasswords()
         clearBanner()
         currentPageName = when (currentPage) {
             AuthPage.GUEST_MODE -> previousPage.name
@@ -326,6 +334,7 @@ fun ObsidianAuthScreen(
                                             bannerTone = AuthBannerTone.ERROR
                                             bannerMessage = msgFillFields
                                         } else {
+                                            loginPassword = ""
                                             bannerTone = AuthBannerTone.INFO
                                             bannerMessage = msgGoogleOnly
                                         }
@@ -366,6 +375,8 @@ fun ObsidianAuthScreen(
                                                 bannerMessage = msgPasswordsMismatch
                                             }
                                             else -> {
+                                                regPassword = ""
+                                                regConfirmPassword = ""
                                                 bannerTone = AuthBannerTone.INFO
                                                 bannerMessage = msgGoogleOnly
                                             }

@@ -130,8 +130,20 @@ object QrCodeHelper {
         val shareText = "$workflowName\nWorkflow Code:\n$accessCode"
         runCatching {
             if (qrBitmap != null) {
-                val shareDir = File(context.cacheDir, "shared_qr").apply { mkdirs() }
-                val file = File(shareDir, "workflow_qr_${accessCode.take(4)}.png")
+                val shareDir = File(context.cacheDir, "shared_qr").apply {
+                    mkdirs()
+                    listFiles()?.forEach { existing -> runCatching { existing.delete() } }
+                }
+                val safePrefix = accessCode
+                    .filter { it.isLetterOrDigit() }
+                    .take(4)
+                    .ifBlank { "code" }
+                val file = File(shareDir, "workflow_qr_$safePrefix.png")
+                val canonicalDir = shareDir.canonicalPath
+                val canonicalFile = file.canonicalPath
+                require(canonicalFile.startsWith(canonicalDir + File.separator)) {
+                    "Invalid QR cache path"
+                }
                 FileOutputStream(file).use { out ->
                     qrBitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
                 }
