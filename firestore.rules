@@ -487,6 +487,20 @@ service cloud.firestore {
         data.updatedAt is timestamp && data.updatedAt <= request.time;
     }
 
+    function isValidWorkflowAdminSecretDoc(data) {
+      return data.keys().hasAll([
+          'accessCode',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'accessCode',
+          'updatedAt'
+        ]) &&
+        data.accessCode is string &&
+        data.accessCode.size() <= 32 &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
     match /workflow_codes/{codeHash} {
       allow get: if isGrandG() || (
         isSignedIn() && (
@@ -556,10 +570,19 @@ service cloud.firestore {
             (workflowId == 'grand_g_master' && isGrandG()) ||
             (
               isOwner(memberUid) &&
+              isWorkflowActive(workflowId) &&
               incoming().role == existing().role &&
               incoming().joinedViaCodeHash == existing().joinedViaCodeHash
             )
           );
+        allow delete: if isGrandG();
+      }
+
+      match /admin_secrets/{secretId} {
+        allow get, list: if isGrandG();
+        allow create, update: if isGrandG() &&
+          secretId == 'access' &&
+          isValidWorkflowAdminSecretDoc(incoming());
         allow delete: if isGrandG();
       }
 

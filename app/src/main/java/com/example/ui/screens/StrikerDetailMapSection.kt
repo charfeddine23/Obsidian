@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import android.util.Log
 import android.view.ViewGroup
+import com.example.BuildConfig
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -37,6 +38,7 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -53,6 +55,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -120,9 +123,9 @@ internal fun ReadOnlyPersonLocationsMap(
     val textPrimary = editorialPalette.inkPrimary
     val firstStrikeDotColor = if (isDarkTheme) NeonAmber else DayOrange
 
-    val cyclePhase = key(focusedPointKey, focusFlashNonce) {
+    val cyclePhaseState: State<Float> = key(focusedPointKey, focusFlashNonce) {
         val infiniteBeaconTransition = rememberInfiniteTransition(label = "dossier_location_beacon")
-        val phase by infiniteBeaconTransition.animateFloat(
+        infiniteBeaconTransition.animateFloat(
             initialValue = 0f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
@@ -131,19 +134,8 @@ internal fun ReadOnlyPersonLocationsMap(
             ),
             label = "dossier_beacon_2s_cycle"
         )
-        phase
     }
-    val flashProgress = if (focusedPointKey != null && cyclePhase < 0.60f) {
-        FastOutSlowInEasing.transform((cyclePhase / 0.60f).coerceIn(0f, 1f))
-    } else {
-        0f
-    }
-    val breathingPhase = cyclePhase
-    val activeCorePop = if (flashProgress in 0.001f..0.999f) {
-        1f + 0.48f * kotlin.math.sin((flashProgress * Math.PI)).toFloat()
-    } else {
-        1f
-    }
+    val hasFocusedPoint = focusedPointKey != null
 
     Box(
         modifier = Modifier
@@ -307,7 +299,9 @@ internal fun ReadOnlyPersonLocationsMap(
                     val screenPt = try {
                         liveMap.projection.toScreenLocation(LatLng(pt.lat, pt.lng))
                     } catch (t: Throwable) {
-                        Log.d("StrikerDetailMap", "Projection unavailable", t)
+                        if (BuildConfig.DEBUG) {
+                            Log.d("StrikerDetailMap", "Projection unavailable", t)
+                        }
                         null
                     }
                     if (screenPt != null &&
@@ -337,8 +331,8 @@ internal fun ReadOnlyPersonLocationsMap(
                                 LuxuryLocationFlashBeacon(
                                     primaryColor = dotColor,
                                     secondaryAccent = secondaryFlashAccent,
-                                    flashProgress = flashProgress,
-                                    breathingPhase = breathingPhase,
+                                    cyclePhaseState = cyclePhaseState,
+                                    hasFocusedPoint = hasFocusedPoint,
                                     modifier = Modifier
                                         .requiredSize(116.dp)
                                         .testTag("readonly_map_focus_flash_${pt.key}")
@@ -353,7 +347,19 @@ internal fun ReadOnlyPersonLocationsMap(
                             }
                             Box(
                                 modifier = Modifier
-                                    .size((if (isFocused) 11.dp * activeCorePop else 9.dp))
+                                    .graphicsLayer {
+                                        if (isFocused) {
+                                            val p = computeBeaconFlashProgress(cyclePhaseState.value, hasFocusedPoint)
+                                            val pop = if (p in 0.001f..0.999f) {
+                                                1f + 0.48f * kotlin.math.sin((p * Math.PI)).toFloat()
+                                            } else {
+                                                1f
+                                            }
+                                            scaleX = pop
+                                            scaleY = pop
+                                        }
+                                    }
+                                    .size(if (isFocused) 11.dp else 9.dp)
                                     .clip(CircleShape)
                                     .background(dotColor)
                                     .border(1.5.dp, Color.White, CircleShape)
@@ -435,8 +441,8 @@ internal fun ReadOnlyPersonLocationsMap(
                             LuxuryLocationFlashBeacon(
                                 primaryColor = dotColor,
                                 secondaryAccent = secondaryFlashAccent,
-                                flashProgress = flashProgress,
-                                breathingPhase = breathingPhase,
+                                cyclePhaseState = cyclePhaseState,
+                                hasFocusedPoint = hasFocusedPoint,
                                 modifier = Modifier
                                     .requiredSize(116.dp)
                                     .testTag("readonly_map_focus_flash_${pt.key}")
@@ -444,7 +450,19 @@ internal fun ReadOnlyPersonLocationsMap(
                         }
                         Box(
                             modifier = Modifier
-                                .size(if (isFocused) 13.dp * activeCorePop else 10.dp)
+                                .graphicsLayer {
+                                    if (isFocused) {
+                                        val p = computeBeaconFlashProgress(cyclePhaseState.value, hasFocusedPoint)
+                                        val pop = if (p in 0.001f..0.999f) {
+                                            1f + 0.48f * kotlin.math.sin((p * Math.PI)).toFloat()
+                                        } else {
+                                            1f
+                                        }
+                                        scaleX = pop
+                                        scaleY = pop
+                                    }
+                                }
+                                .size(if (isFocused) 13.dp else 10.dp)
                                 .clip(CircleShape)
                                 .background(dotColor)
                                 .border(1.4.dp, Color.White, CircleShape)
@@ -620,16 +638,25 @@ internal fun ReadOnlyPersonLocationsMap(
     }
 }
 
+private fun computeBeaconFlashProgress(cyclePhase: Float, hasFocusedPoint: Boolean): Float =
+    if (hasFocusedPoint && cyclePhase < 0.60f) {
+        FastOutSlowInEasing.transform((cyclePhase / 0.60f).coerceIn(0f, 1f))
+    } else {
+        0f
+    }
+
 @Composable
 private fun LuxuryLocationFlashBeacon(
     primaryColor: Color,
     secondaryAccent: Color,
-    flashProgress: Float,
-    breathingPhase: Float,
+    cyclePhaseState: State<Float>,
+    hasFocusedPoint: Boolean,
     modifier: Modifier = Modifier
 ) {
     Canvas(modifier = modifier) {
         if (size.minDimension < 2f) return@Canvas
+        val breathingPhase = cyclePhaseState.value
+        val flashProgress = computeBeaconFlashProgress(breathingPhase, hasFocusedPoint)
         val center = Offset(size.width / 2f, size.height / 2f)
         val maxR = size.minDimension * 0.48f
 

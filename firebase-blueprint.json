@@ -319,7 +319,7 @@
         "workflowId": { "type": "string", "minLength": 1, "maxLength": 128 },
         "name": { "type": "string", "minLength": 1, "maxLength": 120 },
         "description": { "type": "string", "maxLength": 500 },
-        "accessCode": { "type": "string", "maxLength": 32 },
+        "accessCode": { "type": "string", "maxLength": 32, "description": "Cleared to empty string on public workflow doc; plaintext stored strictly in admin_secrets/access" },
         "codeHash": { "type": "string", "maxLength": 64 },
         "isActive": { "type": "boolean" },
         "isMaster": { "type": "boolean" },
@@ -330,6 +330,18 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["workflowId", "name", "description", "accessCode", "codeHash", "isActive", "isMaster", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "WorkflowAdminSecret": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "WorkflowAdminSecret",
+      "description": "Grand G admin-only subdocument storing the plaintext workflow access code isolated from members",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "accessCode": { "type": "string", "maxLength": 32 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["accessCode", "updatedAt"]
     },
     "WorkflowCode": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -392,6 +404,10 @@
     "/workflows/{workflowId}": {
       "schema": { "$ref": "#/entities/Workflow" },
       "description": "Grand G isolated workflows (master and child)"
+    },
+    "/workflows/{workflowId}/admin_secrets/{secretId}": {
+      "schema": { "$ref": "#/entities/WorkflowAdminSecret" },
+      "description": "Grand G admin-only isolated secrets (e.g. access code)"
     },
     "/workflows/{workflowId}/members/{memberUid}": {
       "schema": { "$ref": "#/entities/WorkflowMember" },

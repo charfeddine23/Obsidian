@@ -1,160 +1,63 @@
 package com.example.ui.screens
 
 import android.Manifest
-import android.content.Context
-import android.graphics.PointF
-import android.graphics.RectF
 import android.view.ViewGroup
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AddLocationAlt
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material.icons.filled.MyLocation
-import androidx.compose.material.icons.filled.NearMe
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.ViewInAr
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
-import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.model.Individual
-import com.example.data.model.StrikeEvent
-import com.example.ui.components.ElevatedSwipeUpBeaconPill
-import com.example.ui.components.FirstStrikeLocationPickerDialog
-import com.example.ui.components.GlassTypeBadge
+import com.example.ui.components.HeatmapOfflineShimmerOverlay
 import com.example.ui.components.hasLocationPermission
 import com.example.ui.components.resolveBestLocation
 import com.example.ui.map.FirstStrikeHotspot
-import com.example.ui.map.HeatmapDisplayMode
-import com.example.ui.map.HottestRegionTarget
 import com.example.ui.map.MapStyleHelper
 import com.example.ui.map.MapVisualTheme
 import com.example.ui.map.MappedStrikePoint
 import com.example.ui.map.isRobolectricRuntime
-import androidx.compose.foundation.layout.sizeIn
-import androidx.compose.ui.semantics.Role
 import com.example.ui.theme.LocalAppDarkTheme
-import com.example.ui.theme.PlayfairDisplay
-import com.example.ui.theme.PlusJakartaSans
 import com.example.ui.theme.rememberEditorialProfilePalette
 import com.example.ui.viewmodel.IndividualViewModel
-import kotlin.math.abs
-import kotlin.math.roundToInt
-import kotlinx.coroutines.launch
+import java.util.Locale
+import kotlinx.coroutines.delay
 import org.maplibre.android.camera.CameraPosition
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.MapLibreMap
-import org.maplibre.android.maps.MapView
-import org.maplibre.android.maps.Style
 
-private enum class HeatmapStrikeKindFilter {
+internal enum class HeatmapStrikeKindFilter {
     ALL,
     FIRST_ONLY,
     ROUTINE_ONLY
 }
 
 private fun normalizeIndividualType(raw: String): String =
-    raw.trim().uppercase(java.util.Locale.US)
+    raw.trim().uppercase(Locale.US)
 
 @Composable
 fun FirstStrikeHeatmapScreen(
@@ -292,6 +195,13 @@ fun FirstStrikeHeatmapScreen(
     val mapLibreRef = activeController.mapLibreMap
     val loadedStyleRef = activeController.loadedStyle
 
+    val clearPopupSelection = {
+        selectedHotspot = null
+        selectedStrikePoint = null
+        selectedAnchorLatLng = null
+        selectedAnchorFallbackPx = null
+    }
+
     val requestLocationAndAnimate = {
         if (hasLocationPermission(context)) {
             resolveBestLocation(context) { lat, lng ->
@@ -341,17 +251,15 @@ fun FirstStrikeHeatmapScreen(
         }
     }
 
-    // Offline/timeout watchdog: if remote tile style stalls > 4s, switch to embedded offline style so markers & hot zones appear reliably
     LaunchedEffect(mapLibreRef, loadedStyleRef) {
         if (mapLibreRef != null && loadedStyleRef == null && !activeController.fallbackStyleApplied) {
-            kotlinx.coroutines.delay(4000L)
+            delay(4000L)
             if (activeController.loadedStyle == null && !activeController.fallbackStyleApplied) {
                 activeController.applyFallbackOfflineStyleIfNeeded()
             }
         }
     }
 
-    // Keep MapLibre style synced with layer toggles & Room geospatial data (including on every re-mount)
     LaunchedEffect(
         mapLibreRef,
         loadedStyleRef,
@@ -394,19 +302,16 @@ fun FirstStrikeHeatmapScreen(
         }
     }
 
-    // Flush TextureView once the Home->Heatmap curtain settles without nudging the camera
     LaunchedEffect(isCurtainFullyOpen, mapLibreRef, loadedStyleRef) {
         if (isCurtainFullyOpen && mapLibreRef != null && loadedStyleRef != null) {
             activeController.requestImmediateHotspotSync(forceCameraRefresh = false)
         }
     }
 
-    // Center the camera on the hottest region once style & hotspots are ready (without canceling on jitter)
     LaunchedEffect(mapLibreRef, loadedStyleRef, hottestRegion) {
         val map = mapLibreRef ?: return@LaunchedEffect
-        val style = loadedStyleRef ?: return@LaunchedEffect
         val target = hottestRegion ?: return@LaunchedEffect
-        if (!activeController.hasAutoFramed && !activeController.hasUserInteracted) {
+        if (loadedStyleRef != null && !activeController.hasAutoFramed && !activeController.hasUserInteracted) {
             MapStyleHelper.animateCameraTo(
                 mapLibreMap = map,
                 lat = target.lat,
@@ -434,7 +339,6 @@ fun FirstStrikeHeatmapScreen(
         }
     }
 
-    // Re-frame camera cleanly whenever the user switches category/kind filters so offscreen types appear immediately
     LaunchedEffect(filterCameraFitNonce, mapLibreRef, loadedStyleRef) {
         if (filterCameraFitNonce <= 0) return@LaunchedEffect
         val map = mapLibreRef ?: return@LaunchedEffect
@@ -465,7 +369,6 @@ fun FirstStrikeHeatmapScreen(
     val accentCyan = palette.inkPrimary
     val mapAmber = palette.amberAccent
     val mapEmerald = palette.verifiedEmerald
-    val mapViolet = palette.sagePillText
     val textPrimary = palette.inkPrimary
     val textSecondary = palette.inkSecondary
 
@@ -479,7 +382,6 @@ fun FirstStrikeHeatmapScreen(
         val containerHeightPx = constraints.maxHeight.toFloat().coerceAtLeast(1f)
         val screenMaxHeight = maxHeight
 
-        // 1. Full-Viewport MapLibre Native Canvas (Robolectric-safe fallback on JVM tests)
         if (!isRobolectricRuntime()) {
             if (hostMapViewInternally) {
                 val mapView = remember(activeController) { activeController.getOrCreateMapView() }
@@ -531,15 +433,10 @@ fun FirstStrikeHeatmapScreen(
                         lifecycleOwner.lifecycle.removeObserver(observer)
                         activeController.onStrikeTapped = null
                         activeController.onHotspotTapped = null
-                        if (ownsController) {
-                            activeController.destroy()
-                        } else {
-                            activeController.pauseForHiddenCurtain()
-                        }
+                        if (ownsController) activeController.destroy() else activeController.pauseForHiddenCurtain()
                     }
                 }
             } else {
-                // MapView is hosted persistently by LiquidGlassApp so TextureView is never detached during Map <-> Home transitions.
                 DisposableEffect(activeController) {
                     activeController.onStrikeTapped = { strikePoint, hotspot, screenPt ->
                         selectedStrikePoint = strikePoint
@@ -562,1165 +459,184 @@ fun FirstStrikeHeatmapScreen(
                 }
             }
         } else {
-            // High-craft static dark/light tactical canvas preview for Robolectric JVM environment
-            Box(modifier = Modifier.fillMaxSize()) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    drawRect(if (isMapDark) Color(0xFF0F172A) else Color(0xFFF8F9FA))
-                    // Simulated water & grid contours
-                    drawRect(
-                        color = if (isMapDark) Color(0xFF0E1626) else Color(0xFFAADAFF),
-                        topLeft = Offset(0f, 0f),
-                        size = androidx.compose.ui.geometry.Size(size.width, size.height * 0.25f)
-                    )
-                    // Draw crisp static translucent Hot Zones (Blue -> Cyan -> Lime Green -> thin Yellow/Orange -> broad Coral-Red plateau)
-                    // and First Strikes strictly as a tight luxurious Obsidian-Gold point glow (no First-Strike heatmap blob)
-                    hotspots.forEachIndexed { idx, hotspot ->
-                        val cx = size.width * (0.28f + ((idx * 0.21f) % 0.48f))
-                        val cy = size.height * (0.38f + ((idx * 0.14f) % 0.28f))
-                        if (hotspot.hasRoutineStrikes && displayMode != HeatmapDisplayMode.CLUSTER_PINS) {
-                            val outerRadius = 78.dp.toPx()
-                            drawCircle(
-                                brush = Brush.radialGradient(
-                                    0.00f to Color(0xFFFF5A4E).copy(alpha = 0.86f),
-                                    0.18f to Color(0xFFEF4444).copy(alpha = 0.82f),
-                                    0.32f to Color(0xFFFB923C).copy(alpha = 0.76f),
-                                    0.44f to Color(0xFFFDE047).copy(alpha = 0.72f),
-                                    0.58f to Color(0xFF4ADE80).copy(alpha = 0.62f),
-                                    0.74f to Color(0xFF22D3EE).copy(alpha = 0.46f),
-                                    0.88f to Color(0xFF3B82F6).copy(alpha = 0.24f),
-                                    1.00f to Color.Transparent,
-                                    center = Offset(cx, cy),
-                                    radius = outerRadius
-                                ),
-                                radius = outerRadius,
-                                center = Offset(cx, cy)
-                            )
-                        }
-                        if (hotspot.hasFirstStrikes) {
-                            // Subtle, tight ambient gold shimmer around the luxurious First Strike point only
-                            val pointAuraRadius = 18.dp.toPx()
-                            drawCircle(
-                                brush = Brush.radialGradient(
-                                    0.00f to Color(0xFFF59E0B).copy(alpha = 0.34f),
-                                    0.65f to Color(0xFFF59E0B).copy(alpha = 0.12f),
-                                    1.00f to Color.Transparent,
-                                    center = Offset(cx, cy),
-                                    radius = pointAuraRadius
-                                ),
-                                radius = pointAuraRadius,
-                                center = Offset(cx, cy)
-                            )
-                        }
-                    }
+            HeatmapRobolectricPreview(
+                isMapDark = isMapDark,
+                hotspots = hotspots,
+                displayMode = displayMode,
+                rootLayoutCoords = rootLayoutCoords,
+                onHotspotSelected = { hotspot, firstPt, anchorLatLng, anchorFallbackPx ->
+                    selectedStrikePoint = firstPt
+                    selectedHotspot = hotspot
+                    selectedAnchorLatLng = anchorLatLng
+                    selectedAnchorFallbackPx = anchorFallbackPx
                 }
-
-                // Tappable hotspot indicators in Robolectric preview
-                hotspots.forEachIndexed { idx, hotspot ->
-                    val isRoutineOnly = hotspot.hasRoutineStrikes && !hotspot.hasFirstStrikes
-                    var markerCoords by remember(hotspot.id) { mutableStateOf<LayoutCoordinates?>(null) }
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .padding(
-                                start = ((idx % 3) * 32).dp,
-                                top = ((idx / 3) * 32).dp
-                            )
-                            .size(48.dp)
-                            .clip(CircleShape)
-                            .onGloballyPositioned { markerCoords = it }
-                            .semantics { contentDescription = hotspot.placeName }
-                            .clickable {
-                                val firstPt = hotspot.points.firstOrNull()
-                                selectedStrikePoint = firstPt
-                                selectedHotspot = hotspot
-                                selectedAnchorLatLng = (firstPt?.lat ?: hotspot.lat) to (firstPt?.lng ?: hotspot.lng)
-                                selectedAnchorFallbackPx = rootLayoutCoords?.let { root ->
-                                    markerCoords?.let { marker ->
-                                        root.localPositionOf(
-                                            marker,
-                                            Offset(marker.size.width / 2f, marker.size.height / 2f)
-                                        )
-                                    }
-                                }
-                            }
-                            .testTag("heatmap_hotspot_marker_${hotspot.id}"),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (!isRoutineOnly) {
-                            // Luxurious multi-layered Obsidian-Gold jewel dot for First Strike
-                            Box(
-                                modifier = Modifier
-                                    .size(20.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(0xFF0B1221))
-                                    .border(2.4.dp, Color(0xFFFBBF24), CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(6.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(0xFFFFFBEB))
-                                )
-                            }
-                        } else {
-                            // Routine pin dot inside thermal cloud
-                            Box(
-                                modifier = Modifier
-                                    .size(16.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(0xFFEF4444))
-                                    .border(1.8.dp, Color.White, CircleShape)
-                            )
-                        }
-                    }
-                }
-            }
+            )
         }
 
-        // 2. Floating Top Overlay Buttons (Search Individuals on Left, Filter Strip)
-        Row(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.statusBars)
-                .padding(top = 12.dp, start = 14.dp, end = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            // Left: Floating Editorial People Search & Pin Button
-            IconButton(
-                onClick = {
-                    showPeopleSearchMenu = !showPeopleSearchMenu
-                    if (showPeopleSearchMenu) showLayersMenu = false
-                },
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .size(48.dp)
-                    .mapGlassOrStandardSurface(
-                        shape = CircleShape,
-                        accentColor = accentCyan,
-                        isMapDark = isMapDark,
-                        isButton = true,
-                        cornerRadiusOverrideDp = 24.dp,
-                        selected = showPeopleSearchMenu
-                    )
-                    .testTag("heatmap_search_btn")
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Search,
-                    contentDescription = when {
-                        isAr -> "البحث عن الأفراد وتعيين الموقع"
-                        isFr -> "Rechercher et localiser"
-                        else -> "Search & Pin Individuals"
-                    },
-                    tint = if (showPeopleSearchMenu) palette.ctaContent else palette.inkPrimary,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
+        HeatmapTopBarAndFilters(
+            showPeopleSearchMenu = showPeopleSearchMenu,
+            onToggleSearch = {
+                showPeopleSearchMenu = !showPeopleSearchMenu
+                if (showPeopleSearchMenu) showLayersMenu = false
+            },
+            selectedStrikeKindFilter = selectedStrikeKindFilter,
+            selectedTypeFilter = selectedTypeFilter,
+            availableTypeFilters = availableTypeFilters,
+            onSelectAll = {
+                selectedStrikeKindFilter = HeatmapStrikeKindFilter.ALL
+                selectedTypeFilter = "ALL"
+                clearPopupSelection()
+                filterCameraFitNonce++
+            },
+            onToggleFirstOnly = {
+                selectedStrikeKindFilter = if (selectedStrikeKindFilter == HeatmapStrikeKindFilter.FIRST_ONLY) {
+                    HeatmapStrikeKindFilter.ALL
+                } else {
+                    HeatmapStrikeKindFilter.FIRST_ONLY
+                }
+                clearPopupSelection()
+                filterCameraFitNonce++
+            },
+            onToggleRoutineOnly = {
+                selectedStrikeKindFilter = if (selectedStrikeKindFilter == HeatmapStrikeKindFilter.ROUTINE_ONLY) {
+                    HeatmapStrikeKindFilter.ALL
+                } else {
+                    HeatmapStrikeKindFilter.ROUTINE_ONLY
+                }
+                clearPopupSelection()
+                filterCameraFitNonce++
+            },
+            onToggleType = { typeCode ->
+                selectedTypeFilter = if (selectedTypeFilter == typeCode) "ALL" else typeCode
+                clearPopupSelection()
+                filterCameraFitNonce++
+            },
+            palette = palette,
+            accentCyan = accentCyan,
+            mapAmber = mapAmber,
+            mapEmerald = mapEmerald,
+            textPrimary = textPrimary,
+            isMapDark = isMapDark,
+            isAr = isAr,
+            isFr = isFr,
+            modifier = Modifier.align(Alignment.TopCenter)
+        )
 
-            // Center: Slim Floating Filter Strip (Strike Kind + Person Type)
-            LazyRow(
-                modifier = Modifier
-                    .weight(1f)
-                    .testTag("heatmap_filter_strip"),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                item {
-                    val allSelected = selectedStrikeKindFilter == HeatmapStrikeKindFilter.ALL && selectedTypeFilter == "ALL"
-                    HeatmapFilterPill(
-                        label = when {
-                            isAr -> "الكل"
-                            isFr -> "Tout"
-                            else -> "All"
-                        },
-                        selected = allSelected,
-                        accent = accentCyan,
-                        isDark = isMapDark,
-                        textPrimary = textPrimary,
-                        onClick = {
-                            selectedStrikeKindFilter = HeatmapStrikeKindFilter.ALL
-                            selectedTypeFilter = "ALL"
-                            selectedHotspot = null
-                            selectedStrikePoint = null
-                            selectedAnchorLatLng = null
-                            filterCameraFitNonce++
-                        },
-                        testTag = "heatmap_filter_all"
-                    )
-                }
-                item {
-                    HeatmapFilterPill(
-                        label = when {
-                            isAr -> "الأولى"
-                            isFr -> "1ère"
-                            else -> "First"
-                        },
-                        selected = selectedStrikeKindFilter == HeatmapStrikeKindFilter.FIRST_ONLY,
-                        accent = mapAmber,
-                        isDark = isMapDark,
-                        textPrimary = textPrimary,
-                        onClick = {
-                            selectedStrikeKindFilter = if (selectedStrikeKindFilter == HeatmapStrikeKindFilter.FIRST_ONLY) {
-                                HeatmapStrikeKindFilter.ALL
-                            } else {
-                                HeatmapStrikeKindFilter.FIRST_ONLY
-                            }
-                            selectedHotspot = null
-                            selectedStrikePoint = null
-                            selectedAnchorLatLng = null
-                            filterCameraFitNonce++
-                        },
-                        testTag = "heatmap_filter_first"
-                    )
-                }
-                item {
-                    HeatmapFilterPill(
-                        label = when {
-                            isAr -> "روتيني"
-                            isFr -> "Routine"
-                            else -> "Routine"
-                        },
-                        selected = selectedStrikeKindFilter == HeatmapStrikeKindFilter.ROUTINE_ONLY,
-                        accent = Color(0xFFEF4444),
-                        isDark = isMapDark,
-                        textPrimary = textPrimary,
-                        onClick = {
-                            selectedStrikeKindFilter = if (selectedStrikeKindFilter == HeatmapStrikeKindFilter.ROUTINE_ONLY) {
-                                HeatmapStrikeKindFilter.ALL
-                            } else {
-                                HeatmapStrikeKindFilter.ROUTINE_ONLY
-                            }
-                            selectedHotspot = null
-                            selectedStrikePoint = null
-                            selectedAnchorLatLng = null
-                            filterCameraFitNonce++
-                        },
-                        testTag = "heatmap_filter_routine"
-                    )
-                }
-                items(availableTypeFilters) { typeCode ->
-                    HeatmapFilterPill(
-                        label = typeCode,
-                        selected = selectedTypeFilter == typeCode,
-                        accent = mapEmerald,
-                        isDark = isMapDark,
-                        textPrimary = textPrimary,
-                        onClick = {
-                            selectedTypeFilter = if (selectedTypeFilter == typeCode) "ALL" else typeCode
-                            selectedHotspot = null
-                            selectedStrikePoint = null
-                            selectedAnchorLatLng = null
-                            filterCameraFitNonce++
-                        },
-                        testTag = "heatmap_filter_type_$typeCode"
-                    )
-                }
-            }
-        }
-
-        // 2b. Floating Editorial People Search & Location Assignment Panel
-        AnimatedVisibility(
+        HeatmapPeopleSearchPanel(
             visible = showPeopleSearchMenu,
-            enter = fadeIn(tween(180)) + expandVertically(expandFrom = Alignment.Top) + scaleIn(initialScale = 0.94f),
-            exit = fadeOut(tween(140)) + shrinkVertically(shrinkTowards = Alignment.Top) + scaleOut(targetScale = 0.94f),
+            allIndividuals = allIndividuals,
+            filteredIndividuals = filteredIndividuals,
+            mappedPointsByPersonId = mappedPointsByPersonId,
+            personSearchQuery = personSearchQuery,
+            onSearchQueryChange = { personSearchQuery = it },
+            focusedStrikePerson = focusedStrikePerson,
+            focusedStrikePoint = focusedStrikePoint,
+            activeController = activeController,
+            mapLibreRef = mapLibreRef,
+            screenMaxHeight = screenMaxHeight,
+            palette = palette,
+            accentCyan = accentCyan,
+            mapAmber = mapAmber,
+            textPrimary = textPrimary,
+            textSecondary = textSecondary,
+            isMapDark = isMapDark,
+            isAr = isAr,
+            isFr = isFr,
+            onDismiss = { showPeopleSearchMenu = false },
+            onAssignLocation = { personForLocationPicker = it },
             modifier = Modifier
                 .align(Alignment.TopStart)
                 .windowInsetsPadding(WindowInsets.statusBars)
                 .padding(top = 74.dp, start = 14.dp, end = 14.dp)
-        ) {
-            Column(
-                modifier = Modifier
-                    .widthIn(max = 316.dp)
-                    .fillMaxWidth()
-                    .mapGlassOrStandardSurface(
-                        accentColor = accentCyan,
-                        isMapDark = isMapDark,
-                        isButton = false,
-                        fallbackCornerDp = 24.dp
-                    )
-                    .padding(14.dp)
-                    .testTag("heatmap_all_strikes_panel"),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = null,
-                            tint = palette.inkPrimary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = when {
-                                isAr -> "البحث عن الأفراد (${allIndividuals.size})"
-                                isFr -> "Rechercher individus (${allIndividuals.size})"
-                                else -> "Search Individuals (${allIndividuals.size})"
-                            },
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = PlayfairDisplay,
-                            color = textPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    IconButton(
-                        onClick = { showPeopleSearchMenu = false },
-                        modifier = Modifier.size(48.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(palette.softSurface)
-                                .border(1.dp, palette.cardBorder, CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = if (isAr) "إغلاق البحث" else "Close search",
-                                tint = palette.inkPrimary,
-                                modifier = Modifier.size(15.dp)
-                            )
-                        }
-                    }
-                }
-
-                if (allIndividuals.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(palette.softSurface)
-                            .border(1.dp, palette.cardBorder, RoundedCornerShape(16.dp))
-                            .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = null,
-                            tint = accentCyan,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Box(modifier = Modifier.weight(1f)) {
-                            if (personSearchQuery.isEmpty()) {
-                                Text(
-                                    text = when {
-                                        isAr -> "ابحث بالاسم أو النوع..."
-                                        isFr -> "Rechercher nom ou type..."
-                                        else -> "Search by name or type..."
-                                    },
-                                    fontSize = 11.sp,
-                                    color = textSecondary,
-                                    maxLines = 1
-                                )
-                            }
-                            BasicTextField(
-                                value = personSearchQuery,
-                                onValueChange = { personSearchQuery = it },
-                                singleLine = true,
-                                textStyle = TextStyle(
-                                    color = textPrimary,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Medium
-                                ),
-                                cursorBrush = SolidColor(accentCyan),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("heatmap_strikes_search_input")
-                            )
-                        }
-                        if (personSearchQuery.isNotEmpty()) {
-                            IconButton(
-                                onClick = { personSearchQuery = "" },
-                                modifier = Modifier.size(48.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = if (isAr) "مسح البحث" else "Clear search",
-                                    tint = textSecondary,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                if (filteredIndividuals.isEmpty()) {
-                    Text(
-                        text = when {
-                            allIndividuals.isEmpty() -> when {
-                                isAr -> "لا يوجد أفراد مسجلون بعد"
-                                isFr -> "Aucun individu enregistré"
-                                else -> "No individuals registered yet"
-                            }
-                            else -> when {
-                                isAr -> "لا توجد نتائج مطابقة"
-                                isFr -> "Aucun résultat correspondant"
-                                else -> "No matching individuals"
-                            }
-                        },
-                        fontSize = 11.5.sp,
-                        color = textSecondary,
-                        modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp)
-                    )
-                } else {
-                    val searchListMaxHeight = (screenMaxHeight - 340.dp).coerceIn(120.dp, 280.dp)
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(max = searchListMaxHeight),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        items(filteredIndividuals, key = { it.id }) { person ->
-                            val personPoints = mappedPointsByPersonId[person.id].orEmpty()
-                            val primaryPt = personPoints.firstOrNull()
-                            val targetLat = if (person.hasFirstStrikeLocation) person.firstStrikeLat else primaryPt?.lat
-                            val targetLng = if (person.hasFirstStrikeLocation) person.firstStrikeLng else primaryPt?.lng
-                            val hasPinnedLocation = targetLat != null && targetLng != null
-                            val isFocused = focusedStrikePerson?.id == person.id ||
-                                (focusedStrikePoint != null && focusedStrikePoint.individualId == person.id)
-                            val rowAccent = if (hasPinnedLocation) mapAmber else palette.sagePillText
-                            val placeLabel = when {
-                                person.firstStrikePlaceName.isNotBlank() -> person.firstStrikePlaceName
-                                primaryPt?.placeName?.isNotBlank() == true -> primaryPt.placeName
-                                hasPinnedLocation -> String.format(java.util.Locale.US, "%.4f, %.4f", targetLat, targetLng)
-                                isAr -> "بدون موقع — اضغط لتعيين الموقع"
-                                isFr -> "Sans position — appuyez pour placer"
-                                else -> "No location — tap to set pin"
-                            }
-
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(palette.softSurface)
-                                    .border(
-                                        width = if (isFocused) 1.5.dp else 1.dp,
-                                        color = if (isFocused) palette.inkPrimary else palette.cardBorder,
-                                        shape = RoundedCornerShape(16.dp)
-                                    )
-                                    .clickable {
-                                        if (targetLat != null && targetLng != null) {
-                                            activeController.hasAutoFramed = true
-                                            activeController.focusedStrikePoint = primaryPt
-                                            activeController.focusedStrikePerson = person
-                                            showPeopleSearchMenu = false
-                                            mapLibreRef?.let { map ->
-                                                MapStyleHelper.animateCameraTo(
-                                                    mapLibreMap = map,
-                                                    lat = targetLat,
-                                                    lng = targetLng,
-                                                    zoom = 16.0,
-                                                    durationMs = 850
-                                                )
-                                            }
-                                        } else {
-                                            personForLocationPicker = person
-                                        }
-                                    }
-                                    .minimumInteractiveComponentSize()
-                                    .padding(start = 10.dp, end = 6.dp, top = 6.dp, bottom = 6.dp)
-                                    .testTag("heatmap_strike_list_item_${person.id}"),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(32.dp)
-                                            .clip(CircleShape)
-                                            .background(palette.sagePillBg)
-                                            .border(1.dp, palette.cardBorder, CircleShape),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = if (hasPinnedLocation) Icons.Default.LocationOn else Icons.Default.AddLocationAlt,
-                                            contentDescription = null,
-                                            tint = rowAccent,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                        ) {
-                                            Text(
-                                                text = person.fullName,
-                                                fontSize = 13.5.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                fontFamily = PlayfairDisplay,
-                                                color = textPrimary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.weight(1f, fill = false)
-                                            )
-                                            GlassTypeBadge(type = person.type, darkTheme = isMapDark)
-                                        }
-                                        Text(
-                                            text = if (isAr) {
-                                                "$placeLabel • ${person.strikeCount} ضربة"
-                                            } else {
-                                                "$placeLabel • ${person.strikeCount}x"
-                                            },
-                                            fontSize = 10.5.sp,
-                                            fontFamily = PlusJakartaSans,
-                                            color = if (isFocused) palette.inkPrimary else textSecondary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    if (hasPinnedLocation) {
-                                        Icon(
-                                            imageVector = Icons.Default.NearMe,
-                                            contentDescription = when {
-                                                isAr -> "الانتقال إلى الموقع"
-                                                isFr -> "Aller à l'emplacement"
-                                                else -> "Go to location"
-                                            },
-                                            tint = palette.inkPrimary,
-                                            modifier = Modifier.size(15.dp)
-                                        )
-                                    }
-                                    IconButton(
-                                        onClick = { personForLocationPicker = person },
-                                        modifier = Modifier
-                                            .size(48.dp)
-                                            .testTag("heatmap_assign_location_btn_${person.id}")
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(36.dp)
-                                                .clip(CircleShape)
-                                                .background(palette.cardBackground)
-                                                .border(1.dp, palette.cardBorder, CircleShape),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.AddLocationAlt,
-                                                contentDescription = when {
-                                                    isAr -> "تعيين الموقع على الخريطة"
-                                                    isFr -> "Définir l'emplacement"
-                                                    else -> "Set location on map"
-                                                },
-                                                tint = if (hasPinnedLocation) textSecondary else mapAmber,
-                                                modifier = Modifier.size(17.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        )
 
         if (!isNetworkOnline) {
-            com.example.ui.components.HeatmapOfflineShimmerOverlay(
+            HeatmapOfflineShimmerOverlay(
                 isDarkTheme = isAppDarkTheme,
                 modifier = Modifier.fillMaxSize()
             )
         }
 
-        // 3. Lower HUD & Entry Control: Elevated "Swipe up to hide map" pill centered at bottom
-        var bottomDockCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
-        val latestOnDragDelta by rememberUpdatedState(onCurtainDragDelta)
-        val latestOnDragEnd by rememberUpdatedState(onCurtainDragEnd)
-        val latestOnEnterApp by rememberUpdatedState(onEnterApp)
+        HeatmapLowerHudDock(
+            isAr = isAr,
+            isFr = isFr,
+            isMapDark = isMapDark,
+            accentCyan = accentCyan,
+            textPrimary = textPrimary,
+            onCurtainDragDelta = onCurtainDragDelta,
+            onCurtainDragEnd = onCurtainDragEnd,
+            onEnterApp = onEnterApp,
+            modifier = Modifier.align(Alignment.BottomCenter)
+        )
 
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .onGloballyPositioned { bottomDockCoords = it }
-                .pointerInput(Unit) {
-                    val slop = viewConfiguration.touchSlop
-                    awaitEachGesture {
-                        val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                        val rootDown = bottomDockCoords?.localToRoot(down.position) ?: down.position
-                        val tracker = VelocityTracker()
-                        tracker.addPosition(down.uptimeMillis, rootDown)
-                        var draggingUp = false
-                        var lastRootY = rootDown.y
-                        while (true) {
-                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            if (!change.pressed) {
-                                if (draggingUp) {
-                                    val velY = tracker.calculateVelocity().y
-                                    val endCb = latestOnDragEnd
-                                    if (endCb != null) {
-                                        endCb(velY)
-                                    } else {
-                                        latestOnEnterApp()
-                                    }
-                                }
-                                break
-                            }
-                            val rootPos = bottomDockCoords?.localToRoot(change.position) ?: change.position
-                            tracker.addPosition(change.uptimeMillis, rootPos)
-                            val totalDy = rootPos.y - rootDown.y
-                            val totalDx = rootPos.x - rootDown.x
-                            if (!draggingUp) {
-                                if (totalDy < -slop && abs(totalDy) > abs(totalDx) * 1.05f) {
-                                    draggingUp = true
-                                    val deltaY = rootPos.y - lastRootY
-                                    if (deltaY != 0f) {
-                                        latestOnDragDelta?.invoke(deltaY)
-                                    }
-                                    change.consume()
-                                } else if (abs(totalDx) > slop && abs(totalDx) > abs(totalDy)) {
-                                    break
-                                }
-                            } else {
-                                val deltaY = rootPos.y - lastRootY
-                                if (deltaY != 0f) {
-                                    latestOnDragDelta?.invoke(deltaY)
-                                }
-                                change.consume()
-                            }
-                            lastRootY = rootPos.y
-                        }
-                    }
-                }
-                .background(
-                    Brush.verticalGradient(
-                        colorStops = if (isMapDark) {
-                            arrayOf(
-                                0.0f to Color.Transparent,
-                                0.45f to Color(0x5502050B),
-                                1.0f to Color(0xBF020408)
-                            )
-                        } else {
-                            arrayOf(
-                                0.0f to Color.Transparent,
-                                0.45f to Color(0x48E2E8F0),
-                                1.0f to Color(0xB8F8FAFC)
-                            )
-                        }
-                    )
-                )
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(horizontal = 16.dp, vertical = 16.dp)
-                .testTag("heatmap_lower_hud_dock"),
-            contentAlignment = Alignment.BottomCenter
-        ) {
-            ElevatedSwipeUpBeaconPill(
-                label = when {
-                    isAr -> "اسحب لأعلى لإخفاء الخريطة"
-                    isFr -> "Glisser vers le haut"
-                    else -> "Swipe up to hide map"
-                },
-                accentCyan = accentCyan,
-                textPrimary = textPrimary,
-                isMapDark = isMapDark,
-                onClick = onEnterApp
-            )
-        }
+        HeatmapLayersPanel(
+            visible = showLayersMenu,
+            screenMaxHeight = screenMaxHeight,
+            mapVisualTheme = mapVisualTheme,
+            show3dBuildings = show3dBuildings,
+            displayMode = displayMode,
+            activeController = activeController,
+            palette = palette,
+            accentCyan = accentCyan,
+            mapAmber = mapAmber,
+            mapEmerald = mapEmerald,
+            textPrimary = textPrimary,
+            textSecondary = textSecondary,
+            isMapDark = isMapDark,
+            isAr = isAr,
+            isFr = isFr,
+            onDismiss = { showLayersMenu = false },
+            modifier = Modifier.align(AbsoluteAlignment.BottomRight)
+        )
 
-        // 4. Bottom-Right Expandable Map Style & Layers Panel (independent container so action buttons never shift or flee)
-        val layersPanelMaxHeight = (screenMaxHeight - 300.dp).coerceIn(180.dp, 420.dp)
-        Box(
-            modifier = Modifier
-                .align(AbsoluteAlignment.BottomRight)
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(start = 14.dp, end = 14.dp, bottom = 210.dp),
-            contentAlignment = AbsoluteAlignment.BottomRight
-        ) {
-            AnimatedVisibility(
-                visible = showLayersMenu,
-                enter = fadeIn(tween(180)) + expandVertically(expandFrom = Alignment.Bottom) + scaleIn(initialScale = 0.94f),
-                exit = fadeOut(tween(140)) + shrinkVertically(shrinkTowards = Alignment.Bottom) + scaleOut(targetScale = 0.94f)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .widthIn(max = 264.dp)
-                        .fillMaxWidth()
-                        .heightIn(max = layersPanelMaxHeight)
-                        .mapGlassOrStandardSurface(
-                            accentColor = accentCyan,
-                            isMapDark = isMapDark,
-                            isButton = false,
-                            fallbackCornerDp = 24.dp
-                        )
-                        .verticalScroll(rememberScrollState())
-                        .padding(14.dp)
-                        .testTag("heatmap_layers_panel"),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = when {
-                                isAr -> "طبقات ومظهر الخريطة"
-                                isFr -> "Style & Couches"
-                                else -> "Map Style & Layers"
-                            },
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = PlayfairDisplay,
-                            color = textPrimary
-                        )
-                        IconButton(
-                            onClick = { showLayersMenu = false },
-                            modifier = Modifier.size(48.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(CircleShape)
-                                    .background(palette.softSurface)
-                                    .border(1.dp, palette.cardBorder, CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = "Close layers",
-                                    tint = palette.inkPrimary,
-                                    modifier = Modifier.size(16.dp)
-                                )
-                            }
-                        }
-                    }
+        HeatmapBottomRightActions(
+            showLayersMenu = showLayersMenu,
+            palette = palette,
+            accentCyan = accentCyan,
+            isMapDark = isMapDark,
+            isAr = isAr,
+            isFr = isFr,
+            onKnowMyLocation = triggerKnowMyLocation,
+            onToggleLayers = {
+                showLayersMenu = !showLayersMenu
+                if (showLayersMenu) showPeopleSearchMenu = false
+            },
+            modifier = Modifier.align(AbsoluteAlignment.BottomRight)
+        )
 
-                    // Theme Switcher: Obsidian Dark vs Classic Light
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        LayerChipButton(
-                            label = when {
-                                isAr -> "داكن فاخر"
-                                isFr -> "Sombre"
-                                else -> "Obsidian Dark"
-                            },
-                            selected = mapVisualTheme == MapVisualTheme.OBSIDIAN_DARK,
-                            accent = accentCyan,
-                            isDark = isMapDark,
-                            onClick = { activeController.mapVisualTheme = MapVisualTheme.OBSIDIAN_DARK },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("heatmap_theme_dark_btn")
-                        )
-                        LayerChipButton(
-                            label = when {
-                                isAr -> "نهاري كلاسيك"
-                                isFr -> "Clair"
-                                else -> "Classic Light"
-                            },
-                            selected = mapVisualTheme == MapVisualTheme.CLASSIC_LIGHT,
-                            accent = mapAmber,
-                            isDark = isMapDark,
-                            onClick = { activeController.mapVisualTheme = MapVisualTheme.CLASSIC_LIGHT },
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("heatmap_theme_light_btn")
-                        )
-                    }
-
-                    // 3D Extruded Buildings Toggle (minZoom = 15f)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(palette.softSurface)
-                            .border(1.dp, palette.cardBorder, RoundedCornerShape(16.dp))
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.ViewInAr,
-                                contentDescription = null,
-                                tint = palette.inkPrimary,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = when {
-                                    isAr -> "مباني ثلاثية الأبعاد"
-                                    isFr -> "Bâtiments 3D"
-                                    else -> "3D Buildings"
-                                },
-                                fontSize = 12.sp,
-                                fontFamily = PlusJakartaSans,
-                                fontWeight = FontWeight.SemiBold,
-                                color = textPrimary
-                            )
-                        }
-                        Switch(
-                            checked = show3dBuildings,
-                            onCheckedChange = { activeController.show3dBuildings = it },
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = palette.ctaContent,
-                                checkedTrackColor = palette.ctaBackground,
-                                uncheckedThumbColor = palette.inkMuted,
-                                uncheckedTrackColor = palette.cardBackground,
-                                uncheckedBorderColor = palette.cardBorder
-                            ),
-                            modifier = Modifier.testTag("heatmap_3d_buildings_toggle")
-                        )
-                    }
-
-                    // Display Mode: Hybrid / Heatmap Glow / Cluster Pins
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = when {
-                                isAr -> "نمط العرض الحراري"
-                                isFr -> "Mode d'affichage"
-                                else -> "Visualization Mode"
-                            },
-                            fontSize = 11.sp,
-                            fontFamily = PlusJakartaSans,
-                            fontWeight = FontWeight.Bold,
-                            color = textSecondary
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            LayerChipButton(
-                                label = if (isAr) "مختلط" else if (isFr) "Hybride" else "Hybrid",
-                                selected = displayMode == HeatmapDisplayMode.HYBRID,
-                                accent = accentCyan,
-                                isDark = isMapDark,
-                                onClick = { activeController.displayMode = HeatmapDisplayMode.HYBRID },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("heatmap_mode_hybrid_btn")
-                            )
-                            LayerChipButton(
-                                label = if (isAr) "حراري" else if (isFr) "Chaleur" else "Heat",
-                                selected = displayMode == HeatmapDisplayMode.HEATMAP_GLOW,
-                                accent = mapAmber,
-                                isDark = isMapDark,
-                                onClick = { activeController.displayMode = HeatmapDisplayMode.HEATMAP_GLOW },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("heatmap_mode_heat_btn")
-                            )
-                            LayerChipButton(
-                                label = if (isAr) "دبابيس" else if (isFr) "Points" else "Pins",
-                                selected = displayMode == HeatmapDisplayMode.CLUSTER_PINS,
-                                accent = mapEmerald,
-                                isDark = isMapDark,
-                                onClick = { activeController.displayMode = HeatmapDisplayMode.CLUSTER_PINS },
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("heatmap_mode_pins_btn")
-                            )
-                        }
-                    }
-
-                    // Compact Halo Color Legend: First Strike (Luxury Obsidian-Gold Point) vs Hot Zones (Translucent Spectral Heatmap)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(palette.softSurface)
-                            .border(1.dp, palette.cardBorder, RoundedCornerShape(14.dp))
-                            .padding(horizontal = 10.dp, vertical = 8.dp)
-                            .testTag("heatmap_halo_legend"),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(13.dp)
-                                    .clip(CircleShape)
-                                    .background(Color(0xFF0B1221))
-                                    .border(1.8.dp, Color(0xFFFBBF24), CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(3.5.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(0xFFFFFBEB))
-                                )
-                            }
-                            Text(
-                                text = "First Strike",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = textPrimary
-                            )
-                        }
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(15.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        Brush.radialGradient(
-                                            0.00f to Color(0xFFEF3E38),
-                                            0.44f to Color(0xFFF43A34),
-                                            0.56f to Color(0xFFFBE922),
-                                            0.72f to Color(0xFF42F252),
-                                            0.88f to Color(0xFF38DEF0),
-                                            1.00f to Color(0xFF4080FF)
-                                        )
-                                    )
-                            )
-                            Text(
-                                text = if (isAr) "المناطق الساخنة" else if (isFr) "Zones chaudes" else "Hot Zones",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = mapEmerald
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // 4b. Stationary Bottom-Right Action Buttons (physical right edge in both LTR & RTL), strictly above "Swipe up to hide map"
-        Column(
-            modifier = Modifier
-                .align(AbsoluteAlignment.BottomRight)
-                .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(end = 14.dp, bottom = 92.dp),
-            horizontalAlignment = AbsoluteAlignment.Right,
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            IconButton(
-                onClick = triggerKnowMyLocation,
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .size(48.dp)
-                    .mapGlassOrStandardSurface(
-                        shape = CircleShape,
-                        accentColor = accentCyan,
-                        isMapDark = isMapDark,
-                        isButton = true,
-                        cornerRadiusOverrideDp = 24.dp
-                    )
-                    .testTag("heatmap_know_location_btn")
-            ) {
-                Icon(
-                    imageVector = Icons.Default.MyLocation,
-                    contentDescription = when {
-                        isAr -> "موقعي الحالي"
-                        isFr -> "Ma position"
-                        else -> "Know My Location"
-                    },
-                    tint = palette.inkPrimary,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-
-            IconButton(
-                onClick = {
-                    showLayersMenu = !showLayersMenu
-                    if (showLayersMenu) showPeopleSearchMenu = false
-                },
-                modifier = Modifier
-                    .minimumInteractiveComponentSize()
-                    .size(48.dp)
-                    .mapGlassOrStandardSurface(
-                        shape = CircleShape,
-                        accentColor = accentCyan,
-                        isMapDark = isMapDark,
-                        isButton = true,
-                        cornerRadiusOverrideDp = 24.dp,
-                        selected = showLayersMenu
-                    )
-                    .testTag("heatmap_layers_btn")
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Layers,
-                    contentDescription = when {
-                        isAr -> "طبقات ومظهر الخريطة"
-                        isFr -> "Style & Couches"
-                        else -> "Map Style & Layers"
-                    },
-                    tint = if (showLayersMenu) palette.ctaContent else palette.inkPrimary,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-        }
-        // 5. Interactive Compact Circular Striker Popup emerging directly out of & covering the tapped hotspot
-        val inspected = selectedHotspot
-        val activeStrike = selectedStrikePoint ?: inspected?.points?.firstOrNull()
-        val hasPopup = inspected != null || activeStrike != null
-        LaunchedEffect(hasPopup) {
-            activeController.isPopupSelectionOpen = hasPopup
-        }
-        if (hasPopup) {
-            val matchedPerson = activeStrike?.let { pt ->
-                allIndividuals.firstOrNull { it.id == pt.individualId }
-            }
-            val peopleInHotspot = remember(inspected, matchedPerson, activeStrike) {
-                val basePeople = inspected?.individuals.orEmpty()
-                when {
-                    basePeople.isNotEmpty() -> basePeople
-                    matchedPerson != null -> listOf(matchedPerson)
-                    activeStrike != null -> listOf(
-                        Individual(
-                            id = activeStrike.individualId,
-                            fullName = activeStrike.individualName,
-                            type = activeStrike.individualType,
-                            length = 0.0,
-                            width = 0.0,
-                            size = 0.0,
-                            sScore = 0.0,
-                            fScore = 0.0,
-                            cScore = 0.0,
-                            boost = activeStrike.boost,
-                            strikeCount = activeStrike.strikeCount,
-                            firstStrikeLat = activeStrike.lat,
-                            firstStrikeLng = activeStrike.lng,
-                            firstStrikePlaceName = activeStrike.placeName
-                        )
-                    )
-                    else -> emptyList()
-                }
-            }
-
-            if (peopleInHotspot.isNotEmpty()) {
-                val initialIndex = remember(peopleInHotspot, activeStrike) {
-                    val idx = activeStrike?.let { st ->
-                        peopleInHotspot.indexOfFirst { it.id == st.individualId }
-                    } ?: 0
-                    if (idx >= 0) idx else 0
-                }
-                var currentIndex by remember(peopleInHotspot, initialIndex) {
-                    mutableIntStateOf(initialIndex)
-                }
-                val safeIndex = currentIndex.coerceIn(0, peopleInHotspot.lastIndex)
-                val displayedPerson = peopleInHotspot[safeIndex]
-                val isFirstStrikeAccent = activeStrike?.isFirstStrike ?: (inspected?.hasFirstStrikes == true)
-
-                val projectionEpoch = activeController.cameraProjectionEpoch
-                val liveProjectedAnchor = remember(
-                    mapLibreRef,
-                    selectedAnchorLatLng,
-                    projectionEpoch,
-                    selectedAnchorFallbackPx
-                ) {
-                    val latLng = selectedAnchorLatLng
-                    val map = mapLibreRef
-                    if (!isRobolectricRuntime() && map != null && latLng != null) {
-                        val pt = map.projection.toScreenLocation(LatLng(latLng.first, latLng.second))
-                        Offset(pt.x, pt.y)
-                    } else {
-                        selectedAnchorFallbackPx
-                    }
-                } ?: Offset(containerWidthPx / 2f, containerHeightPx / 2f)
-
-                val clearSelection = {
-                    selectedHotspot = null
-                    selectedStrikePoint = null
-                    selectedAnchorLatLng = null
-                    selectedAnchorFallbackPx = null
-                }
-
-                HotspotCircularStrikerPopup(
-                    person = displayedPerson,
-                    anchorPx = liveProjectedAnchor,
-                    containerWidthPx = containerWidthPx,
-                    containerHeightPx = containerHeightPx,
-                    anchorKey = activeStrike?.key ?: inspected?.id ?: "${displayedPerson.id}",
-                    totalPeople = peopleInHotspot.size,
-                    activeIndex = safeIndex,
-                    isFirstStrikeAccent = isFirstStrikeAccent,
-                    isDark = isMapDark,
-                    accentCyan = accentCyan,
-                    isAr = isAr,
-                    isFr = isFr,
-                    onPrevious = {
-                        currentIndex = if (safeIndex == 0) peopleInHotspot.lastIndex else safeIndex - 1
-                    },
-                    onNext = {
-                        currentIndex = (safeIndex + 1) % peopleInHotspot.size
-                    },
-                    onOpenProfile = {
-                        val targetId = displayedPerson.id
-                        clearSelection()
-                        onNavigateToPersonProfile(targetId)
-                    },
-                    onDismiss = clearSelection
-                )
-            }
-        }
+        HeatmapPopupOverlay(
+            selectedHotspot = selectedHotspot,
+            selectedStrikePoint = selectedStrikePoint,
+            selectedAnchorLatLng = selectedAnchorLatLng,
+            selectedAnchorFallbackPx = selectedAnchorFallbackPx,
+            allIndividuals = allIndividuals,
+            activeController = activeController,
+            mapLibreRef = mapLibreRef,
+            containerWidthPx = containerWidthPx,
+            containerHeightPx = containerHeightPx,
+            isMapDark = isMapDark,
+            accentCyan = accentCyan,
+            isAr = isAr,
+            isFr = isFr,
+            onClearSelection = clearPopupSelection,
+            onNavigateToPersonProfile = onNavigateToPersonProfile
+        )
     }
 
     personForLocationPicker?.let { target ->
-        val personMappedPoints = remember(target.id, allStrikeEvents) {
-            MapStyleHelper.collectAllMappedPoints(
-                listOf(target),
-                allStrikeEvents.filter { it.individualId == target.id }
-            )
-        }
-        FirstStrikeLocationPickerDialog(
-            initialLat = target.firstStrikeLat,
-            initialLng = target.firstStrikeLng,
-            initialPlaceName = target.firstStrikePlaceName,
+        HeatmapLocationPickerHost(
+            target = target,
+            allStrikeEvents = allStrikeEvents,
             currentLang = currentLang,
-            isDarkTheme = isMapDark,
-            personName = target.fullName,
-            existingPersonLocations = personMappedPoints,
-            onConfirm = { lat, lng, place ->
-                viewModel.updatePersonFirstStrikeLocation(target.id, lat, lng, place)
-                activeController.hasAutoFramed = true
-                activeController.focusedStrikePerson = target.copy(
-                    firstStrikeLat = lat,
-                    firstStrikeLng = lng,
-                    firstStrikePlaceName = place
-                )
-                activeController.focusedStrikePoint = null
-                mapLibreRef?.let { map ->
-                    MapStyleHelper.animateCameraTo(
-                        mapLibreMap = map,
-                        lat = lat,
-                        lng = lng,
-                        zoom = 15.5,
-                        durationMs = 800
-                    )
-                }
+            isMapDark = isMapDark,
+            viewModel = viewModel,
+            activeController = activeController,
+            mapLibreRef = mapLibreRef,
+            onConfirmed = {
                 personForLocationPicker = null
                 showPeopleSearchMenu = false
-            },
-            onClear = {
-                viewModel.updatePersonFirstStrikeLocation(target.id, null, null, "")
-                personForLocationPicker = null
             },
             onDismiss = { personForLocationPicker = null }
         )
     }
 }
-

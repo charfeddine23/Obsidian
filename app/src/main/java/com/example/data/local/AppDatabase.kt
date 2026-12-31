@@ -100,6 +100,7 @@ abstract class AppDatabase : RoomDatabase() {
                         MIGRATION_8_9,
                         MIGRATION_9_10
                     )
+                    // Versions 4->10 migrate non-destructively above; destructive fallback applies only to legacy v1-v3 schemas or downgrades.
                     .fallbackToDestructiveMigrationFrom(dropAllTables = true, 1, 2, 3)
                     .fallbackToDestructiveMigrationOnDowngrade(dropAllTables = true)
                     .addCallback(object : RoomDatabase.Callback() {

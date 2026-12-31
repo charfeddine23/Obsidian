@@ -453,7 +453,7 @@ private fun ExistingDoubleStrikesDialog(
                                     IconButton(
                                         onClick = { onRemoveDoubleStrike(ds.id) },
                                         modifier = Modifier
-                                            .size(44.dp)
+                                            .size(48.dp)
                                             .testTag("kg_remove_ds_${ds.id}")
                                     ) {
                                         Icon(

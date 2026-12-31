@@ -7,6 +7,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -135,7 +136,7 @@ fun StrikerStatusBadge(
     val palette = remember(status, darkTheme) { getStatusPalette(status, darkTheme) }
 
     val infiniteTransition = rememberInfiniteTransition(label = "status_beacon")
-    val beaconPulseScale by infiniteTransition.animateFloat(
+    val beaconPulseScaleState = infiniteTransition.animateFloat(
         initialValue = 0.85f,
         targetValue = 1.35f,
         animationSpec = infiniteRepeatable(
@@ -144,7 +145,7 @@ fun StrikerStatusBadge(
         ),
         label = "beacon_scale"
     )
-    val beaconPulseAlpha by infiniteTransition.animateFloat(
+    val beaconPulseAlphaState = infiniteTransition.animateFloat(
         initialValue = 0.30f,
         targetValue = 0.75f,
         animationSpec = infiniteRepeatable(
@@ -169,21 +170,16 @@ fun StrikerStatusBadge(
         Row(
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier.size(8.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(8.dp * beaconPulseScale)
-                        .clip(CircleShape)
-                        .background(palette.primary.copy(alpha = beaconPulseAlpha * 0.4f))
+            Canvas(modifier = Modifier.size(12.dp)) {
+                val pulseScale = beaconPulseScaleState.value
+                val pulseAlpha = beaconPulseAlphaState.value
+                drawCircle(
+                    color = palette.primary.copy(alpha = pulseAlpha * 0.4f),
+                    radius = (4.dp.toPx() * pulseScale)
                 )
-                Box(
-                    modifier = Modifier
-                        .size(5.5.dp)
-                        .clip(CircleShape)
-                        .background(palette.primary)
+                drawCircle(
+                    color = palette.primary,
+                    radius = 2.75.dp.toPx()
                 )
             }
 

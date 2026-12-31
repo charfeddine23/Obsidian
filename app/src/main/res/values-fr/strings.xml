@@ -154,7 +154,7 @@
     <string name="flame_activity_log_title">Journal d\'Audit et d\'Activité</string>
     <string name="flame_activity_empty">Aucun événement de flamme enregistré pour le moment.</string>
     <string name="flame_simulator_title">Simulateur de Score Interactif</string>
-    <string name="flame_simulator_input_label">Score personnalisé (0 - 20 000)</string>
+    <string name="flame_simulator_input_label">Score personnalisé (0 - 30 000)</string>
     <string name="flame_simulator_apply">Appliquer</string>
     <string name="flame_clear_history">Effacer l\'historique</string>
     <string name="flame_clear_confirm_title">Effacer le journal d\'activité ?</string>
@@ -306,7 +306,7 @@
     <string name="auth_toggle_theme">Changer de thème</string>
     <string name="auth_select_language">Choisir la langue</string>
     <string name="auth_toggle_password_visibility">Afficher ou masquer le mot de passe</string>
-    <string name="sign_out_confirm_msg_wipe">Toutes vos données, y compris les paramètres et la langue, seront d\'abord synchronisées vers Firebase Cloud puis effacées de cet appareil. Tout sera restauré à votre prochaine connexion.</string>
+    <string name="sign_out_confirm_msg_wipe">Toutes les données du compte et vos dossiers seront d\'abord synchronisés vers Firebase Cloud puis effacés de cet appareil. La langue, le thème et l\'apparence restent enregistrés localement sur cet appareil. Tout sera restauré à votre prochaine connexion.</string>
     <string name="sign_out_syncing_msg">Synchronisation complète vers Firebase Cloud avant déconnexion…</string>
     <string name="sign_out_blocked_offline">Impossible de se déconnecter sans Internet. Connectez-vous pour synchroniser toutes vos données vers le cloud d\'abord.</string>
     <string name="sign_out_blocked_sync_failed">Déconnexion bloquée : la synchronisation cloud a échoué. Réessayez avant de vous déconnecter.</string>

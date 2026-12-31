@@ -11,6 +11,7 @@ import android.provider.Settings
 import android.util.Log
 import androidx.activity.result.ActivityResultLauncher
 import androidx.core.content.ContextCompat
+import com.example.BuildConfig
 
 data class ImportedContact(
     val name: String,
@@ -100,7 +101,9 @@ object ContactsPickerHelper {
                 launcher.launch(intent)
                 return true
             } catch (e: ActivityNotFoundException) {
-                Log.d("ContactsPickerHelper", "Picker intent unavailable (${e.javaClass.simpleName})")
+                if (BuildConfig.DEBUG) {
+                    Log.d("ContactsPickerHelper", "Picker intent unavailable (${e.javaClass.simpleName})")
+                }
             } catch (e: SecurityException) {
                 Log.w("ContactsPickerHelper", "Picker intent security exception (${e.javaClass.simpleName})")
             } catch (e: Exception) {

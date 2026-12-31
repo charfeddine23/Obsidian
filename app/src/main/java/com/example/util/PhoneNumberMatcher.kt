@@ -1,6 +1,7 @@
 package com.example.util
 
 import android.telephony.PhoneNumberUtils
+import android.util.Log
 
 object PhoneNumberMatcher {
 
@@ -30,8 +31,8 @@ object PhoneNumberMatcher {
             if (PhoneNumberUtils.compare(trimmedStored, trimmedIncoming)) {
                 return true
             }
-        } catch (_: Exception) {
-            // Ignore and fall back to digit comparison
+        } catch (e: Exception) {
+            Log.w("PhoneNumberMatcher", "PhoneNumberUtils.compare unavailable (${e.javaClass.simpleName}); using digit fallback")
         }
 
         // 2. Normalized digit comparison

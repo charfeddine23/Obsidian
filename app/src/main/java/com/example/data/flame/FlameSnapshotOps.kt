@@ -109,7 +109,8 @@ private fun read24hTimestampsArray(
             val ts = arr.optLong(i, -1L)
             if (ts >= cutoff) out.put(ts)
         }
-    } catch (_: Exception) {
+    } catch (e: Exception) {
+        Log.w("FlameManager", "Failed to parse 24h timestamps array (${e.javaClass.simpleName})")
     }
     return out
 }

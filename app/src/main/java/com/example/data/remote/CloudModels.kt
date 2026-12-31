@@ -59,9 +59,9 @@ object CloudModelMapper {
             "dType" to item.dType.trim().take(80),
             "updatedAt" to FieldValue.serverTimestamp()
         )
-        if (hasCoords) {
-            map["firstStrikeLat"] = validLat!!
-            map["firstStrikeLng"] = validLng!!
+        if (validLat != null && validLng != null) {
+            map["firstStrikeLat"] = validLat
+            map["firstStrikeLng"] = validLng
         } else if (!includeCreatedAt) {
             map["firstStrikeLat"] = FieldValue.delete()
             map["firstStrikeLng"] = FieldValue.delete()
@@ -140,9 +140,9 @@ object CloudModelMapper {
             "firstStrike" to event.isFirstStrike,
             "updatedAt" to FieldValue.serverTimestamp()
         )
-        if (hasCoords) {
-            map["lat"] = validLat!!
-            map["lng"] = validLng!!
+        if (validLat != null && validLng != null) {
+            map["lat"] = validLat
+            map["lng"] = validLng
         } else if (!includeCreatedAt) {
             map["lat"] = FieldValue.delete()
             map["lng"] = FieldValue.delete()

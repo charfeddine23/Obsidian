@@ -37,3 +37,13 @@
 -keepnames class kotlinx.coroutines.CoroutineExceptionHandler {}
 -keepclassmembers class kotlinx.coroutines.** { volatile <fields>; }
 
+# Workflow, Profile, Flame & Cloud State Models
+-keep class com.example.data.workflow.** { *; }
+-keep class com.example.data.profile.** { *; }
+-keep class com.example.data.flame.** { *; }
+-keep class com.example.data.local.** { *; }
+
+# Firebase Auth & ZXing QR Codec
+-keep class com.google.firebase.auth.** { *; }
+-keep class com.google.zxing.** { *; }
+-dontwarn com.google.errorprone.annotations.**

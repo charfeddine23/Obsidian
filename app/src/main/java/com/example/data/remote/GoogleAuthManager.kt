@@ -13,6 +13,7 @@ import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
+import com.example.BuildConfig
 import com.example.R
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
@@ -82,7 +83,9 @@ object GoogleAuthManager {
         } catch (_: NoCredentialException) {
             GoogleAuthOutcome.NoSavedCredential
         } catch (e: GetCredentialException) {
-            Log.i(TAG, "Auto sign-in skipped: ${e.type} / ${e.errorMessage}")
+            if (BuildConfig.DEBUG) {
+                Log.i(TAG, "Auto sign-in skipped: ${e.type} / ${e.errorMessage}")
+            }
             GoogleAuthOutcome.NoSavedCredential
         } catch (e: Exception) {
             Log.w(TAG, "Auto sign-in failed (${e.javaClass.simpleName})", e)

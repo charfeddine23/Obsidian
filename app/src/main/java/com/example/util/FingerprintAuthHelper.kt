@@ -150,6 +150,7 @@ object FingerprintAuthHelper {
         try {
             prompt.authenticate(builder.build())
         } catch (e: Throwable) {
+            Log.w("FingerprintAuthHelper", "Primary biometric prompt failed (${e.javaClass.simpleName}); attempting fallback")
             // Fallback without DEVICE_CREDENTIAL if OEM ROM rejects the combination
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 try {

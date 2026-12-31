@@ -636,3 +636,101 @@ test("child workflow content is strictly private from Grand G admin and code bin
   await assertSucceeds(bobNewBatch.commit());
 });
 
+test("admin_secrets/access is strictly Grand G only and frozen workflows block member updates", async () => {
+  const adminDb = grandGDb();
+  const aliceDb = testEnv
+    .authenticatedContext("user_alice", { email: "alice@gmail.com", email_verified: true })
+    .firestore();
+  const codeHash = "c".repeat(64);
+
+  await assertSucceeds(
+    setDoc(doc(adminDb, "workflows", "wf_secret"), {
+      workflowId: "wf_secret",
+      name: "Secret Team",
+      description: "Isolated access code",
+      accessCode: "",
+      codeHash,
+      isActive: true,
+      isMaster: false,
+      createdByUid: "grand_g_uid",
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    })
+  );
+  await assertSucceeds(
+    setDoc(doc(adminDb, "workflows", "wf_secret", "admin_secrets", "access"), {
+      accessCode: "SAFE-CODE-1234-5678-9999",
+      updatedAt: serverTimestamp(),
+    })
+  );
+  await assertSucceeds(
+    setDoc(doc(adminDb, "workflow_codes", codeHash), {
+      codeHash,
+      workflowId: "wf_secret",
+      isActive: true,
+      claimedByUid: "",
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    })
+  );
+
+  // Grand G CAN read the isolated access code
+  const adminSecretSnap = await assertSucceeds(
+    getDoc(doc(adminDb, "workflows", "wf_secret", "admin_secrets", "access"))
+  );
+  assert.equal(adminSecretSnap.data().accessCode, "SAFE-CODE-1234-5678-9999");
+
+  // Extra fields or wrong secret doc ID are rejected even for Grand G
+  await assertFails(
+    setDoc(doc(adminDb, "workflows", "wf_secret", "admin_secrets", "other"), {
+      accessCode: "BAD",
+      updatedAt: serverTimestamp(),
+    })
+  );
+
+  // Alice joins the workflow
+  const joinBatch = writeBatch(aliceDb);
+  joinBatch.update(doc(aliceDb, "workflow_codes", codeHash), {
+    claimedByUid: "user_alice",
+    claimedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  joinBatch.set(doc(aliceDb, "workflows", "wf_secret", "members", "user_alice"), {
+    userId: "user_alice",
+    displayName: "Alice",
+    email: "alice@gmail.com",
+    role: "member",
+    joinedViaCodeHash: codeHash,
+    joinedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  await assertSucceeds(joinBatch.commit());
+
+  // Alice and unauthenticated callers CANNOT read, list, write, or delete admin_secrets
+  await assertFails(getDoc(doc(aliceDb, "workflows", "wf_secret", "admin_secrets", "access")));
+  await assertFails(getDocs(collection(aliceDb, "workflows", "wf_secret", "admin_secrets")));
+  await assertFails(
+    setDoc(doc(aliceDb, "workflows", "wf_secret", "admin_secrets", "access"), {
+      accessCode: "HACKED",
+      updatedAt: serverTimestamp(),
+    })
+  );
+  await assertFails(deleteDoc(doc(aliceDb, "workflows", "wf_secret", "admin_secrets", "access")));
+  await assertFails(getDoc(doc(unauthDb(), "workflows", "wf_secret", "admin_secrets", "access")));
+
+  // Freezing the workflow immediately blocks member updates too
+  await assertSucceeds(
+    updateDoc(doc(adminDb, "workflows", "wf_secret"), {
+      isActive: false,
+      updatedAt: serverTimestamp(),
+    })
+  );
+  await assertFails(
+    updateDoc(doc(aliceDb, "workflows", "wf_secret", "members", "user_alice"), {
+      displayName: "Alice While Frozen",
+      updatedAt: serverTimestamp(),
+    })
+  );
+});
+
+

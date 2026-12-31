@@ -483,964 +483,133 @@ fun DataEntryDialog(
                             }
                         }
 
-                            // ─── SECTION 1: IDENTITY & CLASSIFICATION ────────────────────────────────
-                            LiquidGlassCard(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(22.dp),
-                                darkTheme = isDarkTheme
-                            ) {
-                                Column(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                                ) {
-                                    DataEntrySectionHeader(
-                                        icon = Icons.Default.Person,
-                                        title = when {
-                                            isAr -> "البيانات الأساسية"
-                                            isFr -> "Identité & Profil"
-                                            else -> "Basic Information"
-                                        },
-                                        subtitle = when {
-                                            isAr -> "الاسم، رقم الهاتف، وتصنيف الفرد"
-                                            isFr -> "Nom, téléphone et catégorie"
-                                            else -> "Full name, phone number, and category"
-                                        },
-                                        accent = accentCyan,
-                                        isDarkTheme = isDarkTheme
-                                    )
+                            DataEntryIdentitySection(
+                                name = name,
+                                phoneNumber = phoneNumber,
+                                type = type,
+                                error = error,
+                                isAr = isAr,
+                                isFr = isFr,
+                                isDarkTheme = isDarkTheme,
+                                accentCyan = accentCyan,
+                                palette = palette,
+                                fieldColors = fieldColors,
+                                onOpenContacts = { onOpenContacts() },
+                                onNameChange = {
+                                    viewModel.formName.value = it
+                                    if (error != null) viewModel.formError.value = null
+                                },
+                                onPhoneChange = { viewModel.formPhoneNumber.value = it },
+                                onTypeChange = { viewModel.formType.value = it }
+                            )
 
-                                    // Single clean full-width Import from Contacts action
-                                    GlassOutlinedButton(
-                                        onClick = { onOpenContacts() },
-                                        shape = RoundedCornerShape(50),
-                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-                                        border = BorderStroke(1.dp, palette.cardBorder),
-                                        colors = ButtonDefaults.outlinedButtonColors(
-                                            containerColor = palette.sagePillBg,
-                                            contentColor = palette.inkPrimary
-                                        ),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .heightIn(min = 48.dp)
-                                            .testTag("btn_import_from_contacts")
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Contacts,
-                                            contentDescription = null,
-                                            tint = palette.inkPrimary,
-                                            modifier = Modifier.size(17.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text(
-                                            text = stringResource(R.string.import_from_contacts),
-                                            fontSize = 13.sp,
-                                            fontFamily = PlusJakartaSans,
-                                            fontWeight = FontWeight.Bold,
-                                            color = palette.inkPrimary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
+                            DataEntryDimensionsSection(
+                                length = length,
+                                width = width,
+                                dType = dType,
+                                calculatedSize = calculatedSize,
+                                isAr = isAr,
+                                isFr = isFr,
+                                isDarkTheme = isDarkTheme,
+                                accentCyan = accentCyan,
+                                borderSubtle = borderSubtle,
+                                palette = palette,
+                                fieldColors = fieldColors,
+                                onLengthChange = { viewModel.formLength.value = it },
+                                onWidthChange = { viewModel.formWidth.value = it },
+                                onDTypeChange = { viewModel.formDType.value = it }
+                            )
 
-                                    // Full Name
-                                    OutlinedTextField(
-                                        value = name,
-                                        onValueChange = {
-                                            viewModel.formName.value = it
-                                            if (error != null) viewModel.formError.value = null
-                                        },
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .testTag("input_fullname"),
-                                        label = { Text(stringResource(R.string.full_name)) },
-                                        placeholder = { Text(stringResource(R.string.full_name_hint)) },
-                                        leadingIcon = {
-                                            Icon(
-                                                imageVector = Icons.Default.Person,
-                                                contentDescription = null,
-                                                tint = accentCyan,
-                                                modifier = Modifier.size(19.dp)
-                                            )
-                                        },
-                                        trailingIcon = if (name.isNotEmpty()) {
-                                            {
-                                                IconButton(onClick = { viewModel.formName.value = "" }) {
-                                                    Icon(
-                                                        imageVector = Icons.Default.Close,
-                                                        contentDescription = stringResource(R.string.cancel),
-                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        modifier = Modifier.size(17.dp)
-                                                    )
-                                                }
-                                            }
-                                        } else {
-                                            null
-                                        },
-                                        singleLine = true,
-                                        shape = RoundedCornerShape(14.dp),
-                                        colors = fieldColors
-                                    )
+                            DataEntryScoresSection(
+                                sScore = sScore,
+                                cScore = cScore,
+                                fScore = fScore,
+                                selectedSButtons = selectedSButtons,
+                                selectedCButtons = selectedCButtons,
+                                selectedFButtons = selectedFButtons,
+                                isSLegacyManual = isSLegacyManual,
+                                isCLegacyManual = isCLegacyManual,
+                                isFLegacyManual = isFLegacyManual,
+                                calculatedSize = calculatedSize,
+                                calculatedBoost = calculatedBoost,
+                                currentLang = currentLang,
+                                isAr = isAr,
+                                isDarkTheme = isDarkTheme,
+                                accentCyan = accentCyan,
+                                accentEmerald = accentEmerald,
+                                accentAmber = accentAmber,
+                                accentViolet = accentViolet,
+                                palette = palette,
+                                onOpenCategory = { activeScoreCategoryDialog = it }
+                            )
 
-                                    // Phone Number (supportingText prevents any header collision!)
-                                    OutlinedTextField(
-                                        value = phoneNumber,
-                                        onValueChange = { viewModel.formPhoneNumber.value = it },
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .testTag("input_phone_number"),
-                                        label = { Text(stringResource(R.string.phone_number)) },
-                                        placeholder = { Text(stringResource(R.string.phone_number_hint)) },
-                                        supportingText = {
-                                            Text(
-                                                text = stringResource(R.string.phone_number_desc),
-                                                fontSize = 11.sp,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        },
-                                        leadingIcon = {
-                                            Icon(
-                                                imageVector = Icons.Default.Phone,
-                                                contentDescription = null,
-                                                tint = accentCyan,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                        },
-                                        trailingIcon = if (phoneNumber.isNotEmpty()) {
-                                            {
-                                                IconButton(onClick = { viewModel.formPhoneNumber.value = "" }) {
-                                                    Icon(
-                                                        imageVector = Icons.Default.Close,
-                                                        contentDescription = stringResource(R.string.cancel),
-                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        modifier = Modifier.size(17.dp)
-                                                    )
-                                                }
-                                            }
-                                        } else {
-                                            null
-                                        },
-                                        singleLine = true,
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                                        shape = RoundedCornerShape(14.dp),
-                                        colors = fieldColors
-                                    )
+                            DataEntryLocationSection(
+                                firstStrikeLat = firstStrikeLat,
+                                firstStrikeLng = firstStrikeLng,
+                                firstStrikePlaceName = firstStrikePlaceName,
+                                currentLang = currentLang,
+                                isAr = isAr,
+                                isFr = isFr,
+                                isDarkTheme = isDarkTheme,
+                                accentCyan = accentCyan,
+                                accentRose = accentRose,
+                                palette = palette,
+                                onClearLocation = {
+                                    viewModel.formFirstStrikeLat.value = null
+                                    viewModel.formFirstStrikeLng.value = null
+                                    viewModel.formFirstStrikePlaceName.value = ""
+                                },
+                                onPickLocation = { showLocationPicker = true }
+                            )
 
-                                    // Classification Type Segmented Selector
-                                    Column(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Text(
-                                            text = stringResource(R.string.type),
-                                            style = MaterialTheme.typography.labelLarge,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSurface
-                                        )
+                            DataEntryHistoricalSection(
+                                viewModel = viewModel,
+                                historicalEntries = historicalEntries,
+                                totalHistoricalStrikes = totalHistoricalStrikes,
+                                currentYear = currentYear,
+                                inputYear = inputYear,
+                                inputStrikeCount = inputStrikeCount,
+                                inlineEditingYear = inlineEditingYear,
+                                inlineEditYearText = inlineEditYearText,
+                                inlineEditCountText = inlineEditCountText,
+                                error = error,
+                                currentLang = currentLang,
+                                isAr = isAr,
+                                isDarkTheme = isDarkTheme,
+                                accentCyan = accentCyan,
+                                accentEmerald = accentEmerald,
+                                accentAmber = accentAmber,
+                                borderSubtle = borderSubtle,
+                                palette = palette,
+                                fieldColors = fieldColors,
+                                historicalBringIntoViewRequester = historicalBringIntoViewRequester,
+                                onInputYearChange = { inputYear = it },
+                                onInputStrikeCountChange = { inputStrikeCount = it },
+                                onYearFocusChange = { isHistoricalYearFocused = it },
+                                onCountFocusChange = { isHistoricalCountFocused = it },
+                                onPendingDraftChange = { hasPendingHistoricalDraft = it },
+                                onInlineEditingYearChange = { inlineEditingYear = it },
+                                onInlineEditYearTextChange = { inlineEditYearText = it },
+                                onInlineEditCountTextChange = { inlineEditCountText = it }
+                            )
 
-                                        Row(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clip(RoundedCornerShape(50))
-                                                .background(palette.softSurface)
-                                                .border(1.dp, palette.cardBorder, RoundedCornerShape(50))
-                                                .padding(4.dp),
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            Individual.VALID_TYPES.forEach { t ->
-                                                val isSelected = type == t
-                                                Box(
-                                                    modifier = Modifier
-                                                        .weight(1f)
-                                                        .minimumInteractiveComponentSize()
-                                                        .clip(RoundedCornerShape(50))
-                                                        .background(
-                                                            if (isSelected) palette.ctaBackground
-                                                            else Color.Transparent
-                                                        )
-                                                        .clickable { viewModel.formType.value = t }
-                                                        .padding(vertical = 11.dp)
-                                                        .testTag("type_chip_$t"),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Text(
-                                                        text = t,
-                                                        fontFamily = PlusJakartaSans,
-                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                                        color = if (isSelected) palette.ctaContent else palette.inkSecondary,
-                                                        fontSize = 14.sp
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
 
-                            // ─── SECTION 2: PHYSICAL DIMENSIONS & LIVE SIZE ──────────────────────────
-                            LiquidGlassCard(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(22.dp),
-                                darkTheme = isDarkTheme
-                            ) {
-                                Column(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    DataEntrySectionHeader(
-                                        icon = Icons.Default.Calculate,
-                                        title = when {
-                                            isAr -> "الأبعاد الفيزيائية"
-                                            isFr -> "Dimensions physiques"
-                                            else -> "Physical Dimensions"
-                                        },
-                                        subtitle = stringResource(R.string.formula_size),
-                                        accent = accentCyan,
-                                        isDarkTheme = isDarkTheme
-                                    )
-
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        OutlinedTextField(
-                                            value = length,
-                                            onValueChange = { viewModel.formLength.value = it },
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .testTag("input_length"),
-                                            label = { Text(stringResource(R.string.length)) },
-                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                            singleLine = true,
-                                            shape = RoundedCornerShape(14.dp),
-                                            colors = fieldColors
-                                        )
-
-                                        OutlinedTextField(
-                                            value = width,
-                                            onValueChange = { viewModel.formWidth.value = it },
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .testTag("input_width"),
-                                            label = { Text(stringResource(R.string.width)) },
-                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                                            singleLine = true,
-                                            shape = RoundedCornerShape(14.dp),
-                                            colors = fieldColors
-                                        )
-                                    }
-
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(16.dp))
-                                            .background(palette.sagePillBg)
-                                            .border(1.dp, palette.cardBorder, RoundedCornerShape(16.dp))
-                                            .padding(horizontal = 14.dp, vertical = 12.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = when {
-                                                isAr -> "الحجم المحسوب (الطول × العرض)"
-                                                isFr -> "Taille calculée (L × l)"
-                                                else -> "Calculated Size (L × W)"
-                                            },
-                                            fontSize = 12.sp,
-                                            fontFamily = PlusJakartaSans,
-                                            fontWeight = FontWeight.Bold,
-                                            color = palette.inkPrimary,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f)
-                                        )
-
-                                        Text(
-                                            text = "$calculatedSize",
-                                            fontSize = 20.sp,
-                                            fontFamily = PlayfairDisplay,
-                                            fontWeight = FontWeight.Bold,
-                                            color = palette.inkPrimary,
-                                            maxLines = 1,
-                                            modifier = Modifier.testTag("preview_live_size")
-                                        )
-                                    }
-
-                                    // Dtype field + quick preset chips
-                                    OutlinedTextField(
-                                        value = dType,
-                                        onValueChange = { viewModel.formDType.value = it.take(80) },
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .testTag("input_dtype"),
-                                        label = { Text(stringResource(R.string.dtype)) },
-                                        placeholder = { Text(stringResource(R.string.dtype_hint)) },
-                                        trailingIcon = if (dType.isNotEmpty()) {
-                                            {
-                                                IconButton(onClick = { viewModel.formDType.value = "" }) {
-                                                    Icon(
-                                                        imageVector = Icons.Default.Close,
-                                                        contentDescription = stringResource(R.string.cancel),
-                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        modifier = Modifier.size(17.dp)
-                                                    )
-                                                }
-                                            }
-                                        } else {
-                                            null
-                                        },
-                                        singleLine = true,
-                                        shape = RoundedCornerShape(14.dp),
-                                        colors = fieldColors
-                                    )
-
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .horizontalScroll(rememberScrollState()),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Individual.DTYPE_PRESETS.forEach { preset ->
-                                            val isSelected = dType.equals(preset, ignoreCase = true)
-                                            Box(
-                                                modifier = Modifier
-                                                    .minimumInteractiveComponentSize()
-                                                    .clip(RoundedCornerShape(50))
-                                                    .background(
-                                                        if (isSelected) palette.ctaBackground
-                                                        else palette.softSurface
-                                                    )
-                                                    .border(
-                                                        width = 1.dp,
-                                                        color = if (isSelected) palette.ctaBackground else borderSubtle,
-                                                        shape = RoundedCornerShape(50)
-                                                    )
-                                                    .clickable {
-                                                        viewModel.formDType.value = if (isSelected) "" else preset
-                                                    }
-                                                    .padding(horizontal = 14.dp, vertical = 8.dp)
-                                                    .testTag("dtype_preset_${preset.lowercase(Locale.US).replace(' ', '_')}"),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(
-                                                    text = preset,
-                                                    fontSize = 11.5.sp,
-                                                    fontFamily = PlusJakartaSans,
-                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                                    color = if (isSelected) palette.ctaContent else palette.inkSecondary,
-                                                    maxLines = 1
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                            // ─── SECTION 3: SCORES BREAKDOWN & DYNAMIC BOOST ─────────────────────────
-                            LiquidGlassCard(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(22.dp),
-                                darkTheme = isDarkTheme
-                            ) {
-                                Column(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    DataEntrySectionHeader(
-                                        icon = Icons.Default.Tune,
-                                        title = stringResource(R.string.scores_breakdown),
-                                        subtitle = stringResource(R.string.formula_boost),
-                                        accent = accentEmerald,
-                                        isDarkTheme = isDarkTheme
-                                    )
-
-                                    val sDisplayVal = Individual.formatNumber(
-                                        IndividualViewModel.parseLocalizedDouble(sScore) ?: 0.0
-                                    )
-                                    val cDisplayVal = Individual.formatNumber(
-                                        IndividualViewModel.parseLocalizedDouble(cScore) ?: 0.0
-                                    )
-                                    val fDisplayVal = Individual.formatNumber(
-                                        IndividualViewModel.parseLocalizedDouble(fScore) ?: 0.0
-                                    )
-
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        ScoreCategoryTriggerButton(
-                                            categoryKey = "S",
-                                            valueText = sDisplayVal,
-                                            selectedCount = selectedSButtons.size,
-                                            maxCount = Individual.S_SCORE_BUTTONS.size,
-                                            isLegacyManual = isSLegacyManual,
-                                            accent = accentCyan,
-                                            currentLang = currentLang,
-                                            isDarkTheme = isDarkTheme,
-                                            onClick = { activeScoreCategoryDialog = ScoreCategoryType.S },
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .testTag("score_category_btn_s")
-                                        )
-                                        ScoreCategoryTriggerButton(
-                                            categoryKey = "C",
-                                            valueText = cDisplayVal,
-                                            selectedCount = selectedCButtons.size,
-                                            maxCount = Individual.C_SCORE_BUTTONS.size,
-                                            isLegacyManual = isCLegacyManual,
-                                            accent = accentAmber,
-                                            currentLang = currentLang,
-                                            isDarkTheme = isDarkTheme,
-                                            onClick = { activeScoreCategoryDialog = ScoreCategoryType.C },
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .testTag("score_category_btn_c")
-                                        )
-                                        ScoreCategoryTriggerButton(
-                                            categoryKey = "F",
-                                            valueText = fDisplayVal,
-                                            selectedCount = selectedFButtons.size,
-                                            maxCount = Individual.F_SCORE_BUTTONS.size,
-                                            isLegacyManual = isFLegacyManual,
-                                            accent = accentViolet,
-                                            currentLang = currentLang,
-                                            isDarkTheme = isDarkTheme,
-                                            onClick = { activeScoreCategoryDialog = ScoreCategoryType.F },
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .testTag("score_category_btn_f")
-                                        )
-                                    }
-
-                                    Text(
-                                        text = when (currentLang) {
-                                            "ar" -> "اضغط على S أو C أو F لفتح نافذة إضافة النقاط (+1 لكل زر)"
-                                            "fr" -> "Appuyez sur S, C ou F pour ouvrir la fenêtre d'ajout de points"
-                                            else -> "Tap S, C, or F to open the points selector popup"
-                                        },
-                                        fontSize = 11.5.sp,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-
-                                    val s = IndividualViewModel.parseLocalizedDouble(sScore) ?: 0.0
-                                    val f = IndividualViewModel.parseLocalizedDouble(fScore) ?: 0.0
-                                    val c = IndividualViewModel.parseLocalizedDouble(cScore) ?: 0.0
-                                    val sumScores = ((s + f + c) * 100.0).toLong() / 100.0
-                                    val sizeBonus = ((calculatedSize / 100.0) * 100.0).toLong() / 100.0
-
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(18.dp))
-                                            .background(palette.sagePillBg)
-                                            .border(1.dp, palette.cardBorder, RoundedCornerShape(18.dp))
-                                            .padding(14.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(40.dp)
-                                                .clip(CircleShape)
-                                                .background(palette.cardBackground)
-                                                .border(1.dp, palette.cardBorder, CircleShape),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Speed,
-                                                contentDescription = null,
-                                                tint = accentEmerald,
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                        }
-
-                                        Column(
-                                            modifier = Modifier.weight(1f),
-                                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                                        ) {
-                                            Text(
-                                                text = if (isAr) "التعزيز الديناميكي" else "DYNAMIC BOOST",
-                                                fontWeight = FontWeight.ExtraBold,
-                                                fontFamily = PlusJakartaSans,
-                                                fontSize = 12.sp,
-                                                letterSpacing = 0.8.sp,
-                                                color = palette.inkPrimary
-                                            )
-                                            Text(
-                                                text = if (isAr) {
-                                                    "($sumScores المجموع) + ($sizeBonus الحجم/100)"
-                                                } else {
-                                                    "($sumScores sum) + ($sizeBonus size/100)"
-                                                },
-                                                fontSize = 11.sp,
-                                                fontFamily = PlusJakartaSans,
-                                                color = palette.inkSecondary
-                                            )
-                                        }
-
-                                        Text(
-                                            text = "$calculatedBoost",
-                                            fontSize = 24.sp,
-                                            fontFamily = PlayfairDisplay,
-                                            fontWeight = FontWeight.Bold,
-                                            color = accentEmerald,
-                                            maxLines = 1,
-                                            modifier = Modifier.testTag("preview_live_boost")
-                                        )
-                                    }
-                                }
-                            }
-
-                            // ─── SECTION 4: FIRST-STRIKE LOCATION ────────────────────────────────────
-                            LiquidGlassCard(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("data_entry_location_card"),
-                                shape = RoundedCornerShape(22.dp),
-                                darkTheme = isDarkTheme
-                            ) {
-                                val hasCoords = firstStrikeLat != null && firstStrikeLng != null
-
-                                Column(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    DataEntrySectionHeader(
-                                        icon = Icons.Default.LocationOn,
-                                        title = when (currentLang) {
-                                            "ar" -> "موقع الضربة الأولى"
-                                            "fr" -> "Lieu du premier strike"
-                                            else -> "First-Strike Location"
-                                        },
-                                        subtitle = if (hasCoords) {
-                                            val coords = String.format(Locale.US, "%.4f, %.4f", firstStrikeLat, firstStrikeLng)
-                                            if (firstStrikePlaceName.isNotBlank()) "$firstStrikePlaceName ($coords)" else coords
-                                        } else {
-                                            when (currentLang) {
-                                                "ar" -> "اختياري — حدّد الموقع على الخريطة الحرارية"
-                                                "fr" -> "Optionnel — choisissez un point sur la carte"
-                                                else -> "Optional — pin coordinates on the heatmap"
-                                            }
-                                        },
-                                        accent = accentCyan,
-                                        isDarkTheme = isDarkTheme,
-                                        trailing = if (hasCoords) {
-                                            {
-                                                IconButton(
-                                                    onClick = {
-                                                        viewModel.formFirstStrikeLat.value = null
-                                                        viewModel.formFirstStrikeLng.value = null
-                                                        viewModel.formFirstStrikePlaceName.value = ""
-                                                    },
-                                                    modifier = Modifier
-                                                        .minimumInteractiveComponentSize()
-                                                        .size(48.dp)
-                                                        .clip(CircleShape)
-                                                        .background(accentRose.copy(alpha = if (isDarkTheme) 0.14f else 0.08f))
-                                                        .border(1.dp, accentRose.copy(alpha = 0.28f), CircleShape)
-                                                        .testTag("btn_clear_first_strike_location")
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Default.DeleteOutline,
-                                                        contentDescription = if (isAr) "مسح الموقع" else "Clear Location",
-                                                        tint = accentRose,
-                                                        modifier = Modifier.size(18.dp)
-                                                    )
-                                                }
-                                            }
-                                        } else {
-                                            null
-                                        }
-                                    )
-
-                                    GlassOutlinedButton(
-                                        onClick = { showLocationPicker = true },
-                                        shape = RoundedCornerShape(50),
-                                        border = BorderStroke(1.dp, palette.cardBorder),
-                                        colors = ButtonDefaults.outlinedButtonColors(
-                                            containerColor = palette.sagePillBg,
-                                            contentColor = palette.inkPrimary
-                                        ),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(48.dp)
-                                            .testTag("btn_pick_first_strike_location")
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.LocationOn,
-                                            contentDescription = null,
-                                            tint = palette.inkPrimary,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        Text(
-                                            text = when {
-                                                hasCoords && isAr -> "تغيير الموقع على الخريطة"
-                                                hasCoords && isFr -> "Modifier sur la carte"
-                                                hasCoords -> "Change Location on Map"
-                                                isAr -> "تحديد على الخريطة"
-                                                isFr -> "Choisir sur la carte"
-                                                else -> "Pick on Map"
-                                            },
-                                            fontFamily = PlusJakartaSans,
-                                            fontWeight = FontWeight.Bold,
-                                            color = palette.inkPrimary,
-                                            fontSize = 13.sp,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-                            }
-
-                            // ─── SECTION 5: HISTORICAL STRIKES PER YEAR ──────────────────────────────
-                            LiquidGlassCard(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .bringIntoViewRequester(historicalBringIntoViewRequester)
-                                    .testTag("historical_strikes_section"),
-                                shape = RoundedCornerShape(22.dp),
-                                darkTheme = isDarkTheme
-                            ) {
-                                Column(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    DataEntrySectionHeader(
-                                        icon = Icons.Default.History,
-                                        title = stringResource(R.string.historical_strikes_title),
-                                        subtitle = stringResource(R.string.historical_strikes_desc),
-                                        accent = accentAmber,
-                                        isDarkTheme = isDarkTheme,
-                                        trailing = if (totalHistoricalStrikes > 0) {
-                                            {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .clip(RoundedCornerShape(50))
-                                                        .background(palette.sagePillBg)
-                                                        .border(1.dp, palette.cardBorder, RoundedCornerShape(50))
-                                                        .padding(horizontal = 10.dp, vertical = 4.dp)
-                                                ) {
-                                                    Text(
-                                                        text = if (isAr) "المجموع: $totalHistoricalStrikes" else "Total: $totalHistoricalStrikes",
-                                                        fontSize = 11.sp,
-                                                        fontFamily = PlusJakartaSans,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = palette.inkPrimary,
-                                                        maxLines = 1
-                                                    )
-                                                }
-                                            }
-                                        } else {
-                                            null
-                                        }
-                                    )
-
-                                    // Clean 2-Column Input Row
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        OutlinedTextField(
-                                            value = inputYear,
-                                            onValueChange = { newValue ->
-                                                inputYear = newValue
-                                                hasPendingHistoricalDraft = true
-                                                if (error != null) viewModel.formError.value = null
-                                            },
-                                            label = { Text(stringResource(R.string.year)) },
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .onFocusChanged { focusState ->
-                                                    isHistoricalYearFocused = focusState.isFocused
-                                                }
-                                                .testTag("input_historical_year"),
-                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                            singleLine = true,
-                                            shape = RoundedCornerShape(14.dp),
-                                            colors = fieldColors
-                                        )
-
-                                        OutlinedTextField(
-                                            value = inputStrikeCount,
-                                            onValueChange = { newValue ->
-                                                inputStrikeCount = newValue
-                                                hasPendingHistoricalDraft = true
-                                                if (error != null) viewModel.formError.value = null
-                                            },
-                                            label = { Text(stringResource(R.string.strikes_amount)) },
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .onFocusChanged { focusState ->
-                                                    isHistoricalCountFocused = focusState.isFocused
-                                                }
-                                                .testTag("input_historical_count"),
-                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                            singleLine = true,
-                                            shape = RoundedCornerShape(14.dp),
-                                            colors = fieldColors
-                                        )
-                                    }
-
-                                    // Equal-width quick year preset capsules
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        listOf(currentYear, currentYear - 1, currentYear - 2, currentYear - 3).forEach { yr ->
-                                            val selectedYr = inputYear.trim() == yr.toString()
-                                            Box(
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .minimumInteractiveComponentSize()
-                                                    .clip(RoundedCornerShape(50))
-                                                    .background(
-                                                        if (selectedYr) palette.ctaBackground
-                                                        else palette.softSurface
-                                                    )
-                                                    .border(
-                                                        width = 1.dp,
-                                                        color = if (selectedYr) palette.ctaBackground else borderSubtle,
-                                                        shape = RoundedCornerShape(50)
-                                                    )
-                                                    .clickable {
-                                                        inputYear = yr.toString()
-                                                        hasPendingHistoricalDraft = true
-                                                        if (error != null) viewModel.formError.value = null
-                                                    }
-                                                    .padding(vertical = 8.dp),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(
-                                                    text = "$yr",
-                                                    fontSize = 12.sp,
-                                                    fontFamily = PlusJakartaSans,
-                                                    color = if (selectedYr) palette.ctaContent else palette.inkSecondary,
-                                                    fontWeight = if (selectedYr) FontWeight.Bold else FontWeight.SemiBold,
-                                                    maxLines = 1
-                                                )
-                                            }
-                                        }
-                                    }
-
-                                    // Prominent, full-width Add Year capsule button
-                                    GlassButton(
-                                        onClick = {
-                                            val y = IndividualViewModel.parseLocalizedInt(inputYear)
-                                            val c = IndividualViewModel.parseLocalizedInt(inputStrikeCount)
-                                            if (y != null && y in 1950..2100 && c != null && c in 1..100_000) {
-                                                viewModel.addHistoricalYearEntry(y, c)
-                                                hasPendingHistoricalDraft = false
-                                                viewModel.formError.value = null
-                                                inputYear = (y - 1).coerceIn(1950, 2100).toString()
-                                                inputStrikeCount = "10"
-                                            } else {
-                                                viewModel.formError.value = when (currentLang) {
-                                                    "ar" -> "يرجى إدخال سنة صحيحة (1950-2100) وعدد ضربات صالح"
-                                                    "fr" -> "Veuillez saisir une année valide (1950-2100) et un nombre positif"
-                                                    else -> "Please enter a valid year (1950-2100) and strike count"
-                                                }
-                                            }
-                                        },
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(48.dp)
-                                            .testTag("add_historical_entry_btn"),
-                                        shape = RoundedCornerShape(50),
-                                        colors = ButtonDefaults.buttonColors(
-                                            containerColor = palette.ctaBackground,
-                                            contentColor = palette.ctaContent
-                                        )
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Add,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = stringResource(R.string.add_year_entry),
-                                            fontFamily = PlusJakartaSans,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 13.5.sp,
-                                            maxLines = 1
-                                        )
-                                    }
-
-                                    // Saved Historical Year Entries
-                                    if (historicalEntries.isNotEmpty()) {
-                                        Column(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                                        ) {
-                                            historicalEntries.forEachIndexed { index, (yr, cnt) ->
-                                                val isRowEditing = inlineEditingYear == yr
-                                                HistoricalStrikeEntryCard(
-                                                    year = yr,
-                                                    count = cnt,
-                                                    isRowEditing = isRowEditing,
-                                                    inlineEditYearText = inlineEditYearText,
-                                                    inlineEditCountText = inlineEditCountText,
-                                                    accentCyan = accentCyan,
-                                                    accentEmerald = accentEmerald,
-                                                    isDarkTheme = isDarkTheme,
-                                                    isAr = isAr,
-                                                    currentLang = currentLang,
-                                                    onDecrement = {
-                                                        if (cnt > 1) {
-                                                            viewModel.setHistoricalYearEntry(yr, cnt - 1)
-                                                        }
-                                                    },
-                                                    onIncrement = {
-                                                        viewModel.setHistoricalYearEntry(yr, (cnt + 1).coerceAtMost(100_000))
-                                                    },
-                                                    onToggleEdit = {
-                                                        if (isRowEditing) {
-                                                            inlineEditingYear = null
-                                                        } else {
-                                                            inlineEditingYear = yr
-                                                            inlineEditYearText = yr.toString()
-                                                            inlineEditCountText = cnt.toString()
-                                                        }
-                                                    },
-                                                    onRemove = {
-                                                        if (isRowEditing) inlineEditingYear = null
-                                                        viewModel.removeHistoricalYearEntry(index)
-                                                    },
-                                                    onEditYearChange = { inlineEditYearText = it },
-                                                    onEditCountChange = { inlineEditCountText = it },
-                                                    onApplyEdit = {
-                                                        val parsedYear = IndividualViewModel.parseLocalizedInt(inlineEditYearText)
-                                                        val parsedCount = IndividualViewModel.parseLocalizedInt(inlineEditCountText)
-                                                        if (parsedYear != null && parsedYear in 1950..2100 && parsedCount != null && parsedCount in 1..100_000) {
-                                                            viewModel.updateHistoricalYearEntry(yr, parsedYear, parsedCount)
-                                                            inlineEditingYear = null
-                                                            viewModel.formError.value = null
-                                                        } else {
-                                                            viewModel.formError.value = when (currentLang) {
-                                                                "ar" -> "يرجى إدخال سنة صحيحة (1950-2100) وعدد ضربات صالح"
-                                                                "fr" -> "Veuillez saisir une année valide (1950-2100) et un nombre positif"
-                                                                else -> "Please enter a valid year (1950-2100) and strike count"
-                                                            }
-                                                        }
-                                                    },
-                                                    onCancelEdit = { inlineEditingYear = null }
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                            // ─── FOOTER ACTION BAR (kept in scroll column so tests' performScrollTo() works) ──
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 4.dp, bottom = 18.dp),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                GlassOutlinedButton(
-                                    onClick = onDismiss,
-                                    enabled = !isSaving,
-                                    border = BorderStroke(1.dp, palette.cardBorder),
-                                    colors = ButtonDefaults.outlinedButtonColors(
-                                        containerColor = palette.softSurface,
-                                        contentColor = palette.inkPrimary
-                                    ),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(52.dp)
-                                        .testTag("cancel_btn"),
-                                    shape = RoundedCornerShape(50)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Close,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = stringResource(R.string.cancel),
-                                        fontFamily = PlusJakartaSans,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1
-                                    )
-                                }
-
-                                GlassButton(
-                                    onClick = {
-                                        val editingYr = inlineEditingYear
-                                        if (editingYr != null) {
-                                            val parsedYear = IndividualViewModel.parseLocalizedInt(inlineEditYearText)
-                                            val parsedCount = IndividualViewModel.parseLocalizedInt(inlineEditCountText)
-                                            if (parsedYear != null && parsedYear in 1950..2100 && parsedCount != null && parsedCount in 1..100_000) {
-                                                viewModel.updateHistoricalYearEntry(editingYr, parsedYear, parsedCount)
-                                                inlineEditingYear = null
-                                                viewModel.formError.value = null
-                                            } else {
-                                                viewModel.formError.value = when (currentLang) {
-                                                    "ar" -> "يرجى إدخال سنة صحيحة (1950-2100) وعدد ضربات صالح"
-                                                    "fr" -> "Veuillez saisir une année valide (1950-2100) et un nombre positif"
-                                                    else -> "Please enter a valid year (1950-2100) and strike count"
-                                                }
-                                                return@GlassButton
-                                            }
-                                        }
-                                        if (hasPendingHistoricalDraft && (inputYear.isNotBlank() || inputStrikeCount.isNotBlank())) {
-                                            val pendingY = IndividualViewModel.parseLocalizedInt(inputYear)
-                                            val pendingC = IndividualViewModel.parseLocalizedInt(inputStrikeCount)
-                                            if (pendingY != null && pendingY in 1950..2100 && pendingC != null && pendingC in 1..100_000) {
-                                                viewModel.addHistoricalYearEntry(pendingY, pendingC)
-                                                hasPendingHistoricalDraft = false
-                                                viewModel.formError.value = null
-                                            } else {
-                                                viewModel.formError.value = when (currentLang) {
-                                                    "ar" -> "يرجى إدخال سنة صحيحة (1950-2100) وعدد ضربات صالح"
-                                                    "fr" -> "Veuillez saisir une année valide (1950-2100) et un nombre positif"
-                                                    else -> "Please enter a valid year (1950-2100) and strike count"
-                                                }
-                                                return@GlassButton
-                                            }
-                                        }
-                                        viewModel.saveCurrentForm {
-                                            onDismiss()
-                                        }
-                                    },
-                                    enabled = !isSaving,
-                                    modifier = Modifier
-                                        .weight(1.85f)
-                                        .height(52.dp)
-                                        .testTag("save_record_btn"),
-                                    shape = RoundedCornerShape(50),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = palette.ctaBackground,
-                                        contentColor = palette.ctaContent
-                                    )
-                                ) {
-                                    if (isSaving) {
-                                        CircularProgressIndicator(
-                                            modifier = Modifier.size(18.dp),
-                                            strokeWidth = 2.dp,
-                                            color = LocalContentColor.current
-                                        )
-                                    } else {
-                                        Icon(
-                                            imageVector = Icons.Default.Check,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = if (isEditing) stringResource(R.string.update_record) else stringResource(R.string.save_record),
-                                        fontFamily = PlusJakartaSans,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 15.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
+                            DataEntryFooterBar(
+                                viewModel = viewModel,
+                                isSaving = isSaving,
+                                isEditing = isEditing,
+                                currentLang = currentLang,
+                                inlineEditingYear = inlineEditingYear,
+                                inlineEditYearText = inlineEditYearText,
+                                inlineEditCountText = inlineEditCountText,
+                                hasPendingHistoricalDraft = hasPendingHistoricalDraft,
+                                inputYear = inputYear,
+                                inputStrikeCount = inputStrikeCount,
+                                palette = palette,
+                                onDismiss = onDismiss,
+                                onInlineEditingYearChange = { inlineEditingYear = it },
+                                onPendingDraftChange = { hasPendingHistoricalDraft = it }
+                            )
                         }
                     }
                 }

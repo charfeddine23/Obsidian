@@ -3,49 +3,30 @@ package com.example.ui.screens
 import android.view.SoundEffectConstants
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,13 +38,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -73,27 +49,21 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.R
 import com.example.data.profile.SkipKeyType
 import com.example.data.roadmap.TaskPeriod
-import com.example.data.roadmap.TaskPools
 import com.example.ui.components.LiquidGlassBackground
 import com.example.ui.components.TopFrostedLiquidGlassVeil
 import com.example.ui.components.edgeFadeInBlur
-import com.example.ui.theme.EditorialCapsuleButton
 import com.example.ui.theme.EditorialOutlinedCapsuleButton
 import com.example.ui.theme.EditorialSectionCard
 import com.example.ui.theme.LocalAppDarkTheme
 import com.example.ui.theme.LocalScaffoldContentPadding
 import com.example.ui.theme.PlayfairDisplay
-import com.example.ui.theme.PlusJakartaSans
 import com.example.ui.theme.rememberEditorialProfilePalette
 import com.example.ui.viewmodel.IndividualViewModel
 import com.example.util.HapticHelper
@@ -163,7 +133,6 @@ fun TasksScreen(
     val cyanAccent = palette.sagePillText
     val ledgerAccent = palette.verifiedEmerald
     val amberAccent = palette.amberAccent
-    val descColor = palette.inkSecondary
 
     val scaffoldPadding = LocalScaffoldContentPadding.current
     val density = LocalDensity.current
@@ -450,186 +419,36 @@ fun TasksScreen(
                                 .padding(top = topHeaderClearanceDp, start = 16.dp, end = 16.dp)
                                 .onSizeChanged { tabSubHeaderHeightPx = it.height }
                         ) {
-                            // Equal-width Editorial Studio segmented bar for Task Periods (scrollable + zero clipping)
-                            BoxWithConstraints(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .onSizeChanged { periodChipsRowHeightPx = it.height }
-                                    .padding(top = 4.dp, bottom = 10.dp)
-                                    .clip(RoundedCornerShape(50))
-                                    .background(palette.cardBackground)
-                                    .border(1.dp, palette.cardBorder, RoundedCornerShape(50))
-                                    .padding(4.dp)
-                            ) {
-                                val segmentWidth = ((maxWidth - 12.dp) / 4f).coerceAtLeast(72.dp)
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .horizontalScroll(rememberScrollState()),
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    PeriodFilterChip(
-                                        label = if (isAr) "اليومية" else if (isFr) "Jour" else "Daily",
-                                        isSelected = selectedTaskPeriod == TaskPeriod.DAILY,
-                                        hasReadyTask = dailyTasks.any { it.isReadyToClaim },
-                                        accentColor = palette.verifiedEmerald,
-                                        isDarkTheme = isDarkTheme,
-                                        modifier = Modifier.width(segmentWidth),
-                                        onClick = { selectedTaskPeriod = TaskPeriod.DAILY }
-                                    )
-                                    PeriodFilterChip(
-                                        label = if (isAr) "الأسبوعية" else if (isFr) "Semaine" else "Weekly",
-                                        isSelected = selectedTaskPeriod == TaskPeriod.WEEKLY,
-                                        hasReadyTask = weeklyTasks.any { it.isReadyToClaim },
-                                        accentColor = palette.verifiedEmerald,
-                                        isDarkTheme = isDarkTheme,
-                                        modifier = Modifier.width(segmentWidth),
-                                        onClick = { selectedTaskPeriod = TaskPeriod.WEEKLY }
-                                    )
-                                    PeriodFilterChip(
-                                        label = if (isAr) "الشهرية" else if (isFr) "Mois" else "Monthly",
-                                        isSelected = selectedTaskPeriod == TaskPeriod.MONTHLY,
-                                        hasReadyTask = monthlyTasks.any { it.isReadyToClaim },
-                                        accentColor = palette.verifiedEmerald,
-                                        isDarkTheme = isDarkTheme,
-                                        modifier = Modifier.width(segmentWidth),
-                                        onClick = { selectedTaskPeriod = TaskPeriod.MONTHLY }
-                                    )
-                                    PeriodFilterChip(
-                                        label = if (isAr) "الأبدية" else if (isFr) "Éternel" else "Eternal",
-                                        isSelected = selectedTaskPeriod == TaskPeriod.YEARLY,
-                                        hasReadyTask = yearlyTasks.any { it.isReadyToClaim },
-                                        accentColor = palette.amberAccent,
-                                        isDarkTheme = isDarkTheme,
-                                        modifier = Modifier
-                                            .width(segmentWidth)
-                                            .testTag("period_chip_eternal"),
-                                        onClick = { selectedTaskPeriod = TaskPeriod.YEARLY }
-                                    )
-                                }
-                            }
+                            TasksPeriodSegmentedBar(
+                                selectedTaskPeriod = selectedTaskPeriod,
+                                dailyTasks = dailyTasks,
+                                weeklyTasks = weeklyTasks,
+                                monthlyTasks = monthlyTasks,
+                                yearlyTasks = yearlyTasks,
+                                isAr = isAr,
+                                isFr = isFr,
+                                isDarkTheme = isDarkTheme,
+                                palette = palette,
+                                onSelectPeriod = { selectedTaskPeriod = it },
+                                onMeasuredHeight = { periodChipsRowHeightPx = it }
+                            )
 
-                            AnimatedVisibility(
+                            TasksEternalGoalsHeaderCard(
                                 visible = (selectedTaskPeriod == TaskPeriod.YEARLY || selectedTaskPeriod == TaskPeriod.EVERLASTING) &&
                                     showEternalGoalsHeader,
-                                enter = expandVertically(
-                                    expandFrom = Alignment.Top,
-                                    animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing)
-                                ) + fadeIn(animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing)),
-                                exit = shrinkVertically(
-                                    shrinkTowards = Alignment.Top,
-                                    animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing)
-                                ) + fadeOut(animationSpec = tween(durationMillis = 150, easing = FastOutLinearInEasing)),
-                                label = "eternal_goals_header_visibility"
-                            ) {
-                                val readyEternalCount = yearlyTasks.count { it.isReadyToClaim }
-                                val claimedEternalCount = (TaskPools.ALL_EVERLASTING_TASKS.size - yearlyTasks.size).coerceAtLeast(0)
-                                val totalEternal = TaskPools.ALL_EVERLASTING_TASKS.size.coerceAtLeast(1)
-                                val progressFraction = (claimedEternalCount.toFloat() / totalEternal.toFloat()).coerceIn(0f, 1f)
-
-                                EditorialSectionCard(
-                                    palette = palette,
-                                    cornerRadius = 22.dp,
-                                    contentPadding = 16.dp,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(bottom = 10.dp)
-                                        .testTag("eternal_goals_header")
-                                ) {
-                                    Column(
-                                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    text = if (isAr) "الأهداف الأبدية (${yearlyTasks.size})" else "Eternal Goals (${yearlyTasks.size})",
-                                                    fontSize = 17.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontFamily = PlayfairDisplay,
-                                                    color = palette.inkPrimary
-                                                )
-                                                Text(
-                                                    text = when {
-                                                        isAr -> "بلا حد زمني • تُحفظ في الدفتر عند جمعها"
-                                                        isFr -> "Sans limite • Transférées au Registre"
-                                                        else -> "No time limit • Saved to Ledger on collect"
-                                                    },
-                                                    fontSize = 11.5.sp,
-                                                    fontFamily = PlusJakartaSans,
-                                                    color = descColor
-                                                )
-                                            }
-                                            Spacer(modifier = Modifier.width(8.dp))
-                                            Box(
-                                                modifier = Modifier
-                                                    .minimumInteractiveComponentSize()
-                                                    .heightIn(min = 48.dp)
-                                                    .clip(RoundedCornerShape(50))
-                                                    .background(palette.sagePillBg)
-                                                    .border(1.dp, palette.cardBorder, RoundedCornerShape(50))
-                                                    .clickable {
-                                                        HapticHelper.triggerActionHaptic(context, isHapticEnabled)
-                                                        selectedTab = 1
-                                                        onTabChanged(1)
-                                                    }
-                                                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(
-                                                    text = if (isAr) "الدفتر: $claimedEternalCount/$totalEternal" else "Ledger: $claimedEternalCount/$totalEternal",
-                                                    fontSize = 11.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontFamily = PlusJakartaSans,
-                                                    color = palette.sagePillText
-                                                )
-                                            }
-                                        }
-
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .height(6.dp)
-                                                .clip(RoundedCornerShape(50))
-                                                .background(palette.softSurface)
-                                                .border(0.5.dp, palette.cardBorder, RoundedCornerShape(50))
-                                        ) {
-                                            Box(
-                                                modifier = Modifier
-                                                    .fillMaxWidth(progressFraction)
-                                                    .height(6.dp)
-                                                    .clip(RoundedCornerShape(50))
-                                                    .background(palette.amberAccent)
-                                            )
-                                        }
-
-                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            FilterChipTiny(
-                                                label = if (isAr) "الكل (${yearlyTasks.size})" else "All (${yearlyTasks.size})",
-                                                selected = everlastingFilter == 0,
-                                                isDarkTheme = isDarkTheme,
-                                                onClick = { everlastingFilter = 0 }
-                                            )
-                                            FilterChipTiny(
-                                                label = if (isAr) "جاهزة ($readyEternalCount)" else "Ready ($readyEternalCount)",
-                                                selected = everlastingFilter == 1,
-                                                isDarkTheme = isDarkTheme,
-                                                onClick = { everlastingFilter = 1 }
-                                            )
-                                            FilterChipTiny(
-                                                label = if (isAr) "جارية (${yearlyTasks.size - readyEternalCount})" else "Active (${yearlyTasks.size - readyEternalCount})",
-                                                selected = everlastingFilter == 2,
-                                                isDarkTheme = isDarkTheme,
-                                                onClick = { everlastingFilter = 2 }
-                                            )
-                                        }
-                                    }
+                                yearlyTasks = yearlyTasks,
+                                everlastingFilter = everlastingFilter,
+                                isAr = isAr,
+                                isFr = isFr,
+                                isDarkTheme = isDarkTheme,
+                                palette = palette,
+                                onSelectFilter = { everlastingFilter = it },
+                                onOpenLedger = {
+                                    HapticHelper.triggerActionHaptic(context, isHapticEnabled)
+                                    selectedTab = 1
+                                    onTabChanged(1)
                                 }
-                            }
+                            )
                         }
                     }
                 }
@@ -655,133 +474,21 @@ fun TasksScreen(
         }
 
         // Unified Editorial Studio Segmented Dock: [ Tasks | Tasks Ledger | Xp Logs ]
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .onSizeChanged { topHeaderHeightPx = it.height }
-                .padding(
-                    top = scaffoldPadding.calculateTopPadding() + 6.dp,
-                    start = 16.dp,
-                    end = 16.dp,
-                    bottom = 6.dp
-                )
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(50))
-                    .background(palette.cardBackground)
-                    .border(1.dp, palette.cardBorder, RoundedCornerShape(50))
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TasksHubPillTabButton(
-                    label = stringResource(R.string.nav_tasks),
-                    icon = Icons.Default.TaskAlt,
-                    selected = selectedTab == 0,
-                    isDarkTheme = isDarkTheme,
-                    onClick = {
-                        HapticHelper.triggerActionHaptic(context, isHapticEnabled)
-                        view.playSoundEffect(SoundEffectConstants.CLICK)
-                        selectedTab = 0
-                        onTabChanged(0)
-                    },
-                    modifier = Modifier
-                        .weight(0.9f)
-                        .testTag("tasks_hub_tab_tasks")
-                )
-                TasksHubPillTabButton(
-                    label = when {
-                        isAr -> "دفتر المهام"
-                        isFr -> "Registre"
-                        else -> "Tasks Ledger"
-                    },
-                    icon = Icons.AutoMirrored.Filled.MenuBook,
-                    selected = selectedTab == 1,
-                    isDarkTheme = isDarkTheme,
-                    onClick = {
-                        HapticHelper.triggerActionHaptic(context, isHapticEnabled)
-                        view.playSoundEffect(SoundEffectConstants.CLICK)
-                        selectedTab = 1
-                        onTabChanged(1)
-                    },
-                    modifier = Modifier
-                        .weight(1.1f)
-                        .testTag("tasks_hub_tab_ledger")
-                )
-                TasksHubPillTabButton(
-                    label = when {
-                        isAr -> "سجل XP"
-                        isFr -> "Journaux XP"
-                        else -> "Xp Logs"
-                    },
-                    icon = Icons.Default.History,
-                    selected = selectedTab == 2,
-                    isDarkTheme = isDarkTheme,
-                    onClick = {
-                        HapticHelper.triggerActionHaptic(context, isHapticEnabled)
-                        view.playSoundEffect(SoundEffectConstants.CLICK)
-                        selectedTab = 2
-                        onTabChanged(2)
-                    },
-                    modifier = Modifier
-                        .weight(1.0f)
-                        .testTag("tasks_hub_tab_xp_logs")
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun TasksHubPillTabButton(
-    label: String,
-    icon: ImageVector,
-    selected: Boolean,
-    isDarkTheme: Boolean = LocalAppDarkTheme.current,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val palette = rememberEditorialProfilePalette(isDarkTheme)
-    val bgColor by animateColorAsState(
-        targetValue = if (selected) palette.ctaBackground else Color.Transparent,
-        animationSpec = tween(160),
-        label = "tasks_pill_bg"
-    )
-    val contentColor by animateColorAsState(
-        targetValue = if (selected) palette.ctaContent else palette.inkSecondary,
-        animationSpec = tween(160),
-        label = "tasks_pill_content"
-    )
-
-    Row(
-        modifier = modifier
-            .minimumInteractiveComponentSize()
-            .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(50))
-            .background(bgColor)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = contentColor,
-            modifier = Modifier.size(15.dp)
-        )
-        Spacer(modifier = Modifier.width(5.dp))
-        Text(
-            text = label,
-            fontSize = 11.5.sp,
-            fontFamily = PlusJakartaSans,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
-            color = contentColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+        TasksHubTabDock(
+            selectedTab = selectedTab,
+            topPadding = scaffoldPadding.calculateTopPadding() + 6.dp,
+            isAr = isAr,
+            isFr = isFr,
+            isDarkTheme = isDarkTheme,
+            palette = palette,
+            onSelectTab = { newTab ->
+                HapticHelper.triggerActionHaptic(context, isHapticEnabled)
+                view.playSoundEffect(SoundEffectConstants.CLICK)
+                selectedTab = newTab
+                onTabChanged(newTab)
+            },
+            onMeasuredHeight = { topHeaderHeightPx = it },
+            modifier = Modifier.align(Alignment.TopCenter)
         )
     }
 }

@@ -154,7 +154,7 @@
     <string name="flame_activity_log_title">Flame Activity &amp; Audit Log</string>
     <string name="flame_activity_empty">No flame events recorded yet.</string>
     <string name="flame_simulator_title">Interactive Score Simulator</string>
-    <string name="flame_simulator_input_label">Custom Score (0 - 20,000)</string>
+    <string name="flame_simulator_input_label">Custom Score (0 - 30,000)</string>
     <string name="flame_simulator_apply">Apply</string>
     <string name="flame_clear_history">Clear History</string>
     <string name="flame_clear_confirm_title">Clear Activity Log?</string>
@@ -306,7 +306,7 @@
     <string name="auth_toggle_theme">Toggle theme</string>
     <string name="auth_select_language">Select language</string>
     <string name="auth_toggle_password_visibility">Toggle password visibility</string>
-    <string name="sign_out_confirm_msg_wipe">All app data—including settings, language, and records—will be synced to Firebase Cloud first, then completely erased from this device. Everything will be restored when you sign back in.</string>
+    <string name="sign_out_confirm_msg_wipe">All account data and records will be synced to Firebase Cloud first, then completely erased from this device. Language, theme, and appearance preferences stay on this device. Everything synced will be restored when you sign back in.</string>
     <string name="sign_out_syncing_msg">Syncing all data and settings to Firebase Cloud before signing out…</string>
     <string name="sign_out_blocked_offline">Cannot sign out without an internet connection. Connect to the internet so all data and settings can be synced to the cloud first.</string>
     <string name="sign_out_blocked_sync_failed">Sign-out blocked: failed to sync everything to Firebase Cloud. Fix the connection and retry before signing out.</string>

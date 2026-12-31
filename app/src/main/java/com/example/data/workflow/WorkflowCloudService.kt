@@ -35,6 +35,8 @@ class WorkflowCloudService(private val appContext: Context) {
         private const val COL_INDIVIDUALS = "individuals"
         private const val COL_STRIKE_EVENTS = "strike_events"
         private const val COL_CLOUD_STATES = "cloud_states"
+        private const val COL_ADMIN_SECRETS = "admin_secrets"
+        private const val DOC_ACCESS_SECRET = "access"
         private const val BATCH_CHUNK_LIMIT = 400
     }
 
@@ -60,6 +62,9 @@ class WorkflowCloudService(private val appContext: Context) {
 
     private fun memberDoc(workflowId: String, uid: String) =
         workflowDoc(workflowId).collection(COL_MEMBERS).document(uid)
+
+    private fun adminSecretDoc(workflowId: String) =
+        workflowDoc(workflowId).collection(COL_ADMIN_SECRETS).document(DOC_ACCESS_SECRET)
 
     suspend fun ensureGrandGMasterWorkflow(user: FirebaseUser): Result<WorkflowSummary> = withContext(Dispatchers.IO) {
         val path = "$COL_WORKFLOWS/${GrandGConstants.MASTER_WORKFLOW_ID}"
@@ -228,14 +233,41 @@ class WorkflowCloudService(private val appContext: Context) {
                             wf
                         } else {
                             val link = runCatching { fetchWorkflowLinkInfo(wf) }.getOrNull()
-                            if (link != null && (link.claimedByUid.isNotBlank() || link.claimedByEmail.isNotBlank())) {
-                                wf.copy(
-                                    linkedUid = link.claimedByUid,
-                                    linkedEmail = link.claimedByEmail
-                                )
+                            val secretSnap = runCatching {
+                                awaitFirestoreTask(adminSecretDoc(wf.workflowId).get(Source.SERVER))
+                            }.getOrNull()
+                            val secretCode = secretSnap?.takeIf { it.exists() }?.getString("accessCode").orEmpty()
+                            val resolvedCode = if (secretCode.isNotBlank()) {
+                                secretCode
+                            } else if (wf.accessCode.isNotBlank()) {
+                                // One-time lazy migration from legacy plaintext workflow field to admin-only subdocument
+                                runCatching {
+                                    val migrateBatch = db.batch()
+                                    migrateBatch.set(
+                                        adminSecretDoc(wf.workflowId),
+                                        mapOf(
+                                            "accessCode" to wf.accessCode,
+                                            "updatedAt" to FieldValue.serverTimestamp()
+                                        )
+                                    )
+                                    migrateBatch.update(
+                                        workflowDoc(wf.workflowId),
+                                        mapOf(
+                                            "accessCode" to "",
+                                            "updatedAt" to FieldValue.serverTimestamp()
+                                        )
+                                    )
+                                    awaitFirestoreTask(migrateBatch.commit())
+                                }
+                                wf.accessCode
                             } else {
-                                wf
+                                ""
                             }
+                            wf.copy(
+                                accessCode = resolvedCode,
+                                linkedUid = link?.claimedByUid?.takeIf { it.isNotBlank() } ?: wf.linkedUid,
+                                linkedEmail = link?.claimedByEmail?.takeIf { it.isNotBlank() } ?: wf.linkedEmail
+                            )
                         }
                     }
                 }.awaitAll()
@@ -269,13 +301,17 @@ class WorkflowCloudService(private val appContext: Context) {
                 "workflowId" to wfId,
                 "name" to cleanName,
                 "description" to cleanDesc,
-                "accessCode" to accessCode,
+                "accessCode" to "",
                 "codeHash" to codeHash,
                 "isActive" to true,
                 "isMaster" to false,
                 "createdByUid" to creatorUid,
                 "memberCount" to 0,
                 "createdAt" to FieldValue.serverTimestamp(),
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            val adminSecretData = linkedMapOf<String, Any>(
+                "accessCode" to accessCode,
                 "updatedAt" to FieldValue.serverTimestamp()
             )
             val codeData = linkedMapOf<String, Any>(
@@ -287,6 +323,7 @@ class WorkflowCloudService(private val appContext: Context) {
                 "updatedAt" to FieldValue.serverTimestamp()
             )
             batch.set(workflowDoc(wfId), wfData)
+            batch.set(adminSecretDoc(wfId), adminSecretData)
             batch.set(codeDoc(codeHash), codeData)
             awaitFirestoreTask(batch.commit())
 
@@ -355,7 +392,7 @@ class WorkflowCloudService(private val appContext: Context) {
                     )
                 )
                 val workflowUpdates = linkedMapOf<String, Any>(
-                    "accessCode" to newCode,
+                    "accessCode" to "",
                     "codeHash" to newHash,
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
@@ -363,6 +400,13 @@ class WorkflowCloudService(private val appContext: Context) {
                     workflowUpdates["memberCount"] = 0
                 }
                 batch.update(workflowDoc(workflow.workflowId), workflowUpdates)
+                batch.set(
+                    adminSecretDoc(workflow.workflowId),
+                    mapOf(
+                        "accessCode" to newCode,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                )
                 awaitFirestoreTask(batch.commit())
                 Result.success(
                     workflow.copy(
@@ -504,7 +548,7 @@ class WorkflowCloudService(private val appContext: Context) {
         val wfRef = workflowDoc(workflow.workflowId)
         try {
             val refsToDelete = ArrayList<com.google.firebase.firestore.DocumentReference>()
-            listOf(COL_MEMBERS, COL_INDIVIDUALS, COL_STRIKE_EVENTS, COL_CLOUD_STATES).forEach { sub ->
+            listOf(COL_MEMBERS, COL_INDIVIDUALS, COL_STRIKE_EVENTS, COL_CLOUD_STATES, COL_ADMIN_SECRETS).forEach { sub ->
                 val subSnap = awaitFirestoreTask(wfRef.collection(sub).get(Source.SERVER))
                 subSnap.documents.forEach { refsToDelete.add(it.reference) }
             }

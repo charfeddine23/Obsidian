@@ -415,7 +415,7 @@ private fun ExistingSwapStrikesDialog(
                                     IconButton(
                                         onClick = { onRemoveSwapStrike(sw.id) },
                                         modifier = Modifier
-                                            .size(44.dp)
+                                            .size(48.dp)
                                             .testTag("kg_remove_swap_${sw.id}")
                                     ) {
                                         Icon(

@@ -309,12 +309,14 @@ class FullBackupRestoreTest {
         assertEquals(expectedEternalRebirth, ProfileManager.eternalRebirthCount.value)
 
         val restoredSec = SecurityPreferences(app)
-        assertEquals("en", restoredSec.selectedLanguage)
+        // Language is strictly device-local and intentionally preserved (not overwritten) on backup restore
+        assertEquals("ar", restoredSec.selectedLanguage)
         assertFalse(restoredSec.isHapticFeedbackEnabled)
         assertFalse(restoredSec.isAutoUpdateEnabled)
         assertTrue(restoredSec.isFingerprintLockEnabled)
 
         val exportedSnapshot = restoredSec.exportSnapshot()
+        assertFalse(exportedSnapshot.has("selectedLanguage"))
         assertFalse(exportedSnapshot.has("savedPattern"))
         assertFalse(exportedSnapshot.has("isPatternLockEnabled"))
 
