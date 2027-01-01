@@ -46,15 +46,26 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Shared Atelier Luxe Visual Identity Tokens
- * Modern, tactile, high-craft evolution of the Striker Dossier design language:
- * - Light (Silk Alabaster & Champagne Sage): Warm alabaster canvas (#F6F5F1), porcelain surfaces (#FFFFFF),
- *   chamfered champagne-sage hairline rims (#E5E3DB), celadon-mist washes (#DCE5DF -> #C9D6CE),
- *   sculpted onyx capsule CTAs (#161819), burnished gold (#C68B2C), and silk emerald (#0E9B75).
- * - Dark (Velvet Obsidian & Burnished Jade): Deep velvet obsidian (#0A0D10), smoked onyx cards (#13181D),
- *   luminous top-edge specular rims, forest-jade washes (#1E2A24 -> #141D19), pearl-ivory CTAs (#F5F4EF),
- *   and burnished champagne gold (#E8B86B).
+ * Shared Obsidian Luxe Editorial Glass Visual Identity Tokens
+ * Single source of truth for the app's high-craft glass surfaces, rims, and capsules:
+ * - Light (Mineral Alabaster & Architectural Teal): Alabaster canvas (#F5F7F8), crisp white surfaces (#FFFFFF),
+ *   slate hairline rims (#E2E8F0), soft teal hero washes (#E0F2F1 -> #CCE8E5),
+ *   obsidian-slate CTAs (#0F172A), burnished gold (#C68B2C), and silk emerald (#0E9B75).
+ * - Dark (Obsidian Glass & Platinum-Teal): Deep obsidian canvas (#080B0E), smoked glass cards (#0F151B),
+ *   luminous top-edge specular rims, deep teal washes (#10252C -> #0A1419), platinum-teal CTAs (#2DD4BF),
+ *   jade verification (#14B88A), and champagne gold (#E8B86B).
  */
+object EditorialTokens {
+    val CardRadius: Dp = 24.dp
+    val SubCardRadius: Dp = 18.dp
+    val InnerPanelRadius: Dp = 16.dp
+    const val PillRadiusPercent: Int = 50
+    val SectionSpacing: Dp = 14.dp
+    val CardPadding: Dp = 16.dp
+    val InnerPadding: Dp = 12.dp
+    val MinTouchTarget: Dp = 48.dp
+}
+
 @Immutable
 data class EditorialProfilePalette(
     val pageBackground: Color,
@@ -83,43 +94,43 @@ fun rememberEditorialProfilePalette(
     remember(isDarkTheme) {
         if (isDarkTheme) {
             EditorialProfilePalette(
-                pageBackground = Color(0xFF080B0E),
-                cardBackground = Color(0xFF0F151B),
-                cardBorder = Color(0xFF1E2832),
+                pageBackground = CosmicDarkBg,
+                cardBackground = CosmicDarkSurface,
+                cardBorder = GlassDarkBorder,
                 sageHeroTop = Color(0xFF10252C),
                 sageHeroBottom = Color(0xFF0A1419),
                 sagePillBg = Color(0xFF132228),
-                sagePillText = Color(0xFF2DD4BF),
+                sagePillText = NeonCyan,
                 dividerColor = Color(0xFF1A232C),
                 inkPrimary = Color(0xFFF8FAFC),
-                inkSecondary = Color(0xFF94A3B8),
-                inkMuted = Color(0xFF64748B),
-                ctaBackground = Color(0xFF2DD4BF),
+                inkSecondary = NeonViolet,
+                inkMuted = NeonIndigo,
+                ctaBackground = NeonCyan,
                 ctaContent = Color(0xFF061315),
-                verifiedEmerald = Color(0xFF14B88A),
-                softSurface = Color(0xFF172029),
-                amberAccent = Color(0xFFE8B86B),
-                crimsonAccent = Color(0xFFF05252)
+                verifiedEmerald = NeonEmerald,
+                softSurface = CosmicDarkSurfaceElevated,
+                amberAccent = NeonAmber,
+                crimsonAccent = NeonRose
             )
         } else {
             EditorialProfilePalette(
-                pageBackground = Color(0xFFF5F7F8),
-                cardBackground = Color(0xFFFFFFFF),
-                cardBorder = Color(0xFFE2E8F0),
+                pageBackground = DayGlassBg,
+                cardBackground = DayGlassSurface,
+                cardBorder = DayGlassBorder,
                 sageHeroTop = Color(0xFFE0F2F1),
                 sageHeroBottom = Color(0xFFCCE8E5),
-                sagePillBg = Color(0xFFE6F4F1),
-                sagePillText = Color(0xFF0D9488),
-                dividerColor = Color(0xFFE2E8F0),
-                inkPrimary = Color(0xFF0F172A),
-                inkSecondary = Color(0xFF475569),
-                inkMuted = Color(0xFF64748B),
-                ctaBackground = Color(0xFF0F172A),
-                ctaContent = Color(0xFFFFFFFF),
-                verifiedEmerald = Color(0xFF0E9B75),
-                softSurface = Color(0xFFF1F5F9),
-                amberAccent = Color(0xFFC68B2C),
-                crimsonAccent = Color(0xFFDC2626)
+                sagePillBg = DayGlassPanelSubtle,
+                sagePillText = DayCyan,
+                dividerColor = DayGlassBorder,
+                inkPrimary = DayTextPrimary,
+                inkSecondary = DayTextSecondary,
+                inkMuted = DayTextTertiary,
+                ctaBackground = DayTextPrimary,
+                ctaContent = DayGlassSurface,
+                verifiedEmerald = DayEmerald,
+                softSurface = DayGlassSurfaceElevated,
+                amberAccent = DayOrange,
+                crimsonAccent = DayRose
             )
         }
     }
@@ -149,8 +160,8 @@ fun rememberEditorialSpecularRimBrush(
 fun EditorialSectionCard(
     palette: EditorialProfilePalette,
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 24.dp,
-    contentPadding: Dp = 16.dp,
+    cornerRadius: Dp = EditorialTokens.CardRadius,
+    contentPadding: Dp = EditorialTokens.CardPadding,
     borderColor: Color = palette.cardBorder,
     backgroundColor: Color = palette.cardBackground,
     onClick: (() -> Unit)? = null,
@@ -161,13 +172,11 @@ fun EditorialSectionCard(
     val rimBrush = rememberEditorialSpecularRimBrush(palette, isDarkTheme, borderColor)
     val surfaceBrush = remember(backgroundColor, palette, isDarkTheme) {
         if (backgroundColor == palette.cardBackground) {
-            Brush.verticalGradient(
-                colors = if (isDarkTheme) {
-                    listOf(Color(0xE8141B22), Color(0xDC0D1217))
-                } else {
-                    listOf(Color(0xFFFFFFFF), Color(0xFFFAFBFC))
-                }
-            )
+            if (isDarkTheme) {
+                Brush.verticalGradient(listOf(Color(0xE8141B22), Color(0xDC0D1217)))
+            } else {
+                GlassCardSurfaceLight
+            }
         } else {
             Brush.verticalGradient(listOf(backgroundColor, backgroundColor))
         }
@@ -218,8 +227,8 @@ fun EditorialSectionCard(
 fun EditorialInnerPanel(
     palette: EditorialProfilePalette,
     modifier: Modifier = Modifier,
-    cornerRadius: Dp = 16.dp,
-    contentPadding: Dp = 12.dp,
+    cornerRadius: Dp = EditorialTokens.InnerPanelRadius,
+    contentPadding: Dp = EditorialTokens.InnerPadding,
     backgroundColor: Color = palette.softSurface,
     borderColor: Color = palette.cardBorder,
     content: @Composable ColumnScope.() -> Unit
@@ -258,7 +267,7 @@ fun EditorialActionIconButton(
     Box(
         modifier = modifier
             .minimumInteractiveComponentSize()
-            .size(48.dp)
+            .size(EditorialTokens.MinTouchTarget)
             .graphicsLayer {
                 if (pressScale != 1f) {
                     scaleX = pressScale
@@ -349,9 +358,9 @@ fun EditorialCapsuleButton(
     val fillBrush = remember(resolvedBg, containerColor, palette, enabled, isDarkTheme) {
         if (enabled && containerColor == palette.ctaBackground) {
             if (isDarkTheme) {
-                Brush.horizontalGradient(listOf(Color(0xFF14B88A), Color(0xFF2DD4BF)))
+                Brush.horizontalGradient(listOf(NeonEmerald, NeonCyan))
             } else {
-                Brush.verticalGradient(listOf(Color(0xFF1E293B), Color(0xFF0F172A)))
+                Brush.verticalGradient(listOf(Color(0xFF1E293B), DayTextPrimary))
             }
         } else {
             Brush.verticalGradient(listOf(resolvedBg, resolvedBg))
@@ -374,7 +383,7 @@ fun EditorialCapsuleButton(
     Box(
         modifier = modifier
             .minimumInteractiveComponentSize()
-            .heightIn(min = 48.dp)
+            .heightIn(min = EditorialTokens.MinTouchTarget)
             .graphicsLayer {
                 if (pressScale != 1f) {
                     scaleX = pressScale
@@ -383,13 +392,13 @@ fun EditorialCapsuleButton(
             }
             .shadow(
                 elevation = if (enabled) (if (isDarkTheme) 4.dp else 8.dp) else 0.dp,
-                shape = RoundedCornerShape(50),
+                shape = RoundedCornerShape(EditorialTokens.PillRadiusPercent),
                 ambientColor = Color(0x18000000),
                 spotColor = Color(0x22000000)
             )
-            .clip(RoundedCornerShape(50))
+            .clip(RoundedCornerShape(EditorialTokens.PillRadiusPercent))
             .background(fillBrush)
-            .border(0.8.dp, rimColor, RoundedCornerShape(50))
+            .border(0.8.dp, rimColor, RoundedCornerShape(EditorialTokens.PillRadiusPercent))
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
@@ -459,16 +468,16 @@ fun EditorialOutlinedCapsuleButton(
     Box(
         modifier = modifier
             .minimumInteractiveComponentSize()
-            .heightIn(min = 48.dp)
+            .heightIn(min = EditorialTokens.MinTouchTarget)
             .graphicsLayer {
                 if (pressScale != 1f) {
                     scaleX = pressScale
                     scaleY = pressScale
                 }
             }
-            .clip(RoundedCornerShape(50))
+            .clip(RoundedCornerShape(EditorialTokens.PillRadiusPercent))
             .background(containerColor)
-            .border(1.dp, rimBrush, RoundedCornerShape(50))
+            .border(1.dp, rimBrush, RoundedCornerShape(EditorialTokens.PillRadiusPercent))
             .clickable(
                 enabled = enabled,
                 interactionSource = interactionSource,
@@ -517,9 +526,9 @@ fun EditorialPillBadge(
 ) {
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(50))
+            .clip(RoundedCornerShape(EditorialTokens.PillRadiusPercent))
             .background(backgroundColor)
-            .border(0.9.dp, borderColor.copy(alpha = 0.9f), RoundedCornerShape(50))
+            .border(0.9.dp, borderColor.copy(alpha = 0.9f), RoundedCornerShape(EditorialTokens.PillRadiusPercent))
             .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp)

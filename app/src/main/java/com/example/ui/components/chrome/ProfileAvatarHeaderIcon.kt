@@ -1,0 +1,230 @@
+package com.example.ui.components
+
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AllInclusive
+import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.Coronavirus
+import androidx.compose.material.icons.filled.Diamond
+import androidx.compose.material.icons.filled.ElectricBolt
+import androidx.compose.material.icons.filled.Hub
+import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.MilitaryTech
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.example.data.profile.AvatarItem
+import com.example.data.profile.TitleItem
+import com.example.data.profile.TitleRarity
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
+import com.example.data.profile.ProfileManager
+import com.example.ui.theme.LocalAppDarkTheme
+import com.example.ui.theme.LocalLiquidGlassConfig
+import kotlin.math.cos
+import kotlin.math.sin
+import androidx.compose.ui.graphics.graphicsLayer
+
+/**
+ * Dynamic Circular Profile Avatar Icon with fluid cyberpunk neon border/halo.
+ * Intensity, brightness, and visual complexity dynamically scale up based on the
+ * rarity tier of the user's currently equipped title (Common -> Uncommon -> Rare -> Legendary / Ultimate / Milestone Peak).
+ */
+@Composable
+fun ObsidianAvatarMedia(
+    avatar: AvatarItem,
+    googlePhotoUrl: String?,
+    useGoogleAccountPhoto: Boolean,
+    contentDescription: String?,
+    iconTint: Color,
+    iconSize: Dp,
+    modifier: Modifier = Modifier,
+    iconModifier: Modifier = Modifier,
+    photoTestTag: String? = null
+) {
+    val context = LocalContext.current
+    val resolvedPhotoUrl = remember(googlePhotoUrl, useGoogleAccountPhoto) {
+        if (useGoogleAccountPhoto) {
+            googlePhotoUrl?.trim()?.takeIf { it.isNotBlank() }
+        } else {
+            null
+        }
+    }
+
+    Box(
+        modifier = modifier,
+        contentAlignment = Alignment.Center
+    ) {
+        if (resolvedPhotoUrl != null) {
+            var isImageLoaded by remember(resolvedPhotoUrl) { mutableStateOf(false) }
+            if (!isImageLoaded) {
+                Icon(
+                    imageVector = getAvatarVector(avatar.badgeIconName),
+                    contentDescription = contentDescription,
+                    tint = iconTint,
+                    modifier = iconModifier.size(iconSize)
+                )
+            }
+            AsyncImage(
+                model = ImageRequest.Builder(context)
+                    .data(resolvedPhotoUrl)
+                    .crossfade(true)
+                    .build(),
+                contentDescription = contentDescription,
+                contentScale = ContentScale.Crop,
+                onSuccess = { isImageLoaded = true },
+                onError = { isImageLoaded = false },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(CircleShape)
+                    .then(
+                        if (!photoTestTag.isNullOrBlank()) Modifier.testTag(photoTestTag)
+                        else Modifier
+                    )
+            )
+        } else {
+            Icon(
+                imageVector = getAvatarVector(avatar.badgeIconName),
+                contentDescription = contentDescription,
+                tint = iconTint,
+                modifier = iconModifier.size(iconSize)
+            )
+        }
+    }
+}
+
+@Composable
+fun ProfileAvatarHeaderIcon(
+    avatar: AvatarItem,
+    title: TitleItem,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    size: Dp = 40.dp,
+    googlePhotoUrl: String? = ProfileManager.googlePhotoUrl.collectAsStateWithLifecycle().value,
+    useGoogleAccountPhoto: Boolean = ProfileManager.useGoogleAccountPhoto.collectAsStateWithLifecycle().value
+) {
+    val rarity = title.rarity
+
+    val infiniteTransition = rememberInfiniteTransition(label = "halo_transition")
+    val pulseScaleState = infiniteTransition.animateFloat(
+        initialValue = 0.96f,
+        targetValue = when (rarity) {
+            TitleRarity.COMMON -> 1.02f
+            TitleRarity.UNCOMMON -> 1.05f
+            TitleRarity.RARE -> 1.08f
+            TitleRarity.LEGENDARY, TitleRarity.ULTIMATE, TitleRarity.MILESTONE_PEAK -> 1.12f
+        },
+        animationSpec = infiniteRepeatable(
+            animation = tween(1200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "pulse"
+    )
+
+    val isDarkTheme = LocalAppDarkTheme.current
+
+    val palette = com.example.ui.theme.rememberEditorialProfilePalette(isDarkTheme)
+
+    Box(
+        modifier = modifier
+            .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+            .clickable(role = Role.Button, onClick = onClick)
+            .testTag("profile_avatar_header_btn"),
+        contentAlignment = Alignment.Center
+    ) {
+        TitleAvatarFrame(
+            title = title,
+            size = size,
+            isDarkTheme = isDarkTheme,
+            wingSpreadFactor = if (size >= 60.dp) 0.56f else 0.38f,
+            tagPrefix = "header_icon_frame"
+        ) { portraitSize ->
+            Box(
+                modifier = Modifier
+                    .size(portraitSize)
+                    .clip(CircleShape)
+                    .background(palette.sagePillBg)
+                    .border(1.dp, palette.cardBorder, CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                ObsidianAvatarMedia(
+                    avatar = avatar,
+                    googlePhotoUrl = googlePhotoUrl,
+                    useGoogleAccountPhoto = useGoogleAccountPhoto,
+                    contentDescription = avatar.nameAr,
+                    iconTint = palette.sagePillText,
+                    iconSize = portraitSize * 0.54f,
+                    modifier = Modifier.fillMaxSize(),
+                    iconModifier = Modifier.graphicsLayer {
+                        val s = pulseScaleState.value
+                        scaleX = s
+                        scaleY = s
+                    }
+                )
+            }
+        }
+    }
+}
+
+fun getAvatarVector(iconName: String): ImageVector {
+    return when (iconName) {
+        "hub" -> Icons.Default.Hub
+        "memory" -> Icons.Default.Bolt
+        "diamond" -> Icons.Default.Diamond
+        "code" -> Icons.Default.AutoAwesome
+        "shield" -> Icons.Default.Shield
+        "visibility" -> Icons.Default.Visibility
+        "dna" -> Icons.Default.AllInclusive
+        "ac_unit" -> Icons.Default.Shield
+        "security" -> Icons.Default.Shield
+        "pan_tool" -> Icons.Default.Speed
+        "biotech" -> Icons.Default.AllInclusive
+        "speed" -> Icons.Default.Speed
+        "electric_bolt" -> Icons.Default.ElectricBolt
+        "flutter_dash" -> Icons.Default.AutoAwesome
+        "coronavirus" -> Icons.Default.Coronavirus
+        "military_tech" -> Icons.Default.MilitaryTech
+        "all_inclusive" -> Icons.Default.AllInclusive
+        "local_fire_department" -> Icons.Default.LocalFireDepartment
+        else -> Icons.Default.Person
+    }
+}

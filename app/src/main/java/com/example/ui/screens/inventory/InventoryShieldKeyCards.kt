@@ -38,10 +38,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -65,7 +69,7 @@ internal fun Luxury7DayAutoShieldCard(
     modifier: Modifier = Modifier
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "luxury_7d_shield_anim")
-    val animAngle by infiniteTransition.animateFloat(
+    val animAngleState = infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
@@ -74,7 +78,7 @@ internal fun Luxury7DayAutoShieldCard(
         ),
         label = "sweep_angle"
     )
-    val pulseWave by infiniteTransition.animateFloat(
+    val pulseWaveState = infiniteTransition.animateFloat(
         initialValue = 0.65f,
         targetValue = 1.0f,
         animationSpec = infiniteRepeatable(
@@ -86,15 +90,6 @@ internal fun Luxury7DayAutoShieldCard(
     val champagneGold = Color(0xFFD9B65C)
     val sageTint = Color(0xFFA9C3B4)
     val emerald = Color(0xFF10B981)
-    val rad = Math.toRadians(animAngle.toDouble())
-    val dx = cos(rad).toFloat()
-    val dy = sin(rad).toFloat()
-
-    val luxuryBorder = Brush.linearGradient(
-        colors = listOf(champagneGold, sageTint, champagneGold),
-        start = Offset(200f * (1f - dx), 100f * (1f - dy)),
-        end = Offset(200f * (1f + dx), 100f * (1f + dy))
-    )
 
     val effectiveShape = RoundedCornerShape(22.dp)
     LongPressTooltipContainer(onLongPress1s = onLongPress1s, modifier = modifier) { isHolding, progress ->
@@ -110,6 +105,7 @@ internal fun Luxury7DayAutoShieldCard(
                 )
                 .clip(effectiveShape)
                 .drawBehind {
+                    val pulseWave = pulseWaveState.value
                     val r = size.width * 0.72f
                     if (size.minDimension >= 2f && r >= 1f) {
                         drawCircle(
@@ -135,7 +131,26 @@ internal fun Luxury7DayAutoShieldCard(
                         )
                     )
                 )
-                .border(1.4.dp, luxuryBorder, effectiveShape)
+                .drawWithContent {
+                    drawContent()
+                    val rad = Math.toRadians(animAngleState.value.toDouble())
+                    val dx = cos(rad).toFloat()
+                    val dy = sin(rad).toFloat()
+                    val brush = Brush.linearGradient(
+                        colors = listOf(champagneGold, sageTint, champagneGold),
+                        start = Offset(size.width * 0.5f * (1f - dx), size.height * 0.5f * (1f - dy)),
+                        end = Offset(size.width * 0.5f * (1f + dx), size.height * 0.5f * (1f + dy))
+                    )
+                    val strokePx = 1.4.dp.toPx()
+                    val corner = 22.dp.toPx()
+                    drawRoundRect(
+                        brush = brush,
+                        topLeft = Offset(strokePx / 2f, strokePx / 2f),
+                        size = Size(size.width - strokePx, size.height - strokePx),
+                        cornerRadius = CornerRadius(corner, corner),
+                        style = Stroke(width = strokePx)
+                    )
+                }
                 .testTag("inv_shield_7day_luxury")
         ) {
             Column(

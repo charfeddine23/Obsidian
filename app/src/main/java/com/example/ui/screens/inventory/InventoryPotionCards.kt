@@ -37,11 +37,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -254,7 +259,7 @@ internal fun EternalResurgenceLegendaryCard(
     modifier: Modifier = Modifier
 ) {
     val infiniteTransition = rememberInfiniteTransition(label = "eternal_potion_anim")
-    val animAngle by infiniteTransition.animateFloat(
+    val animAngleState = infiniteTransition.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
@@ -263,7 +268,7 @@ internal fun EternalResurgenceLegendaryCard(
         ),
         label = "sweep_angle"
     )
-    val pulseWave by infiniteTransition.animateFloat(
+    val pulseWaveState = infiniteTransition.animateFloat(
         initialValue = 0.65f,
         targetValue = 1.0f,
         animationSpec = infiniteRepeatable(
@@ -274,16 +279,6 @@ internal fun EternalResurgenceLegendaryCard(
     )
     val champagneGold = Color(0xFFD9B65C)
     val roseAmber = Color(0xFFE5989B)
-
-    val rad = Math.toRadians(animAngle.toDouble())
-    val dx = cos(rad).toFloat()
-    val dy = sin(rad).toFloat()
-
-    val ultraLuxuryBrush = Brush.linearGradient(
-        colors = listOf(champagneGold, roseAmber, champagneGold),
-        start = Offset(220f * (1f - dx), 120f * (1f - dy)),
-        end = Offset(220f * (1f + dx), 120f * (1f + dy))
-    )
 
     val effectiveShape = RoundedCornerShape(22.dp)
     LongPressTooltipContainer(onLongPress1s = onLongPress1s, modifier = modifier) { isHolding, progress ->
@@ -299,6 +294,7 @@ internal fun EternalResurgenceLegendaryCard(
                 )
                 .clip(effectiveShape)
                 .drawBehind {
+                    val pulseWave = pulseWaveState.value
                     val r = size.width * 0.72f
                     if (size.minDimension >= 2f && r >= 1f) {
                         drawCircle(
@@ -323,7 +319,26 @@ internal fun EternalResurgenceLegendaryCard(
                         )
                     )
                 )
-                .border(1.5.dp, ultraLuxuryBrush, effectiveShape)
+                .drawWithContent {
+                    drawContent()
+                    val rad = Math.toRadians(animAngleState.value.toDouble())
+                    val dx = cos(rad).toFloat()
+                    val dy = sin(rad).toFloat()
+                    val brush = Brush.linearGradient(
+                        colors = listOf(champagneGold, roseAmber, champagneGold),
+                        start = Offset(size.width * 0.5f * (1f - dx), size.height * 0.5f * (1f - dy)),
+                        end = Offset(size.width * 0.5f * (1f + dx), size.height * 0.5f * (1f + dy))
+                    )
+                    val strokePx = 1.5.dp.toPx()
+                    val corner = 22.dp.toPx()
+                    drawRoundRect(
+                        brush = brush,
+                        topLeft = Offset(strokePx / 2f, strokePx / 2f),
+                        size = Size(size.width - strokePx, size.height - strokePx),
+                        cornerRadius = CornerRadius(corner, corner),
+                        style = Stroke(width = strokePx)
+                    )
+                }
                 .testTag("inv_potion_eternal_resurgence")
         ) {
             Column(
@@ -340,10 +355,30 @@ internal fun EternalResurgenceLegendaryCard(
                     Box(
                         modifier = Modifier
                             .size(40.dp)
-                            .scale(0.97f + pulseWave * 0.03f)
+                            .graphicsLayer {
+                                val s = 0.97f + pulseWaveState.value * 0.03f
+                                scaleX = s
+                                scaleY = s
+                            }
                             .clip(CircleShape)
                             .background(Color(0xFF2C2328))
-                            .border(1.4.dp, ultraLuxuryBrush, CircleShape),
+                            .drawWithContent {
+                                drawContent()
+                                val rad = Math.toRadians(animAngleState.value.toDouble())
+                                val dx = cos(rad).toFloat()
+                                val dy = sin(rad).toFloat()
+                                val brush = Brush.linearGradient(
+                                    colors = listOf(champagneGold, roseAmber, champagneGold),
+                                    start = Offset(size.width * 0.5f * (1f - dx), size.height * 0.5f * (1f - dy)),
+                                    end = Offset(size.width * 0.5f * (1f + dx), size.height * 0.5f * (1f + dy))
+                                )
+                                val strokePx = 1.4.dp.toPx()
+                                drawCircle(
+                                    brush = brush,
+                                    radius = (size.minDimension - strokePx) / 2f,
+                                    style = Stroke(width = strokePx)
+                                )
+                            },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(

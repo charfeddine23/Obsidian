@@ -288,11 +288,17 @@ class FeatureVerificationTest {
 
         val sqlYearly = repository.yearlyPersonAggregatesFlow.first()
         val totalsByYear = sqlYearly.groupBy { it.year }.mapValues { (_, list) -> list.sumOf { it.totalStrikes } }
+        val currentYear = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
         assertEquals(1500, totalsByYear[2023])
         assertEquals(3500, totalsByYear[2024])
         assertEquals(5000, totalsByYear[2025])
         assertEquals(250, totalsByYear[2022])
-        assertEquals(305, totalsByYear[2026])
+        if (currentYear == 2026) {
+            assertEquals(305, totalsByYear[2026])
+        } else {
+            assertEquals(300, totalsByYear[2026])
+            assertEquals(5, totalsByYear[currentYear])
+        }
     }
 
     @Test
